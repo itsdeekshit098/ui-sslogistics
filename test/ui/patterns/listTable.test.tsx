@@ -94,6 +94,12 @@ describe("ListTable (DataTable props on the grid)", () => {
     expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
   });
 
+  it("pins a column marked `pin` and moves it to the front", () => {
+    const pinned = [columns[0], { ...columns[1], pin: "left" as const }];
+    render(<ListTable<Row> caption="Fleet" columns={pinned} data={DATA} rowKey={(r) => r.id} enterprise={{ fit: false }} />);
+    expect(screen.getAllByRole("columnheader").map((h) => h.getAttribute("data-col-id"))).toEqual(["km", "name"]);
+  });
+
   it("passes grid-only props through `enterprise`", () => {
     render(<ListTable<Row> caption="Fleet" columns={columns} data={DATA} rowKey={(r) => r.id} enterprise={{ selection: "multi" }} />);
     expect(screen.getAllByRole("checkbox").length).toBe(3);

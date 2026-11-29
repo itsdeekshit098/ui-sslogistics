@@ -44,7 +44,7 @@ import { PlusIcon } from "@ui/icons";
 | A menu of actions ("⋯") | `Menu` (a bottom sheet on phones) · anchored panels: `Popover` |
 | Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/…), `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip` |
 | Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` + `useToast()` (transient) |
-| Status | `Chip` (filter/tag, removable), `Badge`, `Avatar`, `StatusDot` (a dot and a word), `Highlight` (marks the part of a text a search matched) |
+| Status | `Chip` (filter/tag, removable), `Badge`, `Avatar`, `StatusDot` (a dot and a word), `Highlight` (marks the part of a text a search matched), `TruncatedText` (one line ending in "…", the whole text in a tooltip when cut off) |
 | Lists and tables | `DataTable` (cards on phones; the everyday list), `EnterpriseTable` (the list and data grid: selection, expansion, pinned columns, resizing, editing, reordering, server paging, row actions, phone cards), `ListTable` (`DataTable`'s props on the grid; what most list screens use), `Table…`, `Pagination` |
 | Loading / empty / error | `Spinner`, `Skeleton` (the one loading block; every placeholder is built from it), `PageSkeleton`, `LoadingOverlay`, `EmptyState`, `ErrorState` |
 | Page chrome | `PageHeader`, `PageContainer`, `Panel`, `StatCard` + `StatStrip`, `FloatingActionButton` |

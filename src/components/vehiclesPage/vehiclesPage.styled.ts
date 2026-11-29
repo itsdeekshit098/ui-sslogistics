@@ -468,6 +468,7 @@ export const Row7 = styled(Box)`
 
 export const StyledText = styled(Text)`
   font-weight: 500;
+  min-width: 0;
 `;
 
 export const StyledFolderOpenIcon = styled(FolderOpenIcon)`

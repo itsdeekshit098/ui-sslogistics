@@ -1,6 +1,5 @@
 "use client";
 
-import { css } from "styled-components";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Button } from "@ui/components/button";
 import { VehicleTypeIcon } from "@/components/vehicleTypeIcon";
@@ -61,6 +60,8 @@ import { deleteVehicle } from "@/services/vehiclesService";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
 import { ListTable } from "@ui/patterns/enterpriseTable";
+import { useIsWideScreen } from "./vehiclesPage.hooks";
+import { TruncatedText } from "@ui/components/truncatedText";
 import { Badge } from "@ui/components/badge";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { Box } from "@ui/components/box";
@@ -101,6 +102,8 @@ export function VehiclesPage() {
   const [fetchError, setFetchError] = useState<string | null>(null);
   const { userRole, loading: authLoading } = useAuth();
   const dispatch = useAppDispatch();
+  // Narrower desktops keep only Vehicle No. pinned, or nothing would be left to scroll.
+  const pinMore = useIsWideScreen() ? ("left" as const) : undefined;
   const canEdit = canEditRole(userRole);
   // Edit/delete are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
@@ -599,10 +602,14 @@ export function VehiclesPage() {
 
           {/* Table — ListTable renders it as cards below md */}
           <ListTable<Vehicle> caption="Vehicles"
+            // Real column widths, which the pinned columns need to line up.
+            enterprise={{ fit: false }}
             columns={[
               {
                 key: "vehicle_number",
                 header: "Vehicle No.",
+                width: 140,
+                pin: "left",
                 cell: (row) => (
                   <Text6>
                     <Highlight
@@ -615,12 +622,14 @@ export function VehiclesPage() {
               {
                 key: "vehicle_type",
                 header: "Type",
+                width: 175,
+                pin: pinMore,
                 mobile: "subtitle",
                 cell: (row) => (
                   <Row7>
                     <VehicleTypeIcon vehicleType={row.vehicle_type} truckType={row.truck_type} />
                     <StyledText>
-                      {getVehicleTypeLabel(row.vehicle_type)}
+                      <TruncatedText text={getVehicleTypeLabel(row.vehicle_type)} />
                     </StyledText>
                   </Row7>
                 ),
@@ -628,6 +637,7 @@ export function VehiclesPage() {
               {
                 key: "documents",
                 header: "Documents",
+                width: 250,
                 mobile: "hidden",
                 cell: (row) => (
                   <Row3>
@@ -662,32 +672,36 @@ export function VehiclesPage() {
               {
                 key: "model",
                 header: "Model",
+                width: 180,
                 mobile: "subtitle",
-                cell: (row) =>
-                  [row.company, row.model].filter(Boolean).join(" ") || "—",
+                cell: (row) => (
+                  <TruncatedText text={[row.company, row.model].filter(Boolean).join(" ") || "—"} />
+                ),
               },
               {
                 key: "owner_type",
                 header: "Owner Type",
+                width: 140,
                 mobile: "hidden",
                 cell: (row) => getOwnerTypeLabel(row.owner_type),
               },
               {
                 key: "owner_name",
                 header: "Owner Name",
-                cell: (row) => row.owner_name || "—",
+                width: 180,
+                cell: (row) => <TruncatedText text={row.owner_name || "—"} />,
               },
               {
                 key: "details",
                 header: "Details",
-                css: css`
-                  white-space: nowrap;
-                `,
-                cell: (row) => getVehicleSubDetail(row),
+                width: 150,
+                pin: pinMore,
+                cell: (row) => <TruncatedText text={getVehicleSubDetail(row)} />,
               },
               {
                 key: "status",
                 header: "Status",
+                width: 120,
                 mobile: "trailing",
                 cell: (row) => (
                   <Badge
@@ -706,11 +720,13 @@ export function VehiclesPage() {
               {
                 key: "last_service_date",
                 header: "Last Service",
+                width: 130,
                 cell: (row) => row.last_service_date || "N/A",
               },
               {
                 key: "fc_status",
                 header: "FC",
+                width: 290,
                 cell: (row) => (
                   <DocExpiryCell
                     label="FC"
@@ -723,6 +739,7 @@ export function VehiclesPage() {
               {
                 key: "insurance_status",
                 header: "Insurance",
+                width: 290,
                 cell: (row) => (
                   <DocExpiryCell
                     label="Insurance"

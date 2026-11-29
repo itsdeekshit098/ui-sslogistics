@@ -2,11 +2,18 @@
 
 import { useMemo } from "react";
 import { EmptyState } from "../emptyState";
-import type { DataTableProps } from "../dataTable/dataTable.types";
+import type { ColumnDef, DataTableProps } from "../dataTable/dataTable.types";
 import { EnterpriseTable } from "./enterpriseTable";
 import type { EnterpriseColumn, EnterpriseTableProps, SortingState } from "./enterpriseTable.types";
 
+/** A `DataTable` column that can also be pinned to a side. */
+export type ListColumn<TData> = ColumnDef<TData> & {
+  /** Keep the column in view while the table scrolls sideways. Give it a `width` and pass `enterprise={{ fit: false }}`. Not applied on phones. */
+  pin?: "left" | "right";
+};
+
 export interface ListTableProps<TData> extends DataTableProps<TData> {
+  columns: ListColumn<TData>[];
   /** The table's accessible name. */
   caption: string;
   /** Any other `EnterpriseTable` prop (selection, pagination, expansion, …), applied last. */
@@ -66,6 +73,7 @@ export function ListTable<TData>({
         description: col.tooltip,
         css: col.css,
         mobile: col.mobile,
+        pin: col.pin,
         cell: ({ row, rowIndex }) => col.cell(row, rowIndex),
       })),
     [columns, onSort],

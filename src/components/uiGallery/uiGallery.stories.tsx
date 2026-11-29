@@ -15,6 +15,7 @@ import { Label } from "@ui/components/label";
 import { Radio, RadioGroup } from "@ui/components/radio";
 import { StatusDot } from "@ui/components/statusDot";
 import { Highlight } from "@ui/components/highlight";
+import { TruncatedText } from "@ui/components/truncatedText";
 import { PageContainer } from "@ui/patterns/pageContainer";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { Combobox } from "@ui/components/combobox";
@@ -1590,6 +1591,18 @@ const highlight: Story = {
   code: (args) => `<Highlight text="${String(args.text)}" query="${String(args.query)}" />`,
 };
 
+const truncatedText: Story = {
+  id: "truncated-text",
+  name: "TruncatedText",
+  group: "Feedback",
+  description: "One line that ends in \"…\" when it does not fit, with the whole text in a tooltip on hover. It wraps on phones.",
+  controls: {
+    text: { type: "text", default: "Heavy Commercial Vehicle (HCV) with a 32 foot closed container" },
+  },
+  Preview: ({ args }) => <TruncatedText text={String(args.text)} />,
+  code: (args) => `<TruncatedText text="${String(args.text)}" />`,
+};
+
 const panel: Story = {
   id: "panel",
   name: "Panel",
@@ -1679,6 +1692,7 @@ export const STORIES: Story[] = [
   spinner,
   statusDot,
   highlight,
+  truncatedText,
   loadingOverlay,
   skeleton,
   toast,
