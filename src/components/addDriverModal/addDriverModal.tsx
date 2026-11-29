@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback } from "react";
+import { callApi } from "@/lib/callApi";
 import type { AddDriverModalProps } from "./addDriverModal.types";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
@@ -74,55 +75,33 @@ const AddDriverForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      let res;
-      if (isEdit && driverToEdit) {
-        res = await fetch("/api/drivers", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: driverToEdit.id,
-            name: formData.name.trim(),
-            phone: formData.phone.trim() || undefined,
-            place: formData.place.trim() || undefined,
-            dl_number: formData.dl_number.trim() || undefined,
-            photo_url: formData.photo_url.trim() || undefined,
-          }),
-        });
-      } else {
-        res = await fetch("/api/drivers", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: formData.name.trim(),
-            phone: formData.phone.trim() || undefined,
-            place: formData.place.trim() || undefined,
-            dl_number: formData.dl_number.trim() || undefined,
-            photo_url: formData.photo_url.trim() || undefined,
-            ...(confirmSimilar ? { confirm_similar: true } : {}),
-          }),
-        });
-      }
+    const fields = {
+      name: formData.name.trim(),
+      phone: formData.phone.trim() || undefined,
+      place: formData.place.trim() || undefined,
+      dl_number: formData.dl_number.trim() || undefined,
+      photo_url: formData.photo_url.trim() || undefined,
+    };
+    const result = await callApi<{ driver: Parameters<AddDriverModalProps["onSuccess"]>[0] }>("/api/drivers", {
+      method: isEdit && driverToEdit ? "PUT" : "POST",
+      body:
+        isEdit && driverToEdit
+          ? { id: driverToEdit.id, ...fields }
+          : { ...fields, ...(confirmSimilar ? { confirm_similar: true } : {}) },
+      fallbackError: "Failed to save driver",
+    });
+    setLoading(false);
 
-      const data = await res.json();
-
-      if (res.ok) {
-        onSuccess(data.data.driver);
-        setLoading(false);
-        onClose();
-      } else if (data.code === "SIMILAR_DRIVER_EXISTS") {
-        // Not a failure: the server is asking whether this is the same person.
-        setSimilar(data.similar ?? []);
-        setSubmitError(null);
-        setLoading(false);
-      } else {
-        setSubmitError(data.error || "Failed to save driver");
-        setSimilar(null);
-        setLoading(false);
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-      setLoading(false);
+    if (result.ok) {
+      onSuccess(result.data.driver);
+      onClose();
+    } else if (result.code === "SIMILAR_DRIVER_EXISTS") {
+      // Not a failure: the server is asking whether this is the same person.
+      setSimilar((result.details?.similar as SimilarDriver[] | undefined) ?? []);
+      setSubmitError(null);
+    } else {
+      setSubmitError(result.error);
+      setSimilar(null);
     }
   };
 

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { callApi, type ApiResult } from "@/lib/callApi";
 import { ArrowUpDownIcon } from "@ui/icons";
 import type { TripBookingsModalProps } from "./tripBookingsModal.types";
 import {
@@ -41,7 +43,9 @@ const TripBookingsForm: React.FC<{
 }> = ({ mode, record, onClose, onSuccess, vehicles }) => {
   const isEdit = mode === "edit";
 
-  const [driversList, setDriversList] = useState<Driver[]>([]);
+  // Drivers for the picker. A failed load just leaves it empty.
+  const driverList = useLoadData<{ data: Driver[] }>("/api/drivers?include_inactive=true");
+  const driversList = driverList.data?.data ?? [];
   const [showAddDriver, setShowAddDriver] = useState(false);
 
   const [formData, setFormData] = useState<TripBookingFormData>(() => {
@@ -78,26 +82,12 @@ const TripBookingsForm: React.FC<{
     setFieldErrors((prev) => ({ ...prev, fromLocation: "", toLocation: "" }));
   };
 
-  const fetchDrivers = () => {
-    fetch("/api/drivers?include_inactive=true")
-      .then((res) => res.json())
-      .then((json) => {
-        const arr = json.data?.data ?? json.data;
-        if (Array.isArray(arr)) setDriversList(arr);
-      })
-      .catch(() => {});
-  };
-
-  useEffect(() => {
-    fetchDrivers();
-  }, []);
-
   const handleClose = useCallback(() => {
     if (!loading) onClose();
   }, [loading, onClose]);
 
   const handleDriverAdded = (newDriver: Driver) => {
-    setDriversList((prev) => [...prev, newDriver]);
+    driverList.updateData((list) => ({ data: [...(list?.data ?? []), newDriver] }));
     setFormData((prev) => ({ ...prev, driverId: String(newDriver.id) }));
     setShowAddDriver(false);
   };
@@ -178,74 +168,67 @@ const TripBookingsForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      let response: Response;
+    let result: ApiResult<unknown>;
 
-      if (isEdit && record) {
-        response = await fetch("/api/trip-bookings", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: record.id,
-            customer_name: formData.customerName.trim(),
-            customer_phone: formData.customerPhone.trim() || undefined,
-            from_location: formData.fromLocation.trim(),
-            to_location: formData.toLocation.trim(),
-            start_date: formData.startDate,
-            end_date: formData.endDate || null,
-            vehicle_type: formData.vehicleType,
-            seating_capacity:
-              showsSeating && formData.seatingCapacity
-                ? Number(formData.seatingCapacity)
-                : null,
-            vehicle_id: formData.vehicleId ? Number(formData.vehicleId) : null,
-            driver_id: formData.driverId ? Number(formData.driverId) : null,
-            quoted_amount:
-              formData.quotedAmount.trim() !== "" ? Number(formData.quotedAmount) : null,
-            advance_amount: Number(formData.advanceAmount || 0),
-            notes: formData.notes.trim() || undefined,
-          }),
-        });
-      } else {
-        response = await fetch("/api/trip-bookings", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            customer_name: formData.customerName.trim(),
-            customer_phone: formData.customerPhone.trim() || undefined,
-            from_location: formData.fromLocation.trim(),
-            to_location: formData.toLocation.trim(),
-            start_date: formData.startDate,
-            end_date: formData.endDate || undefined,
-            vehicle_type: formData.vehicleType,
-            seating_capacity:
-              showsSeating && formData.seatingCapacity
-                ? Number(formData.seatingCapacity)
-                : undefined,
-            vehicle_id: formData.vehicleId ? Number(formData.vehicleId) : undefined,
-            driver_id: formData.driverId ? Number(formData.driverId) : undefined,
-            quoted_amount:
-              formData.quotedAmount.trim() !== "" ? Number(formData.quotedAmount) : undefined,
-            advance_amount: formData.advanceAmount.trim()
-              ? Number(formData.advanceAmount)
+    if (isEdit && record) {
+      result = await callApi("/api/trip-bookings", {
+        method: "PUT",
+        body: {
+          id: record.id,
+          customer_name: formData.customerName.trim(),
+          customer_phone: formData.customerPhone.trim() || undefined,
+          from_location: formData.fromLocation.trim(),
+          to_location: formData.toLocation.trim(),
+          start_date: formData.startDate,
+          end_date: formData.endDate || null,
+          vehicle_type: formData.vehicleType,
+          seating_capacity:
+            showsSeating && formData.seatingCapacity
+              ? Number(formData.seatingCapacity)
+              : null,
+          vehicle_id: formData.vehicleId ? Number(formData.vehicleId) : null,
+          driver_id: formData.driverId ? Number(formData.driverId) : null,
+          quoted_amount:
+            formData.quotedAmount.trim() !== "" ? Number(formData.quotedAmount) : null,
+          advance_amount: Number(formData.advanceAmount || 0),
+          notes: formData.notes.trim() || undefined,
+        },
+        fallbackError: "Failed to save booking",
+      });
+    } else {
+      result = await callApi("/api/trip-bookings", {
+        method: "POST",
+        body: {
+          customer_name: formData.customerName.trim(),
+          customer_phone: formData.customerPhone.trim() || undefined,
+          from_location: formData.fromLocation.trim(),
+          to_location: formData.toLocation.trim(),
+          start_date: formData.startDate,
+          end_date: formData.endDate || undefined,
+          vehicle_type: formData.vehicleType,
+          seating_capacity:
+            showsSeating && formData.seatingCapacity
+              ? Number(formData.seatingCapacity)
               : undefined,
-            notes: formData.notes.trim() || undefined,
-          }),
-        });
-      }
+          vehicle_id: formData.vehicleId ? Number(formData.vehicleId) : undefined,
+          driver_id: formData.driverId ? Number(formData.driverId) : undefined,
+          quoted_amount:
+            formData.quotedAmount.trim() !== "" ? Number(formData.quotedAmount) : undefined,
+          advance_amount: formData.advanceAmount.trim()
+            ? Number(formData.advanceAmount)
+            : undefined,
+          notes: formData.notes.trim() || undefined,
+        },
+        fallbackError: "Failed to save booking",
+      });
+    }
 
-      const data = await response.json();
-
-      if (response.ok) {
-        await onSuccess();
-        setLoading(false);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save booking");
-        setLoading(false);
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
+    if (result.ok) {
+      await onSuccess();
+      setLoading(false);
+      onClose();
+    } else {
+      setSubmitError(result.error);
       setLoading(false);
     }
   };

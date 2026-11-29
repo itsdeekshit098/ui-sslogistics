@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef } from "react";
+import { callApi } from "@/lib/callApi";
 import { Modal, ModalDescription, ModalHeader, ModalTitle } from "@ui/components/modal";
 import { Trash2Icon, XIcon } from "@ui/icons";
 import { DocumentModalProps } from "./documentModal.types";
@@ -186,36 +187,30 @@ export function DocumentModal({
     );
     setErrorMsg(null);
 
-    try {
-      const res = await fetch("/api/vehicles", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: localVehicle.id, [field]: value || null }),
-      });
+    const result = await callApi("/api/vehicles", {
+      method: "PUT",
+      body: { id: localVehicle.id, [field]: value || null },
+      fallbackError: "Failed to save date",
+    });
 
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || "Failed to save date");
-      }
-
+    if (result.ok) {
       // fc_status/insurance_status are computed server-side from these
       // dates, so a plain local patch of the raw date can't refresh them —
       // tell the parent to refetch.
       onUpdate(field, value || null);
-    } catch (error: unknown) {
-      // Put back what the server still has so the field doesn't show a date
-      // that was refused.
-      // Only if the field still holds the value that failed: a later edit may
-      // have already replaced it, and must not be undone by this older failure.
-      setLocalVehicle((prev) =>
-        prev && ((prev as unknown as Record<string, unknown>)[field] ?? "") === value
-          ? ({ ...prev, [field]: previous ?? null } as Vehicle)
-          : prev,
-      );
-      setErrorMsg(
-        `Failed to save date: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      return;
     }
+
+    // Put back what the server still has so the field doesn't show a date
+    // that was refused.
+    // Only if the field still holds the value that failed: a later edit may
+    // have already replaced it, and must not be undone by this older failure.
+    setLocalVehicle((prev) =>
+      prev && ((prev as unknown as Record<string, unknown>)[field] ?? "") === value
+        ? ({ ...prev, [field]: previous ?? null } as Vehicle)
+        : prev,
+    );
+    setErrorMsg(`Failed to save date: ${result.error}`);
   };
 
   /**
@@ -243,46 +238,40 @@ export function DocumentModal({
       prev.includes(documentType) ? prev : [...prev, documentType],
     );
 
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("vehicleId", vehicle.id.toString());
-      // Package the human-readable number securely, formatting spaces out for URLs
-      formData.append(
-        "vehicleNumber",
-        vehicle.vehicle_number.replace(/\s+/g, "-").toUpperCase(),
-      );
-      formData.append("documentType", documentType);
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("vehicleId", vehicle.id.toString());
+    // Package the human-readable number securely, formatting spaces out for URLs
+    formData.append(
+      "vehicleNumber",
+      vehicle.vehicle_number.replace(/\s+/g, "-").toUpperCase(),
+    );
+    formData.append("documentType", documentType);
 
-      const res = await fetch("/api/vehicles/documents", {
-        method: "POST",
-        body: formData,
-      });
+    const result = await callApi<DocumentApiResponse | null>("/api/vehicles/documents", {
+      method: "POST",
+      body: formData,
+      fallbackError: "Upload failed",
+    });
+    setLoadingFields((prev) => prev.filter((key) => key !== documentType));
+    e.target.value = ""; // Reset input
 
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || json.data?.error || "Upload failed");
-      }
-      const resData: DocumentApiResponse = json.data ?? {};
-
-      // Immediately update the local state with the file path
-      if (resData.filePath) {
-        setLocalVehicle((prev) =>
-          prev
-            ? ({ ...prev, [documentType]: resData.filePath } as Vehicle)
-            : null,
-        );
-      }
-
-      onUpdate(documentType, resData.filePath); // Pass updated file path to parent
-    } catch (error: unknown) {
-      setErrorMsg(
-        `Upload failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    } finally {
-      setLoadingFields((prev) => prev.filter((key) => key !== documentType));
-      e.target.value = ""; // Reset input
+    if (!result.ok) {
+      setErrorMsg(`Upload failed: ${result.error}`);
+      return;
     }
+    const resData: DocumentApiResponse = result.data ?? {};
+
+    // Immediately update the local state with the file path
+    if (resData.filePath) {
+      setLocalVehicle((prev) =>
+        prev
+          ? ({ ...prev, [documentType]: resData.filePath } as Vehicle)
+          : null,
+      );
+    }
+
+    onUpdate(documentType, resData.filePath); // Pass updated file path to parent
   };
 
   const executeDelete = async () => {
@@ -294,50 +283,38 @@ export function DocumentModal({
     setLoadingFields((prev) =>
       prev.includes(documentType) ? prev : [...prev, documentType],
     );
-    try {
-      const res = await fetch("/api/vehicles/documents", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          vehicleId: vehicle.id,
-          documentType,
-          filePath,
-        }),
-      });
+    const result = await callApi("/api/vehicles/documents", {
+      method: "DELETE",
+      body: { vehicleId: vehicle.id, documentType, filePath },
+      fallbackError: "Delete failed",
+    });
+    setLoadingFields((prev) => prev.filter((key) => key !== documentType));
+    if (!result.ok) {
+      setErrorMsg(`Delete failed: ${result.error}`);
+      return;
+    }
 
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || json.data?.error || "Delete failed");
-      }
+    // The API also clears the paired start/end validity dates for
+    // fc_url/insurance_url (a deleted document shouldn't leave a stale
+    // expiry date behind) — mirror that locally and tell the parent.
+    const dateFields = docTypes.find((d) => d.key === documentType)
+      ?.dateFields;
 
-      // The API also clears the paired start/end validity dates for
-      // fc_url/insurance_url (a deleted document shouldn't leave a stale
-      // expiry date behind) — mirror that locally and tell the parent.
-      const dateFields = docTypes.find((d) => d.key === documentType)
-        ?.dateFields;
-
-      setLocalVehicle((prev) => {
-        if (!prev) return null;
-        const next = { ...prev, [documentType]: null } as Vehicle;
-        if (dateFields) {
-          (next as unknown as Record<string, unknown>)[dateFields.start] =
-            null;
-          (next as unknown as Record<string, unknown>)[dateFields.end] = null;
-        }
-        return next;
-      });
-
-      onUpdate(documentType, null);
+    setLocalVehicle((prev) => {
+      if (!prev) return null;
+      const next = { ...prev, [documentType]: null } as Vehicle;
       if (dateFields) {
-        onUpdate(dateFields.start, null);
-        onUpdate(dateFields.end, null);
+        (next as unknown as Record<string, unknown>)[dateFields.start] =
+          null;
+        (next as unknown as Record<string, unknown>)[dateFields.end] = null;
       }
-    } catch (error: unknown) {
-      setErrorMsg(
-        `Delete failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    } finally {
-      setLoadingFields((prev) => prev.filter((key) => key !== documentType));
+      return next;
+    });
+
+    onUpdate(documentType, null);
+    if (dateFields) {
+      onUpdate(dateFields.start, null);
+      onUpdate(dateFields.end, null);
     }
   };
 

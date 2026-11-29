@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { callApi } from "@/lib/callApi";
+import { useChangeData } from "@/hooks/useChangeData";
 import { useSearchParams } from "next/navigation";
 import { PencilIcon, XIcon, CheckCircleIcon, ClockIcon, EyeIcon, EyeOffIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
@@ -93,8 +95,7 @@ export function TripBookingsPage() {
   const [completeTarget, setCompleteTarget] = useState<TripBookingWithDetails | null>(null);
   const [showDirectComplete, setShowDirectComplete] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<TripBookingWithDetails | null>(null);
-  const [cancelLoading, setCancelLoading] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
+  const cancel = useChangeData();
   const [showFinancials, setShowFinancials] = useState(false);
 
   const buildApiUrl = useCallback(
@@ -122,26 +123,22 @@ export function TripBookingsPage() {
       opts: { includeSummary?: boolean } = {},
     ) => {
       const { includeSummary = true } = opts;
-      try {
-        setFetching(true);
-        setError(null);
-        const res = await fetch(buildApiUrl(f, includeSummary));
-        if (!res.ok) throw new Error("Failed to fetch trip bookings");
-        const json = await res.json();
-        const result = json.data ?? {};
-        setBookings(result.data || []);
-        setTotalRecords(result.total ?? 0);
-        if (result.summary) {
-          setSummary(result.summary);
+      setFetching(true);
+      setError(null);
+      const result = await callApi<{ data: TripBookingWithDetails[]; total: number; summary?: TripBookingSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trip bookings" });
+      if (result.ok) {
+        setBookings(result.data.data || []);
+        setTotalRecords(result.data.total ?? 0);
+        if (result.data.summary) {
+          setSummary(result.data.summary);
         }
         setFilters(f);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
+      } else {
+        setError(result.error);
         setBookings([]);
         setTotalRecords(0);
-      } finally {
-        setFetching(false);
       }
+      setFetching(false);
     },
     [buildApiUrl],
   );
@@ -203,26 +200,14 @@ export function TripBookingsPage() {
 
   const handleCancel = async () => {
     if (!cancelTarget) return;
-    setCancelLoading(true);
-    setCancelError(null);
-    try {
-      const res = await fetch("/api/trip-bookings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: cancelTarget.id, status: "cancelled" }),
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        setCancelError(d.error || "Failed to cancel booking");
-      } else {
-        await fetchBookings(filters);
-        setCancelTarget(null);
-      }
-    } catch {
-      setCancelError("Network error");
-    } finally {
-      setCancelLoading(false);
-    }
+    const result = await cancel.send("/api/trip-bookings", {
+      method: "PUT",
+      body: { id: cancelTarget.id, status: "cancelled" },
+      fallbackError: "Failed to cancel booking",
+    });
+    if (!result.ok) return;
+    await fetchBookings(filters);
+    setCancelTarget(null);
   };
 
   const displayData = bookings;
@@ -654,14 +639,14 @@ export function TripBookingsPage() {
         isOpen={!!cancelTarget}
         onClose={() => {
           setCancelTarget(null);
-          setCancelError(null);
+          cancel.clearError();
         }}
         onConfirm={handleCancel}
         title="Cancel Booking"
         description={`Are you sure you want to cancel the booking for ${cancelTarget?.customer_name || "this customer"}? This action cannot be undone.`}
         confirmText="Cancel Booking"
-        isLoading={cancelLoading}
-        error={cancelError}
+        isLoading={cancel.loading}
+        error={cancel.error}
       />
     </Box7>
   );

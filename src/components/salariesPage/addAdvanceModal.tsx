@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
@@ -59,20 +60,13 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
       period_month: month,
       description: description.trim() || null,
     };
-    try {
-      const res = await fetch(`/api/driver-salaries/${driverId}/entries`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        setError(json?.error || "Failed to save");
-        setSaving(false);
-        return;
-      }
-    } catch {
-      setError("Network error");
+    const result = await callApi(`/api/driver-salaries/${driverId}/entries`, {
+      method: "POST",
+      body: payload,
+      fallbackError: "Failed to save",
+    });
+    if (!result.ok) {
+      setError(result.error);
       setSaving(false);
       return;
     }

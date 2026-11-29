@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
 import { Combobox, ComboboxFooterAction } from "@ui/components/combobox";
 import { Button } from "@ui/components/button";
 import { Label } from "@ui/components/label";
@@ -33,45 +35,29 @@ const LookupSelect: React.FC<LookupSelectProps> = ({
   clearable = true,
   className,
 }) => {
-  const [options, setOptions] = useState<LookupOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  // A failed load leaves the dropdown empty rather than breaking the form
+  // around it; the user can retry by reopening it.
+  const optionList = useLoadData<{ data: LookupOption[] }>(
+    `/api/lookups?category=${encodeURIComponent(category)}`,
+  );
+  const options = optionList.data?.data ?? [];
+  const loading = optionList.loading;
+  const { updateData } = optionList;
   const [showAdd, setShowAdd] = useState(false);
-
-  const fetchOptions = useCallback(async () => {
-    setLoading(true);
-    try {
-      const response = await fetch(
-        `/api/lookups?category=${encodeURIComponent(category)}`,
-      );
-      const payload = await response.json();
-      if (response.ok) {
-        setOptions(payload.data?.data ?? []);
-      }
-    } catch {
-      // A failed list leaves the dropdown empty rather than breaking the form
-      // around it; the user can retry by reopening it.
-    } finally {
-      setLoading(false);
-    }
-  }, [category]);
-
-  useEffect(() => {
-    void fetchOptions();
-  }, [fetchOptions]);
 
   // A newly added option is appended and selected straight away, so the user
   // never has to reopen the list to pick what they just typed.
   const handleAdded = useCallback(
     (option: LookupOption) => {
-      setOptions((prev) =>
-        [...prev, option].sort(
+      updateData((list) => ({
+        data: [...(list?.data ?? []), option].sort(
           (a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label),
         ),
-      );
+      }));
       onValueChange(option.value);
       setShowAdd(false);
     },
-    [onValueChange],
+    [onValueChange, updateData],
   );
 
   return (
@@ -144,24 +130,17 @@ const AddLookupOptionModal: React.FC<AddLookupOptionModalProps> = ({
     setSaving(true);
     setError(null);
 
-    try {
-      const response = await fetch("/api/lookups", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category, label: trimmed }),
-      });
-      const payload = await response.json();
-
-      if (response.ok) {
-        onSuccess(payload.data.option);
-      } else {
-        setError(payload.error || "Failed to add option");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setSaving(false);
+    const result = await callApi<{ option: LookupOption }>("/api/lookups", {
+      method: "POST",
+      body: { category, label: trimmed },
+      fallbackError: "Failed to add option",
+    });
+    if (result.ok) {
+      onSuccess(result.data.option);
+    } else {
+      setError(result.error);
     }
+    setSaving(false);
   };
 
   return (

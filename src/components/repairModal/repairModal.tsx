@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useCallback, useEffect } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { callApi, type ApiResult } from "@/lib/callApi";
 import { XIcon, PlusIcon, UserPlusIcon } from "@ui/icons";
 import type { RepairModalProps } from "./repairModal.types";
 import { getDefaultRepairFormData } from "@/components/repairRecordsPage";
@@ -128,10 +130,13 @@ const RepairForm: React.FC<{
   // ── Parts state ──
   const [showParts, setShowParts] = useState(false);
   const [parts, setParts] = useState<PartFormRow[]>([]);
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [partOptions, setPartOptions] = useState<
-    { id: number; name: string }[]
-  >([]);
+  // Vendors and part names load only once the parts section is opened.
+  const vendorList = useLoadData<{ data: Vendor[] }>(showParts ? "/api/vendors?pageSize=100" : null);
+  const partOptionList = useLoadData<{ data: { id: number; name: string }[] }>(
+    showParts ? "/api/part-options?limit=100" : null,
+  );
+  const vendors = vendorList.data?.data ?? [];
+  const partOptions = partOptionList.data?.data ?? [];
   const [activeVendorPartIdx, setActiveVendorPartIdx] = useState<number | null>(
     null,
   );
@@ -164,6 +169,9 @@ const RepairForm: React.FC<{
         }
       ).parts;
       if (existingParts.length > 0) {
+        // Fills the form from the record being edited. Remounting by key would
+        // avoid this; left as is for now.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setShowParts(true);
         setParts(
           existingParts.map((p) => ({
@@ -185,29 +193,8 @@ const RepairForm: React.FC<{
     }
   }, [isEdit, record]);
 
-  // Fetch vendors and part options when parts section opens
-  useEffect(() => {
-    if (!showParts) return;
-    if (vendors.length === 0) {
-      fetch("/api/vendors?pageSize=100")
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.success) setVendors(d.data.data);
-        })
-        .catch(() => {});
-    }
-    if (partOptions.length === 0) {
-      fetch("/api/part-options?limit=100")
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.success) setPartOptions(d.data.data);
-        })
-        .catch(() => {});
-    }
-  }, [showParts, vendors.length, partOptions.length]);
-
   const handleVendorAdded = (newVendor: Vendor) => {
-    setVendors((prev) => [...prev, newVendor]);
+    vendorList.updateData((list) => ({ data: [...(list?.data ?? []), newVendor] }));
     if (activeVendorPartIdx !== null) {
       handlePartChange(activeVendorPartIdx, "vendor_id", newVendor.id.toString());
     }
@@ -308,42 +295,29 @@ const RepairForm: React.FC<{
     setAddingIssue(true);
     setSubmitError(null);
 
-    try {
-      const response = await fetch("/api/repair-issues", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          category: formData.category,
-          name: trimmed,
-        }),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        const newIssueName = data.data.issue.name;
-        // Notify parent to update shared state
-        onIssueAdded(formData.category!, newIssueName);
-        // Select it automatically
-        setFormData((prev) => ({
-          ...prev,
-          issues: [...prev.issues, newIssueName],
-        }));
-        setCustomIssue("");
-        setFieldErrors((prev) => ({ ...prev, issues: "" }));
-      } else {
-        setFieldErrors((prev) => ({
-          ...prev,
-          issues: data.error || "Failed to add issue",
-        }));
-      }
-    } catch {
+    const result = await callApi<{ issue: { name: string } }>("/api/repair-issues", {
+      method: "POST",
+      body: { category: formData.category, name: trimmed },
+      fallbackError: "Failed to add issue",
+    });
+    if (result.ok) {
+      const newIssueName = result.data.issue.name;
+      // Notify parent to update shared state
+      onIssueAdded(formData.category!, newIssueName);
+      // Select it automatically
+      setFormData((prev) => ({
+        ...prev,
+        issues: [...prev.issues, newIssueName],
+      }));
+      setCustomIssue("");
+      setFieldErrors((prev) => ({ ...prev, issues: "" }));
+    } else {
       setFieldErrors((prev) => ({
         ...prev,
-        issues: "Network error while adding issue",
+        issues: result.status === null ? "Network error while adding issue" : result.error,
       }));
-    } finally {
-      setAddingIssue(false);
     }
+    setAddingIssue(false);
   };
 
   // ─── Input change ───
@@ -459,55 +433,48 @@ const RepairForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const url = "/api/repair-records";
-      let response: Response;
+    const url = "/api/repair-records";
+    let result: ApiResult<unknown>;
 
-      if (isEdit && record) {
-        // PUT
-        response = await fetch(url, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: record.id,
-            issues: formData.issues,
-            description: formData.description || undefined,
-            cost: Number(formData.cost),
-            technician_id: parseInt(formData.technicianId),
-            status: formData.status,
-            parts: showParts ? buildPartsPayload() : [],
-          }),
-        });
-      } else {
-        // POST
-        response = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            vehicle_id: parseInt(formData.vehicleId),
-            repair_date: new Date(formData.date).toISOString(),
-            category: formData.category,
-            issues: formData.issues,
-            description: formData.description || undefined,
-            cost: Number(formData.cost),
-            technician_id: parseInt(formData.technicianId),
-            parts: showParts ? buildPartsPayload() : undefined,
-          }),
-        });
-      }
+    if (isEdit && record) {
+      // PUT
+      result = await callApi(url, {
+        method: "PUT",
+        body: {
+          id: record.id,
+          issues: formData.issues,
+          description: formData.description || undefined,
+          cost: Number(formData.cost),
+          technician_id: parseInt(formData.technicianId),
+          status: formData.status,
+          parts: showParts ? buildPartsPayload() : [],
+        },
+        fallbackError: "Failed to save record",
+      });
+    } else {
+      // POST
+      result = await callApi(url, {
+        method: "POST",
+        body: {
+          vehicle_id: parseInt(formData.vehicleId),
+          repair_date: new Date(formData.date).toISOString(),
+          category: formData.category,
+          issues: formData.issues,
+          description: formData.description || undefined,
+          cost: Number(formData.cost),
+          technician_id: parseInt(formData.technicianId),
+          parts: showParts ? buildPartsPayload() : undefined,
+        },
+        fallbackError: "Failed to save record",
+      });
+    }
 
-      const data = await response.json();
-
-      if (response.ok) {
-        await onSuccess();
-        setLoading(false);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save record");
-        setLoading(false);
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
+    if (result.ok) {
+      await onSuccess();
+      setLoading(false);
+      onClose();
+    } else {
+      setSubmitError(result.error);
       setLoading(false);
     }
   };
@@ -995,69 +962,53 @@ const RepairForm: React.FC<{
 
                                   // 2. Not found locally — POST to create
                                   setIsSavingPart(true);
-                                  try {
-                                    const res = await fetch(
-                                      "/api/part-options",
-                                      {
-                                        method: "POST",
-                                        headers: {
-                                          "Content-Type": "application/json",
-                                        },
-                                        body: JSON.stringify({
-                                          name: customName,
-                                        }),
-                                      },
+                                  const result = await callApi<{ partOption?: { id: number; name: string } }>("/api/part-options", {
+                                    method: "POST",
+                                    body: { name: customName },
+                                    fallbackError: "Failed to add part option",
+                                  });
+                                  setIsSavingPart(false);
+                                  const partOption = result.ok ? result.data?.partOption : undefined;
+                                  if (partOption) {
+                                    partOptionList.updateData((list) => ({
+                                      data: [...(list?.data ?? []), partOption],
+                                    }));
+                                    handlePartChange(
+                                      idx,
+                                      "part_name",
+                                      partOption.name,
                                     );
-                                    const json = await res.json();
-                                    if (res.ok && json.data?.partOption) {
-                                      setPartOptions((prev) => [
-                                        ...prev,
-                                        json.data.partOption,
-                                      ]);
-                                      handlePartChange(
-                                        idx,
-                                        "part_name",
-                                        json.data.partOption.name,
-                                      );
-                                      setFieldErrors((prev) => ({
-                                        ...prev,
-                                        [`part_${idx}_name`]: "",
-                                      }));
-                                      setCustomPartNames((prev) => ({
-                                        ...prev,
-                                        [part._key]: "",
-                                      }));
-                                      // Close the dropdown smoothly
-                                      const input = document.getElementById(
-                                        `repairPartTypeahead_${part._key}`,
-                                      );
-                                      if (input) {
-                                        input.focus();
-                                        input.dispatchEvent(
-                                          new KeyboardEvent("keydown", {
-                                            key: "Escape",
-                                            bubbles: true,
-                                          }),
-                                        );
-                                      }
-                                    } else {
-                                      // API says already exists but local check missed it — show inline error
-                                      setFieldErrors((prev) => ({
-                                        ...prev,
-                                        [`part_${idx}_name`]:
-                                          json.error !== "This part name already exists"
-                                            ? json.error || "Failed to add part option"
-                                            : "This part already exists — search for it above",
-                                      }));
-                                    }
-                                  } catch {
                                     setFieldErrors((prev) => ({
                                       ...prev,
-                                      [`part_${idx}_name`]:
-                                        "Network error while adding part option",
+                                      [`part_${idx}_name`]: "",
                                     }));
-                                  } finally {
-                                    setIsSavingPart(false);
+                                    setCustomPartNames((prev) => ({
+                                      ...prev,
+                                      [part._key]: "",
+                                    }));
+                                    // Close the dropdown smoothly
+                                    const input = document.getElementById(
+                                      `repairPartTypeahead_${part._key}`,
+                                    );
+                                    if (input) {
+                                      input.focus();
+                                      input.dispatchEvent(
+                                        new KeyboardEvent("keydown", {
+                                          key: "Escape",
+                                          bubbles: true,
+                                        }),
+                                      );
+                                    }
+                                  } else {
+                                    // The server says it exists but the local list missed it: say so inline.
+                                    const message = result.ok
+                                      ? "Failed to add part option"
+                                      : result.status === null
+                                        ? "Network error while adding part option"
+                                        : result.error !== "This part name already exists"
+                                          ? result.error
+                                          : "This part already exists — search for it above";
+                                    setFieldErrors((prev) => ({ ...prev, [`part_${idx}_name`]: message }));
                                   }
                                 }}
                               >

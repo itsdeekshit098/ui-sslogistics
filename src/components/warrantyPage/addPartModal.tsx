@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback } from "react";
+import { callApi } from "@/lib/callApi";
 import { PlusIcon } from "@ui/icons";
 import type {
   AddPartModalProps,
@@ -103,35 +104,28 @@ const AddPartForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const res = await fetch("/api/warranty", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          vehicle_id: parseInt(formData.vehicleId),
-          part_name: formData.partName.trim(),
-          vendor_id: parseInt(formData.vendorId),
-          cost: Number(formData.cost),
-          purchase_date: formData.purchaseDate,
-          warranty_duration: parseInt(formData.warrantyDuration),
-          warranty_duration_unit: formData.warrantyDurationUnit,
-          warranty_expiry: formData.warrantyExpiry || undefined,
-          notes: formData.notes.trim() || undefined,
-        }),
-      });
-
-      const data = await res.json();
-      if (res.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to add part");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi("/api/warranty", {
+      method: "POST",
+      body: {
+        vehicle_id: parseInt(formData.vehicleId),
+        part_name: formData.partName.trim(),
+        vendor_id: parseInt(formData.vendorId),
+        cost: Number(formData.cost),
+        purchase_date: formData.purchaseDate,
+        warranty_duration: parseInt(formData.warrantyDuration),
+        warranty_duration_unit: formData.warrantyDurationUnit,
+        warranty_expiry: formData.warrantyExpiry || undefined,
+        notes: formData.notes.trim() || undefined,
+      },
+      fallbackError: "Failed to add part",
+    });
+    if (result.ok) {
+      onSuccess();
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   return (
@@ -255,53 +249,36 @@ const AddPartForm: React.FC<{
                         }
 
                         setIsSavingPart(true);
-                        try {
-                          const res = await fetch("/api/part-options", {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                              name: customPartName.trim(),
-                            }),
-                          });
-                          const json = await res.json();
-                          if (res.ok && json.data?.partOption) {
-                            onPartAdded(json.data.partOption);
-                            setFormData((p) => ({
-                              ...p,
-                              partName: json.data.partOption.name,
-                            }));
-                            setFieldErrors((p) => ({ ...p, partName: "" }));
-                            setCustomPartName("");
-                            // Close the dropdown smoothly
-                            const input =
-                              document.getElementById("addPartTypeahead");
-                            if (input) {
-                              input.focus();
-                              input.dispatchEvent(
-                                new KeyboardEvent("keydown", {
-                                  key: "Escape",
-                                  bubbles: true,
-                                }),
-                              );
-                            }
-                          } else {
-                            if (
-                              json.error !== "This part name already exists"
-                            ) {
-                              setFieldErrors((p) => ({
-                                ...p,
-                                partName:
-                                  json.error || "Failed to add part option",
-                              }));
-                            }
-                          }
-                        } catch {
-                          setFieldErrors((p) => ({
+                        const result = await callApi<{ partOption?: { id: number; name: string } }>("/api/part-options", {
+                          method: "POST",
+                          body: { name: customPartName.trim() },
+                          fallbackError: "Failed to add part option",
+                        });
+                        setIsSavingPart(false);
+                        const partOption = result.ok ? result.data?.partOption : undefined;
+                        if (partOption) {
+                          onPartAdded(partOption);
+                          setFormData((p) => ({
                             ...p,
-                            partName: "Network error while adding part option",
+                            partName: partOption.name,
                           }));
-                        } finally {
-                          setIsSavingPart(false);
+                          setFieldErrors((p) => ({ ...p, partName: "" }));
+                          setCustomPartName("");
+                          // Close the dropdown smoothly
+                          const input =
+                            document.getElementById("addPartTypeahead");
+                          if (input) {
+                            input.focus();
+                            input.dispatchEvent(
+                              new KeyboardEvent("keydown", {
+                                key: "Escape",
+                                bubbles: true,
+                              }),
+                            );
+                          }
+                        } else if (!result.ok && result.error !== "This part name already exists") {
+                          const message = result.status === null ? "Network error while adding part option" : result.error;
+                          setFieldErrors((p) => ({ ...p, partName: message }));
                         }
                       }}
                     >

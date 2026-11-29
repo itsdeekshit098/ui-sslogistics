@@ -36,7 +36,7 @@ const entities = [
 function mockEntitiesFetch() {
   return vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ data: { data: entities } }),
+    json: async () => ({ success: true, data: { data: entities } }),
   });
 }
 
@@ -130,11 +130,11 @@ describe("BankAccountModal", () => {
   it("submits a valid form via POST and calls onSuccess + onClose", async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
       if (url.includes("entities")) {
-        return Promise.resolve({ ok: true, json: async () => ({ data: { data: entities } }) });
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: { data: entities } }) });
       }
       return Promise.resolve({
         ok: true,
-        json: async () => ({ data: { bank_account: { id: 9 } } }),
+        json: async () => ({ success: true, data: { bank_account: { id: 9 } } }),
       });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -174,11 +174,11 @@ describe("BankAccountModal", () => {
   it("submits via PUT with the account id when editing", async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
       if (url.includes("entities")) {
-        return Promise.resolve({ ok: true, json: async () => ({ data: { data: entities } }) });
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: { data: entities } }) });
       }
       return Promise.resolve({
         ok: true,
-        json: async () => ({ data: { bank_account: { id: 5 } } }),
+        json: async () => ({ success: true, data: { bank_account: { id: 5 } } }),
       });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -212,11 +212,11 @@ describe("BankAccountModal", () => {
   it("shows the server's error message and does not close on a failed submit", async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
       if (url.includes("entities")) {
-        return Promise.resolve({ ok: true, json: async () => ({ data: { data: entities } }) });
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: { data: entities } }) });
       }
       return Promise.resolve({
         ok: false,
-        json: async () => ({ error: "Duplicate account" }),
+        json: async () => ({ success: false, error: "Duplicate account" }),
       });
     });
     vi.stubGlobal("fetch", fetchMock);

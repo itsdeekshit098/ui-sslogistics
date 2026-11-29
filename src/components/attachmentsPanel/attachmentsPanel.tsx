@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import JSZip from "jszip";
 import { Button } from "@ui/components/button";
 import { Spinner } from "@ui/components/spinner";
@@ -44,18 +45,13 @@ export function AttachmentsPanel({
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
-    try {
-      const res = await fetch(
-        `/api/attachments?owner_type=${ownerType}&owner_id=${ownerId}`,
-      );
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load attachments");
-      setAttachments(json.data?.data ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load attachments");
-    } finally {
-      setLoading(false);
-    }
+    const result = await callApi<{ data: Attachment[] }>(
+      `/api/attachments?owner_type=${ownerType}&owner_id=${ownerId}`,
+      { fallbackError: "Failed to load attachments" },
+    );
+    if (result.ok) setAttachments(result.data?.data ?? []);
+    else setError(result.error);
+    setLoading(false);
   }, [ownerType, ownerId]);
 
   useEffect(() => {
@@ -73,27 +69,32 @@ export function AttachmentsPanel({
 
     setUploading(true);
     setError(null);
-    try {
-      for (const file of Array.from(files)) {
-        if (file.size > 10 * 1024 * 1024) {
-          throw new Error(`"${file.name}" exceeds the 10 MB limit`);
-        }
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("owner_type", ownerType);
-        formData.append("owner_id", String(ownerId));
-
-        const res = await fetch("/api/attachments", { method: "POST", body: formData });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || `Failed to upload "${file.name}"`);
+    // One file at a time; the first one that fails stops the rest.
+    let failure: string | null = null;
+    for (const file of Array.from(files)) {
+      if (file.size > 10 * 1024 * 1024) {
+        failure = `"${file.name}" exceeds the 10 MB limit`;
+        break;
       }
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("owner_type", ownerType);
+      formData.append("owner_id", String(ownerId));
+
+      const result = await callApi("/api/attachments", {
+        method: "POST",
+        body: formData,
+        fallbackError: `Failed to upload "${file.name}"`,
+      });
+      if (!result.ok) {
+        failure = result.error;
+        break;
+      }
     }
+    if (failure) setError(failure);
+    else await load();
+    setUploading(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const exitSelectMode = () => {
@@ -125,6 +126,7 @@ export function AttachmentsPanel({
       const zip = new JSZip();
       const usedNames = new Set<string>();
       for (const a of selected) {
+        // The file itself, not an API reply, so plain fetch.
         const res = await fetch(VIEW_URL(a.id, true));
         if (!res.ok) throw new Error(`Failed to download "${a.file_name}"`);
         const blob = await res.blob();
@@ -156,17 +158,17 @@ export function AttachmentsPanel({
   const executeDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
-    try {
-      const res = await fetch(`/api/attachments?id=${deleteTarget.id}`, { method: "DELETE" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Delete failed");
+    const result = await callApi(`/api/attachments?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Delete failed",
+    });
+    if (result.ok) {
       setAttachments((prev) => prev.filter((a) => a.id !== deleteTarget.id));
       setDeleteTarget(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
-    } finally {
-      setDeleting(false);
+    } else {
+      setError(result.error);
     }
+    setDeleting(false);
   };
 
   return (

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
 import { PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
@@ -40,14 +42,14 @@ const ClientForm: React.FC<{
   const [entityId, setEntityId] = useState(
     clientToEdit?.entity_id ? String(clientToEdit.entity_id) : "",
   );
-  const [entities, setEntities] = useState<Entity[]>([]);
-  const [entitiesLoading, setEntitiesLoading] = useState(false);
   const [showAddEntity, setShowAddEntity] = useState(false);
   const [receivingAccountId, setReceivingAccountId] = useState(
     clientToEdit?.receiving_account_id ? String(clientToEdit.receiving_account_id) : "",
   );
-  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
-  const [bankAccountsLoading, setBankAccountsLoading] = useState(false);
+  // Both party kinds can pay into one of our accounts, so this loads always.
+  const bankAccountList = useLoadData<{ data: BankAccount[] }>("/api/bank-accounts?is_active=true");
+  const bankAccounts = bankAccountList.data?.data ?? [];
+  const bankAccountsLoading = bankAccountList.loading;
   const [showAddBankAccount, setShowAddBankAccount] = useState(false);
   const [clientType, setClientType] = useState(clientToEdit?.client_type ?? "VENDOR");
   const [location, setLocation] = useState(clientToEdit?.location ?? "");
@@ -65,26 +67,10 @@ const ClientForm: React.FC<{
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const isIndividual = partyKind === "INDIVIDUAL";
-
-  useEffect(() => {
-    if (!isIndividual || entities.length > 0) return;
-    setEntitiesLoading(true);
-    fetch("/api/entities?is_active=true")
-      .then((res) => res.json())
-      .then((payload) => setEntities(payload.data?.data ?? []))
-      .finally(() => setEntitiesLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isIndividual]);
-
-  useEffect(() => {
-    // Both party kinds can pay into one of our accounts, so this loads
-    // unconditionally rather than gating on isIndividual like the entity list.
-    setBankAccountsLoading(true);
-    fetch("/api/bank-accounts?is_active=true")
-      .then((res) => res.json())
-      .then((payload) => setBankAccounts(payload.data?.data ?? []))
-      .finally(() => setBankAccountsLoading(false));
-  }, []);
+  // Only an individual is linked to a person or firm, so that list loads only then.
+  const entityList = useLoadData<{ data: Entity[] }>(isIndividual ? "/api/entities?is_active=true" : null);
+  const entities = entityList.data?.data ?? [];
+  const entitiesLoading = entityList.loading;
 
   const handleClose = useCallback(() => {
     if (!loading) onClose();
@@ -137,25 +123,18 @@ const ClientForm: React.FC<{
       payload.opening_date = openingDate ?? today;
     }
 
-    try {
-      const response = await fetch("/api/clients", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save client");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi("/api/clients", {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save client",
+    });
+    if (result.ok) {
+      onSuccess();
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   return (
@@ -409,7 +388,7 @@ const ClientForm: React.FC<{
         isOpen={showAddEntity}
         onClose={() => setShowAddEntity(false)}
         onSuccess={(entity) => {
-          setEntities((prev) => [...prev, entity]);
+          entityList.updateData((list) => ({ data: [...(list?.data ?? []), entity] }));
           setEntityId(String(entity.id));
           setFieldErrors((p) => ({ ...p, entityId: "" }));
         }}
@@ -420,7 +399,7 @@ const ClientForm: React.FC<{
         isOpen={showAddBankAccount}
         onClose={() => setShowAddBankAccount(false)}
         onSuccess={(account) => {
-          setBankAccounts((prev) => [...prev, account]);
+          bankAccountList.updateData((list) => ({ data: [...(list?.data ?? []), account] }));
           setReceivingAccountId(String(account.id));
         }}
       />

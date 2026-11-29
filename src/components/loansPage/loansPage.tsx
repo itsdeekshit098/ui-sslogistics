@@ -1,6 +1,9 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { callApi } from "@/lib/callApi";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, XIcon, SlidersHorizontalIcon } from "@ui/icons";
@@ -108,8 +111,9 @@ export function LoansPage() {
 
   // For the Borrower/Lender filter typeaheads — loaded once, not scoped to
   // the currently-open create/edit modal (which fetches its own copies).
-  const [filterEntities, setFilterEntities] = useState<Entity[]>([]);
-  const [filterLenders, setFilterLenders] = useState<Lender[]>([]);
+  // Choices for the borrower and lender filters. A failed one just leaves its filter empty.
+  const filterEntities = useLoadData<{ data: Entity[] }>("/api/entities?is_active=true").data?.data ?? [];
+  const filterLenders = useLoadData<{ data: Lender[] }>("/api/lenders?lender_kind=INSTITUTION").data?.data ?? [];
 
   const [fundings, setFundings] = useState<Funding[]>([]);
   const [fundingsLoaded, setFundingsLoaded] = useState(false);
@@ -149,41 +153,36 @@ export function LoansPage() {
   const [showFundingModal, setShowFundingModal] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<Loan | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
 
   const [attachmentsTarget, setAttachmentsTarget] = useState<Loan | null>(null);
 
   const fetchLoans = useCallback(async () => {
-    try {
-      setFetching(true);
-      setError(null);
+    setFetching(true);
+    setError(null);
 
-      const params = new URLSearchParams({
-        page: String(page),
-        page_size: String(pageSize),
-        include_summary: "true",
-        sort: loanSort,
-      });
-      if (statusFilter) params.set("status", statusFilter);
-      if (overdueOnly) params.set("overdue_only", "true");
-      if (loanTypeFilter) params.set("loan_type", loanTypeFilter);
-      if (borrowerFilter) params.set("borrower_entity_id", borrowerFilter);
-      if (lenderFilter) params.set("lender_id", lenderFilter);
-      if (debouncedSearch) params.set("search", debouncedSearch);
+    const params = new URLSearchParams({
+      page: String(page),
+      page_size: String(pageSize),
+      include_summary: "true",
+      sort: loanSort,
+    });
+    if (statusFilter) params.set("status", statusFilter);
+    if (overdueOnly) params.set("overdue_only", "true");
+    if (loanTypeFilter) params.set("loan_type", loanTypeFilter);
+    if (borrowerFilter) params.set("borrower_entity_id", borrowerFilter);
+    if (lenderFilter) params.set("lender_id", lenderFilter);
+    if (debouncedSearch) params.set("search", debouncedSearch);
 
-      const res = await fetch(`/api/loans?${params}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load loans");
-
-      setLoans(json.data.data ?? []);
-      setTotal(json.data.total ?? 0);
-      if (json.data.summary) setSummary(json.data.summary);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setFetching(false);
+    const result = await callApi<{ data: Loan[]; total: number; summary?: LoanSummary }>(`/api/loans?${params}`, { fallbackError: "Failed to load loans" });
+    if (result.ok) {
+      setLoans(result.data.data ?? []);
+      setTotal(result.data.total ?? 0);
+      if (result.data.summary) setSummary(result.data.summary);
+    } else {
+      setError(result.error);
     }
+    setFetching(false);
   }, [
     page,
     pageSize,
@@ -209,78 +208,51 @@ export function LoansPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery]);
 
-  useEffect(() => {
-    (async () => {
-      const [entitiesRes, lendersRes] = await Promise.allSettled([
-        fetch("/api/entities?is_active=true"),
-        fetch("/api/lenders?lender_kind=INSTITUTION"),
-      ]);
-      if (entitiesRes.status === "fulfilled" && entitiesRes.value.ok) {
-        const payload = await entitiesRes.value.json();
-        setFilterEntities(payload.data?.data ?? []);
-      }
-      if (lendersRes.status === "fulfilled" && lendersRes.value.ok) {
-        const payload = await lendersRes.value.json();
-        setFilterLenders(payload.data?.data ?? []);
-      }
-    })();
-  }, []);
-
   // Sorting is server-side: principal, rate and interest are computed per
   // request, so only the API can order across every funding, not just the 50
   // loaded here. A sort change passes its new key straight in rather than
   // waiting a render for the state to land.
   const fetchFundings = useCallback(async (sort: FundingSortKey = fundingSort) => {
-    try {
-      setFundingsFetching(true);
-      setError(null);
-      const res = await fetch(`/api/fundings?page_size=50&direction=BORROWED&sort=${sort}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load fundings");
-      setFundings(json.data.data ?? []);
+    setFundingsFetching(true);
+    setError(null);
+    const result = await callApi<{ data: Funding[] }>(`/api/fundings?page_size=50&direction=BORROWED&sort=${sort}`, { fallbackError: "Failed to load fundings" });
+    if (result.ok) {
+      setFundings(result.data.data ?? []);
       setFundingsLoaded(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setFundingsFetching(false);
+    } else {
+      setError(result.error);
     }
+    setFundingsFetching(false);
   }, [fundingSort]);
 
   const fetchLentFundings = useCallback(async (sort: FundingSortKey = lentSort) => {
-    try {
-      setLentFetching(true);
-      setError(null);
-      const res = await fetch(`/api/fundings?page_size=50&direction=LENT&sort=${sort}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load lent fundings");
-      setLentFundings(json.data.data ?? []);
+    setLentFetching(true);
+    setError(null);
+    const result = await callApi<{ data: Funding[] }>(`/api/fundings?page_size=50&direction=LENT&sort=${sort}`, { fallbackError: "Failed to load lent fundings" });
+    if (result.ok) {
+      setLentFundings(result.data.data ?? []);
       setLentLoaded(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLentFetching(false);
+    } else {
+      setError(result.error);
     }
+    setLentFetching(false);
   }, [lentSort]);
 
   const fetchCalendar = useCallback(async (monthStart: string) => {
-    try {
-      setCalendarFetching(true);
-      setError(null);
-      const [year, month] = monthStart.slice(0, 7).split("-").map(Number);
-      const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+    setCalendarFetching(true);
+    setError(null);
+    const [year, month] = monthStart.slice(0, 7).split("-").map(Number);
+    const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
 
-      const res = await fetch(`/api/loans/calendar?from=${monthStart}&to=${to}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load calendar");
-
-      setCalendarDays(json.data.days ?? []);
-      setCalendarTotal(json.data.total_due ?? 0);
+    const result = await callApi<{ days: CalendarDay[]; total_due: number }>(`/api/loans/calendar?from=${monthStart}&to=${to}`, { fallbackError: "Failed to load calendar" });
+    if (result.ok) {
+      setCalendarDays(result.data.days ?? []);
+      setCalendarTotal(result.data.total_due ?? 0);
       setCalendarLoaded(true);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setCalendarFetching(false);
+    } else {
+      setError(result.error);
     }
+    setCalendarFetching(false);
   }, []);
 
   const initialFetchDone = useRef(false);
@@ -308,22 +280,10 @@ export function LoansPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/loans?id=${deleteTarget.id}`, { method: "DELETE" });
-      if (!res.ok) {
-        const json = await res.json();
-        setDeleteError(json.error || "Failed to delete");
-        return;
-      }
-      setDeleteTarget(null);
-      void fetchLoans();
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/loans?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
+    if (!result.ok) return;
+    setDeleteTarget(null);
+    void fetchLoans();
   };
 
   const loanColumns: ColumnDef<Loan>[] = [
@@ -1113,14 +1073,14 @@ export function LoansPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Loan"
         description="This removes the loan along with its entire schedule and payment history. This cannot be undone."
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
 
       {attachmentsTarget && (

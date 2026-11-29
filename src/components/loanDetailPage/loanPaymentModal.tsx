@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
@@ -85,33 +86,26 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
     setLoading(true);
     setError(null);
 
-    try {
-      const res = await fetch(`/api/loans/${loanId}/payments`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          payment_type: paymentType,
-          installment_id: installment?.id ?? null,
-          amount,
-          paid_on: paidOn ?? today,
-          payment_method: paymentMethod || null,
-          reference: reference.trim() || null,
-          notes: notes.trim() || null,
-        }),
-      });
-      const json = await res.json();
-
-      if (res.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(json.error || "Failed to record payment");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi(`/api/loans/${loanId}/payments`, {
+      method: "POST",
+      body: {
+        payment_type: paymentType,
+        installment_id: installment?.id ?? null,
+        amount,
+        paid_on: paidOn ?? today,
+        payment_method: paymentMethod || null,
+        reference: reference.trim() || null,
+        notes: notes.trim() || null,
+      },
+      fallbackError: "Failed to record payment",
+    });
+    if (result.ok) {
+      onSuccess();
+      onClose();
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   };
 
   return (

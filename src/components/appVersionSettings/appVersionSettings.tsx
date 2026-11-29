@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { callApi, type ApiResult } from "@/lib/callApi";
 import { UploadCloudIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
@@ -16,6 +17,11 @@ interface AppVersionConfig {
   forceUpdateMessage: string | null;
 }
 
+const requestConfig = () =>
+  callApi<AppVersionConfig>("/api/admin/settings/app-version", {
+    fallbackError: "Failed to load app version settings",
+  });
+
 export function AppVersionSettings() {
   const [config, setConfig] = useState<AppVersionConfig | null>(null);
   const [versionCode, setVersionCode] = useState("");
@@ -24,59 +30,52 @@ export function AppVersionSettings() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const fetchConfig = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/admin/settings/app-version");
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to load app version settings");
-      }
-      setConfig(json.data);
-      setVersionCode(json.data.minAndroidVersionCode?.toString() ?? "");
-      setMessage(json.data.forceUpdateMessage || "");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load app version settings");
-    } finally {
-      setLoading(false);
+  // Loading is split in two, so the effect below only sets state in a
+  // callback, once the answer has arrived.
+  const applyConfig = useCallback((result: ApiResult<AppVersionConfig>) => {
+    if (result.ok) {
+      setConfig(result.data);
+      setVersionCode(result.data.minAndroidVersionCode?.toString() ?? "");
+      setMessage(result.data.forceUpdateMessage || "");
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   }, []);
 
+  // The first load uses the initial state (loading, no error).
   useEffect(() => {
-    fetchConfig();
-  }, [fetchConfig]);
+    void requestConfig().then(applyConfig);
+  }, [applyConfig]);
+
+  const retry = () => {
+    setLoading(true);
+    setError(null);
+    void requestConfig().then(applyConfig);
+  };
 
   const save = async (nextVersionCode: number | null) => {
     setSaving(true);
     setError(null);
-    try {
-      const res = await fetch("/api/admin/settings/app-version", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          minAndroidVersionCode: nextVersionCode,
-          message: message || null,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to update app version settings");
-      }
+    const result = await callApi("/api/admin/settings/app-version", {
+      method: "PUT",
+      body: { minAndroidVersionCode: nextVersionCode, message: message || null },
+      fallbackError: "Failed to update app version settings",
+    });
+    if (result.ok) {
       setConfig({
         minAndroidVersionCode: nextVersionCode,
         forceUpdateMessage: message || null,
       });
       setVersionCode(nextVersionCode?.toString() ?? "");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update app version settings");
-    } finally {
-      setSaving(false);
+    } else {
+      setError(result.error);
     }
+    setSaving(false);
   };
 
   if (loading) return <PageSkeleton variant="admin" />;
-  if (error && !config) return <ErrorState description={error} onRetry={fetchConfig} />;
+  if (error && !config) return <ErrorState description={error} onRetry={retry} />;
 
   const isOn = !!config?.minAndroidVersionCode;
   const parsedVersionCode = versionCode.trim() === "" ? null : Number(versionCode);

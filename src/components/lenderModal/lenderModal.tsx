@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
@@ -68,25 +69,18 @@ const LenderForm: React.FC<{
     };
     if (isEdit) payload.id = lenderToEdit!.id;
 
-    try {
-      const response = await fetch("/api/lenders", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess(data.data.lender);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save lender");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi<{ lender: Lender }>("/api/lenders", {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save lender",
+    });
+    if (result.ok) {
+      onSuccess(result.data.lender);
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   return (

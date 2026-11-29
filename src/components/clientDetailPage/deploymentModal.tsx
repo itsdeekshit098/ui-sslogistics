@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
 import { FormField } from "@ui/components/formField";
 import { FormGrid } from "@ui/components/formGrid";
@@ -148,25 +149,18 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
 
     if (isEdit) payload.id = deploymentToEdit!.id;
 
-    try {
-      const res = await fetch(`/api/clients/${clientId}/deployments`, {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-
-      if (res.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(json.error || "Failed to save");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi(`/api/clients/${clientId}/deployments`, {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save",
+    });
+    if (result.ok) {
+      onSuccess();
+      onClose();
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   };
 
   return (

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Badge } from "@ui/components/badge";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
@@ -46,17 +47,8 @@ const ENTRY_LABEL: Record<SalaryEntryType, string> = {
 };
 
 async function send(url: string, body: unknown): Promise<string | null> {
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const json = await res.json().catch(() => null);
-    return res.ok ? null : json?.error || "Failed to save";
-  } catch {
-    return "Network error";
-  }
+  const result = await callApi(url, { method: "POST", body, fallbackError: "Failed to save" });
+  return result.ok ? null : result.error;
 }
 
 const SectionTitle = ({ children }: { children: React.ReactNode }) => (
@@ -89,18 +81,20 @@ const SalaryDriverBody: React.FC<
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        const res = await fetch(`/api/driver-salaries/${driverId}?month=${month}`, { signal });
-        const json = await res.json().catch(() => null);
-        if (!res.ok || !json?.success) throw new Error(json?.error || "Failed to load");
-        setDetail(json.data as SalaryDriverDetail);
-        setLoadError(null);
-      } catch (err) {
+    (signal?: AbortSignal) => {
+      return callApi<SalaryDriverDetail>(`/api/driver-salaries/${driverId}?month=${month}`, {
+        signal,
+        fallbackError: "Failed to load",
+      }).then((result) => {
         // Cancelled because the modal closed or moved to another driver.
         if (signal?.aborted) return;
-        setLoadError(err instanceof Error ? err.message : "Network error");
-      }
+        if (result.ok) {
+          setDetail(result.data);
+          setLoadError(null);
+        } else {
+          setLoadError(result.error);
+        }
+      });
     },
     [driverId, month],
   );
@@ -419,23 +413,15 @@ function SettlementSection({
     setSaving(true);
     onBusyChange(true);
     setUndoError(null);
-    try {
-      const res = await fetch(`/api/driver-salaries/${driverId}/settle/${settlement.id}`, {
-        method: "DELETE",
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        setSaving(false);
-        onBusyChange(false);
-        setConfirmUndo(false);
-        setUndoError(json?.error || "Failed to undo");
-        return;
-      }
-    } catch {
+    const result = await callApi(`/api/driver-salaries/${driverId}/settle/${settlement.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to undo",
+    });
+    if (!result.ok) {
       setSaving(false);
       onBusyChange(false);
       setConfirmUndo(false);
-      setUndoError("Network error");
+      setUndoError(result.error);
       return;
     }
     setConfirmUndo(false);

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
 import { MonthPicker } from "@ui/components/monthPicker";
 import { Label } from "@ui/components/label";
@@ -51,6 +52,9 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
   const driverId = driver?.driver_id ?? null;
 
   useEffect(() => {
+    // Resets the form when another driver or month is opened. Remounting by key would
+    // avoid this; left as is for now.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setCount(driver?.shift_count ?? 3);
     setFromMonth(month);
     setError(null);
@@ -60,20 +64,21 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
   // reloads the driver's new count right after a save, which re-runs the
   // reset above.
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- see the reset above
     setConflicts(null);
     setHistory(null);
   }, [driverId]);
 
-  const loadHistory = useCallback(async (id: number, signal: AbortSignal) => {
-    try {
-      const res = await fetch(`/api/driver-attendance/shift-counts/${id}`, { signal });
-      const json = await res.json().catch(() => null);
-      if (res.ok && json?.success) setHistory(json.data.counts as DriverShiftCount[]);
-      else setHistory([]);
-    } catch {
-      if (!signal.aborted) setHistory([]);
-    }
-  }, []);
+  const loadHistory = useCallback(
+    (id: number, signal: AbortSignal) =>
+      callApi<{ counts: DriverShiftCount[] }>(`/api/driver-attendance/shift-counts/${id}`, { signal }).then(
+        (result) => {
+          if (signal.aborted) return;
+          setHistory(result.ok ? result.data.counts : []);
+        },
+      ),
+    [],
+  );
 
   useEffect(() => {
     if (driverId === null) return;
@@ -91,32 +96,24 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
     setSaving(true);
     setError(null);
     const payload: SetShiftCountPayload = { shift_count: count, effective_month: fromMonth };
-    try {
-      const res = await fetch(`/api/driver-attendance/shift-counts/${driverId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        setSaving(false);
-        setError(json?.error || "Failed to save");
-        return;
-      }
-      onSaved();
-      setHistoryVersion((v) => v + 1);
-      const found = json.data?.conflicts as ShiftCountConflicts | undefined;
-      if (found && found.count > 0) {
-        // Stay open: closing would bury the list of days to review.
-        setConflicts(found);
-      } else {
-        onClose();
-      }
-    } catch {
-      setSaving(false);
-      setError("Network error");
-    } finally {
-      setSaving(false);
+    const result = await callApi<{ conflicts?: ShiftCountConflicts }>(`/api/driver-attendance/shift-counts/${driverId}`, {
+      method: "POST",
+      body: payload,
+      fallbackError: "Failed to save",
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
+    }
+    onSaved();
+    setHistoryVersion((v) => v + 1);
+    const found = result.data?.conflicts;
+    if (found && found.count > 0) {
+      // Stay open: closing would bury the list of days to review.
+      setConflicts(found);
+    } else {
+      onClose();
     }
   };
 

@@ -1,4 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
+import { callApi } from "@/lib/callApi";
 
 /** One vehicle as the pickers need it — the columns GET /api/vehicles/all returns. */
 export interface VehicleSummary {
@@ -51,12 +52,12 @@ export const loadVehicles = createAsyncThunk<
 >(
   "vehicles/load",
   async () => {
-    const res = await fetch("/api/vehicles/all");
-    const json = await res.json().catch(() => null);
-    if (!res.ok || !json?.success) {
-      throw new Error(json?.error ?? "Failed to load vehicles");
-    }
-    return { list: (json.data ?? []) as VehicleSummary[], loadedAt: Date.now() };
+    const result = await callApi<VehicleSummary[]>("/api/vehicles/all", {
+      fallbackError: "Failed to load vehicles",
+    });
+    // Throwing is how a thunk reports failure: it ends in loadVehicles.rejected.
+    if (!result.ok) throw new Error(result.error);
+    return { list: result.data ?? [], loadedAt: Date.now() };
   },
   {
     condition: (arg, { getState }) => {

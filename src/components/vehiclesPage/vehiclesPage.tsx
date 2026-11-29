@@ -8,6 +8,7 @@ import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { callApi } from "@/lib/callApi";
 import { useAuth } from "@/context/AuthContext";
 import { useAppDispatch } from "@/store/hooks";
 import { clearVehicles } from "@/store/vehiclesSlice";
@@ -250,52 +251,43 @@ export function VehiclesPage() {
       // Optimistic URL sync
       syncUrl(p, ps, search, type, st, ot, on, ft, fcs, ins);
 
-      try {
-        const params = new URLSearchParams({
-          page: String(p),
-          pageSize: String(ps),
-        });
-        if (search) params.set("search", search);
-        if (type !== "all") params.set("type", type);
-        if (st) params.set("status", st);
-        if (ot) params.set("ownerType", ot);
-        if (on) params.set("ownerName", on);
-        if (ft) params.set("fuelType", ft);
-        if (fcs) params.set("fcStatus", fcs);
-        if (ins) params.set("insuranceStatus", ins);
-
-        const res = await fetch(`/api/vehicles?${params}`);
-        if (!res.ok) throw new Error("Failed to fetch");
-
-        const json = await res.json();
-        if (requestIdRef.current !== requestId) return; // superseded by a newer request
-
-        const result = json.data ?? {};
-        setVehicles(result.data ?? []);
-        setTotal(result.total ?? 0);
-        if (result.stats) setStats(result.stats);
-
-        // Sync state on success
-        setPage(p);
-        setPageSize(ps);
-        setDebouncedQuery(search);
-        setTypeFilter(type);
-        setStatusFilter(st);
-        setOwnerTypeFilter(ot);
-        setOwnerNameFilter(on);
-        setFuelTypeFilter(ft);
-        setFcStatusFilter(fcs);
-        setInsuranceStatusFilter(ins);
-      } catch {
-        if (requestIdRef.current !== requestId) return;
+      const params = new URLSearchParams({
+        page: String(p),
+        pageSize: String(ps),
+      });
+      if (search) params.set("search", search);
+      if (type !== "all") params.set("type", type);
+      if (st) params.set("status", st);
+      if (ot) params.set("ownerType", ot);
+      if (on) params.set("ownerName", on);
+      if (ft) params.set("fuelType", ft);
+      if (fcs) params.set("fcStatus", fcs);
+      if (ins) params.set("insuranceStatus", ins);
+      const result = await callApi<{ data: Vehicle[]; total: number; stats?: typeof stats }>(`/api/vehicles?${params}`);
+      if (requestIdRef.current !== requestId) return; // superseded by a newer request
+      setLoading(false);
+      if (!result.ok) {
         setFetchError(
           "We couldn\u2019t load your vehicles. Please check your connection and try again.",
         );
-      } finally {
-        if (requestIdRef.current === requestId) {
-          setLoading(false);
-        }
+        return;
       }
+
+      setVehicles(result.data.data ?? []);
+      setTotal(result.data.total ?? 0);
+      if (result.data.stats) setStats(result.data.stats);
+
+      // Sync state on success
+      setPage(p);
+      setPageSize(ps);
+      setDebouncedQuery(search);
+      setTypeFilter(type);
+      setStatusFilter(st);
+      setOwnerTypeFilter(ot);
+      setOwnerNameFilter(on);
+      setFuelTypeFilter(ft);
+      setFcStatusFilter(fcs);
+      setInsuranceStatusFilter(ins);
     },
     [
       page,

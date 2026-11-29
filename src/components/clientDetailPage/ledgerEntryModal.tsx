@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
@@ -55,34 +56,27 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
     setLoading(true);
     setError(null);
 
-    try {
-      const res = await fetch(`/api/clients/${clientId}/entries`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          entry_type: kind,
-          amount,
-          entry_date: entryDate ?? today,
-          invoice_no: isBill ? invoiceNo.trim() || null : null,
-          period_month: isBill ? periodMonth : null,
-          payment_method: isBill ? null : paymentMethod || null,
-          reference: reference.trim() || null,
-          description: description.trim() || null,
-        }),
-      });
-      const json = await res.json();
-
-      if (res.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(json.error || "Failed to save");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi(`/api/clients/${clientId}/entries`, {
+      method: "POST",
+      body: {
+        entry_type: kind,
+        amount,
+        entry_date: entryDate ?? today,
+        invoice_no: isBill ? invoiceNo.trim() || null : null,
+        period_month: isBill ? periodMonth : null,
+        payment_method: isBill ? null : paymentMethod || null,
+        reference: reference.trim() || null,
+        description: description.trim() || null,
+      },
+      fallbackError: "Failed to save",
+    });
+    if (result.ok) {
+      onSuccess();
+      onClose();
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   };
 
   return (

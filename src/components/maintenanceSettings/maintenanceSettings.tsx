@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { callApi, type ApiResult } from "@/lib/callApi";
 import { WrenchIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Textarea } from "@ui/components/textarea";
@@ -15,6 +16,11 @@ interface MaintenanceStatus {
   message: string | null;
 }
 
+const requestStatus = () =>
+  callApi<MaintenanceStatus>("/api/admin/settings/maintenance", {
+    fallbackError: "Failed to load maintenance status",
+  });
+
 export function MaintenanceSettings() {
   const [status, setStatus] = useState<MaintenanceStatus | null>(null);
   const [message, setMessage] = useState("");
@@ -22,51 +28,44 @@ export function MaintenanceSettings() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const fetchStatus = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/admin/settings/maintenance");
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to load maintenance status");
-      }
-      setStatus(json.data);
-      setMessage(json.data.message || "");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load maintenance status");
-    } finally {
-      setLoading(false);
+  // Loading is split in two, so the effect below only sets state in a
+  // callback, once the answer has arrived.
+  const applyStatus = useCallback((result: ApiResult<MaintenanceStatus>) => {
+    if (result.ok) {
+      setStatus(result.data);
+      setMessage(result.data.message || "");
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   }, []);
 
+  // The first load uses the initial state (loading, no error).
   useEffect(() => {
-    fetchStatus();
-  }, [fetchStatus]);
+    void requestStatus().then(applyStatus);
+  }, [applyStatus]);
+
+  const retry = () => {
+    setLoading(true);
+    setError(null);
+    void requestStatus().then(applyStatus);
+  };
 
   const toggle = async (next: boolean) => {
     setSaving(true);
     setError(null);
-    try {
-      const res = await fetch("/api/admin/settings/maintenance", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ maintenanceMode: next, message: message || null }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to update maintenance mode");
-      }
-      setStatus(json.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update maintenance mode");
-    } finally {
-      setSaving(false);
-    }
+    const result = await callApi<MaintenanceStatus>("/api/admin/settings/maintenance", {
+      method: "PUT",
+      body: { maintenanceMode: next, message: message || null },
+      fallbackError: "Failed to update maintenance mode",
+    });
+    if (result.ok) setStatus(result.data);
+    else setError(result.error);
+    setSaving(false);
   };
 
   if (loading) return <PageSkeleton variant="admin" />;
-  if (error && !status) return <ErrorState description={error} onRetry={fetchStatus} />;
+  if (error && !status) return <ErrorState description={error} onRetry={retry} />;
 
   const isOn = !!status?.maintenanceMode;
 

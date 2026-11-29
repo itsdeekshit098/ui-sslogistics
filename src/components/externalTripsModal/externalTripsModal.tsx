@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useCallback } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { callApi, type ApiResult } from "@/lib/callApi";
 import { XIcon, Building2Icon, UserIcon, ArrowUpDownIcon } from "@ui/icons";
 import type { ExternalTripsModalProps, ExternalTripPrefill } from "./externalTripsModal.types";
 import {
@@ -47,7 +49,9 @@ const ExternalTripsForm: React.FC<{
   const isEdit = mode === "edit";
 
   // ─── Drivers state ───
-  const [driversList, setDriversList] = useState<Driver[]>([]);
+  // Drivers for the picker. A failed load just leaves it empty.
+  const driverList = useLoadData<{ data: Driver[] }>("/api/drivers?include_inactive=true");
+  const driversList = driverList.data?.data ?? [];
   const [showAddDriver, setShowAddDriver] = useState(false);
 
   // ─── Form state ───
@@ -108,20 +112,6 @@ const ExternalTripsForm: React.FC<{
   };
 
   // ─── Fetch drivers ───
-  const fetchDrivers = () => {
-    fetch("/api/drivers?include_inactive=true")
-      .then((res) => res.json())
-      .then((json) => {
-        const arr = json.data?.data ?? json.data;
-        if (Array.isArray(arr)) setDriversList(arr);
-      })
-      .catch(() => {});
-  };
-
-  useEffect(() => {
-    fetchDrivers();
-  }, []);
-
   // ─── Close handler ───
   const handleClose = useCallback(() => {
     if (!loading) onClose();
@@ -129,7 +119,7 @@ const ExternalTripsForm: React.FC<{
 
   // ─── Driver add callback ───
   const handleDriverAdded = (newDriver: Driver) => {
-    setDriversList((prev) => [...prev, newDriver]);
+    driverList.updateData((list) => ({ data: [...(list?.data ?? []), newDriver] }));
     setFormData((prev) => ({ ...prev, driverId: String(newDriver.id) }));
     setShowAddDriver(false);
   };
@@ -249,76 +239,66 @@ const ExternalTripsForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const costItems = formData.costItems
-        .filter((item) => item.label.trim() && item.amount.trim())
-        .map((item) => ({
-          label: item.label.trim(),
-          amount: Number(item.amount),
-        }));
+    const costItems = formData.costItems
+      .filter((item) => item.label.trim() && item.amount.trim())
+      .map((item) => ({
+        label: item.label.trim(),
+        amount: Number(item.amount),
+      }));
 
-      let response: Response;
+    let result: ApiResult<unknown>;
 
-      if (isEdit && record) {
-        response = await fetch("/api/external-trips", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: record.id,
-            customer_name: formData.customerName.trim() || undefined,
-            customer_phone: formData.customerPhone.trim() || undefined,
-            from_location: formData.fromLocation.trim() || undefined,
-            to_location: formData.toLocation.trim() || undefined,
-            start_date: formData.startDate || undefined,
-            end_date: formData.endDate || null,
-            driver_id: formData.driverId ? parseInt(formData.driverId) : null,
-            notes: formData.notes.trim() || undefined,
-            cost_items: costItems,
-            amount_received: Number(formData.amountReceived),
-          }),
-        });
-      } else {
-        response = await fetch(
-          bookingId || unifiedTrip
-            ? "/api/trip-bookings/complete"
-            : "/api/external-trips",
-          {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            vehicle_id: parseInt(formData.vehicleId),
-            trip_type: formData.tripType,
-            customer_name: formData.customerName.trim() || undefined,
-            customer_phone: formData.customerPhone.trim() || undefined,
-            from_location: formData.fromLocation.trim() || undefined,
-            to_location: formData.toLocation.trim() || undefined,
-            start_date: formData.startDate || undefined,
-            end_date: formData.endDate || undefined,
-            driver_id: formData.driverId
-              ? parseInt(formData.driverId)
-              : undefined,
-            notes: formData.notes.trim() || undefined,
-            cost_items: costItems,
-            amount_received:
-              Number(formData.amountReceived) + (prefill?.advanceAmount ?? 0),
-            booking_id: bookingId,
-          }),
-          },
-        );
-      }
+    if (isEdit && record) {
+      result = await callApi("/api/external-trips", {
+        method: "PUT",
+        body: {
+          id: record.id,
+          customer_name: formData.customerName.trim() || undefined,
+          customer_phone: formData.customerPhone.trim() || undefined,
+          from_location: formData.fromLocation.trim() || undefined,
+          to_location: formData.toLocation.trim() || undefined,
+          start_date: formData.startDate || undefined,
+          end_date: formData.endDate || null,
+          driver_id: formData.driverId ? parseInt(formData.driverId) : null,
+          notes: formData.notes.trim() || undefined,
+          cost_items: costItems,
+          amount_received: Number(formData.amountReceived),
+        },
+        fallbackError: "Failed to save trip",
+      });
+    } else {
+      result = await callApi(bookingId || unifiedTrip
+          ? "/api/trip-bookings/complete"
+          : "/api/external-trips", {
+        method: "POST",
+        body: {
+          vehicle_id: parseInt(formData.vehicleId),
+          trip_type: formData.tripType,
+          customer_name: formData.customerName.trim() || undefined,
+          customer_phone: formData.customerPhone.trim() || undefined,
+          from_location: formData.fromLocation.trim() || undefined,
+          to_location: formData.toLocation.trim() || undefined,
+          start_date: formData.startDate || undefined,
+          end_date: formData.endDate || undefined,
+          driver_id: formData.driverId
+            ? parseInt(formData.driverId)
+            : undefined,
+          notes: formData.notes.trim() || undefined,
+          cost_items: costItems,
+          amount_received:
+            Number(formData.amountReceived) + (prefill?.advanceAmount ?? 0),
+          booking_id: bookingId,
+        },
+        fallbackError: "Failed to save trip",
+      });
+    }
 
-      const data = await response.json();
-
-      if (response.ok) {
-        await onSuccess();
-        setLoading(false);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save trip");
-        setLoading(false);
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
+    if (result.ok) {
+      await onSuccess();
+      setLoading(false);
+      onClose();
+    } else {
+      setSubmitError(result.error);
       setLoading(false);
     }
   };

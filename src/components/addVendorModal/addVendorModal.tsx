@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback } from "react";
+import { callApi } from "@/lib/callApi";
 import type { AddVendorModalProps } from "./addVendorModal.types";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
@@ -54,30 +55,22 @@ const AddVendorForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const response = await fetch("/api/vendors", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: formData.name.trim(),
-          phone: formData.phone.trim() || undefined,
-          location: formData.location.trim() || undefined,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess(data.data.vendor);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to create vendor");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi<{ vendor: Parameters<AddVendorModalProps["onSuccess"]>[0] }>("/api/vendors", {
+      method: "POST",
+      body: {
+        name: formData.name.trim(),
+        phone: formData.phone.trim() || undefined,
+        location: formData.location.trim() || undefined,
+      },
+      fallbackError: "Failed to create vendor",
+    });
+    if (result.ok) {
+      onSuccess(result.data.vendor);
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   return (

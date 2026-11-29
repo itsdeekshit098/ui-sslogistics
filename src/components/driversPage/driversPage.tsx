@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import { SearchIcon, PencilIcon, Trash2Icon, XIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
@@ -35,105 +37,52 @@ export function DriversPage() {
   // Edit/delete/status-toggle are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
 
-  const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [fetching, setFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [total, setTotal] = useState(0);
-
   const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What the list is showing: changing any of these loads it again.
+  const [query, setQuery] = useState({ search: "", page: 1, pageSize: DEFAULT_PAGE_SIZE });
+  const { search: debouncedSearch, page, pageSize } = query;
+
+  const params = new URLSearchParams({
+    include_inactive: "true",
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  if (debouncedSearch) params.set("search", debouncedSearch);
+
+  const list = useLoadData<{ data: Driver[]; total: number }>(
+    authLoading ? null : `/api/drivers?${params}`,
+    { fallbackError: "Failed to fetch drivers" },
+  );
+  const drivers = list.data?.data ?? [];
+  const total = list.data?.total ?? 0;
+  const fetching = authLoading || list.loading;
+  const { error, reload } = list;
 
   const [showModal, setShowModal] = useState(false);
   const [driverToEdit, setDriverToEdit] = useState<Driver | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
+  const toggle = useChangeData();
 
   // Debounce search
   useEffect(() => {
-    // Skip if search hasn't actually changed from what was fetched
     if (searchQuery === debouncedSearch) return;
-
-    debounceRef.current = setTimeout(() => {
-      fetchData({ overrideSearch: searchQuery, overridePage: 1 });
+    const timer = setTimeout(() => {
+      setQuery((q) => ({ ...q, search: searchQuery, page: 1 }));
     }, 300);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
+    return () => clearTimeout(timer);
+  }, [searchQuery, debouncedSearch]);
 
-  const fetchData = useCallback(
-    async (opts?: {
-      overrideSearch?: string;
-      overridePage?: number;
-      overridePageSize?: number;
-    }) => {
-      const search = opts?.overrideSearch ?? debouncedSearch;
-      const p = opts?.overridePage ?? page;
-      const ps = opts?.overridePageSize ?? pageSize;
-
-      try {
-        setFetching(true);
-        setError(null);
-
-        const params = new URLSearchParams({
-          include_inactive: "true",
-          page: String(p),
-          pageSize: String(ps),
-        });
-        if (search) params.set("search", search);
-
-        const res = await fetch(`/api/drivers?${params}`);
-        if (!res.ok) throw new Error("Failed to fetch drivers");
-
-        const json = await res.json();
-        const result = json.data ?? {};
-        setDrivers(result.data ?? []);
-        setTotal(result.total ?? 0);
-
-        // Sync state on success
-        setPage(p);
-        setPageSize(ps);
-        setDebouncedSearch(search);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
-      } finally {
-        setFetching(false);
-      }
-    },
-    [page, pageSize, debouncedSearch],
-  );
-
-  // Page change handlers — set state immediately for visual feedback
-  const handlePageChange = (p: number) => {
-    setPage(p);
-    fetchData({ overridePage: p });
+  const clearSearch = () => {
+    setSearchQuery("");
+    setQuery((q) => ({ ...q, search: "", page: 1 }));
   };
 
-  const handlePageSizeChange = (size: number) => {
-    setPageSize(size);
-    setPage(1);
-    fetchData({ overridePage: 1, overridePageSize: size });
-  };
+  const handlePageChange = (p: number) => setQuery((q) => ({ ...q, page: p }));
+  const handlePageSizeChange = (size: number) => setQuery((q) => ({ ...q, page: 1, pageSize: size }));
 
-  // Initial fetch
-  const initialFetchDone = useRef(false);
-  useEffect(() => {
-    if (!authLoading && !initialFetchDone.current) {
-      initialFetchDone.current = true;
-      fetchData();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading]);
-
-  const handleSuccess = () => {
-    fetchData();
-  };
+  const handleSuccess = () => reload();
 
   const handleEdit = (driver: Driver) => {
     setDriverToEdit(driver);
@@ -146,48 +95,28 @@ export function DriversPage() {
   };
 
   const toggleStatus = async (driver: Driver) => {
-    try {
-      const res = await fetch("/api/drivers", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: driver.id,
-          is_active: !driver.is_active,
-        }),
-      });
-      if (res.ok) {
-        fetchData();
-      }
-    } catch {
-      // toggle failed silently
-    }
+    // A failed toggle is silent: the switch simply stays where it was.
+    const result = await toggle.send("/api/drivers", {
+      method: "PUT",
+      body: { id: driver.id, is_active: !driver.is_active },
+    });
+    if (result.ok) reload();
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/drivers?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete");
-      } else {
-        fetchData();
-        setDeleteTarget(null);
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/drivers?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete",
+    });
+    if (!result.ok) return;
+    reload();
+    setDeleteTarget(null);
   };
 
   if (authLoading) return <PageSkeleton variant="admin" />;
   if (error && drivers.length === 0)
-    return <ErrorState title="Error" description={error} onRetry={fetchData} />;
+    return <ErrorState title="Error" description={error} onRetry={reload} />;
 
   return (
     <Box2>
@@ -218,10 +147,7 @@ export function DriversPage() {
               <StyledButton
                 variant="ghost"
                 type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  fetchData({ overrideSearch: "", overridePage: 1 });
-                }}
+                onClick={clearSearch}
                 aria-label="Clear search"
               >
                 <XIcon size={16} />
@@ -236,7 +162,7 @@ export function DriversPage() {
             <ErrorState
               title="Couldn't load drivers"
               description={error}
-              onRetry={fetchData}
+              onRetry={reload}
             />
           ) : !fetching && drivers.length === 0 ? (
             <EmptyState
@@ -249,10 +175,7 @@ export function DriversPage() {
               actionLabel={debouncedSearch ? "Clear Search" : "Add Driver"}
               onAction={
                 debouncedSearch
-                  ? () => {
-                      setSearchQuery("");
-                      fetchData({ overrideSearch: "", overridePage: 1 });
-                    }
+                  ? clearSearch
                   : handleAddNew
               }
               icon={SearchIcon}
@@ -313,13 +236,7 @@ export function DriversPage() {
                     }
                     onAction={
                       debouncedSearch
-                        ? () => {
-                            setSearchQuery("");
-                            fetchData({
-                              overrideSearch: "",
-                              overridePage: 1,
-                            });
-                          }
+                        ? clearSearch
                         : handleAddNew
                     }
                     icon={SearchIcon}
@@ -362,7 +279,7 @@ export function DriversPage() {
                   },
                 ]}
               />
-            
+
 
               {/* Mobile Cards */}
             </>
@@ -395,14 +312,14 @@ export function DriversPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Driver"
         description={`Are you sure you want to delete ${deleteTarget?.name}? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
     </Box2>
   );

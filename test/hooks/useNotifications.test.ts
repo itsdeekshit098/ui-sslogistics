@@ -38,6 +38,7 @@ describe("useNotifications", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
+        ok: true,
         json: async () => ({
           success: true,
           data: { data: [{ id: 1 }], total: 1, unreadCount: 1 },
@@ -57,6 +58,7 @@ describe("useNotifications", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
+        ok: true,
         json: async () => ({ success: true, data: { data: [], total: 0, unreadCount: 0 } }),
       }),
     );
@@ -74,6 +76,7 @@ describe("useNotifications", () => {
 
   it("re-fetches on reconnect (onopen)", async () => {
     const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
       json: async () => ({ success: true, data: { data: [], total: 0, unreadCount: 0 } }),
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -93,6 +96,7 @@ describe("useNotifications", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
+        ok: true,
         json: async () => ({
           success: true,
           data: { data: [{ id: 1, read_at: null }], total: 1, unreadCount: 1 },
@@ -115,6 +119,7 @@ describe("useNotifications", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
+        ok: true,
         json: async () => ({
           success: true,
           data: {
@@ -144,6 +149,7 @@ describe("useNotifications", () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
+        ok: true,
         json: async () => ({ success: true, data: { data: [], total: 0, unreadCount: 0 } }),
       }),
     );

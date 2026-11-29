@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
@@ -62,8 +64,6 @@ const EntityForm: React.FC<{
   const isEdit = !!entityToEdit;
 
   const [form, setForm] = useState<FormState>(() => initialState(entityToEdit));
-  const [people, setPeople] = useState<Entity[]>([]);
-  const [peopleLoading, setPeopleLoading] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -71,30 +71,13 @@ const EntityForm: React.FC<{
   const isFirm = form.entityKind === "FIRM";
 
   // Only a firm has a proprietor, so the person list is fetched lazily — the
-  // moment the user picks "Firm", not on every open.
-  useEffect(() => {
-    if (!isFirm || people.length > 0) return;
-
-    let cancelled = false;
-    setPeopleLoading(true);
-    (async () => {
-      try {
-        const res = await fetch("/api/entities?entity_kind=PERSON&is_active=true");
-        const payload = await res.json();
-        if (!cancelled && res.ok) {
-          setPeople(payload.data?.data ?? []);
-        }
-      } catch {
-        // Leaving the list empty degrades to "no proprietor", which is valid.
-      } finally {
-        if (!cancelled) setPeopleLoading(false);
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [isFirm, people.length]);
+  // moment the user picks "Firm", not on every open. A failed load leaves the
+  // list empty, which means "no proprietor" and is still valid.
+  const peopleList = useLoadData<{ data: Entity[] }>(
+    isFirm ? "/api/entities?entity_kind=PERSON&is_active=true" : null,
+  );
+  const people = peopleList.data?.data ?? [];
+  const peopleLoading = peopleList.loading;
 
   const setField = useCallback(
     <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -152,26 +135,18 @@ const EntityForm: React.FC<{
 
     if (isEdit) payload.id = entityToEdit!.id;
 
-    try {
-      const response = await fetch("/api/entities", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess(data.data.entity);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi<{ entity: Entity }>("/api/entities", {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save",
+    });
+    if (result.ok) {
+      onSuccess(result.data.entity);
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   return (

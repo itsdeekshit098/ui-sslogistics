@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useCallback } from "react";
+import { callApi } from "@/lib/callApi";
 import type { AddVehicleOwnerModalProps } from "./addVehicleOwnerModal.types";
 import { Button } from "@ui/components/button";
 import { Label } from "@ui/components/label";
@@ -46,30 +47,20 @@ const AddVehicleOwnerForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const response = await fetch("/api/vehicle-owners", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          isEdit
-            ? { id: ownerToEdit!.id, name: name.trim(), owner_type: ownerType }
-            : { name: name.trim(), owner_type: ownerType },
-        ),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess(data.data.owner);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save owner");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi<{ owner: Parameters<AddVehicleOwnerModalProps["onSuccess"]>[0] }>("/api/vehicle-owners", {
+      method: isEdit ? "PUT" : "POST",
+      body: isEdit
+        ? { id: ownerToEdit!.id, name: name.trim(), owner_type: ownerType }
+        : { name: name.trim(), owner_type: ownerType },
+      fallbackError: "Failed to save owner",
+    });
+    if (result.ok) {
+      onSuccess(result.data.owner);
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   return (

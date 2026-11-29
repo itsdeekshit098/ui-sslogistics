@@ -1,6 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
+import { callApi } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
 import dynamic from "next/dynamic";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
@@ -10,7 +12,6 @@ import { useRouter } from "next/navigation";
 import { FeedSkeleton } from "@ui/patterns/feedSkeleton";
 import { Pagination } from "@ui/components/pagination";
 import {
-  ActivityLogEntry,
   ActivityLogPurgeResponse,
   ActivityLogResponse,
 } from "./activityLog.types";
@@ -87,64 +88,35 @@ function formatRelativeTime(dateStr: string): string {
 export default function ActivityLogPage() {
   const router = useRouter();
   const { loading: authLoading, userRole } = useAuth();
-  const [entries, setEntries] = useState<ActivityLogEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [total, setTotal] = useState(0);
+  const log = useLoadData<ActivityLogResponse>(`/api/activity-log?page=${page}&limit=${pageSize}`);
+  const entries = log.data?.data ?? [];
+  const total = log.data?.total ?? 0;
+  const loading = log.loading;
+  // The refresh icon spins while any load is running.
+  const refreshing = log.loading;
+  const fetchError = log.error
+    ? "We couldn\u2019t load the activity log. Please check your connection and try again."
+    : null;
 
   // Purge (superadmin only)
   const isSuperAdmin = userRole === "superadmin";
   const [purgeOpen, setPurgeOpen] = useState(false);
   const [purgeMonths, setPurgeMonths] = useState(DEFAULT_RETENTION_MONTHS);
-  const [purgePreview, setPurgePreview] = useState<number | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
+  // The dry-run count, remembered with the window it was counted for.
+  const [preview, setPreview] = useState<{ months: number; count: number | null } | null>(null);
   const [purgeLoading, setPurgeLoading] = useState(false);
   const [purgeError, setPurgeError] = useState<string | null>(null);
   const [confirmPhrase, setConfirmPhrase] = useState("");
 
-  const fetchLogs = useCallback(
-    async (pageNum: number, isRefresh = false) => {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-      setFetchError(null);
-
-      try {
-        const res = await fetch(
-          `/api/activity-log?page=${pageNum}&limit=${pageSize}`,
-        );
-        if (!res.ok) throw new Error("Failed to fetch");
-
-        const json = await res.json();
-        const result: ActivityLogResponse = json.data ?? {};
-        setEntries(result.data ?? []);
-        setTotal(result.total ?? 0);
-      } catch {
-        setFetchError(
-          "We couldn\u2019t load the activity log. Please check your connection and try again.",
-        );
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [pageSize],
-  );
-
-  useEffect(() => {
-    fetchLogs(page);
-  }, [page, pageSize, fetchLogs]);
-
-  const handleRefresh = () => {
-    fetchLogs(page, true);
-  };
+  const handleRefresh = () => log.reload();
 
   const openPurge = () => {
     setConfirmPhrase("");
     setPurgeError(null);
     setPurgeMonths(DEFAULT_RETENTION_MONTHS);
+    setPreview(null); // count again: entries may have changed since
     setPurgeOpen(true);
   };
 
@@ -158,68 +130,46 @@ export default function ActivityLogPage() {
   useEffect(() => {
     if (!purgeOpen) return;
     let cancelled = false;
-
-    const loadPreview = async () => {
-      setPreviewLoading(true);
-      setPurgePreview(null);
-      setPurgeError(null);
-      try {
-        const before = retentionCutoff(purgeMonths).toISOString();
-        const res = await fetch(
-          `/api/activity-log?before=${encodeURIComponent(before)}&dryRun=true`,
-          { method: "DELETE" },
-        );
-        const json = await res.json();
-        if (cancelled) return;
-        if (!res.ok || !json.success) {
-          throw new Error(json.error || "Failed to check");
-        }
-        const result: ActivityLogPurgeResponse = json.data ?? {};
-        setPurgePreview(result.count ?? 0);
-      } catch {
-        if (!cancelled) {
-          setPurgeError(
-            "We couldn’t check how many entries would be removed. Please try again.",
-          );
-        }
-      } finally {
-        if (!cancelled) setPreviewLoading(false);
+    const before = retentionCutoff(purgeMonths).toISOString();
+    void callApi<ActivityLogPurgeResponse>(`/api/activity-log?before=${encodeURIComponent(before)}&dryRun=true`, {
+      method: "DELETE",
+    }).then((result) => {
+      if (cancelled) return;
+      setPreview({ months: purgeMonths, count: result.ok ? (result.data?.count ?? 0) : null });
+      if (!result.ok) {
+        setPurgeError("We couldn’t check how many entries would be removed. Please try again.");
       }
-    };
-
-    loadPreview();
+    });
     return () => {
       cancelled = true;
     };
   }, [purgeOpen, purgeMonths]);
 
+  // Loading until the count for the window now chosen has arrived.
+  const previewLoading = purgeOpen && preview?.months !== purgeMonths;
+  const purgePreview = preview?.months === purgeMonths ? preview.count : null;
+
   const handlePurge = async () => {
     setPurgeLoading(true);
     setPurgeError(null);
-    try {
-      const before = retentionCutoff(purgeMonths).toISOString();
-      const res = await fetch(
-        `/api/activity-log?before=${encodeURIComponent(before)}`,
-        { method: "DELETE" },
-      );
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to clear entries");
-      }
-      setPurgeOpen(false);
-      setConfirmPhrase("");
-      // Back to page 1 — the page the user was on may no longer exist.
-      setPage(1);
-      fetchLogs(1, true);
-    } catch (err: unknown) {
+    const before = retentionCutoff(purgeMonths).toISOString();
+    const result = await callApi(`/api/activity-log?before=${encodeURIComponent(before)}`, {
+      method: "DELETE",
+      fallbackError: "Failed to clear entries",
+    });
+    setPurgeLoading(false);
+    if (!result.ok) {
       setPurgeError(
-        err instanceof Error
-          ? err.message
-          : "We couldn’t clear the entries. Please try again.",
+        result.status === null ? "We couldn’t clear the entries. Please try again." : result.error,
       );
-    } finally {
-      setPurgeLoading(false);
+      return;
     }
+    setPurgeOpen(false);
+    setConfirmPhrase("");
+    setPreview(null);
+    // Back to page 1 — the page the user was on may no longer exist.
+    setPage(1);
+    log.reload();
   };
 
   if (authLoading) return <PageSkeleton variant="admin" />;
@@ -293,7 +243,7 @@ export default function ActivityLogPage() {
               <ErrorState
                 title="Couldn\u2019t load activity log"
                 description={fetchError}
-                onRetry={() => fetchLogs(page)}
+                onRetry={() => log.reload()}
               />
             ) : entries.length === 0 ? (
               <EmptyState

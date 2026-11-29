@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { callApi } from "@/lib/callApi";
 import { EditDieselModalProps } from "./editDieselModal.types";
 import { UserPlusIcon } from "@ui/icons";
 import { Combobox } from "@ui/components/combobox";
@@ -38,21 +40,13 @@ const EditDieselForm: React.FC<{
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [driversList, setDriversList] = useState<Driver[]>([]);
+  // Drivers for the name picker. A failed load just leaves it empty: the name can still be typed.
+  const driverList = useLoadData<{ data: Driver[] }>("/api/drivers?pageSize=100");
+  const driversList = driverList.data?.data ?? [];
   const [showAddDriver, setShowAddDriver] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/drivers?pageSize=100")
-      .then((res) => res.json())
-      .then((json) => {
-        const arr = json.data?.data ?? json.data;
-        if (Array.isArray(arr)) setDriversList(arr);
-      })
-      .catch(() => {});
-  }, []);
-
   const handleDriverAdded = (newDriver: Driver) => {
-    setDriversList((prev) => [...prev, newDriver]);
+    driverList.updateData((list) => ({ data: [...(list?.data ?? []), newDriver] }));
     setFormData((prev) => ({ ...prev, driverName: newDriver.name }));
     setShowAddDriver(false);
   };
@@ -97,36 +91,28 @@ const EditDieselForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const payload = {
-        id: record.id,
-        driver_name: formData.driverName.trim(),
-        fuel_litres: parseFloat(formData.fuelLitres),
-        price_per_l: formData.pricePerL ? parseFloat(formData.pricePerL) : 0,
-        station: formData.station.trim() || null,
-        payment_method: formData.paymentMethod || null,
-        receipt_number: formData.receiptNumber.trim() || null,
-        notes: formData.notes.trim() || null,
-      };
+    const payload = {
+      id: record.id,
+      driver_name: formData.driverName.trim(),
+      fuel_litres: parseFloat(formData.fuelLitres),
+      price_per_l: formData.pricePerL ? parseFloat(formData.pricePerL) : 0,
+      station: formData.station.trim() || null,
+      payment_method: formData.paymentMethod || null,
+      receipt_number: formData.receiptNumber.trim() || null,
+      notes: formData.notes.trim() || null,
+    };
 
-      const response = await fetch("/api/diesel-records", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        await onSuccess();
-        setLoading(false);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to update record");
-        setLoading(false);
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
+    const result = await callApi("/api/diesel-records", {
+      method: "PUT",
+      body: payload,
+      fallbackError: "Failed to update record",
+    });
+    if (result.ok) {
+      await onSuccess();
+      setLoading(false);
+      onClose();
+    } else {
+      setSubmitError(result.error);
       setLoading(false);
     }
   };

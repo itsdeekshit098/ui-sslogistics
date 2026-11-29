@@ -1,7 +1,9 @@
 "use client";
 
 import { css } from "styled-components";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { PencilIcon, Trash2Icon, UndoIcon, ReceiptIcon, HandCoinsIcon, CheckCircleIcon, PhoneIcon, TruckIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
@@ -54,21 +56,34 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
 
-  const [client, setClient] = useState<ClientProfile | null>(null);
-  const [balance, setBalance] = useState<ClientBalance | null>(null);
-  const [contacts, setContacts] = useState<ClientContact[]>([]);
-  const [deployments, setDeployments] = useState<ClientDeployment[]>([]);
-  const [fleetMix, setFleetMix] = useState<Record<string, number>>({});
+  const clientData = useLoadData<{
+    client: ClientProfile;
+    balance: ClientBalance;
+    contacts: ClientContact[];
+    deployments: ClientDeployment[];
+    fleet_mix: Record<string, number>;
+  }>(authLoading ? null : `/api/clients/${clientId}`, { fallbackError: "Failed to load client" });
+  const client = clientData.data?.client ?? null;
+  const balance = clientData.data?.balance ?? null;
+  const contacts = clientData.data?.contacts ?? [];
+  const deployments = clientData.data?.deployments ?? [];
+  const fleetMix = clientData.data?.fleet_mix ?? {};
+  const { loading: fetching, reload: fetchClient } = clientData;
 
-  const [entries, setEntries] = useState<LedgerEntry[]>([]);
-  const [entriesTotal, setEntriesTotal] = useState(0);
   const [entriesPage, setEntriesPage] = useState(1);
   const [entriesPageSize, setEntriesPageSize] = useState(10);
+  const entriesParams = new URLSearchParams({ page: String(entriesPage), page_size: String(entriesPageSize) });
+  const entryList = useLoadData<{ data: LedgerEntry[]; total: number }>(
+    authLoading ? null : `/api/clients/${clientId}/entries?${entriesParams}`,
+    { fallbackError: "Failed to load statement" },
+  );
+  const entries = entryList.data?.data ?? [];
+  const entriesTotal = entryList.data?.total ?? 0;
+  const { loading: entriesFetching, reload: fetchEntries } = entryList;
 
   const [activeTab, setActiveTab] = useState("statement");
-  const [fetching, setFetching] = useState(true);
-  const [entriesFetching, setEntriesFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Either load failing shows above the statement.
+  const error = clientData.error ?? entryList.error;
 
   const [ledgerModal, setLedgerModal] = useState<"BILL" | "PAYMENT" | null>(null);
   const [contactModal, setContactModal] = useState<{ contact: ClientContact | null } | null>(
@@ -85,104 +100,35 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
     | { kind: "deployment"; deployment: ClientDeployment }
     | null
   >(null);
-  const [confirmLoading, setConfirmLoading] = useState(false);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-
-  const fetchClient = useCallback(async () => {
-    try {
-      setFetching(true);
-      setError(null);
-      const res = await fetch(`/api/clients/${clientId}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load client");
-
-      setClient(json.data.client);
-      setBalance(json.data.balance);
-      setContacts(json.data.contacts ?? []);
-      setDeployments(json.data.deployments ?? []);
-      setFleetMix(json.data.fleet_mix ?? {});
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setFetching(false);
-    }
-  }, [clientId]);
-
-  const fetchEntries = useCallback(async () => {
-    try {
-      setEntriesFetching(true);
-      const params = new URLSearchParams({
-        page: String(entriesPage),
-        page_size: String(entriesPageSize),
-      });
-      const res = await fetch(`/api/clients/${clientId}/entries?${params}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load statement");
-
-      setEntries(json.data.data ?? []);
-      setEntriesTotal(json.data.total ?? 0);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setEntriesFetching(false);
-    }
-  }, [clientId, entriesPage, entriesPageSize]);
-
-  useEffect(() => {
-    if (!authLoading) void fetchClient();
-  }, [authLoading, fetchClient]);
-
-  useEffect(() => {
-    if (!authLoading) void fetchEntries();
-  }, [authLoading, fetchEntries]);
+  const confirmAction = useChangeData();
 
   /** Any money change alters the balance as well as the list it happened in. */
   const refreshAll = () => {
-    void fetchClient();
-    void fetchEntries();
+    fetchClient();
+    fetchEntries();
   };
 
   const handleConfirm = async () => {
     if (!confirm) return;
-    setConfirmLoading(true);
-    setConfirmError(null);
-
-    try {
-      let res: Response;
-      if (confirm.kind === "reverse") {
-        res = await fetch(
-          `/api/clients/${clientId}/entries/${confirm.entry.id}/reverse`,
-          {
+    const result =
+      confirm.kind === "reverse"
+        ? await confirmAction.send(`/api/clients/${clientId}/entries/${confirm.entry.id}/reverse`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({}),
-          },
-        );
-      } else if (confirm.kind === "contact") {
-        res = await fetch(
-          `/api/clients/${clientId}/contacts?contact_id=${confirm.contact.id}`,
-          { method: "DELETE" },
-        );
-      } else {
-        res = await fetch(
-          `/api/clients/${clientId}/deployments?deployment_id=${confirm.deployment.id}`,
-          { method: "DELETE" },
-        );
-      }
-
-      if (!res.ok) {
-        const json = await res.json();
-        setConfirmError(json.error || "Failed");
-        return;
-      }
-
-      setConfirm(null);
-      refreshAll();
-    } catch {
-      setConfirmError("Network error");
-    } finally {
-      setConfirmLoading(false);
-    }
+            body: {},
+            fallbackError: "Failed",
+          })
+        : confirm.kind === "contact"
+          ? await confirmAction.send(`/api/clients/${clientId}/contacts?contact_id=${confirm.contact.id}`, {
+              method: "DELETE",
+              fallbackError: "Failed",
+            })
+          : await confirmAction.send(
+              `/api/clients/${clientId}/deployments?deployment_id=${confirm.deployment.id}`,
+              { method: "DELETE", fallbackError: "Failed" },
+            );
+    if (!result.ok) return;
+    setConfirm(null);
+    refreshAll();
   };
 
   if (authLoading || (fetching && !client)) {
@@ -663,7 +609,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
           clientId={clientId}
           contactToEdit={contactModal.contact}
           onClose={() => setContactModal(null)}
-          onSuccess={() => void fetchClient()}
+          onSuccess={() => fetchClient()}
         />
       )}
 
@@ -673,7 +619,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
           clientId={clientId}
           deploymentToEdit={deploymentModal.deployment}
           onClose={() => setDeploymentModal(null)}
-          onSuccess={() => void fetchClient()}
+          onSuccess={() => fetchClient()}
         />
       )}
 
@@ -684,7 +630,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
             if (open) return;
             setAttachmentsEntry(null);
             // The row's attachment_count badge only refreshes with the list.
-            void fetchEntries();
+            fetchEntries();
           }}
         >
 
@@ -712,14 +658,14 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         isOpen={!!confirm}
         onClose={() => {
           setConfirm(null);
-          setConfirmError(null);
+          confirmAction.clearError();
         }}
         onConfirm={handleConfirm}
         title={confirmCopy().title}
         description={confirmCopy().description}
         confirmText={confirm?.kind === "reverse" ? "Reverse" : "Remove"}
-        isLoading={confirmLoading}
-        error={confirmError}
+        isLoading={confirmAction.loading}
+        error={confirmAction.error}
       />
     </Box2>
   );

@@ -6,7 +6,8 @@ import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
 import { ChevronLeftIcon } from "@ui/icons";
-import { useState, useEffect, useCallback } from "react";
+import { useMemo, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { useRouter } from "next/navigation";
 import { useVehicles } from "@/hooks/useVehicles";
 import {
@@ -41,14 +42,14 @@ export default function NewDieselRecordPage() {
   const { vehicles, loading: loadingVehicles } = useVehicles();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [warnings, setWarnings] = useState<string[]>([]);
 
   // Client-side warnings
   const selectedVehicle = vehicles.find(
     (v) => v.id.toString() === formData.vehicleId,
   );
 
-  const checkWarnings = useCallback(() => {
+  // Worked out from the form on every change, so they never lag behind it.
+  const warnings = useMemo(() => {
     const w: string[] = [];
     const litres = parseFloat(formData.fuelLitres);
     const tank = selectedVehicle?.tank_capacity;
@@ -66,12 +67,8 @@ export default function NewDieselRecordPage() {
         `Only ${litres}L for a full fill? Tank capacity is ${tank}L. Are you sure this is a full fill?`,
       );
     }
-    setWarnings(w);
+    return w;
   }, [formData.fuelLitres, formData.fillType, selectedVehicle?.tank_capacity]);
-
-  useEffect(() => {
-    checkWarnings();
-  }, [checkWarnings]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -97,42 +94,34 @@ export default function NewDieselRecordPage() {
     setLoading(true);
     setError(null);
 
-    try {
-      const fillDate = new Date(
-        `${formData.date}T${formData.time}:00`,
-      ).toISOString();
+    const fillDate = new Date(
+      `${formData.date}T${formData.time}:00`,
+    ).toISOString();
 
-      const payload = {
-        vehicle_id: parseInt(formData.vehicleId),
-        driver_name: formData.driverName,
-        fill_date: fillDate,
-        fill_type: formData.fillType,
-        fuel_litres: parseFloat(formData.fuelLitres),
-        price_per_l: parseFloat(formData.pricePerL),
-        current_odo: parseFloat(formData.currentOdo),
-        station: formData.station || undefined,
-        payment_method: formData.paymentMethod || undefined,
-        receipt_number: formData.receiptNumber || undefined,
-        notes: formData.notes || undefined,
-      };
+    const payload = {
+      vehicle_id: parseInt(formData.vehicleId),
+      driver_name: formData.driverName,
+      fill_date: fillDate,
+      fill_type: formData.fillType,
+      fuel_litres: parseFloat(formData.fuelLitres),
+      price_per_l: parseFloat(formData.pricePerL),
+      current_odo: parseFloat(formData.currentOdo),
+      station: formData.station || undefined,
+      payment_method: formData.paymentMethod || undefined,
+      receipt_number: formData.receiptNumber || undefined,
+      notes: formData.notes || undefined,
+    };
 
-      const response = await fetch("/api/diesel-records", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        router.push("/admin/diesel-records");
-      } else {
-        setError(data.error || "Failed to save record");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi("/api/diesel-records", {
+      method: "POST",
+      body: payload,
+      fallbackError: "Failed to save record",
+    });
+    setLoading(false);
+    if (result.ok) {
+      router.push("/admin/diesel-records");
+    } else {
+      setError(result.error);
     }
   };
 

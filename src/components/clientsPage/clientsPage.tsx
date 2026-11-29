@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { XIcon, PencilIcon, Trash2Icon, Building2Icon, AlertTriangleIcon, HandCoinsIcon, CheckCircleIcon } from "@ui/icons";
@@ -55,38 +57,33 @@ export function ClientsPage() {
   const [clientToEdit, setClientToEdit] = useState<Client | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
 
   const fetchClients = useCallback(
     async (opts?: { overrideSearch?: string }) => {
       const search = opts?.overrideSearch ?? debouncedSearch;
-      try {
-        setFetching(true);
-        setError(null);
+      setFetching(true);
+      setError(null);
 
-        const params = new URLSearchParams({
-          page: String(page),
-          page_size: String(pageSize),
-          include_summary: "true",
-        });
-        if (search) params.set("search", search);
-        if (hasDues) params.set("has_dues", "true");
-        if (partyKind) params.set("party_kind", partyKind);
+      const params = new URLSearchParams({
+        page: String(page),
+        page_size: String(pageSize),
+        include_summary: "true",
+      });
+      if (search) params.set("search", search);
+      if (hasDues) params.set("has_dues", "true");
+      if (partyKind) params.set("party_kind", partyKind);
 
-        const res = await fetch(`/api/clients?${params}`);
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || "Failed to load clients");
-
-        setClients(json.data.data ?? []);
-        setTotal(json.data.total ?? 0);
-        if (json.data.summary) setSummary(json.data.summary);
+      const result = await callApi<{ data: Client[]; total: number; summary?: ClientSummary }>(`/api/clients?${params}`, { fallbackError: "Failed to load clients" });
+      if (result.ok) {
+        setClients(result.data.data ?? []);
+        setTotal(result.data.total ?? 0);
+        if (result.data.summary) setSummary(result.data.summary);
         setDebouncedSearch(search);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
-      } finally {
-        setFetching(false);
+      } else {
+        setError(result.error);
       }
+      setFetching(false);
     },
     [page, pageSize, hasDues, partyKind, debouncedSearch],
   );
@@ -112,22 +109,10 @@ export function ClientsPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/clients?id=${deleteTarget.id}`, { method: "DELETE" });
-      if (!res.ok) {
-        const json = await res.json();
-        setDeleteError(json.error || "Failed to delete");
-        return;
-      }
-      setDeleteTarget(null);
-      void fetchClients();
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/clients?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
+    if (!result.ok) return;
+    setDeleteTarget(null);
+    void fetchClients();
   };
 
   const clearSearch = () => {
@@ -424,14 +409,14 @@ export function ClientsPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Client"
         description={`Delete ${deleteTarget?.name}? Only possible while their account is settled and their statement is empty, with no contacts or vehicle assignments — otherwise mark them inactive (Edit → Active).`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
     </Box2>
   );

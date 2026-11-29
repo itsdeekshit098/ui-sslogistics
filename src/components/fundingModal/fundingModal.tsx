@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
 import { PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { FormField } from "@ui/components/formField";
@@ -101,31 +103,18 @@ const FundingForm: React.FC<{
   const [startDate, setStartDate] = useState<string | null>(today);
   const [notes, setNotes] = useState("");
 
-  const [funders, setFunders] = useState<Lender[]>([]);
-  const [entities, setEntities] = useState<Entity[]>([]);
-  const [optionsLoading, setOptionsLoading] = useState(true);
+  // Private funders only — a bank doesn't lend on these terms, and mixing
+  // them into the list is how duplicate "HDFC" rows get created.
+  const funderList = useLoadData<{ data: Lender[] }>("/api/lenders?lender_kind=PRIVATE");
+  const entityList = useLoadData<{ data: Entity[] }>("/api/entities?is_active=true");
+  const funders = funderList.data?.data ?? [];
+  const entities = entityList.data?.data ?? [];
+  const optionsLoading = funderList.loading || entityList.loading;
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showAddFunder, setShowAddFunder] = useState(false);
   const [showAddEntity, setShowAddEntity] = useState(false);
-
-  useEffect(() => {
-    (async () => {
-      // Private funders only — a bank doesn't lend on these terms, and mixing
-      // them into the list is how duplicate "HDFC" rows get created.
-      const [funderRes, entityRes] = await Promise.all([
-        fetch("/api/lenders?lender_kind=PRIVATE"),
-        fetch("/api/entities?is_active=true"),
-      ]);
-      const [funderJson, entityJson] = await Promise.all([
-        funderRes.json(),
-        entityRes.json(),
-      ]);
-      if (funderRes.ok) setFunders(funderJson.data?.data ?? []);
-      if (entityRes.ok) setEntities(entityJson.data?.data ?? []);
-    })().finally(() => setOptionsLoading(false));
-  }, []);
 
   const handleClose = useCallback(() => {
     if (!loading) onClose();
@@ -168,38 +157,31 @@ const FundingForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const response = await fetch("/api/fundings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          direction,
-          funder_id: isLent ? null : Number(counterpartyId),
-          counterparty_entity_id: isLent ? Number(counterpartyId) : null,
-          borrower_entity_id: borrowerEntityId ? Number(borrowerEntityId) : null,
-          amount,
-          interest_mode: interestMode,
-          roi: isPercent ? roi : null,
-          roi_basis: isPercent ? roiBasis : null,
-          fixed_interest_amount: isPercent ? null : fixedAmount,
-          interest_due_day: interestDueDay,
-          start_date: startDate ?? today,
-          notes: notes.trim() || null,
-        }),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save funding");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi("/api/fundings", {
+      method: "POST",
+      body: {
+        direction,
+        funder_id: isLent ? null : Number(counterpartyId),
+        counterparty_entity_id: isLent ? Number(counterpartyId) : null,
+        borrower_entity_id: borrowerEntityId ? Number(borrowerEntityId) : null,
+        amount,
+        interest_mode: interestMode,
+        roi: isPercent ? roi : null,
+        roi_basis: isPercent ? roiBasis : null,
+        fixed_interest_amount: isPercent ? null : fixedAmount,
+        interest_due_day: interestDueDay,
+        start_date: startDate ?? today,
+        notes: notes.trim() || null,
+      },
+      fallbackError: "Failed to save funding",
+    });
+    if (result.ok) {
+      onSuccess();
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   const clearError = (name: string) => setFieldErrors((p) => ({ ...p, [name]: "" }));
@@ -453,7 +435,7 @@ const FundingForm: React.FC<{
         defaultKind="PRIVATE"
         onClose={() => setShowAddFunder(false)}
         onSuccess={(lender) => {
-          setFunders((prev) => [...prev, lender]);
+          funderList.updateData((list) => ({ data: [...(list?.data ?? []), lender] }));
           setCounterpartyId(String(lender.id));
         }}
       />
@@ -463,7 +445,7 @@ const FundingForm: React.FC<{
         isOpen={showAddEntity}
         onClose={() => setShowAddEntity(false)}
         onSuccess={(entity) => {
-          setEntities((prev) => [...prev, entity]);
+          entityList.updateData((list) => ({ data: [...(list?.data ?? []), entity] }));
           setCounterpartyId(String(entity.id));
         }}
       />

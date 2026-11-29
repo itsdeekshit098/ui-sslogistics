@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { EyeIcon, EyeOffIcon } from "@ui/icons";
@@ -34,31 +35,20 @@ function LoginForm() {
     setIsLoading(true);
     setError(null);
 
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const json = await res.json();
-
-      if (!res.ok || !json.success) {
-        setError(
-          json.error ||
-            "Invalid credentials. Please check your email and password.",
-        );
-        setIsLoading(false);
-        return;
-      }
-
-      await refreshSession();
-      router.push("/admin");
-      router.refresh();
-    } catch {
-      setError("Something went wrong. Please try again.");
+    const result = await callApi("/api/auth/login", {
+      method: "POST",
+      body: { email, password },
+      fallbackError: "Invalid credentials. Please check your email and password.",
+    });
+    if (!result.ok) {
+      setError(result.status === null ? "Something went wrong. Please try again." : result.error);
       setIsLoading(false);
+      return;
     }
+
+    await refreshSession();
+    router.push("/admin");
+    router.refresh();
   };
 
   return (

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { Button } from "@ui/components/button";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
@@ -114,19 +116,18 @@ const columns: ColumnDef<WarrantyItem>[] = [
 ];
 
 export function WarrantyPage() {
-  const [items, setItems] = useState<WarrantyItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Reference data state
   const { vehicles, loading: vehiclesLoading, error: vehiclesFailed } = useVehicles();
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [partOptions, setPartOptions] = useState<
-    { id: number; name: string }[]
-  >([]);
-  const [otherRefDataLoading, setRefDataLoading] = useState(true);
-  const [otherRefDataError, setRefDataError] = useState<string | null>(null);
+  const vendorList = useLoadData<{ data: Vendor[] }>("/api/vendors?pageSize=100");
+  const partOptionList = useLoadData<{ data: { id: number; name: string }[] }>("/api/part-options?limit=100");
+  const vendors = vendorList.data?.data ?? [];
+  const partOptions = partOptionList.data?.data ?? [];
+  const otherRefDataLoading = vendorList.loading || partOptionList.loading;
+  const otherRefDataError =
+    vendorList.error || partOptionList.error
+      ? "Failed to load form reference data. Some features may be unavailable."
+      : null;
   const refDataLoading = otherRefDataLoading || vehiclesLoading;
   const refDataError =
     otherRefDataError ??
@@ -143,8 +144,7 @@ export function WarrantyPage() {
 
   const [editItem, setEditItem] = useState<WarrantyItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<WarrantyItem | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
 
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -153,40 +153,6 @@ export function WarrantyPage() {
   }>({ status: "all" });
 
   const [pageSize, setPageSize] = useState(20);
-
-  // Fetch reference data once on mount
-  useEffect(() => {
-    const fetchRefData = async () => {
-      try {
-        const [venRes, partRes] = await Promise.all([
-          fetch("/api/vendors?pageSize=100")
-            .then((r) => r.json())
-            .catch(() => null),
-          fetch("/api/part-options?limit=100")
-            .then((r) => r.json())
-            .catch(() => null),
-        ]);
-        
-        const hadError = !venRes?.success || !partRes?.success;
-        
-        if (venRes?.success) setVendors(venRes.data.data ?? []);
-        if (partRes?.success) setPartOptions(partRes.data.data ?? []);
-        
-        if (hadError) {
-          setRefDataError(
-            "Failed to load form reference data. Some features may be unavailable.",
-          );
-        }
-      } catch {
-        setRefDataError(
-          "Failed to load form reference data. Some features may be unavailable.",
-        );
-      } finally {
-        setRefDataLoading(false);
-      }
-    };
-    fetchRefData();
-  }, []);
 
   // Debounce search
   useEffect(() => {
@@ -201,40 +167,20 @@ export function WarrantyPage() {
     };
   }, [search, debouncedSearch]);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    setFetchError(null);
-    try {
-      const params = new URLSearchParams({
-        page: page.toString(),
-        pageSize: pageSize.toString(),
-      });
-      if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
-      if (statusFilter !== "all") params.set("status", statusFilter);
-
-      const res = await fetch(`/api/warranty?${params}`);
-      const json = await res.json();
-      if (json.success) {
-        setItems(json.data.data);
-        setTotal(json.data.total);
-      } else {
-        const errorMsg = json.error || "Failed to load warranty records.";
-        setFetchError(
-          errorMsg.toLowerCase().includes("internal server")
-            ? "Failed to load warranty records. Please try again."
-            : errorMsg
-        );
-      }
-    } catch {
-      setFetchError("Network error. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, pageSize, debouncedSearch, statusFilter]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const params = new URLSearchParams({ page: page.toString(), pageSize: pageSize.toString() });
+  if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+  if (statusFilter !== "all") params.set("status", statusFilter);
+  const list = useLoadData<{ data: WarrantyItem[]; total: number }>(`/api/warranty?${params}`, {
+    fallbackError: "Failed to load warranty records.",
+  });
+  const items = list.data?.data ?? [];
+  const total = list.data?.total ?? 0;
+  const { loading, reload: fetchData } = list;
+  // A server fault reads as "try again" rather than its technical message.
+  const fetchError =
+    list.error && list.error.toLowerCase().includes("internal server")
+      ? "Failed to load warranty records. Please try again."
+      : list.error;
 
   // ─── Drawer handlers ───
   const openDrawer = () => {
@@ -262,27 +208,17 @@ export function WarrantyPage() {
 
   const handleDelete = async () => {
     if (!deleteItem) return;
-    setIsDeleting(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/warranty?id=${deleteItem.id}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        setDeleteItem(null);
-        if (items.length === 1 && page > 1) {
-          setPage(page - 1);
-        } else {
-          fetchData();
-        }
-      } else {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete part");
-      }
-    } catch {
-      setDeleteError("Network error. Please try again.");
-    } finally {
-      setIsDeleting(false);
+    const result = await remove.send(`/api/warranty?id=${deleteItem.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete part",
+    });
+    if (!result.ok) return;
+    setDeleteItem(null);
+    // The last row on a later page: step back a page instead of showing it empty.
+    if (items.length === 1 && page > 1) {
+      setPage(page - 1);
+    } else {
+      fetchData();
     }
   };
 
@@ -473,8 +409,8 @@ export function WarrantyPage() {
         vehicles={vehicles}
         vendors={vendors}
         partOptions={partOptions}
-        onVendorAdded={(v) => setVendors((prev) => [...prev, v])}
-        onPartAdded={(p) => setPartOptions((prev) => [...prev, p])}
+        onVendorAdded={(v) => vendorList.updateData((l) => ({ data: [...(l?.data ?? []), v] }))}
+        onPartAdded={(p) => partOptionList.updateData((l) => ({ data: [...(l?.data ?? []), p] }))}
       />
 
       {/* Edit Part Modal */}
@@ -491,8 +427,8 @@ export function WarrantyPage() {
           vehicles={vehicles}
           vendors={vendors}
           partOptions={partOptions}
-          onVendorAdded={(v) => setVendors((prev) => [...prev, v])}
-          onPartAdded={(p) => setPartOptions((prev) => [...prev, p])}
+          onVendorAdded={(v) => vendorList.updateData((l) => ({ data: [...(l?.data ?? []), v] }))}
+          onPartAdded={(p) => partOptionList.updateData((l) => ({ data: [...(l?.data ?? []), p] }))}
         />
       )}
 
@@ -501,15 +437,15 @@ export function WarrantyPage() {
         isOpen={!!deleteItem}
         title="Delete Part"
         description={`Are you sure you want to delete ${deleteItem?.part_name}? This action cannot be undone.`}
-        confirmText={isDeleting ? "Deleting..." : "Delete"}
+        confirmText={remove.loading ? "Deleting..." : "Delete"}
         cancelText="Cancel"
         onConfirm={handleDelete}
         onClose={() => {
           setDeleteItem(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
-        isLoading={isDeleting}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
     </Stack>
   );

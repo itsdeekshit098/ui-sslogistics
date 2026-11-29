@@ -1,7 +1,9 @@
 "use client";
 
 import { css } from "styled-components";
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect, useCallback } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import { SearchIcon, PencilIcon, Trash2Icon, XIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
@@ -37,19 +39,30 @@ export function TechniciansPage() {
   // Edit/delete/status-toggle are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
 
-  const [technicians, setTechnicians] = useState<Technician[]>([]);
-  const [specializations, setSpecializations] = useState<
-    SpecializationOption[]
-  >([]);
-  const [total, setTotal] = useState(0);
-  const [fetching, setFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const specializationList = useLoadData<SpecializationOption[]>(authLoading ? null : "/api/specializations");
+  const specializations = specializationList.data ?? [];
+  const { updateData: setSpecializations, reload: reloadSpecializations } = specializationList;
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What the list is showing: changing any of these loads it again.
+  const [query, setQuery] = useState({ search: "", page: 1, pageSize: DEFAULT_PAGE_SIZE });
+  const { search: debouncedSearch, page, pageSize } = query;
+
+  const params = new URLSearchParams({
+    include_inactive: "true",
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  if (debouncedSearch) params.set("search", debouncedSearch);
+
+  const list = useLoadData<{ data: Technician[]; total: number }>(
+    authLoading ? null : `/api/technicians?${params}`,
+    { fallbackError: "Failed to fetch technicians" },
+  );
+  const technicians = list.data?.data ?? [];
+  const total = list.data?.total ?? 0;
+  const fetching = authLoading || list.loading;
+  const { error, reload } = list;
 
   const [showModal, setShowModal] = useState(false);
   const [technicianToEdit, setTechnicianToEdit] = useState<Technician | null>(
@@ -57,114 +70,39 @@ export function TechniciansPage() {
   );
 
   const [deleteTarget, setDeleteTarget] = useState<Technician | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
+  const toggle = useChangeData();
 
   // Debounce search
   useEffect(() => {
     if (searchQuery === debouncedSearch) return;
-
-    debounceRef.current = setTimeout(() => {
-      fetchTechnicians({ overrideSearch: searchQuery, overridePage: 1 });
+    const timer = setTimeout(() => {
+      setQuery((q) => ({ ...q, search: searchQuery, page: 1 }));
     }, 500);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
+    return () => clearTimeout(timer);
+  }, [searchQuery, debouncedSearch]);
 
-  // Fetch specializations once
-  const fetchSpecializations = useCallback(async () => {
-    try {
-      const res = await fetch("/api/specializations");
-      if (res.ok) {
-        const json = await res.json();
-        setSpecializations(json.data ?? []);
-      }
-    } catch {
-      // non-critical
-    }
-  }, []);
-
-  // Fetch technicians
-  const fetchTechnicians = useCallback(
-    async (opts?: { overrideSearch?: string; overridePage?: number; overridePageSize?: number }) => {
-      const search = opts?.overrideSearch ?? debouncedSearch;
-      const p = opts?.overridePage ?? page;
-      const ps = opts?.overridePageSize ?? pageSize;
-
-      try {
-        setFetching(true);
-        setError(null);
-
-        const params = new URLSearchParams({
-          include_inactive: "true",
-          page: String(p),
-          pageSize: String(ps),
-        });
-        if (search) params.set("search", search);
-
-        const res = await fetch(`/api/technicians?${params}`);
-        if (!res.ok) throw new Error("Failed to fetch technicians");
-
-        const json = await res.json();
-        const result = json.data ?? {};
-        setTechnicians(result.data ?? []);
-        setTotal(result.total ?? 0);
-
-        setPage(p);
-        setPageSize(ps);
-        setDebouncedSearch(search);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
-      } finally {
-        setFetching(false);
-      }
-    },
-    [page, pageSize, debouncedSearch],
-  );
-
-  // Page change handler
-  const handlePageChange = (p: number) => {
-    setPage(p);
-    fetchTechnicians({ overridePage: p });
+  const clearSearch = () => {
+    setSearchQuery("");
+    setQuery((q) => ({ ...q, search: "", page: 1 }));
   };
 
-  const handlePageSizeChange = (size: number) => {
-    setPageSize(size);
-    setPage(1);
-    fetchTechnicians({ overridePage: 1, overridePageSize: size });
-  };
-
-  useEffect(() => {
-    if (!authLoading) {
-      fetchSpecializations();
-    }
-  }, [authLoading, fetchSpecializations]);
-
-  // Initial fetch
-  const initialFetchDone = useRef(false);
-  useEffect(() => {
-    if (!authLoading && !initialFetchDone.current) {
-      initialFetchDone.current = true;
-      fetchTechnicians();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading]);
+  const handlePageChange = (p: number) => setQuery((q) => ({ ...q, page: p }));
+  const handlePageSizeChange = (size: number) => setQuery((q) => ({ ...q, page: 1, pageSize: size }));
 
   const handleSuccess = () => {
-    fetchTechnicians();
-    fetchSpecializations();
+    reload();
+    reloadSpecializations();
   };
 
   const handleSpecializationAdded = useCallback(
     (spec: SpecializationOption) => {
-      setSpecializations((prev) => {
+      setSpecializations((prev = []) => {
         if (prev.find((s) => s.id === spec.id)) return prev;
         return [...prev, spec];
       });
     },
-    [],
+    [setSpecializations],
   );
 
   const handleEdit = (tech: Technician) => {
@@ -178,43 +116,23 @@ export function TechniciansPage() {
   };
 
   const toggleStatus = async (tech: Technician) => {
-    try {
-      const res = await fetch("/api/technicians", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: tech.id,
-          is_active: !tech.is_active,
-        }),
-      });
-      if (res.ok) {
-        fetchTechnicians();
-      }
-    } catch {
-      // silent fail
-    }
+    // A failed toggle is silent: the switch simply stays where it was.
+    const result = await toggle.send("/api/technicians", {
+      method: "PUT",
+      body: { id: tech.id, is_active: !tech.is_active },
+    });
+    if (result.ok) reload();
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/technicians?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete");
-      } else {
-        fetchTechnicians();
-        setDeleteTarget(null);
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/technicians?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete",
+    });
+    if (!result.ok) return;
+    reload();
+    setDeleteTarget(null);
   };
 
   // DataTable column definitions
@@ -315,7 +233,7 @@ export function TechniciansPage() {
       <ErrorState
         title="Error"
         description={error}
-        onRetry={fetchTechnicians}
+        onRetry={reload}
       />
     );
   }
@@ -347,10 +265,7 @@ export function TechniciansPage() {
               <StyledButton
                 variant="ghost"
                 type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  fetchTechnicians({ overrideSearch: "", overridePage: 1 });
-                }}
+                onClick={clearSearch}
                 aria-label="Clear search"
               >
                 <XIcon size={16} />
@@ -365,7 +280,7 @@ export function TechniciansPage() {
             <ErrorState
               title="Couldn't load technicians"
               description={error}
-              onRetry={fetchTechnicians}
+              onRetry={reload}
             />
           ) : !fetching && technicians.length === 0 ? (
             <EmptyState
@@ -378,10 +293,7 @@ export function TechniciansPage() {
               actionLabel={debouncedSearch ? "Clear Search" : "Add Technician"}
               onAction={
                 debouncedSearch
-                  ? () => {
-                      setSearchQuery("");
-                      fetchTechnicians({ overrideSearch: "", overridePage: 1 });
-                    }
+                  ? clearSearch
                   : handleAddNew
               }
               icon={SearchIcon}
@@ -408,7 +320,7 @@ export function TechniciansPage() {
                     : undefined
                 }
               />
-            
+
 
               {/* Mobile Cards */}
             </>
@@ -443,14 +355,14 @@ export function TechniciansPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Technician"
         description={`Are you sure you want to delete ${deleteTarget?.name}? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
     </Box2>
   );

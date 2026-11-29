@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { callApi } from "@/lib/callApi";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import {
   SearchIcon,
@@ -63,36 +65,31 @@ export function EntitiesPage() {
   const [entityToEdit, setEntityToEdit] = useState<Entity | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Entity | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
 
   const fetchEntities = useCallback(
     async (opts?: { overrideSearch?: string; overrideTab?: string }) => {
       const search = opts?.overrideSearch ?? debouncedSearch;
       const tab = opts?.overrideTab ?? activeTab;
 
-      try {
-        setFetching(true);
-        setError(null);
+      setFetching(true);
+      setError(null);
 
-        const params = new URLSearchParams({ with_counts: "true" });
-        if (search) params.set("search", search);
-        // "External" cuts across both kinds, so it filters on relationship
-        // rather than entity_kind.
-        if (tab === "FIRM" || tab === "PERSON") params.set("entity_kind", tab);
-        if (tab === "EXTERNAL") params.set("relationship", "EXTERNAL");
+      const params = new URLSearchParams({ with_counts: "true" });
+      if (search) params.set("search", search);
+      // "External" cuts across both kinds, so it filters on relationship
+      // rather than entity_kind.
+      if (tab === "FIRM" || tab === "PERSON") params.set("entity_kind", tab);
+      if (tab === "EXTERNAL") params.set("relationship", "EXTERNAL");
 
-        const res = await fetch(`/api/entities?${params}`);
-        if (!res.ok) throw new Error("Failed to fetch");
-
-        const json = await res.json();
-        setEntities(json.data?.data ?? []);
+      const result = await callApi<{ data: Entity[] }>(`/api/entities?${params}`, { fallbackError: "Failed to fetch" });
+      if (result.ok) {
+        setEntities(result.data?.data ?? []);
         setDebouncedSearch(search);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
-      } finally {
-        setFetching(false);
+      } else {
+        setError(result.error);
       }
+      setFetching(false);
     },
     [debouncedSearch, activeTab],
   );
@@ -144,25 +141,11 @@ export function EntitiesPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/entities?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete");
-      } else {
-        invalidateVehicleOwnersCache();
-        setEntities((prev) => prev.filter((e) => e.id !== deleteTarget.id));
-        setDeleteTarget(null);
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/entities?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
+    if (!result.ok) return;
+    invalidateVehicleOwnersCache();
+    setEntities((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+    setDeleteTarget(null);
   };
 
   const columns: ColumnDef<Entity>[] = [
@@ -341,14 +324,14 @@ export function EntitiesPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Entity"
         description={`Are you sure you want to delete ${deleteTarget?.name}? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
     </Box2>
   );

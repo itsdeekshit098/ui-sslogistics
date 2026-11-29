@@ -2,6 +2,7 @@
 
 import { useSearchParams, useRouter } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
+import { callApi } from "@/lib/callApi";
 import { AlertTriangleIcon } from "@ui/icons";
 import { Box2, Box3, Box4, Heading2, Paragraph2, Row, Row2, StyledButton, StyledButton2, Text2 } from "./page.styled";
 
@@ -14,20 +15,16 @@ function UnauthorizedContent() {
   useEffect(() => {
     // If no email in URL, fetch it from session
     if (!email) {
-      fetch("/api/auth/session")
-        .then((res) => res.json())
-        .then((json) => {
-          if (json.success && json.data?.email) setEmail(json.data.email);
-        })
-        .catch(() => {
-          // Silently ignore — user may not be authenticated
-        });
+      // A failure is ignored: the user may not be signed in.
+      void callApi<{ email?: string } | null>("/api/auth/session").then((result) => {
+        if (result.ok && result.data?.email) setEmail(result.data.email);
+      });
     }
   }, [email]);
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
-    await fetch("/api/auth/signout", { method: "POST" });
+    await callApi("/api/auth/signout", { method: "POST" });
     router.push("/");
     router.refresh();
   };

@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
 import { css } from "styled-components";
 import { Alert } from "@ui/components/alert";
 import { Badge } from "@ui/components/badge";
@@ -416,16 +417,34 @@ export default function DashboardPage() {
   const canSeeVehicles =
     !authLoading && !!userRole && canRoleAccessPage("/admin/vehicles", userRole as UserRole);
 
-  const [expiringCounts, setExpiringCounts] = useState<{ fc: number; insurance: number } | null>(
-    null,
+  // The same two reads the mobile dashboard makes (see the root CLAUDE.md).
+  const fcExpiring = useLoadData<{ total: number }>(
+    canSeeVehicles ? "/api/vehicles?fcStatus=expiring_soon&pageSize=1" : null,
   );
+  const insuranceExpiring = useLoadData<{ total: number }>(
+    canSeeVehicles ? "/api/vehicles?insuranceStatus=expiring_soon&pageSize=1" : null,
+  );
+  // Non-critical: a failed read counts as nothing expiring; the tiles still work.
+  const expiringCounts =
+    fcExpiring.loading || insuranceExpiring.loading || !canSeeVehicles
+      ? null
+      : { fc: fcExpiring.data?.total ?? 0, insurance: insuranceExpiring.data?.total ?? 0 };
 
   const canSeeLoans =
     !authLoading && !!userRole && canRoleAccessPage("/admin/loans", userRole as UserRole);
 
-  const [overdueLoans, setOverdueLoans] = useState<{ count: number; amount: number } | null>(
-    null,
+  // Phone only, like the Flutter dashboard. A failed read settles the
+  // "Checking…" state as nothing overdue.
+  const loanSummary = useLoadData<{ summary?: { overdueCount: number; overdueAmount: number } }>(
+    canSeeLoans && isMobile ? "/api/loans?page=1&page_size=1&include_summary=true" : null,
   );
+  const overdueLoans =
+    loanSummary.loading || !(canSeeLoans && isMobile)
+      ? null
+      : {
+          count: Number(loanSummary.data?.summary?.overdueCount) || 0,
+          amount: Number(loanSummary.data?.summary?.overdueAmount) || 0,
+        };
 
   // Load the vehicle list into the store early, so the diesel, trip, repair
   // and other dropdowns open without waiting. A page reached any other way
@@ -439,55 +458,6 @@ export default function DashboardPage() {
   // Overdue EMIs for the phone "Needs attention" list — the same summary the
   // Loans page shows, from one row of /api/loans (admin-only, like the page).
   // Phone-only: the desktop dashboard has no place that shows it.
-  useEffect(() => {
-    if (!canSeeLoans || !isMobile) return;
-    let cancelled = false;
-    fetch("/api/loans?page=1&page_size=1&include_summary=true")
-      .then((r) => r.json())
-      .then((json) => {
-        if (cancelled) return;
-        const summary = json?.data?.summary;
-        if (summary) {
-          setOverdueLoans({
-            count: Number(summary.overdueCount) || 0,
-            amount: Number(summary.overdueAmount) || 0,
-          });
-        }
-      })
-      .catch(() => {
-        // Non-critical widget — fail silently (settles the "Checking…" state)
-        if (!cancelled) setOverdueLoans({ count: 0, amount: 0 });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [canSeeLoans, isMobile]);
-
-  useEffect(() => {
-    if (!canSeeVehicles) return;
-    let cancelled = false;
-
-    Promise.all([
-      fetch("/api/vehicles?fcStatus=expiring_soon&pageSize=1").then((r) => r.json()),
-      fetch("/api/vehicles?insuranceStatus=expiring_soon&pageSize=1").then((r) => r.json()),
-    ])
-      .then(([fcRes, insuranceRes]) => {
-        if (cancelled) return;
-        setExpiringCounts({
-          fc: fcRes?.data?.total ?? 0,
-          insurance: insuranceRes?.data?.total ?? 0,
-        });
-      })
-      .catch(() => {
-        // Non-critical widget — fail silently, dashboard tiles still work
-        if (!cancelled) setExpiringCounts({ fc: 0, insurance: 0 });
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [canSeeVehicles]);
-
   const alerts: MobileDashboardAlert[] = [];
   if (overdueLoans && overdueLoans.count > 0) {
     alerts.push({

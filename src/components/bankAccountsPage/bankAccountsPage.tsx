@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import React, { useState, useEffect } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import {
   SearchIcon,
@@ -38,69 +40,33 @@ export function BankAccountsPage() {
   const canEdit = canEditRole(userRole);
   const canManage = isAdminRole(userRole);
 
-  const [accounts, setAccounts] = useState<BankAccount[]>([]);
-  const [fetching, setFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const params = new URLSearchParams({ with_counts: "true" });
+  if (debouncedSearch) params.set("search", debouncedSearch);
+
+  const list = useLoadData<{ data: BankAccount[] }>(
+    authLoading ? null : `/api/bank-accounts?${params}`,
+    { fallbackError: "Failed to fetch" },
+  );
+  const accounts = list.data?.data ?? [];
+  const fetching = authLoading || list.loading;
+  const { error, reload, updateData } = list;
 
   const [showModal, setShowModal] = useState(false);
   const [accountToEdit, setAccountToEdit] = useState<BankAccount | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<BankAccount | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const fetchAccounts = useCallback(
-    async (opts?: { overrideSearch?: string }) => {
-      const search = opts?.overrideSearch ?? debouncedSearch;
-
-      try {
-        setFetching(true);
-        setError(null);
-
-        const params = new URLSearchParams({ with_counts: "true" });
-        if (search) params.set("search", search);
-
-        const res = await fetch(`/api/bank-accounts?${params}`);
-        if (!res.ok) throw new Error("Failed to fetch");
-
-        const json = await res.json();
-        setAccounts(json.data?.data ?? []);
-        setDebouncedSearch(search);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
-      } finally {
-        setFetching(false);
-      }
-    },
-    [debouncedSearch],
-  );
+  const remove = useChangeData();
 
   useEffect(() => {
     if (searchQuery === debouncedSearch) return;
+    const timer = setTimeout(() => setDebouncedSearch(searchQuery), 500);
+    return () => clearTimeout(timer);
+  }, [searchQuery, debouncedSearch]);
 
-    debounceRef.current = setTimeout(() => {
-      fetchAccounts({ overrideSearch: searchQuery });
-    }, 500);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
-
-  const initialFetchDone = useRef(false);
-  useEffect(() => {
-    if (!authLoading && !initialFetchDone.current) {
-      initialFetchDone.current = true;
-      fetchAccounts();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading]);
-
-  const handleSuccess = () => fetchAccounts();
+  const handleSuccess = () => reload();
 
   const handleEdit = (account: BankAccount) => {
     setAccountToEdit(account);
@@ -114,24 +80,13 @@ export function BankAccountsPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/bank-accounts?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete");
-      } else {
-        setAccounts((prev) => prev.filter((a) => a.id !== deleteTarget.id));
-        setDeleteTarget(null);
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/bank-accounts?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete",
+    });
+    if (!result.ok) return;
+    updateData((current) => current && { ...current, data: current.data.filter((a) => a.id !== deleteTarget.id) });
+    setDeleteTarget(null);
   };
 
   const columns: ColumnDef<BankAccount>[] = [
@@ -206,12 +161,12 @@ export function BankAccountsPage() {
   if (authLoading) return <PageSkeleton variant="admin" />;
 
   if (error && accounts.length === 0) {
-    return <ErrorState title="Error" description={error} onRetry={() => fetchAccounts()} />;
+    return <ErrorState title="Error" description={error} onRetry={reload} />;
   }
 
   const clearSearch = () => {
     setSearchQuery("");
-    fetchAccounts({ overrideSearch: "" });
+    setDebouncedSearch("");
   };
 
   return (
@@ -256,7 +211,7 @@ export function BankAccountsPage() {
             <ErrorState
               title="Couldn't load"
               description={error}
-              onRetry={() => fetchAccounts()}
+              onRetry={reload}
             />
           ) : !fetching && accounts.length === 0 ? (
             <EmptyState
@@ -280,7 +235,7 @@ export function BankAccountsPage() {
                 showActions={canManage}
                 rowActions={rowActions}
               />
-            
+
 
             </>
           )}
@@ -298,14 +253,14 @@ export function BankAccountsPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Bank Account"
         description={`Are you sure you want to delete ${deleteTarget ? formatBankAccountLabel(deleteTarget) : ""}? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
     </Box2>
   );

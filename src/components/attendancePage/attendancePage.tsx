@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { callApi, downloadFile } from "@/lib/callApi";
 import dynamic from "next/dynamic";
 import { CalendarIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, UndoIcon, UsersIcon, XIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
@@ -56,12 +57,6 @@ const VIEW_TABS = [
   { key: "day", label: "Daily marking" },
   { key: "month", label: "Monthly register" },
 ];
-
-async function readJson<T>(res: Response, fallback: string): Promise<T> {
-  const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.success) throw new Error(json?.error || fallback);
-  return json.data as T;
-}
 
 export function AttendancePage() {
   const { userRole, loading: authLoading } = useAuth();
@@ -120,43 +115,47 @@ export function AttendancePage() {
   const dayTicket = useRef(0);
   const monthTicket = useRef(0);
 
-  const fetchDay = useCallback(
-    async (date?: string) => {
+  // Sends the request and fills the screen when it answers. It sets no state
+  // before that, so the first load can run from an effect.
+  const requestDay = useCallback(
+    (date?: string) => {
       const ticket = ++dayTicket.current;
-      try {
-        setDayLoading(true);
-        setDayError(null);
-        setSaveError(null);
-        setJustSaved(false);
-        const res = await fetch(`/api/driver-attendance${date ? `?date=${date}` : ""}`);
-        const next = await readJson<AttendanceDay>(res, "Failed to load attendance");
-        if (ticket === dayTicket.current) applyDay(next);
-      } catch (err) {
-        if (ticket === dayTicket.current) {
-          setDayError(err instanceof Error ? err.message : "Network error");
-        }
-      } finally {
-        if (ticket === dayTicket.current) setDayLoading(false);
-      }
+      return callApi<AttendanceDay>(`/api/driver-attendance${date ? `?date=${date}` : ""}`, {
+        fallbackError: "Failed to load attendance",
+      }).then((result) => {
+        // A newer load or save was started meanwhile: let that one fill the screen.
+        if (ticket !== dayTicket.current) return;
+        if (result.ok) applyDay(result.data);
+        else setDayError(result.error);
+        setDayLoading(false);
+      });
     },
     [applyDay],
   );
 
+  // Every later load (another day, a retry) clears the old state first.
+  const fetchDay = useCallback(
+    (date?: string) => {
+      setDayLoading(true);
+      setDayError(null);
+      setSaveError(null);
+      setJustSaved(false);
+      return requestDay(date);
+    },
+    [requestDay],
+  );
+
   const fetchMonth = useCallback(async (target: string) => {
     const ticket = ++monthTicket.current;
-    try {
-      setMonthLoading(true);
-      setMonthError(null);
-      const res = await fetch(`/api/driver-attendance?month=${target}`);
-      const next = await readJson<AttendanceMonth>(res, "Failed to load the register");
-      if (ticket === monthTicket.current) setMonthData(next);
-    } catch (err) {
-      if (ticket === monthTicket.current) {
-        setMonthError(err instanceof Error ? err.message : "Network error");
-      }
-    } finally {
-      if (ticket === monthTicket.current) setMonthLoading(false);
-    }
+    setMonthLoading(true);
+    setMonthError(null);
+    const result = await callApi<AttendanceMonth>(`/api/driver-attendance?month=${target}`, {
+      fallbackError: "Failed to load the register",
+    });
+    if (ticket !== monthTicket.current) return;
+    if (result.ok) setMonthData(result.data);
+    else setMonthError(result.error);
+    setMonthLoading(false);
   }, []);
 
   // The "saved" note clears itself, so it reads as a confirmation rather
@@ -171,9 +170,10 @@ export function AttendancePage() {
   useEffect(() => {
     if (!authLoading && !initialFetchDone.current) {
       initialFetchDone.current = true;
-      fetchDay();
+      // The first load uses the initial state (loading, no errors).
+      void requestDay();
     }
-  }, [authLoading, fetchDay]);
+  }, [authLoading, requestDay]);
 
   // The server's `today` is only as fresh as the last load. A page left open
   // past midnight would keep treating yesterday as today — "next day" stayed
@@ -283,52 +283,40 @@ export function AttendancePage() {
     const ticket = ++dayTicket.current;
     setSaving(true);
     setSaveError(null);
-    try {
-      const payload: SaveAttendancePayload = {
-        date: day.date,
-        entries: dirty.map((d) => ({ driver_id: d.driver_id, ...markOf(d.driver_id) })),
-      };
-      const res = await fetch("/api/driver-attendance", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const stored = await readJson<AttendanceDay>(res, "Failed to save attendance");
-      if (ticket !== dayTicket.current) return;
-      applyDay(stored);
-      // The register's totals are now stale. If it is the view on screen,
-      // reload it now — clearing it alone left its spinner turning forever,
-      // because the register only loads when its tab is opened. Otherwise
-      // drop it, and it reloads the next time the tab opens.
-      if (view === "month") void fetchMonth(month ?? day.date.slice(0, 7));
-      else setMonthData(null);
-      setJustSaved(true);
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setSaving(false);
+    const payload: SaveAttendancePayload = {
+      date: day.date,
+      entries: dirty.map((d) => ({ driver_id: d.driver_id, ...markOf(d.driver_id) })),
+    };
+    const result = await callApi<AttendanceDay>("/api/driver-attendance", {
+      method: "PUT",
+      body: payload,
+      fallbackError: "Failed to save attendance",
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setSaveError(result.error);
+      return;
     }
+    if (ticket !== dayTicket.current) return;
+    applyDay(result.data);
+    // The register's totals are now stale. If it is the view on screen,
+    // reload it now — clearing it alone left its spinner turning forever,
+    // because the register only loads when its tab is opened. Otherwise
+    // drop it, and it reloads the next time the tab opens.
+    if (view === "month") void fetchMonth(month ?? day.date.slice(0, 7));
+    else setMonthData(null);
+    setJustSaved(true);
   };
 
   const exportMonth = async (target: string) => {
     setExporting(true);
     setExportError(null);
-    try {
-      const res = await fetch(`/api/driver-attendance/export?month=${target}`);
-      if (!res.ok) throw new Error("Export failed");
-      const url = window.URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `driver_attendance_${target}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch {
-      setExportError("Couldn't download the export. Try again.");
-    } finally {
-      setExporting(false);
-    }
+    const result = await downloadFile(
+      `/api/driver-attendance/export?month=${target}`,
+      `driver_attendance_${target}.csv`,
+    );
+    if (!result.ok) setExportError("Couldn't download the export. Try again.");
+    setExporting(false);
   };
 
   const goToDate = (date: string) => {

@@ -31,7 +31,7 @@ describe("loadVehicles", () => {
     await store.dispatch(loadVehicles());
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith("/api/vehicles/all");
+    expect(fetchMock.mock.calls[0][0]).toBe("/api/vehicles/all");
     expect(store.getState().vehicles.list).toEqual(FLEET);
     expect(store.getState().vehicles.status).toBe("ready");
   });

@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
 import { PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
@@ -95,13 +97,18 @@ const LoanForm: React.FC<{
   const isEdit = !!loanToEdit;
 
   const [form, setForm] = useState<FormState>(() => initialState(loanToEdit));
-  const [entities, setEntities] = useState<Entity[]>([]);
-  const [lenders, setLenders] = useState<Lender[]>([]);
   // Vehicles are only offered as collateral; the shared store holds the whole
   // fleet and the typeahead filters it client-side.
   const { vehicles, loading: vehiclesLoading } = useVehicles();
-  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
-  const [optionsLoading, setOptionsLoading] = useState(true);
+  const entityList = useLoadData<{ data: Entity[] }>("/api/entities?is_active=true");
+  const lenderList = useLoadData<{ data: Lender[] }>("/api/lenders?lender_kind=INSTITUTION");
+  const bankAccountList = useLoadData<{ data: BankAccount[] }>("/api/bank-accounts?is_active=true");
+  const entities = entityList.data?.data ?? [];
+  const lenders = lenderList.data?.data ?? [];
+  const bankAccounts = bankAccountList.data?.data ?? [];
+  // Until all three lists arrive the pickers read "Loading…" rather than
+  // "No entities found." — an empty list and a missing one look the same.
+  const optionsLoading = entityList.loading || lenderList.loading || bankAccountList.loading;
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -109,39 +116,6 @@ const LoanForm: React.FC<{
   const [showAddEntity, setShowAddEntity] = useState(false);
   const [showAddLender, setShowAddLender] = useState(false);
   const [showAddAccount, setShowAddAccount] = useState(false);
-
-  const loadEntities = useCallback(async () => {
-    const res = await fetch("/api/entities?is_active=true");
-    const payload = await res.json();
-    if (res.ok) setEntities(payload.data?.data ?? []);
-  }, []);
-
-  const loadLenders = useCallback(async () => {
-    const res = await fetch("/api/lenders?lender_kind=INSTITUTION");
-    const payload = await res.json();
-    if (res.ok) setLenders(payload.data?.data ?? []);
-  }, []);
-
-  const loadBankAccounts = useCallback(async () => {
-    const res = await fetch("/api/bank-accounts?is_active=true");
-    const payload = await res.json();
-    if (res.ok) setBankAccounts(payload.data?.data ?? []);
-  }, []);
-
-  useEffect(() => {
-    // The four pickers fill from one round of requests. Until it lands they
-    // read "Loading…" rather than "No entities found." — an empty list and a
-    // list that hasn't arrived look identical otherwise.
-    (async () => {
-      setOptionsLoading(true);
-      await Promise.allSettled([
-        loadEntities(),
-        loadLenders(),
-        loadBankAccounts(),
-      ]);
-      setOptionsLoading(false);
-    })();
-  }, [loadEntities, loadLenders, loadBankAccounts]);
 
   const setField = useCallback(
     <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -219,25 +193,18 @@ const LoanForm: React.FC<{
 
     if (isEdit) payload.id = loanToEdit!.id;
 
-    try {
-      const response = await fetch("/api/loans", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save loan");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi("/api/loans", {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save loan",
+    });
+    if (result.ok) {
+      onSuccess();
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   const today = todayInIndia();
@@ -588,7 +555,7 @@ const LoanForm: React.FC<{
         isOpen={showAddEntity}
         onClose={() => setShowAddEntity(false)}
         onSuccess={(entity) => {
-          setEntities((prev) => [...prev, entity]);
+          entityList.updateData((list) => ({ data: [...(list?.data ?? []), entity] }));
           setField("borrowerEntityId", String(entity.id));
         }}
       />
@@ -599,7 +566,7 @@ const LoanForm: React.FC<{
         defaultKind="INSTITUTION"
         onClose={() => setShowAddLender(false)}
         onSuccess={(lender) => {
-          setLenders((prev) => [...prev, lender]);
+          lenderList.updateData((list) => ({ data: [...(list?.data ?? []), lender] }));
           setField("lenderId", String(lender.id));
         }}
       />
@@ -609,7 +576,7 @@ const LoanForm: React.FC<{
         isOpen={showAddAccount}
         onClose={() => setShowAddAccount(false)}
         onSuccess={(account) => {
-          setBankAccounts((prev) => [...prev, account]);
+          bankAccountList.updateData((list) => ({ data: [...(list?.data ?? []), account] }));
           setField("debitAccountId", String(account.id));
         }}
       />

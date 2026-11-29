@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { callApi } from "@/lib/callApi";
+import { useChangeData } from "@/hooks/useChangeData";
 import {
   PencilIcon,
   Trash2Icon,
@@ -80,8 +82,7 @@ export function ExternalTripsPage() {
   );
   const [deleteTarget, setDeleteTarget] =
     useState<ExternalTripWithDetails | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
 
   // ─── API URL builder ───
   const buildApiUrl = useCallback(
@@ -106,26 +107,22 @@ export function ExternalTripsPage() {
       opts: { includeSummary?: boolean } = {}
     ) => {
       const { includeSummary = true } = opts;
-      try {
-        setFetching(true);
-        setError(null);
-        const res = await fetch(buildApiUrl(f, includeSummary));
-        if (!res.ok) throw new Error("Failed to fetch trips");
-        const json = await res.json();
-        const result = json.data ?? {};
-        setTrips(result.data || []);
-        setTotalRecords(result.total ?? 0);
-        if (result.summary) {
-          setSummary(result.summary);
+      setFetching(true);
+      setError(null);
+      const result = await callApi<{ data: ExternalTripWithDetails[]; total: number; summary?: ExternalTripSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trips" });
+      if (result.ok) {
+        setTrips(result.data.data || []);
+        setTotalRecords(result.data.total ?? 0);
+        if (result.data.summary) {
+          setSummary(result.data.summary);
         }
         setFilters(f);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
+      } else {
+        setError(result.error);
         setTrips([]);
         setTotalRecords(0);
-      } finally {
-        setFetching(false);
       }
+      setFetching(false);
     },
     [buildApiUrl]
   );
@@ -183,24 +180,10 @@ export function ExternalTripsPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/external-trips?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        setDeleteError(d.error || "Failed to delete");
-      } else {
-        await fetchTrips(filters);
-        setDeleteTarget(null);
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/external-trips?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
+    if (!result.ok) return;
+    await fetchTrips(filters);
+    setDeleteTarget(null);
   };
 
   const displayData = trips;
@@ -583,14 +566,14 @@ export function ExternalTripsPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Trip"
         description={`Are you sure you want to delete this trip for ${deleteTarget?.vehicles?.vehicle_number || "this vehicle"}? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
     </Box2>
   );

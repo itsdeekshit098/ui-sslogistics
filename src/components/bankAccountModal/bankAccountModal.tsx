@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
 import { PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
@@ -59,27 +61,13 @@ const BankAccountForm: React.FC<{
   const isEdit = !!accountToEdit;
 
   const [form, setForm] = useState<FormState>(() => initialState(accountToEdit));
-  const [entities, setEntities] = useState<Entity[]>([]);
-  const [entitiesLoading, setEntitiesLoading] = useState(true);
+  const entityList = useLoadData<{ data: Entity[] }>("/api/entities?is_active=true");
+  const entities = entityList.data?.data ?? [];
+  const entitiesLoading = entityList.loading;
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showAddEntity, setShowAddEntity] = useState(false);
-
-  const loadEntities = useCallback(async () => {
-    setEntitiesLoading(true);
-    try {
-      const res = await fetch("/api/entities?is_active=true");
-      const payload = await res.json();
-      if (res.ok) setEntities(payload.data?.data ?? []);
-    } finally {
-      setEntitiesLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadEntities();
-  }, [loadEntities]);
 
   const setField = useCallback(
     <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -124,27 +112,20 @@ const BankAccountForm: React.FC<{
     };
     if (isEdit) payload.id = accountToEdit!.id;
 
-    try {
-      const response = await fetch("/api/bank-accounts", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess(data.data.bank_account);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save bank account");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi<{ bank_account: BankAccount }>("/api/bank-accounts", {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save bank account",
+    });
+    if (result.ok) {
+      onSuccess(result.data.bank_account);
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
-  const FieldError = ({ name }: { name: string }) =>
+  const fieldError = (name: string) =>
     fieldErrors[name] ? (
       <Text2>{fieldErrors[name]}</Text2>
     ) : null;
@@ -187,7 +168,7 @@ const BankAccountForm: React.FC<{
                 </ComboboxFooterAction>
               }
             />
-            <FieldError name="holderEntityId" />
+            {fieldError("holderEntityId")}
           </Stack>
 
           <Stack2>
@@ -204,7 +185,7 @@ const BankAccountForm: React.FC<{
               disabled={loading}
               invalid={!!fieldErrors.bankName}
             />
-            <FieldError name="bankName" />
+            {fieldError("bankName")}
           </Stack2>
 
           <Stack2>
@@ -239,7 +220,7 @@ const BankAccountForm: React.FC<{
               onChange={(e) => setField("accountNumber", e.target.value)}
               $fieldErrorsAccountNumber={Boolean(fieldErrors[("accountNumber")])}
             />
-            <FieldError name="accountNumber" />
+            {fieldError("accountNumber")}
           </Stack2>
 
           <Stack2>
@@ -252,7 +233,7 @@ const BankAccountForm: React.FC<{
               onChange={(e) => setField("ifsc", e.target.value.toUpperCase())}
               $fieldErrorsIfsc={Boolean(fieldErrors[("ifsc")])}
             />
-            <FieldError name="ifsc" />
+            {fieldError("ifsc")}
           </Stack2>
 
           <Stack2>
@@ -318,7 +299,7 @@ const BankAccountForm: React.FC<{
         isOpen={showAddEntity}
         onClose={() => setShowAddEntity(false)}
         onSuccess={(entity) => {
-          setEntities((prev) => [...prev, entity]);
+          entityList.updateData((list) => ({ data: [...(list?.data ?? []), entity] }));
           setField("holderEntityId", String(entity.id));
         }}
       />

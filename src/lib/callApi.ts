@@ -1,0 +1,122 @@
+/**
+ * The one place that talks to our `/api/*` routes from the browser.
+ *
+ * Every route replies in the same shape:
+ *   success: { success: true,  data: ..., message?: "..." }
+ *   failure: { success: false, error: "message", code?: "SOME_CODE", ...extra }
+ *
+ * `callApi` reads that shape once, so screens don't repeat `fetch`, `res.json()`
+ * and `try/catch`. It is a plain function, not a hook, so it works anywhere
+ * (a Redux thunk, a service file). Screens normally use the hooks built on it:
+ * `useLoadData` (reading) and `useChangeData` (adding, editing, deleting).
+ *
+ * `downloadFile` (below) is the same idea for CSV exports and other files.
+ */
+
+/**
+ * What `callApi` gives back. Check `ok` first:
+ * - `ok: true`  → `data` holds what the server sent; `message` its note, if any.
+ * - `ok: false` → `error` holds a message that can be shown to the user.
+ *   `status` is the HTTP status, or `null` when the server was never reached.
+ *   `code` is a machine-readable reason (e.g. `SIMILAR_DRIVER_EXISTS`), and
+ *   `details` the whole reply, for routes that send more (e.g. `similar`).
+ */
+export type ApiResult<T> =
+  | { ok: true; data: T; status: number; message?: string }
+  | { ok: false; error: string; status: number | null; code?: string; details?: Record<string, unknown> };
+
+export interface CallApiOptions {
+  /** What to do. Leave out for reading (`GET`). */
+  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  /**
+   * The values to send. A normal object is sent as JSON. A `FormData` (a file
+   * upload) is sent as it is, and the browser sets its own header.
+   */
+  body?: unknown;
+  /** Lets the caller cancel the request (see `AbortController`). */
+  signal?: AbortSignal;
+  /** The message to show if the server doesn't send one of its own. */
+  fallbackError?: string;
+}
+
+/** The `fetch` settings for a body: JSON for an object, as-is for a file upload. */
+function bodySettings(body: unknown): RequestInit {
+  if (body === undefined) return {};
+  if (typeof FormData !== "undefined" && body instanceof FormData) return { body };
+  return { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+}
+
+/**
+ * Calls one API route. It never throws: every outcome, including "no network",
+ * comes back as an `ApiResult`.
+ *
+ * @example
+ * const result = await callApi<Driver[]>("/api/drivers");
+ * if (result.ok) console.log(result.data);
+ * else console.log(result.error);
+ */
+export async function callApi<T>(url: string, options: CallApiOptions = {}): Promise<ApiResult<T>> {
+  const { method = "GET", body, signal, fallbackError = "Something went wrong" } = options;
+
+  // Step 1: send the request. `fetch` only throws when there is no reply at all
+  // (offline, server down, or the request was cancelled).
+  let res: Response;
+  try {
+    res = await fetch(url, { method, signal, ...bodySettings(body) });
+  } catch {
+    return { ok: false, error: "Network error", status: null };
+  }
+
+  // Step 2: read the reply. An error page or an empty reply is not JSON, so
+  // fall back to `null` instead of crashing.
+  const json = await res.json().catch(() => null);
+
+  // Step 3: `fetch` does not throw for 400 or 500, so check here. Any 2xx
+  // status (200, 201, ...) counts as success; so does a 2xx with no body.
+  if (res.ok && (json === null || json.success)) {
+    return { ok: true, data: json?.data as T, status: res.status, message: json?.message };
+  }
+  return {
+    ok: false,
+    error: json?.error || fallbackError,
+    status: res.status,
+    code: json?.code,
+    details: json ?? undefined,
+  };
+}
+
+/**
+ * Downloads a file from an API route (a CSV export) and asks the browser to
+ * save it under `fileName`. Like `callApi`, it never throws; on failure the
+ * result holds the server's message, if it sent one.
+ *
+ * @example
+ * const result = await downloadFile(`/api/driver-salaries/export?month=${month}`, "salaries.csv");
+ * if (!result.ok) setExportError(result.error);
+ */
+export async function downloadFile(
+  url: string,
+  fileName: string,
+  { fallbackError = "Couldn't download the file. Try again." }: { fallbackError?: string } = {},
+): Promise<ApiResult<null>> {
+  let res: Response;
+  try {
+    res = await fetch(url);
+  } catch {
+    return { ok: false, error: "Network error", status: null };
+  }
+  if (!res.ok) {
+    const json = await res.json().catch(() => null);
+    return { ok: false, error: json?.error || fallbackError, status: res.status, code: json?.code };
+  }
+
+  // Hand the file to the browser: a temporary link, clicked once, then removed.
+  const link = document.createElement("a");
+  link.href = window.URL.createObjectURL(await res.blob());
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.URL.revokeObjectURL(link.href);
+  return { ok: true, data: null, status: res.status };
+}

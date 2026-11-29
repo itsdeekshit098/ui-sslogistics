@@ -1,6 +1,8 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
+import { callApi, type ApiResult } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
 import { ShieldOffIcon, ShieldCheckIcon, ChevronDownIcon, ChevronRightIcon, LogOutIcon, KeyRoundIcon, EyeIcon, EyeOffIcon } from "@ui/icons";
 import dynamic from "next/dynamic";
 import { useAuth } from "@/context/AuthContext";
@@ -55,14 +57,23 @@ export function SessionsPage() {
   const { userRole, loading: authLoading } = useAuth();
   const isAdmin = isSuperAdmin(userRole);
 
-  const [users, setUsers] = useState<SessionUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   // Pagination state
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const perPage = 20;
+
+  const list = useLoadData<{ users: SessionUser[]; total: number }>(
+    !authLoading && isAdmin ? `/api/admin/sessions?page=${page}&perPage=${perPage}` : null,
+    { fallbackError: "Failed to load users" },
+  );
+  const users = list.data?.users ?? [];
+  const total = list.data?.total ?? 0;
+  const { reload: fetchUsers } = list;
+  // Past the last page (users were removed meanwhile): the effect below goes
+  // back to page 1, and the skeleton stays up so nothing flashes.
+  const pastLastPage = !list.loading && list.data !== undefined && users.length === 0 && page > 1;
+  const loading = list.loading || pastLastPage;
+  const error =
+    !authLoading && !isAdmin ? "You do not have permission to view this page" : list.error;
 
   // Expanded user rows (to show sessions)
   const [expandedUsers, setExpandedUsers] = useState<Set<string>>(new Set());
@@ -77,47 +88,10 @@ export function SessionsPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const fetchUsers = useCallback(async () => {
-    let shouldClearLoading = true;
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await fetch(`/api/admin/sessions?page=${page}&perPage=${perPage}`);
-      const json = await res.json();
-
-      if (!res.ok || !json.success) {
-        setError(json.error || "Failed to load users");
-        return;
-      }
-
-      const fetchedUsers = json.data?.users ?? [];
-      const fetchedTotal = json.data?.total ?? 0;
-
-      // If we're on a page beyond results (e.g. users were deleted), reset to page 1
-      // Keep loading=true so there's no flash before the re-fetch
-      if (fetchedUsers.length === 0 && page > 1) {
-        shouldClearLoading = false;
-        setPage(1);
-        return;
-      }
-
-      setUsers(fetchedUsers);
-      setTotal(fetchedTotal);
-    } catch {
-      setError("Failed to load users");
-    } finally {
-      if (shouldClearLoading) setLoading(false);
-    }
-  }, [page, perPage]);
-
   useEffect(() => {
-    if (!authLoading && isAdmin) {
-      fetchUsers();
-    } else if (!authLoading && !isAdmin) {
-      setLoading(false);
-      setError("You do not have permission to view this page");
-    }
-  }, [authLoading, isAdmin, fetchUsers]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one step back, only when a page came back empty
+    if (pastLastPage) setPage(1);
+  }, [pastLastPage]);
 
   const toggleExpand = (userId: string) => {
     setExpandedUsers((prev) => {
@@ -149,52 +123,39 @@ export function SessionsPage() {
     setActionLoading(true);
     setActionError(null);
 
-    try {
-      let res: Response;
-
-      if (actionType === "resetPassword") {
-        if (!newPassword || newPassword.length < 6) {
-          setActionError("Password must be at least 6 characters");
-          setActionLoading(false);
-          return;
-        }
-
-        res = await fetch("/api/admin/sessions", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: actionTarget.id,
-            newPassword,
-          }),
-        });
-      } else if (actionType === "revoke") {
-        res = await fetch(`/api/admin/sessions?userId=${actionTarget.id}`, { method: "DELETE" });
-      } else {
-        res = await fetch("/api/admin/sessions", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: actionTarget.id,
-            action: actionType,
-          }),
-        });
-      }
-
-      const json = await res.json();
-
-      if (!res.ok || !json.success) {
-        setActionError(json.error || "Action failed");
-        setActionLoading(false);
-        return;
-      }
-
-      await fetchUsers();
-      closeAction();
-    } catch {
-      setActionError("Something went wrong");
-    } finally {
+    if (actionType === "resetPassword" && (!newPassword || newPassword.length < 6)) {
+      setActionError("Password must be at least 6 characters");
       setActionLoading(false);
+      return;
     }
+
+    let result: ApiResult<unknown>;
+    if (actionType === "resetPassword") {
+      result = await callApi("/api/admin/sessions", {
+        method: "PATCH",
+        body: { userId: actionTarget.id, newPassword },
+        fallbackError: "Action failed",
+      });
+    } else if (actionType === "revoke") {
+      result = await callApi(`/api/admin/sessions?userId=${actionTarget.id}`, {
+        method: "DELETE",
+        fallbackError: "Action failed",
+      });
+    } else {
+      result = await callApi("/api/admin/sessions", {
+        method: "PUT",
+        body: { userId: actionTarget.id, action: actionType },
+        fallbackError: "Action failed",
+      });
+    }
+    setActionLoading(false);
+
+    if (!result.ok) {
+      setActionError(result.error);
+      return;
+    }
+    fetchUsers();
+    closeAction();
   };
 
   const getModalConfig = () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
@@ -58,31 +59,24 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
     setLoading(true);
     setError(null);
 
-    try {
-      const res = await fetch(`/api/fundings/${fundingId}/rates`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          roi: isPercent ? roi : null,
-          roi_basis: isPercent ? roiBasis : null,
-          fixed_interest_amount: isPercent ? null : fixedAmount,
-          effective_from: effectiveFrom ?? today,
-          note: note.trim() || null,
-        }),
-      });
-      const json = await res.json();
-
-      if (res.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(json.error || "Failed to record rate change");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi(`/api/fundings/${fundingId}/rates`, {
+      method: "POST",
+      body: {
+        roi: isPercent ? roi : null,
+        roi_basis: isPercent ? roiBasis : null,
+        fixed_interest_amount: isPercent ? null : fixedAmount,
+        effective_from: effectiveFrom ?? today,
+        note: note.trim() || null,
+      },
+      fallbackError: "Failed to record rate change",
+    });
+    if (result.ok) {
+      onSuccess();
+      onClose();
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   };
 
   return (

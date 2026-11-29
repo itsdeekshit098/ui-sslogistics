@@ -5,6 +5,7 @@ import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { RouteAccent } from "@/components/layout/routeAccent";
 import { MobileDrawer, MobileDrawerContext } from "@/components/layout/mobileDrawer";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { ThemeToggle } from "@/components/themeToggle";
@@ -82,15 +83,11 @@ export default function AdminLayout({
   // ── Idle Timeout — silent logout after 15 min ─────────
   const handleIdleTimeout = useCallback(async () => {
     idleTimeoutTriggeredRef.current = true;
-    try {
-      await fetch("/api/auth/signout", { method: "POST" });
-    } catch {
-      // Best-effort sign out
-    } finally {
-      await refreshSession();
-      router.push("/login?reason=idle_timeout");
-      router.refresh();
-    }
+    // Best-effort sign out: the user is sent to the login page either way.
+    await callApi("/api/auth/signout", { method: "POST" });
+    await refreshSession();
+    router.push("/login?reason=idle_timeout");
+    router.refresh();
   }, [router, refreshSession]);
 
   useIdleTimeout({

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
@@ -106,32 +107,25 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
     setLoading(true);
     setError(null);
 
-    try {
-      const res = await fetch(`/api/fundings/${fundingId}/entries`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          entry_type: entryType,
-          amount,
-          entry_date: entryDate ?? today,
-          payment_method: paymentMethod || null,
-          reference: reference.trim() || null,
-          description: description.trim() || null,
-        }),
-      });
-      const json = await res.json();
-
-      if (res.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(json.error || "Failed to record entry");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi(`/api/fundings/${fundingId}/entries`, {
+      method: "POST",
+      body: {
+        entry_type: entryType,
+        amount,
+        entry_date: entryDate ?? today,
+        payment_method: paymentMethod || null,
+        reference: reference.trim() || null,
+        description: description.trim() || null,
+      },
+      fallbackError: "Failed to record entry",
+    });
+    if (result.ok) {
+      onSuccess();
+      onClose();
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   };
 
   return (

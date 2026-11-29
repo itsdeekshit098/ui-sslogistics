@@ -1,4 +1,5 @@
 import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
+import { callApi, type ApiResult } from "@/lib/callApi";
 
 /**
  * Client-side transport layer for `/api/vehicles`.
@@ -19,77 +20,38 @@ export interface VehicleServiceResult {
   error?: string;
 }
 
-async function extractErrorMessage(res: Response): Promise<string> {
-  try {
-    const json = await res.json();
-    return json?.error || res.statusText || "Unexpected error";
-  } catch {
-    return res.statusText || "Unexpected error";
-  }
+/**
+ * Turns a call's result into this file's shape. `failed` starts the message
+ * when the server answered; `unreachable` is used when it couldn't be reached.
+ */
+function toServiceResult(result: ApiResult<unknown>, failed: string, unreachable: string): VehicleServiceResult {
+  if (result.ok) return { success: true };
+  if (result.status === null) return { success: false, error: unreachable };
+  return { success: false, error: `${failed}: ${result.error}` };
 }
 
 export async function createVehicle(
   payload: VehiclePayload,
 ): Promise<VehicleServiceResult> {
-  try {
-    const res = await fetch("/api/vehicles", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-
-    if (!res.ok) {
-      return {
-        success: false,
-        error: `Failed to save vehicle: ${await extractErrorMessage(res)}`,
-      };
-    }
-    return { success: true };
-  } catch (err) {
-    return {
-      success: false,
-      error: `Error saving vehicle: ${err instanceof Error ? err.message : String(err)}`,
-    };
-  }
+  const result = await callApi("/api/vehicles", { method: "POST", body: payload, fallbackError: "Unexpected error" });
+  return toServiceResult(result, "Failed to save vehicle", "Error saving vehicle: Network error");
 }
 
 export async function updateVehicle(
   id: number,
   payload: VehiclePayload,
 ): Promise<VehicleServiceResult> {
-  try {
-    const res = await fetch("/api/vehicles", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ id, ...payload }),
-    });
-
-    if (!res.ok) {
-      return {
-        success: false,
-        error: `Failed to update vehicle: ${await extractErrorMessage(res)}`,
-      };
-    }
-    return { success: true };
-  } catch {
-    return { success: false, error: "Unexpected error updating vehicle." };
-  }
+  const result = await callApi("/api/vehicles", {
+    method: "PUT",
+    body: { id, ...payload },
+    fallbackError: "Unexpected error",
+  });
+  return toServiceResult(result, "Failed to update vehicle", "Unexpected error updating vehicle.");
 }
 
 export async function deleteVehicle(
   id: number,
 ): Promise<VehicleServiceResult> {
-  try {
-    const res = await fetch(`/api/vehicles?id=${id}`, { method: "DELETE" });
-
-    if (!res.ok) {
-      return {
-        success: false,
-        error: `Failed to delete vehicle: ${await extractErrorMessage(res)}`,
-      };
-    }
-    return { success: true };
-  } catch {
-    return { success: false, error: "Unexpected error deleting vehicle." };
-  }
+  const result = await callApi(`/api/vehicles?id=${id}`, { method: "DELETE", fallbackError: "Unexpected error" });
+  return toServiceResult(result, "Failed to delete vehicle", "Unexpected error deleting vehicle.");
 }

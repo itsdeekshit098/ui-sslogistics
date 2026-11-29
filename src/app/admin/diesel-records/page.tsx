@@ -5,6 +5,8 @@ import { PageHeader } from "@ui/patterns/pageHeader";
 import { Card } from "@ui/components/card";
 import { Trash2Icon, PencilIcon } from "@ui/icons";
 import { useState, useEffect, useCallback } from "react";
+import { useChangeData } from "@/hooks/useChangeData";
+import { useLoadData } from "@/hooks/useLoadData";
 import { useSearchParams, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
 import { Tooltip } from "@ui/components/tooltip";
@@ -56,17 +58,13 @@ export default function DieselRecordsPage() {
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(
     searchParams.get("vehicle_id") || "",
   );
-  const [records, setRecords] = useState<DieselRecordWithVehicle[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [recordsError, setRecordsError] = useState<string | null>(null);
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
   const [deleteTarget, setDeleteTarget] =
     useState<DieselRecordWithVehicle | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
   const [editTarget, setEditTarget] = useState<DieselRecordWithVehicle | null>(
     null,
   );
@@ -74,13 +72,29 @@ export default function DieselRecordsPage() {
   const [pageSize, setPageSize] = useState(
     Number(searchParams.get("pageSize")) || 10,
   );
-  const [totalRecords, setTotalRecords] = useState(0);
+
+  // Records of the chosen vehicle; nothing is loaded until one is chosen.
+  const recordList = useLoadData<{ data: DieselRecordWithVehicle[]; total: number }>(
+    selectedVehicleId
+      ? `/api/diesel-records?vehicle_id=${selectedVehicleId}&page=${page}&pageSize=${pageSize}`
+      : null,
+  );
+  const records = selectedVehicleId ? (recordList.data?.data ?? []) : [];
+  const totalRecords = selectedVehicleId ? (recordList.data?.total ?? 0) : 0;
+  const { loading, reload: fetchRecords } = recordList;
+  const recordsError = !recordList.error
+    ? null
+    : recordList.error === "Network error"
+      ? "Network error loading records. Please check your connection and try again."
+      : "Failed to load diesel records. Please try again.";
 
   // Re-sync selected vehicle when the URL's vehicle_id changes externally
   // (e.g. clicking another notification while already on this page, which
   // updates searchParams without remounting the component).
   useEffect(() => {
     const urlVehicleId = searchParams.get("vehicle_id") || "";
+    // Follows the address when it changes from outside. Older code, left as is.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSelectedVehicleId((current) =>
       current === urlVehicleId ? current : urlVehicleId,
     );
@@ -102,40 +116,6 @@ export default function DieselRecordsPage() {
     [router],
   );
 
-  // Fetch diesel records when vehicle/page/pageSize changes
-  const fetchRecords = useCallback(async () => {
-    if (!selectedVehicleId) {
-      setRecords([]);
-      setTotalRecords(0);
-      return;
-    }
-    setLoading(true);
-    setRecordsError(null);
-    try {
-      const res = await fetch(
-        `/api/diesel-records?vehicle_id=${selectedVehicleId}&page=${page}&pageSize=${pageSize}`,
-      );
-      if (res.ok) {
-        const json = await res.json();
-        const result = json.data ?? {};
-        setRecords(result.data);
-        setTotalRecords(result.total);
-      } else {
-        setRecordsError("Failed to load diesel records. Please try again.");
-      }
-    } catch {
-      setRecordsError(
-        "Network error loading records. Please check your connection and try again.",
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedVehicleId, page, pageSize]);
-
-  useEffect(() => {
-    fetchRecords();
-  }, [fetchRecords]);
-
   // Update URL whenever vehicle/page/pageSize changes
   useEffect(() => {
     updateUrl(selectedVehicleId, page, pageSize);
@@ -147,24 +127,13 @@ export default function DieselRecordsPage() {
 
   const handleDeleteConfirm = async () => {
     if (!deleteTarget) return;
-    setIsDeleting(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/diesel-records?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        setDeleteTarget(null);
-        fetchRecords();
-      } else {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete record");
-      }
-    } catch {
-      setDeleteError("Network error deleting record");
-    } finally {
-      setIsDeleting(false);
-    }
+    const result = await remove.send(`/api/diesel-records?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete record",
+    });
+    if (!result.ok) return;
+    setDeleteTarget(null);
+    fetchRecords();
   };
 
   const handleVehicleChange = (id: string) => {
@@ -821,14 +790,14 @@ export default function DieselRecordsPage() {
           isOpen={!!deleteTarget}
           onClose={() => {
             setDeleteTarget(null);
-            setDeleteError(null);
+            remove.clearError();
           }}
           onConfirm={handleDeleteConfirm}
           title="Delete Diesel Record"
           description="Are you sure? This action cannot be undone."
           confirmText="Delete"
-          isLoading={isDeleting}
-          error={deleteError}
+          isLoading={remove.loading}
+          error={remove.error}
         >
           {deleteTarget && (
             <Box12>

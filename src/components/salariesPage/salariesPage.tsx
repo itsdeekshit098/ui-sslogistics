@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { callApi, downloadFile } from "@/lib/callApi";
 import dynamic from "next/dynamic";
 import {
   AlertTriangleIcon,
@@ -67,31 +68,39 @@ export function SalariesPage() {
   // Stepping months quickly overlaps requests; only the newest may land.
   const ticket = useRef(0);
 
-  const fetchSheet = useCallback(async (month?: string) => {
+  // Sends the request and fills the screen when it answers. It sets no state
+  // before that, so the first load can run from an effect.
+  const requestSheet = useCallback((month?: string) => {
     const mine = ++ticket.current;
-    try {
-      setFetching(true);
-      setError(null);
-      const res = await fetch(`/api/driver-salaries${month ? `?month=${month}` : ""}`);
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) throw new Error(json?.error || "Failed to load salaries");
-      if (mine === ticket.current) setSheet(json.data as SalarySheet);
-    } catch (err) {
-      if (mine === ticket.current) {
-        setError(err instanceof Error ? err.message : "Network error");
-      }
-    } finally {
-      if (mine === ticket.current) setFetching(false);
-    }
+    return callApi<SalarySheet>(`/api/driver-salaries${month ? `?month=${month}` : ""}`, {
+      fallbackError: "Failed to load salaries",
+    }).then((result) => {
+      // A newer load was started meanwhile: let that one fill the screen.
+      if (mine !== ticket.current) return;
+      if (result.ok) setSheet(result.data);
+      else setError(result.error);
+      setFetching(false);
+    });
   }, []);
 
+  // Every later load (another month, a retry, after a change) shows the spinner first.
+  const fetchSheet = useCallback(
+    (month?: string) => {
+      setFetching(true);
+      setError(null);
+      return requestSheet(month);
+    },
+    [requestSheet],
+  );
+
+  // The first load uses the initial state (fetching, no error).
   const initialFetchDone = useRef(false);
   useEffect(() => {
     if (!authLoading && !initialFetchDone.current) {
       initialFetchDone.current = true;
-      void fetchSheet();
+      void requestSheet();
     }
-  }, [authLoading, fetchSheet]);
+  }, [authLoading, requestSheet]);
 
   const query = search.trim().toLowerCase();
   const rows = useMemo(
@@ -109,22 +118,12 @@ export function SalariesPage() {
     if (!sheet) return;
     setExporting(true);
     setExportError(null);
-    try {
-      const res = await fetch(`/api/driver-salaries/export?month=${sheet.month}`);
-      if (!res.ok) throw new Error("Export failed");
-      const url = window.URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `driver_salaries_${sheet.month}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch {
-      setExportError("Couldn't download the export. Try again.");
-    } finally {
-      setExporting(false);
-    }
+    const result = await downloadFile(
+      `/api/driver-salaries/export?month=${sheet.month}`,
+      `driver_salaries_${sheet.month}.csv`,
+    );
+    if (!result.ok) setExportError("Couldn't download the export. Try again.");
+    setExporting(false);
   };
 
   if (authLoading || (fetching && !sheet)) return <PageSkeleton variant="admin" />;

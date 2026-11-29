@@ -15,8 +15,8 @@ beforeEach(() => {
     ok: true,
     json: async () =>
       init?.method === "POST"
-        ? { data: {} }
-        : { data: { data: [{ id: 9, name: "Ravi Funder", lender_kind: "PRIVATE", phone: null }] } },
+        ? { success: true, data: {} }
+        : { success: true, data: { data: [{ id: 9, name: "Ravi Funder", lender_kind: "PRIVATE", phone: null }] } },
   }));
   vi.stubGlobal("fetch", fetchMock);
   // jsdom has no matchMedia; the combobox asks whether the pointer is coarse

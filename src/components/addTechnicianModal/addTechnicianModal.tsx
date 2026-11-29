@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
+import { callApi } from "@/lib/callApi";
 import { XIcon } from "@ui/icons";
 import type { AddTechnicianModalProps } from "./addTechnicianModal.types";
 import { Button } from "@ui/components/button";
@@ -69,23 +70,16 @@ const AddTechnicianForm: React.FC<{
       return;
     }
 
-    try {
-      const res = await fetch("/api/specializations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmed }),
-      });
-
-      if (res.ok) {
-        const json = await res.json();
-        const newSpec = json.data?.specialization;
-        if (newSpec && !localSpecializations.find((s) => s.id === newSpec.id)) {
-          setLocalSpecializations((prev) => [...prev, newSpec]);
-          onSpecializationAdded?.(newSpec);
-        }
-      }
-    } catch {
-      // specialization save failed silently
+    // If saving the new name fails, it is still added to this technician;
+    // it just won't be offered as a choice next time.
+    const result = await callApi<{ specialization?: AddTechnicianModalProps["specializations"][number] }>("/api/specializations", {
+      method: "POST",
+      body: { name: trimmed },
+    });
+    const newSpec = result.ok ? result.data?.specialization : undefined;
+    if (newSpec && !localSpecializations.find((s) => s.id === newSpec.id)) {
+      setLocalSpecializations((prev) => [...prev, newSpec]);
+      onSpecializationAdded?.(newSpec);
     }
 
     setFormData((prev) => ({
@@ -121,46 +115,25 @@ const AddTechnicianForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      let res;
-      if (isEdit && technicianToEdit) {
-        res = await fetch("/api/technicians", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: technicianToEdit.id,
-            name: formData.name.trim(),
-            phone: formData.phone.trim() || undefined,
-            location: formData.location.trim() || undefined,
-            specializations: formData.specializations,
-          }),
-        });
-      } else {
-        res = await fetch("/api/technicians", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: formData.name.trim(),
-            phone: formData.phone.trim() || undefined,
-            location: formData.location.trim() || undefined,
-            specializations: formData.specializations,
-          }),
-        });
-      }
+    const fields = {
+      name: formData.name.trim(),
+      phone: formData.phone.trim() || undefined,
+      location: formData.location.trim() || undefined,
+      specializations: formData.specializations,
+    };
+    const editing = isEdit && technicianToEdit;
+    const result = await callApi<{ technician: Parameters<AddTechnicianModalProps["onSuccess"]>[0] }>("/api/technicians", {
+      method: editing ? "PUT" : "POST",
+      body: editing ? { id: technicianToEdit.id, ...fields } : fields,
+      fallbackError: "Failed to save technician",
+    });
+    setLoading(false);
 
-      const data = await res.json();
-
-      if (res.ok) {
-        onSuccess(data.data.technician);
-        setLoading(false);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save technician");
-        setLoading(false);
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-      setLoading(false);
+    if (result.ok) {
+      onSuccess(result.data.technician);
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
   };
 

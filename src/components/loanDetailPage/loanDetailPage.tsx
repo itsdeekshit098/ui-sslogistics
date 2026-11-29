@@ -1,7 +1,9 @@
 "use client";
 
 import { css } from "styled-components";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { CheckCircleIcon, ReceiptIcon, HandCoinsIcon, AlertTriangleIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
@@ -57,13 +59,20 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
 
-  const [loan, setLoan] = useState<Loan | null>(null);
-  const [balance, setBalance] = useState<LoanBalance | null>(null);
-  const [installments, setInstallments] = useState<LoanInstallment[]>([]);
-  const [payments, setPayments] = useState<LoanPayment[]>([]);
+  const loanData = useLoadData<{
+    loan: Loan;
+    balance: LoanBalance;
+    installments: LoanInstallment[];
+    payments: LoanPayment[];
+  }>(authLoading ? null : `/api/loans/${loanId}`, { fallbackError: "Failed to load loan" });
+  const loan = loanData.data?.loan ?? null;
+  const balance = loanData.data?.balance ?? null;
+  const installments = loanData.data?.installments ?? [];
+  const payments = loanData.data?.payments ?? [];
+  const { loading: fetching, error, reload: fetchLoan } = loanData;
+  // Marking an installment waived or bounced; its error shows above the schedule.
+  const statusChange = useChangeData();
   const [activeTab, setActiveTab] = useState("schedule");
-  const [fetching, setFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const [paymentModal, setPaymentModal] = useState<{
     type: PaymentType;
@@ -71,34 +80,9 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
   } | null>(null);
 
   const [reverseTarget, setReverseTarget] = useState<LoanPayment | null>(null);
-  const [reverseLoading, setReverseLoading] = useState(false);
-  const [reverseError, setReverseError] = useState<string | null>(null);
+  const reverse = useChangeData();
 
   const [statusBusyId, setStatusBusyId] = useState<number | null>(null);
-
-  const fetchLoan = useCallback(async () => {
-    try {
-      setFetching(true);
-      setError(null);
-
-      const res = await fetch(`/api/loans/${loanId}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load loan");
-
-      setLoan(json.data.loan);
-      setBalance(json.data.balance);
-      setInstallments(json.data.installments ?? []);
-      setPayments(json.data.payments ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setFetching(false);
-    }
-  }, [loanId]);
-
-  useEffect(() => {
-    if (!authLoading) void fetchLoan();
-  }, [authLoading, fetchLoan]);
 
   /** Flags an installment bounced or waived; passing null clears the flag. */
   const setManualStatus = async (
@@ -106,49 +90,21 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
     status: "WAIVED" | "BOUNCED" | null,
   ) => {
     setStatusBusyId(installment.id);
-    try {
-      const res = await fetch(`/api/loans/${loanId}/payments`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ installment_id: installment.id, manual_status: status }),
-      });
-      if (res.ok) await fetchLoan();
-      else {
-        const json = await res.json();
-        setError(json.error || "Failed to update installment");
-      }
-    } catch {
-      setError("Network error");
-    } finally {
-      setStatusBusyId(null);
-    }
+    const result = await statusChange.send(`/api/loans/${loanId}/payments`, {
+      method: "PUT",
+      body: { installment_id: installment.id, manual_status: status },
+      fallbackError: "Failed to update installment",
+    });
+    if (result.ok) fetchLoan();
+    setStatusBusyId(null);
   };
 
   const handleReverse = async () => {
     if (!reverseTarget) return;
-    setReverseLoading(true);
-    setReverseError(null);
-    try {
-      const res = await fetch(
-        `/api/loans/${loanId}/payments/${reverseTarget.id}/reverse`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
-        },
-      );
-      if (!res.ok) {
-        const json = await res.json();
-        setReverseError(json.error || "Failed to reverse");
-        return;
-      }
-      setReverseTarget(null);
-      await fetchLoan();
-    } catch {
-      setReverseError("Network error");
-    } finally {
-      setReverseLoading(false);
-    }
+    const result = await reverse.send(`/api/loans/${loanId}/payments/${reverseTarget.id}/reverse`, { method: "POST", body: {}, fallbackError: "Failed to reverse" });
+    if (!result.ok) return;
+    setReverseTarget(null);
+    fetchLoan();
   };
 
   if (authLoading || (fetching && !loan)) {
@@ -517,9 +473,9 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
           id={`loan-detail-panel-${activeTab}`}
           aria-labelledby={`loan-detail-tab-${activeTab}`}
         >
-          {error && (
+          {(error ?? statusChange.error) && (
             <Box8>
-              {error}
+              {error ?? statusChange.error}
             </Box8>
           )}
 
@@ -568,14 +524,14 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
         isOpen={!!reverseTarget}
         onClose={() => {
           setReverseTarget(null);
-          setReverseError(null);
+          reverse.clearError();
         }}
         onConfirm={handleReverse}
         title="Reverse Payment"
         description={`This cancels ${formatCurrency(reverseTarget?.amount ?? 0)} recorded on ${formatDate(reverseTarget?.paid_on)}. Both the original and the reversal stay visible in the log.`}
         confirmText="Reverse"
-        isLoading={reverseLoading}
-        error={reverseError}
+        isLoading={reverse.loading}
+        error={reverse.error}
       />
     </Box2>
   );

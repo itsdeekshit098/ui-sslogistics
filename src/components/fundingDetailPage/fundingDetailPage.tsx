@@ -1,7 +1,9 @@
 "use client";
 
 import { css } from "styled-components";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { HandCoinsIcon, ReceiptIcon, CheckCircleIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
@@ -48,13 +50,18 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
 
-  const [funding, setFunding] = useState<Funding | null>(null);
-  const [computed, setComputed] = useState<FundingComputation | null>(null);
-  const [entries, setEntries] = useState<FundingEntry[]>([]);
-  const [rates, setRates] = useState<FundingRate[]>([]);
+  const fundingData = useLoadData<{
+    funding: Funding;
+    computed: FundingComputation;
+    entries: FundingEntry[];
+    rates: FundingRate[];
+  }>(authLoading ? null : `/api/fundings/${fundingId}`, { fallbackError: "Failed to load funding" });
+  const funding = fundingData.data?.funding ?? null;
+  const computed = fundingData.data?.computed ?? null;
+  const entries = fundingData.data?.entries ?? [];
+  const rates = fundingData.data?.rates ?? [];
+  const { loading: fetching, error, reload: fetchFunding } = fundingData;
   const [activeTab, setActiveTab] = useState("interest");
-  const [fetching, setFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const [entryModal, setEntryModal] = useState<{
     type: FundingEntryType;
@@ -63,58 +70,18 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
   const [showRateModal, setShowRateModal] = useState(false);
 
   const [reverseTarget, setReverseTarget] = useState<FundingEntry | null>(null);
-  const [reverseLoading, setReverseLoading] = useState(false);
-  const [reverseError, setReverseError] = useState<string | null>(null);
-
-  const fetchFunding = useCallback(async () => {
-    try {
-      setFetching(true);
-      setError(null);
-
-      const res = await fetch(`/api/fundings/${fundingId}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load funding");
-
-      setFunding(json.data.funding);
-      setComputed(json.data.computed);
-      setEntries(json.data.entries ?? []);
-      setRates(json.data.rates ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setFetching(false);
-    }
-  }, [fundingId]);
-
-  useEffect(() => {
-    if (!authLoading) void fetchFunding();
-  }, [authLoading, fetchFunding]);
+  const reverse = useChangeData();
 
   const handleReverse = async () => {
     if (!reverseTarget) return;
-    setReverseLoading(true);
-    setReverseError(null);
-    try {
-      const res = await fetch(
-        `/api/fundings/${fundingId}/entries/${reverseTarget.id}/reverse`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
-        },
-      );
-      if (!res.ok) {
-        const json = await res.json();
-        setReverseError(json.error || "Failed to reverse");
-        return;
-      }
-      setReverseTarget(null);
-      await fetchFunding();
-    } catch {
-      setReverseError("Network error");
-    } finally {
-      setReverseLoading(false);
-    }
+    const result = await reverse.send(`/api/fundings/${fundingId}/entries/${reverseTarget.id}/reverse`, {
+      method: "POST",
+      body: {},
+      fallbackError: "Failed to reverse",
+    });
+    if (!result.ok) return;
+    setReverseTarget(null);
+    fetchFunding();
   };
 
   if (authLoading || (fetching && !funding)) {
@@ -464,14 +431,14 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
         isOpen={!!reverseTarget}
         onClose={() => {
           setReverseTarget(null);
-          setReverseError(null);
+          reverse.clearError();
         }}
         onConfirm={handleReverse}
         title="Reverse Entry"
         description={`This cancels ${formatCurrency(reverseTarget?.amount ?? 0)} recorded on ${formatDate(reverseTarget?.entry_date)}. Interest is recalculated as if it had never been entered.`}
         confirmText="Reverse"
-        isLoading={reverseLoading}
-        error={reverseError}
+        isLoading={reverse.loading}
+        error={reverse.error}
       />
     </Box2>
   );

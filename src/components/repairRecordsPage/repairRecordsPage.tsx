@@ -1,6 +1,9 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { callApi, downloadFile } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { Trash2Icon, PencilIcon, SlidersHorizontalIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon } from "@ui/icons";
 import { PageHeader } from "@ui/patterns/pageHeader";
@@ -49,6 +52,9 @@ const DEFAULT_PAGE_SIZE = 10;
 const fmtCurrency = (n: number) =>
   `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
+/** The issue lists before /api/repair-issues answers. */
+const NO_ISSUES: Record<string, string[]> = { electrical: [], mechanical: [] };
+
 export function RepairRecordsPage() {
   const { userRole, loading: authLoading } = useAuth();
   const canEdit = canEditRole(userRole);
@@ -57,14 +63,16 @@ export function RepairRecordsPage() {
 
   // ─── Data State ───
   const { vehicles, loading: vehicleListLoading } = useVehicles();
-  const [technicians, setTechnicians] = useState<Technician[]>([]);
-  const [specializations, setSpecializations] = useState<
-    SpecializationOption[]
-  >([]);
-  const [repairOptions, setRepairOptions] = useState<Record<string, string[]>>({
-    electrical: [],
-    mechanical: [],
-  });
+  // Reference lists for the repair form. A failed one just leaves its list empty.
+  const technicianList = useLoadData<{ data: Technician[] }>("/api/technicians?include_inactive=true&pageSize=1000");
+  const specializationList = useLoadData<SpecializationOption[]>("/api/specializations");
+  const issueList = useLoadData<Record<string, string[]>>("/api/repair-issues");
+  const technicians = technicianList.data?.data ?? [];
+  const specializations = specializationList.data ?? [];
+  const repairOptions = issueList.data ?? NO_ISSUES;
+  const { updateData: updateIssues } = issueList;
+  const { updateData: updateTechnicians } = technicianList;
+  const { updateData: updateSpecializations } = specializationList;
   const [records, setRecords] = useState<RepairRecordWithVehicle[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -84,7 +92,7 @@ export function RepairRecordsPage() {
   });
 
   // ─── Loading / Error ───
-  const [referenceLoading, setReferenceLoading] = useState(true);
+  const referenceLoading = technicianList.loading || specializationList.loading || issueList.loading;
   const vehiclesLoading = vehicleListLoading || referenceLoading;
   const [recordsLoading, setRecordsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
@@ -113,63 +121,28 @@ export function RepairRecordsPage() {
   );
   const [deleteTarget, setDeleteTarget] =
     useState<RepairRecordWithVehicle | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  // ─── Fetch Reference Data ───
-  useEffect(() => {
-    const fetchReferenceData = async () => {
-      try {
-        const [techRes, specRes, issuesRes] = await Promise.all([
-          fetch("/api/technicians?include_inactive=true&pageSize=1000")
-            .then((r) => r.json())
-            .catch(() => ({ data: { data: [] } })),
-          fetch("/api/specializations")
-            .then((r) => r.json())
-            .catch(() => ({ data: [] })),
-          fetch("/api/repair-issues")
-            .then((r) => r.json())
-            .catch(() => ({ data: null })),
-        ]);
-
-        if (techRes?.data?.data && Array.isArray(techRes.data.data)) {
-          setTechnicians(techRes.data.data);
-        }
-        if (specRes?.data && Array.isArray(specRes.data)) {
-          setSpecializations(specRes.data);
-        }
-        if (issuesRes?.success && issuesRes.data) {
-          setRepairOptions(issuesRes.data);
-        }
-      } catch {
-        setError("Failed to load page data");
-      } finally {
-        setReferenceLoading(false);
-      }
-    };
-    fetchReferenceData();
-  }, []);
+  const remove = useChangeData();
 
   // ─── Callbacks for Inline Data Creation ───
   const handleIssueAdded = useCallback(
     (category: string, issueName: string) => {
-      setRepairOptions((prev) => ({
+      updateIssues((prev = NO_ISSUES) => ({
         ...prev,
         [category]: [...(prev[category] || []), issueName],
       }));
     },
-    [],
+    [updateIssues],
   );
 
   const handleTechnicianAdded = useCallback((newTech: Technician) => {
-    setTechnicians((prev) => [...prev, newTech]);
-  }, []);
+    updateTechnicians((list) => ({ data: [...(list?.data ?? []), newTech] }));
+  }, [updateTechnicians]);
 
   const handleSpecializationAdded = useCallback(
     (newSpec: SpecializationOption) => {
-      setSpecializations((prev) => [...prev, newSpec]);
+      updateSpecializations((list) => [...(list ?? []), newSpec]);
     },
-    [],
+    [updateSpecializations],
   );
 
   // ─── Fetch records ───
@@ -197,26 +170,25 @@ export function RepairRecordsPage() {
       // We no longer return early if !vid. An empty vid means "All Vehicles".
       setRecordsLoading(true);
       setError(null);
-      try {
-        const params = new URLSearchParams({
-          page: p.toString(),
-          pageSize: ps.toString(),
-        });
-        if (vid) params.set("vehicle_id", vid);
-        if (fd) params.set("from_date", fd);
-        if (td) params.set("to_date", td);
-        if (cat) params.set("category", cat);
-        if (st) params.set("status", st);
-        if (!includeSummary) params.set("include_summary", "false");
+      const params = new URLSearchParams({
+        page: p.toString(),
+        pageSize: ps.toString(),
+      });
+      if (vid) params.set("vehicle_id", vid);
+      if (fd) params.set("from_date", fd);
+      if (td) params.set("to_date", td);
+      if (cat) params.set("category", cat);
+      if (st) params.set("status", st);
+      if (!includeSummary) params.set("include_summary", "false");
 
-        const res = await fetch(`/api/repair-records?${params}`);
-        if (!res.ok) throw new Error("Failed to fetch repair records");
-        const json = await res.json();
-        const result = json.data ?? {};
-        setRecords(result.data ?? []);
-        setTotal(result.total ?? 0);
-        if (result.summary) {
-          setSummary(result.summary);
+      const result = await callApi<{ data: RepairRecordWithVehicle[]; total: number; summary?: RepairSummary }>(
+        `/api/repair-records?${params}`,
+      );
+      if (result.ok) {
+        setRecords(result.data.data ?? []);
+        setTotal(result.data.total ?? 0);
+        if (result.data.summary) {
+          setSummary(result.data.summary);
         }
 
         // Sync state on success
@@ -227,13 +199,12 @@ export function RepairRecordsPage() {
         setToDate(td);
         setCategory(cat);
         setStatus(st);
-      } catch {
+      } else {
         setError("Failed to load repair records");
         setRecords([]);
         setTotal(0);
-      } finally {
-        setRecordsLoading(false);
       }
+      setRecordsLoading(false);
     },
     [selectedVehicleId, page, pageSize, fromDate, toDate, category, status],
   );
@@ -312,37 +283,23 @@ export function RepairRecordsPage() {
   // ─── Export Handler ───
   const handleDownload = async () => {
     setIsDownloading(true);
-    try {
-      const params = new URLSearchParams();
-      if (selectedVehicleId) params.set("vehicle_id", selectedVehicleId);
-      if (fromDate) params.set("from_date", fromDate);
-      if (toDate) params.set("to_date", toDate);
-      if (category) params.set("category", category);
-      if (status) params.set("status", status);
+    const params = new URLSearchParams();
+    if (selectedVehicleId) params.set("vehicle_id", selectedVehicleId);
+    if (fromDate) params.set("from_date", fromDate);
+    if (toDate) params.set("to_date", toDate);
+    if (category) params.set("category", category);
+    if (status) params.set("status", status);
 
-      const res = await fetch(`/api/repair-records/export?${params}`);
-      if (!res.ok) throw new Error("Export failed");
-      
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "repair_records.csv";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-
-      if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
+    const result = await downloadFile(`/api/repair-records/export?${params}`, "repair_records.csv");
+    if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
+    if (result.ok) {
       setSuccessMsg("Download completed successfully.");
       msgTimeoutRef.current = setTimeout(() => setSuccessMsg(null), 3000);
-    } catch {
-      if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
+    } else {
       setError("Failed to download repair records.");
       msgTimeoutRef.current = setTimeout(() => setError(null), 3000);
-    } finally {
-      setIsDownloading(false);
     }
+    setIsDownloading(false);
   };
 
   // Page change handlers — set state immediately for visual feedback
@@ -378,24 +335,13 @@ export function RepairRecordsPage() {
   // ─── Delete handler ───
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/repair-records?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete record");
-      } else {
-        setDeleteTarget(null);
-        fetchRecords();
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/repair-records?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete record",
+    });
+    if (!result.ok) return;
+    setDeleteTarget(null);
+    fetchRecords();
   };
 
   const filteredRecords = records;
@@ -858,14 +804,14 @@ export function RepairRecordsPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Repair Record"
         description={`Are you sure you want to delete this ${deleteTarget?.category} repair record? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
     </Box2>
   );

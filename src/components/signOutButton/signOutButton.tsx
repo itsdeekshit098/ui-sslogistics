@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Spinner } from "@ui/components/spinner";
 
 import { Modal, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
@@ -16,34 +17,28 @@ const SignOutButton: React.FC<SignOutButtonProps> = ({
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  // Clear error when modal closes
-  useEffect(() => {
-    if (!isOpen) {
-      setError(null);
-    }
-  }, [isOpen]);
+  // Closing the dialog also clears its error.
+  const changeOpen = (open: boolean) => {
+    setIsOpen(open);
+    if (!open) setError(null);
+  };
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
     setError(null);
-    try {
-      const res = await fetch("/api/auth/signout", { method: "POST" });
-      const json = await res.json();
-
-      if (!res.ok || !json.success) throw new Error(json.error || "Sign out failed");
-
-      // Hard navigation instead of refreshSession + SPA push: clearing the
-      // user in-place would trip the admin layout's session-expired redirect
-      // and show the "signed in on another device" banner after a voluntary
-      // sign-out. A full page load resets auth state cleanly.
-      window.location.assign("/login");
-    } catch (err) {
-      const message =
-        err instanceof Error ? err.message : "Failed to sign out. Please try again.";
-      setError(message);
+    const result = await callApi("/api/auth/signout", { method: "POST", fallbackError: "Sign out failed" });
+    if (!result.ok) {
+      setError(result.error);
       setIsSigningOut(false);
       // Keep the modal open so the user can see the error
+      return;
     }
+
+    // Hard navigation instead of refreshSession + SPA push: clearing the
+    // user in-place would trip the admin layout's session-expired redirect
+    // and show the "signed in on another device" banner after a voluntary
+    // sign-out. A full page load resets auth state cleanly.
+    window.location.assign("/login");
   };
 
   const isDesktop = variant === "desktop";
@@ -71,7 +66,7 @@ const SignOutButton: React.FC<SignOutButtonProps> = ({
         )}
       </Row>
 
-      <Modal open={isOpen} onOpenChange={setIsOpen} nested disableBackdropClose disableEscapeClose>
+      <Modal open={isOpen} onOpenChange={changeOpen} nested disableBackdropClose disableEscapeClose>
         <StyledModalContent>
           <ModalHeader>
             <ModalTitle>Sign Out</ModalTitle>
@@ -87,7 +82,7 @@ const SignOutButton: React.FC<SignOutButtonProps> = ({
             <StyledButton
               variant="outline"
               data-testid="sign-out-cancel-btn"
-              onClick={() => setIsOpen(false)}
+              onClick={() => changeOpen(false)}
               disabled={isSigningOut}
               $isSigningOut={Boolean(isSigningOut)}
             >

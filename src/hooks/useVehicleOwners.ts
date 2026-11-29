@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
 
 /**
@@ -13,17 +14,12 @@ import { VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
 let ownersPromise: Promise<VehicleOwner[]> | null = null;
 
 function loadOwners(): Promise<VehicleOwner[]> {
-  ownersPromise ??= fetch("/api/vehicle-owners")
-    .then((r) => r.json())
-    .then((d) => {
-      if (!d.success) throw new Error("Failed to load owners");
-      return d.data as VehicleOwner[];
-    })
-    .catch(() => {
-      // Don't cache failures — retry on the next mount.
-      ownersPromise = null;
-      return [];
-    });
+  ownersPromise ??= callApi<VehicleOwner[]>("/api/vehicle-owners").then((result) => {
+    if (result.ok) return result.data;
+    // Don't cache failures — retry on the next mount.
+    ownersPromise = null;
+    return [];
+  });
   return ownersPromise;
 }
 
