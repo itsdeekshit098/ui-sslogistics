@@ -5,8 +5,6 @@ import { FormGrid } from "@ui/components/formGrid";
 import { FormField } from "@ui/components/formField";
 import { Alert } from "@ui/components/alert";
 import { Text } from "@ui/components/text";
-import { Spinner } from "@ui/components/spinner";
-import { SaveIcon } from "@ui/icons";
 import { ModalContent } from "@ui/components/modal";
 
 export const StyledFormGrid = styled(FormGrid)`
@@ -33,14 +31,6 @@ export const Text2 = styled(Text)`
 
 export const StyledAlert2 = styled(Alert)`
   margin-top: 1rem;
-`;
-
-export const StyledSpinner = styled(Spinner)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledSaveIcon = styled(SaveIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const StyledModalContent = styled(ModalContent)`

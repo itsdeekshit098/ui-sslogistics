@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
@@ -14,7 +15,7 @@ import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFoote
 import { LEDGER_DESCRIPTION_MAX_LENGTH } from "@/components/clientsPage/clientsPage.types";
 import { formatCurrency } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
-import { Pressable, Stack, StyledAlert, StyledSpinner, StyledModalContent, StyledSaveIcon } from "./ledgerEntryModal.styled";
+import { Pressable, Stack, StyledAlert, StyledModalContent } from "./ledgerEntryModal.styled";
 
 export interface LedgerEntryModalProps {
   isOpen: boolean;
@@ -211,12 +212,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
         <Button variant="outline" onClick={onClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Saving..." : isBill ? "Add Bill" : "Record Payment"}
         </Button>
       </ModalFooter>

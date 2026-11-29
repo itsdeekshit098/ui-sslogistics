@@ -15,7 +15,7 @@ import {
   type AttachmentsPanelProps,
 } from "./attachmentsPanel.types";
 import { Paragraph } from "@ui/components/text";
-import { Box2, Box3, Box4, Box5, Grid, Paragraph2, Paragraph3, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAnchor, StyledButton, StyledEmptyState, StyledFileInput, StyledFileTextIcon, StyledImage, StyledSpinner, Text2, Text3, Text4, Text5, StyledDownloadIcon, StyledModalContent, StyledUploadCloudIcon, StyledXIcon, StyledFrame2, StyledImage22 } from "./attachmentsPanel.styled";
+import { Box2, Box3, Box4, Box5, Grid, Paragraph2, Paragraph3, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAnchor, StyledButton, StyledEmptyState, StyledFileInput, StyledFileTextIcon, StyledImage, StyledSpinner, Text2, Text3, Text4, Text5, StyledDownloadIcon, StyledModalContent, StyledXIcon, StyledFrame2, StyledImage22 } from "./attachmentsPanel.styled";
 
 const VIEW_URL = (id: number, download = false) =>
   `/api/attachments/view?id=${id}${download ? "&download=true" : ""}`;
@@ -195,13 +195,9 @@ export function AttachmentsPanel({
               <Button
                 variant="outline"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
+                loading={uploading}
+                icon={<UploadCloudIcon size={16} />}
               >
-                {uploading ? (
-                  <StyledSpinner size="sm" />
-                ) : (
-                  <StyledUploadCloudIcon size={16} />
-                )}
                 {uploading ? "Uploading…" : "Upload"}
               </Button>
             </Box3>

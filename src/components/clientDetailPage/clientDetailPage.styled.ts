@@ -6,7 +6,7 @@ import { Text, Paragraph } from "@ui/components/text";
 import { Button } from "@ui/components/button";
 import { Anchor } from "@ui/components/anchor";
 import { ModalHeader, ModalBody, ModalContent } from "@ui/components/modal";
-import { PlusIcon, ReceiptIcon, FileTextIcon } from "@ui/icons";
+import { FileTextIcon } from "@ui/icons";
 
 export const Stack = styled(Box)`
   display: flex;
@@ -367,14 +367,6 @@ export const StyledModalBody = styled(ModalBody)`
   @media (width >= 40rem) {
     padding: 1.5rem !important;
   }
-`;
-
-export const StyledPlusIcon = styled(PlusIcon)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledReceiptIcon = styled(ReceiptIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const StyledModalContent = styled(ModalContent)`

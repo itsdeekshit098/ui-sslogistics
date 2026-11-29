@@ -3,7 +3,7 @@
 import React, { useCallback, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
-import { PlusIcon } from "@ui/icons";
+import { PlusIcon, SaveIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
@@ -28,7 +28,7 @@ import {
 } from "@/components/clientsPage/clientsPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
 import type { ClientModalProps } from "./clientModal.types";
-import { Stack, StyledAlert, StyledFormField, StyledFormGrid, StyledSpinner, Text2, StyledModalContent, StyledSaveIcon } from "./clientModal.styled";
+import { Stack, StyledAlert, StyledFormField, StyledFormGrid, Text2, StyledModalContent } from "./clientModal.styled";
 
 const ClientForm: React.FC<{
   clientToEdit?: Client | null;
@@ -373,12 +373,7 @@ const ClientForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Saving..." : isEdit ? "Update Client" : "Save Client"}
         </Button>
       </ModalFooter>

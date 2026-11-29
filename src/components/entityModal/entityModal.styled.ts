@@ -6,8 +6,6 @@ import { Text } from "@ui/components/text";
 import { Input } from "@ui/components/input";
 import { SelectTrigger } from "@ui/components/select";
 import { Textarea } from "@ui/components/textarea";
-import { Spinner } from "@ui/components/spinner";
-import { SaveIcon } from "@ui/icons";
 import { ModalContent } from "@ui/components/modal";
 
 export const Grid = styled(Box)`
@@ -105,14 +103,6 @@ export const Box2 = styled(Box)`
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   color: var(--destructive);
-`;
-
-export const StyledSpinner = styled(Spinner)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledSaveIcon = styled(SaveIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const StyledModalContent = styled(ModalContent)`

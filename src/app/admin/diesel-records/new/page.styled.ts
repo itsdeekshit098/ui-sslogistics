@@ -4,9 +4,8 @@ import styled from "styled-components";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
 import { Heading, Paragraph, Text } from "@ui/components/text";
-import { AlertTriangleIcon, SaveIcon } from "@ui/icons";
+import { AlertTriangleIcon } from "@ui/icons";
 import { CardContent } from "@ui/components/card";
-import { Spinner } from "@ui/components/spinner";
 
 export const Box2 = styled(Box)`
   width: 100%;
@@ -225,10 +224,3 @@ export const StyledButton3 = styled(Button)`
   }
 `;
 
-export const StyledSpinner = styled(Spinner)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledSaveIcon = styled(SaveIcon)`
-  margin-right: 0.5rem;
-`;

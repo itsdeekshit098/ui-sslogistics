@@ -2,13 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { callApi } from "@/lib/callApi";
-import { XIcon } from "@ui/icons";
+import { XIcon, SaveIcon } from "@ui/icons";
 import type { AddTechnicianModalProps } from "./addTechnicianModal.types";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
-import { StyledSpinner, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledBox, StyledButton, StyledInput, StyledInput2, StyledInput3, StyledLabel, StyledModalContent, StyledPlusIcon, StyledSaveIcon, StyledText, StyledText2 } from "./addTechnicianModal.styled";
+import { Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledBox, StyledButton, StyledInput, StyledInput2, StyledInput3, StyledLabel, StyledModalContent, StyledPlusIcon, StyledText, StyledText2 } from "./addTechnicianModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -262,14 +262,7 @@ const AddTechnicianForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon
-              size={16}
-            />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {isEdit ? "Update Technician" : "Save Technician"}
         </Button>
       </ModalFooter>

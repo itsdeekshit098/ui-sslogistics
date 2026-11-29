@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useState, useCallback } from "react";
 import { callApi } from "@/lib/callApi";
 import type { AddVendorModalProps } from "./addVendorModal.types";
@@ -7,7 +8,7 @@ import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
-import { StyledSpinner, Stack, Stack2, StyledBox, StyledInput, StyledInput2, StyledModalContent, StyledSaveIcon, StyledText, StyledText2 } from "./addVendorModal.styled";
+import { Stack, Stack2, StyledBox, StyledInput, StyledInput2, StyledModalContent, StyledText, StyledText2 } from "./addVendorModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -139,12 +140,7 @@ const AddVendorForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Adding..." : "Add Vendor"}
         </Button>
       </ModalFooter>

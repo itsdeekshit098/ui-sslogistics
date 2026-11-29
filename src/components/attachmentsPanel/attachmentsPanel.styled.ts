@@ -9,7 +9,7 @@ import { EmptyState } from "@ui/patterns/emptyState";
 import { Image } from "@ui/components/image";
 import { ButtonBase } from "@ui/components/buttonBase";
 import { Anchor } from "@ui/components/anchor";
-import { FileTextIcon, UploadCloudIcon, DownloadIcon, XIcon } from "@ui/icons";
+import { FileTextIcon, DownloadIcon, XIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Frame } from "@ui/components/frame";
 import { ModalContent } from "@ui/components/modal";
@@ -530,10 +530,6 @@ export const StyledImage2 = styled(Image)`
 export const StyledFrame = styled(Frame)`
   height: 70vh;
   width: 100%;
-`;
-
-export const StyledUploadCloudIcon = styled(UploadCloudIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const StyledDownloadIcon = styled(DownloadIcon)`

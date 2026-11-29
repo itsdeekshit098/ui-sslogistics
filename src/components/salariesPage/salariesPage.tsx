@@ -3,16 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callApi, downloadFile } from "@/lib/callApi";
 import dynamic from "next/dynamic";
-import {
-  AlertTriangleIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  DownloadIcon,
-  HandCoinsIcon,
-  SearchIcon,
-  WalletIcon,
-  XIcon,
-} from "@ui/icons";
+import { AlertTriangleIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, HandCoinsIcon, SearchIcon, WalletIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { addMonths } from "@/lib/dateOnly";
@@ -31,7 +22,7 @@ import { formatMonthShort } from "@/components/attendancePage/attendancePage.uti
 import { SalaryMobileList, SalaryMobileSummary } from "./salaryMobileList";
 import type { SalaryRow, SalarySheet } from "./salariesPage.types";
 import { Text } from "@ui/components/text";
-import { Box10, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, SalariesMonthInput, SalariesMonthInput2, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledDownloadIcon, StyledMoney, StyledSearchIcon, Text2, Text3, Text4, Text5, Text6, Text7, Text8 } from "./salariesPage.styled";
+import { Box10, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row3, Row4, Row5, Row6, Row7, Row8, Row9, SalariesMonthInput, SalariesMonthInput2, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, Text7, Text8 } from "./salariesPage.styled";
 
 // Lazy-loaded: only needed once a driver is opened.
 const SalaryDriverModal = dynamic(
@@ -321,25 +312,16 @@ export function SalariesPage() {
         {searchOpen ? (
           <Row>
             <Box3>
-              <StyledSearchIcon
-                size={16}
-              />
               <SalariesSearchInput
                 data-testid="salaries-search-input"
                 placeholder="Search driver or place..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 autoFocus
+                icon={<SearchIcon size={16} />}
+                clearable
+                clearLabel="Clear search"
               />
-              {search && (
-                <Row2
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearch("")}
-                >
-                  <XIcon size={16} />
-                </Row2>
-              )}
             </Box3>
             <Pressable
               type="button"
@@ -515,25 +497,16 @@ export function SalariesPage() {
 
           <Row9>
             <Box7>
-              <StyledSearchIcon
-                size={16}
-              />
               <SalariesSearchInput2
                 data-testid="salaries-search-input"
                 placeholder="Search driver or place..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 disabled={fetching}
+                icon={<SearchIcon size={16} />}
+                clearable
+                clearLabel="Clear search"
               />
-              {search && (
-                <Row10
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearch("")}
-                >
-                  <XIcon size={16} />
-                </Row10>
-              )}
             </Box7>
             <Button
               variant="outline"
@@ -541,8 +514,8 @@ export function SalariesPage() {
               data-testid="salaries-export-btn"
               disabled={fetching || exporting || sheet.drivers.length === 0}
               onClick={exportSheet}
+              icon={<DownloadIcon size={16} />}
             >
-              <StyledDownloadIcon size={16} />
               {exporting ? "Preparing…" : "Export"}
             </Button>
           </Row9>

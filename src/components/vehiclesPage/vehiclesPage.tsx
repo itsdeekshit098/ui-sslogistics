@@ -66,7 +66,8 @@ import { TruncatedText } from "@ui/components/truncatedText";
 import { Badge } from "@ui/components/badge";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { Box } from "@ui/components/box";
-import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSearchIcon, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text5, Text6, Text7, VehiclesBackBtn, VehiclesFilterClearBtn, VehiclesSearchClearBtn, VehiclesSearchInput, Row6, Row7, Stack3, StyledArrowLeftIcon, StyledFolderOpenIcon, StyledLabel, StyledText, StyledXIcon } from "./vehiclesPage.styled";
+import { Input } from "@ui/components/input";
+import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text5, Text6, Text7, VehiclesBackBtn, VehiclesFilterClearBtn, Row6, Row7, Stack3, StyledArrowLeftIcon, StyledFolderOpenIcon, StyledLabel, StyledText, StyledXIcon } from "./vehiclesPage.styled";
 
 /** Renders one document type's expiry badge + validity date range (used per-column on desktop, stacked on mobile). */
 function DocExpiryCell({
@@ -525,32 +526,22 @@ export function VehiclesPage() {
             </StyledCardTitle>
             <Row2>
               <Box3>
-                <StyledSearchIcon
-                  size={16}
-                />
-                <VehiclesSearchInput
+                <Input
                   data-testid="vehicles-search-input"
                   placeholder="Search vehicle number..."
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
                   }}
+                  icon={<SearchIcon size={16} />}
+                  clearable
+                  clearLabel="Clear search"
+                  clearTestId="vehicles-search-clear-btn"
+                  onClear={() => {
+                    setSearchQuery("");
+                    fetchVehicles({ overrideSearch: "", overridePage: 1 });
+                  }}
                 />
-                {searchQuery && (
-                  <VehiclesSearchClearBtn
-                    variant="ghost"
-                    size="icon"
-                    data-testid="vehicles-search-clear-btn"
-                    type="button"
-                    aria-label="Clear search"
-                    onClick={() => {
-                      setSearchQuery("");
-                      fetchVehicles({ overrideSearch: "", overridePage: 1 });
-                    }}
-                  >
-                    <XIcon size={16} />
-                  </VehiclesSearchClearBtn>
-                )}
               </Box3>
               <StyledButton
                 variant="outline"

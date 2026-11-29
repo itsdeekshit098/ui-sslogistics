@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useState, useCallback } from "react";
 import { callApi } from "@/lib/callApi";
 import type { AddVehicleOwnerModalProps } from "./addVehicleOwnerModal.types";
@@ -8,7 +9,7 @@ import { Label } from "@ui/components/label";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { OWNER_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
-import { Box2, Stack, Stack2, StyledInput, StyledSelectTrigger, StyledSpinner, Text2, Text3, StyledModalContent, StyledSaveIcon } from "./addVehicleOwnerModal.styled";
+import { Box2, Stack, Stack2, StyledInput, StyledSelectTrigger, Text2, Text3, StyledModalContent } from "./addVehicleOwnerModal.styled";
 
 const AddVehicleOwnerForm: React.FC<{
   defaultOwnerType?: AddVehicleOwnerModalProps["defaultOwnerType"];
@@ -140,12 +141,7 @@ const AddVehicleOwnerForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Saving..." : isEdit ? "Update Owner" : "Add Owner"}
         </Button>
       </ModalFooter>

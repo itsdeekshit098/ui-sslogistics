@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useCallback, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
@@ -15,7 +16,7 @@ import {
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { Lender } from "@/components/loansPage/loansPage.types";
 import type { LenderModalProps } from "./lenderModal.types";
-import { Box2, Stack, Stack2, StyledInput, StyledInput2, StyledSpinner, Text2, Text3, StyledModalContent, StyledSaveIcon } from "./lenderModal.styled";
+import { Box2, Stack, Stack2, StyledInput, StyledInput2, Text2, Text3, StyledModalContent } from "./lenderModal.styled";
 
 const LENDER_KINDS = [
   { value: "INSTITUTION", label: "Bank / Finance company" },
@@ -177,12 +178,7 @@ const LenderForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Saving..." : isEdit ? "Update" : "Add"}
         </Button>
       </ModalFooter>

@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useCallback, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
@@ -24,7 +25,7 @@ import {
   type EntityRelationship,
 } from "@/components/entitiesPage/entitiesPage.types";
 import type { EntityModalProps } from "./entityModal.types";
-import { Box2, Grid, Stack, Stack2, StyledInput, StyledInput2, StyledInput3, StyledSelectTrigger, StyledSpinner, StyledTextarea, Text2, Text3, Text4, Text5, StyledModalContent, StyledSaveIcon } from "./entityModal.styled";
+import { Box2, Grid, Stack, Stack2, StyledInput, StyledInput2, StyledInput3, StyledSelectTrigger, StyledTextarea, Text2, Text3, Text4, Text5, StyledModalContent } from "./entityModal.styled";
 
 interface FormState {
   name: string;
@@ -343,12 +344,7 @@ const EntityForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Saving..." : isEdit ? "Update" : "Save"}
         </Button>
       </ModalFooter>

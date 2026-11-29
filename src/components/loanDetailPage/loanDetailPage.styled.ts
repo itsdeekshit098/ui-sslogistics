@@ -4,7 +4,7 @@ import styled, { css } from "styled-components";
 import { Text, Paragraph } from "@ui/components/text";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
-import { UndoIcon, HandCoinsIcon, ReceiptIcon, BadgeCheckIcon } from "@ui/icons";
+import { UndoIcon } from "@ui/icons";
 
 export const Text2 = styled(Text)`
   color: var(--muted-foreground);
@@ -388,18 +388,6 @@ export const Box8 = styled(Box)`
 
 export const StyledUndoIcon = styled(UndoIcon)`
   margin-right: 0.35rem;
-`;
-
-export const StyledHandCoinsIcon = styled(HandCoinsIcon)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledReceiptIcon = styled(ReceiptIcon)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledBadgeCheckIcon = styled(BadgeCheckIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const StyledBox4 = styled(Box4).attrs<{ $width: string | number }>((p) => ({ style: { "--width": p.$width } }))<{ $width: string | number }>`

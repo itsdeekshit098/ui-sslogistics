@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useSearchParams } from "next/navigation";
-import { PencilIcon, XIcon, CheckCircleIcon, ClockIcon, EyeIcon, EyeOffIcon, SlidersHorizontalIcon } from "@ui/icons";
+import { PencilIcon, XIcon, CheckCircleIcon, ClockIcon, EyeIcon, EyeOffIcon, SlidersHorizontalIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import {
@@ -31,7 +31,8 @@ import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { css } from "styled-components";
 import { Box } from "@ui/components/box";
-import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledInput, StyledSearchIcon, StyledSelectTrigger, Text2, Text3, Text4, Text5, Text6, Text7, TripBookingsSearchInput, Row4, Row5, Row6, Stack2, Stack3, StyledCheckCircleIcon, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
+import { Input } from "@ui/components/input";
+import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledInput, StyledSelectTrigger, Text2, Text3, Text4, Text5, Text6, Text7, Row4, Row5, Row6, Stack2, Stack3, StyledCheckCircleIcon, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -427,10 +428,7 @@ export function TripBookingsPage() {
         <Box9>
           <Row2>
             <Box10>
-              <StyledSearchIcon
-                size={16}
-              />
-              <TripBookingsSearchInput
+              <Input
                 data-testid="trip-bookings-search-input"
                 placeholder="Search customer name or phone..."
                 defaultValue={filters.search}
@@ -438,6 +436,7 @@ export function TripBookingsPage() {
                   if (e.key === "Enter") runSearch((e.target as HTMLInputElement).value);
                 }}
                 onBlur={(e) => runSearch(e.target.value)}
+                icon={<SearchIcon size={16} />}
               />
             </Box10>
             <Row3>

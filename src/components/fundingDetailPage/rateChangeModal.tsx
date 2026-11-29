@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
@@ -18,7 +19,7 @@ import {
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { ROI_BASES, type InterestMode } from "@/components/loansPage/loansPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
-import { Grid, Stack, StyledAlert, StyledSpinner, StyledModalContent, StyledSaveIcon } from "./rateChangeModal.styled";
+import { Grid, Stack, StyledAlert, StyledModalContent } from "./rateChangeModal.styled";
 
 export interface RateChangeModalProps {
   isOpen: boolean;
@@ -180,12 +181,7 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
         <Button variant="outline" onClick={onClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Saving..." : "Save Rate"}
         </Button>
       </ModalFooter>

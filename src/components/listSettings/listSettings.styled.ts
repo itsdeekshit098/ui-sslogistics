@@ -3,11 +3,9 @@
 import styled, { css } from "styled-components";
 import { CardTitle, CardContent } from "@ui/components/card";
 import { Box } from "@ui/components/box";
-import { Spinner } from "@ui/components/spinner";
 import { List, ListItem } from "@ui/components/list";
 import { Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
-import { PlusIcon } from "@ui/icons";
 
 export const Row = styled(CardTitle)`
   display: flex;
@@ -40,10 +38,6 @@ export const Box2 = styled(Box)`
 export const Row2 = styled(Box)`
   display: flex;
   gap: 0.5rem;
-`;
-
-export const StyledSpinner = styled(Spinner)`
-  margin-right: 0.5rem;
 `;
 
 export const Box3 = styled(Box)`
@@ -138,6 +132,3 @@ export const StyledButton = styled(Button)`
   }
 `;
 
-export const StyledPlusIcon = styled(PlusIcon)`
-  margin-right: 0.5rem;
-`;

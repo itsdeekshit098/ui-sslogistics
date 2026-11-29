@@ -4,12 +4,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import {
-  SearchIcon,
-  PencilIcon,
-  Trash2Icon,
-  XIcon,
-} from "@ui/icons";
+import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { invalidateVehicleOwnersCache } from "@/hooks/useVehicleOwners";
@@ -26,7 +21,7 @@ import {
   getRelationshipLabel,
   type Entity,
 } from "./entitiesPage.types";
-import { Box2, Box3, Box4, Box5, Box6, EntitiesSearchInput, Stack, StyledButton, StyledSearchIcon, Text2, Text3, Text4, Text5 } from "./entitiesPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, EntitiesSearchInput, Stack, Text2, Text3, Text4, Text5 } from "./entitiesPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these, so they shouldn't
 // bloat the initial page chunk that has to load before anything can paint.
@@ -249,25 +244,16 @@ export function EntitiesPage() {
           />
 
           <Box5>
-            <StyledSearchIcon
-              size={16}
-            />
             <EntitiesSearchInput
               data-testid="entities-search-input"
               placeholder="Search by name or phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              icon={<SearchIcon size={16} />}
+              clearable
+              clearLabel="Clear search"
+              onClear={clearSearch}
             />
-            {searchQuery && (
-              <StyledButton
-                variant="ghost"
-                type="button"
-                onClick={clearSearch}
-                aria-label="Clear search"
-              >
-                <XIcon size={16} />
-              </StyledButton>
-            )}
           </Box5>
         </Box4>
 

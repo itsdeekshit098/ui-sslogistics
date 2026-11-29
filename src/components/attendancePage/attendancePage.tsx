@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callApi, downloadFile } from "@/lib/callApi";
 import dynamic from "next/dynamic";
-import { CalendarIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, UndoIcon, UsersIcon, XIcon } from "@ui/icons";
+import { CalendarIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, UndoIcon, UsersIcon, DownloadIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { addDays, todayInIndia } from "@/lib/dateOnly";
@@ -39,7 +39,7 @@ import {
   matchesFilter,
   sameMark,
 } from "./attendancePage.utils";
-import { AttendanceDateInput, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton, StyledButton2, StyledDownloadIcon, StyledSearchIcon, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./attendancePage.styled";
+import { AttendanceDateInput, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./attendancePage.styled";
 
 const ConfirmModal = dynamic(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal), {
   ssr: false,
@@ -558,9 +558,6 @@ export function AttendancePage() {
 
   const searchField = (
     <Box4>
-      <StyledSearchIcon
-        size={16}
-      />
       <AttendanceSearchInput
         data-testid="attendance-search-input"
         placeholder="Search driver or place..."
@@ -569,17 +566,10 @@ export function AttendancePage() {
         disabled={saving}
         // Phones open the field from the search icon, so focus goes with it.
         autoFocus={isMobile}
+        icon={<SearchIcon size={16} />}
+        clearable
+        clearLabel="Clear search"
       />
-      {search && (
-        <Row2
-          type="button"
-          aria-label="Clear search"
-          disabled={saving}
-          onClick={() => setSearch("")}
-        >
-          <XIcon size={16} />
-        </Row2>
-      )}
     </Box4>
   );
 
@@ -592,8 +582,8 @@ export function AttendancePage() {
         saving || exporting || monthLoading || !monthData || monthData.drivers.length === 0
       }
       onClick={() => exportMonth(activeMonth)}
+      icon={<DownloadIcon size={16} />}
     >
-      <StyledDownloadIcon size={16} />
       {exporting ? "Preparing…" : "Export for wages"}
     </Button>
   );

@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import { HandCoinsIcon, ReceiptIcon, CheckCircleIcon } from "@ui/icons";
+import { HandCoinsIcon, ReceiptIcon, CheckCircleIcon, PencilIcon, PlusIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
@@ -33,7 +33,7 @@ import {
 } from "@/components/loansPage/loansPage.types";
 import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
 import { Text } from "@ui/components/text";
-import { Box2, Box3, Box4, Box5, Grid, Paragraph2, Row, Row2, Stack, Text2, Text3, Text4, Text5, Text6, StyledHandCoinsIcon, StyledPencilIcon, StyledPlusIcon, StyledReceiptIcon, StyledUndoIcon } from "./fundingDetailPage.styled";
+import { Box2, Box3, Box4, Box5, Grid, Paragraph2, Row, Row2, Stack, Text2, Text3, Text4, Text5, Text6, StyledUndoIcon } from "./fundingDetailPage.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -287,8 +287,8 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
                     suggested: computed.interest_due,
                   })
                 }
+                icon={<ReceiptIcon size={16} />}
               >
-                <StyledReceiptIcon size={16} />
                 {funding.direction === "LENT" ? "Receive Interest" : "Pay Interest"}
               </Button>
               <Button
@@ -299,19 +299,18 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
                     suggested: computed.principal_outstanding,
                   })
                 }
+                icon={<HandCoinsIcon size={16} />}
               >
-                <StyledHandCoinsIcon size={16} />
                 {funding.direction === "LENT" ? "Recover Principal" : "Repay Principal"}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => setEntryModal({ type: "PRINCIPAL_TAKEN", suggested: null })}
+                icon={<PlusIcon size={16} />}
               >
-                <StyledPlusIcon size={16} />
                 {funding.direction === "LENT" ? "Lend More" : "Borrow More"}
               </Button>
-              <Button variant="outline" onClick={() => setShowRateModal(true)}>
-                <StyledPencilIcon size={16} />
+              <Button variant="outline" onClick={() => setShowRateModal(true)} icon={<PencilIcon size={16} />}>
                 Change Rate
               </Button>
             </>

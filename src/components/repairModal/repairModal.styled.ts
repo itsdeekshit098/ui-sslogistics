@@ -1,20 +1,15 @@
 "use client";
 
 import styled, { css } from "styled-components";
-import { Spinner } from "@ui/components/spinner";
 import { Box } from "@ui/components/box";
 import { Label } from "@ui/components/label";
 import { Text } from "@ui/components/text";
-import { ZapIcon, SettingsIcon, PlusIcon, PackageIcon, SaveIcon } from "@ui/icons";
+import { ZapIcon, SettingsIcon, PlusIcon, PackageIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { Button } from "@ui/components/button";
 import { SelectTrigger } from "@ui/components/select";
 import { Textarea } from "@ui/components/textarea";
 import { ModalContent } from "@ui/components/modal";
-
-export const StyledSpinner = styled(Spinner)`
-  margin-right: 0.5rem;
-`;
 
 export const Stack = styled(Box)`
   display: flex;
@@ -360,10 +355,6 @@ export const StyledBox6 = styled(Box)`
   font-size: 0.875rem;
   color: var(--destructive);
   margin-top: 1rem;
-`;
-
-export const StyledSaveIcon = styled(SaveIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const StyledModalContent = styled(ModalContent)`

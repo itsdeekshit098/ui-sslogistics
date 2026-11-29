@@ -5,8 +5,7 @@ import { Text, Heading, Paragraph } from "@ui/components/text";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
 import { CardHeader, CardTitle, CardContent } from "@ui/components/card";
-import { SearchIcon, Trash2Icon, ArrowLeftIcon, XIcon, FolderOpenIcon } from "@ui/icons";
-import { Input } from "@ui/components/input";
+import { Trash2Icon, ArrowLeftIcon, XIcon, FolderOpenIcon } from "@ui/icons";
 import { ModalContent } from "@ui/components/modal";
 import { Spinner } from "@ui/components/spinner";
 import { SelectTrigger } from "@ui/components/select";
@@ -163,37 +162,6 @@ export const Box3 = styled(Box)`
   }
   @media (width >= 40rem) {
     flex: none;
-  }
-`;
-
-export const StyledSearchIcon = styled(SearchIcon)`
-  position: absolute;
-  top: calc(1/2 * 100%);
-  left: 0.75rem;
-  --tw-translate-y: calc(calc(1/2 * 100%) * -1);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  color: var(--muted-foreground);
-`;
-
-export const VehiclesSearchInput = styled(Input)`
-  padding-right: 2rem;
-  padding-left: 2.25rem;
-`;
-
-export const VehiclesSearchClearBtn = styled(Button)`
-  position: absolute;
-  top: calc(1/2 * 100%);
-  right: 0.5rem;
-  height: auto;
-  width: auto;
-  --tw-translate-y: calc(calc(1/2 * 100%) * -1);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  padding: 0.25rem;
-  color: var(--muted-foreground);
-  &:hover {
-    @media (hover: hover) {
-      color: var(--foreground);
-    }
   }
 `;
 

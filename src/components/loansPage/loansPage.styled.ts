@@ -7,7 +7,6 @@ import { Box } from "@ui/components/box";
 import { Text, Paragraph } from "@ui/components/text";
 import { SelectTrigger } from "@ui/components/select";
 import { LookupSelect } from "@/components/lookupSelect";
-import { SearchIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { Button } from "@ui/components/button";
 import { List, ListItem } from "@ui/components/list";
@@ -268,45 +267,10 @@ export const Box10 = styled(Box)`
   }
 `;
 
-export const StyledSearchIcon = styled(SearchIcon)`
-  position: absolute;
-  top: calc(1/2 * 100%);
-  left: 0.75rem;
-  --tw-translate-y: calc(calc(1/2 * 100%) * -1);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  color: var(--muted-foreground);
-`;
-
 export const LoansSearchInput = styled(Input)`
   background-color: var(--background);
-  padding-right: 2.25rem;
-  padding-left: 2.25rem;
   @media (width < 48rem) {
     background-color: var(--card);
-  }
-`;
-
-export const StyledButton = styled(Button)`
-  position: absolute;
-  top: calc(1/2 * 100%);
-  right: 0.75rem;
-  height: auto;
-  --tw-translate-y: calc(calc(1/2 * 100%) * -1);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  padding: 0rem;
-  color: var(--muted-foreground);
-  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
-  transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
-  transition-duration: var(--tw-duration, 150ms);
-  &:hover {
-    @media (hover: hover) {
-      background-color: transparent;
-    }
-  }
-  &:hover {
-    @media (hover: hover) {
-      color: var(--foreground);
-    }
   }
 `;
 

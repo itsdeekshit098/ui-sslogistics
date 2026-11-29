@@ -24,3 +24,5 @@ Phone-only shape and colour tokens live in `globals.css` as `--m-*` (card 16px, 
 Work in progress on this (branch `feat/mobile-web-parity`): state, what's unchecked, and how to preview phone widths in Chrome are in `docs/mobile-parity-handoff.md` — open it only when continuing that work.
 
 `npm run visual:baseline` / `npm run visual:compare` (`e2e-visual/`) screenshot every admin page and the shared overlays (phone 390px and desktop, light and dark) and fail on any pixel change against a per-project baseline. Run baseline before layout work and compare after; an intended phone change means re-baselining.
+
+Search fields get their 46px phone look from a `globals.css` rule keyed on a placeholder starting "Search". An `Input` with `icon` or `clearable` is drawn by the box around the input, and the rule names both; keep new search placeholders starting with "Search".

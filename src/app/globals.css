@@ -97,8 +97,10 @@
     font-weight: 800 !important;
   }
   /* Search boxes and the square filter button beside them: the Flutter
-     list screen's 46px search field and filter button. */
-  input[placeholder^="Search"] {
+     list screen's 46px search field and filter button. An Input with an icon
+     or a clear button is drawn by the box around it, so the box is styled. */
+  input[placeholder^="Search"]:not([data-ui="input"] > input),
+  div[data-ui="input"]:has(> input[placeholder^="Search"]) {
     height: 2.875rem !important;
     border-radius: var(--m-radius-control) !important;
   }

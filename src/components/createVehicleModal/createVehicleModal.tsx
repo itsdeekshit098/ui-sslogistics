@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useCallback, useState } from "react";
 import { CreateVehicleModalProps } from "./createVehicleModal.types";
 import { Button } from "@ui/components/button";
@@ -11,7 +12,7 @@ import { useVehicleOwners } from "@/hooks/useVehicleOwners";
 import { createVehicle } from "@/services/vehiclesService";
 import { VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
 import { Text } from "@ui/components/text";
-import { Box2, Box3, Box4, StyledModalContent, StyledModalDescription, StyledSpinner, StyledSaveIcon } from "./createVehicleModal.styled";
+import { Box2, Box3, Box4, StyledModalContent, StyledModalDescription } from "./createVehicleModal.styled";
 
 /**
  * Inner form component that mounts/unmounts with modal visibility.
@@ -105,13 +106,9 @@ const CreateVehicleForm: React.FC<{
         <Button
           data-testid="components-createVehicleModal-createVehicleModal-button-2"
           onClick={handleSubmit}
-          disabled={loading}
+          loading={loading}
+          icon={<SaveIcon size={16} />}
         >
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
           {loading ? "Saving..." : "Save Vehicle"}
         </Button>
       </ModalFooter>

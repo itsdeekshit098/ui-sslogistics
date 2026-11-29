@@ -3,7 +3,7 @@
 import React, { useState, useCallback } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { callApi, type ApiResult } from "@/lib/callApi";
-import { XIcon, Building2Icon, UserIcon, ArrowUpDownIcon } from "@ui/icons";
+import { XIcon, Building2Icon, UserIcon, ArrowUpDownIcon, PlusIcon, SaveIcon, UserPlusIcon } from "@ui/icons";
 import type { ExternalTripsModalProps, ExternalTripPrefill } from "./externalTripsModal.types";
 import {
   getDefaultExternalTripFormData,
@@ -30,7 +30,7 @@ import { MoneyInput } from "@ui/components/moneyInput";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
-import { StyledButton, StyledButton2, StyledButton3, StyledPlusIcon, StyledSpinner, StyledUserPlusIcon, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledLabel, StyledModalContent, StyledSaveIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon } from "./externalTripsModal.styled";
+import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon } from "./externalTripsModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -587,8 +587,8 @@ const ExternalTripsForm: React.FC<{
                     size="sm"
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setShowAddDriver(true)}
+                    icon={<UserPlusIcon size={14} />}
                   >
-                    <StyledUserPlusIcon size={14} />
                     Add New Driver
                   </StyledButton>
                 }
@@ -733,8 +733,8 @@ const ExternalTripsForm: React.FC<{
                 type="button"
                 variant="outline"
                 onClick={addCostItem}
+                icon={<PlusIcon size={14} />}
               >
-                <StyledPlusIcon size={14} />
                 Add Cost Item
               </StyledButton3>
 
@@ -758,14 +758,7 @@ const ExternalTripsForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon
-              size={16}
-            />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {isEdit ? "Update Trip" : unifiedTrip ? "Record Completed Trip" : "Save Trip"}
         </Button>
       </ModalFooter>

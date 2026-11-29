@@ -3,8 +3,6 @@
 import styled from "styled-components";
 import { ModalDescription, ModalContent } from "@ui/components/modal";
 import { Box } from "@ui/components/box";
-import { Spinner } from "@ui/components/spinner";
-import { SaveIcon } from "@ui/icons";
 
 export const StyledModalDescription = styled(ModalDescription)`
   display: none;
@@ -40,10 +38,6 @@ export const Box3 = styled(Box)`
   color: var(--destructive);
 `;
 
-export const StyledSpinner = styled(Spinner)`
-  margin-right: 0.5rem;
-`;
-
 export const StyledModalContent = styled(ModalContent)`
   width: 95vw;
   border-radius: var(--radius);
@@ -55,6 +49,3 @@ export const StyledModalContent = styled(ModalContent)`
   }
 `;
 
-export const StyledSaveIcon = styled(SaveIcon)`
-  margin-right: 0.5rem;
-`;

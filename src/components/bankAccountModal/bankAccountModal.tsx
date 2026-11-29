@@ -3,7 +3,7 @@
 import React, { useCallback, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
-import { PlusIcon } from "@ui/icons";
+import { PlusIcon, SaveIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
@@ -27,7 +27,7 @@ import {
   type BankAccount,
 } from "@/components/bankAccountsPage/bankAccountsPage.types";
 import type { BankAccountModalProps } from "./bankAccountModal.types";
-import { Box2, Grid, Stack, Stack2, StyledInput, StyledInput2, StyledSpinner, Text2, Text3, Text4, StyledModalContent, StyledSaveIcon } from "./bankAccountModal.styled";
+import { Box2, Grid, Stack, Stack2, StyledInput, StyledInput2, Text2, Text3, Text4, StyledModalContent } from "./bankAccountModal.styled";
 
 interface FormState {
   holderEntityId: string;
@@ -284,12 +284,7 @@ const BankAccountForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Saving..." : isEdit ? "Update" : "Add"}
         </Button>
       </ModalFooter>

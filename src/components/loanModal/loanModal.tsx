@@ -3,7 +3,7 @@
 import React, { useCallback, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
-import { PlusIcon } from "@ui/icons";
+import { PlusIcon, SaveIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
@@ -41,7 +41,7 @@ import { todayInIndia } from "@/lib/dateOnly";
 import { useVehicles } from "@/hooks/useVehicles";
 import { applyLoanField } from "./loanModal.utils";
 import type { LoanModalProps } from "./loanModal.types";
-import { StyledAlert, StyledFormField, StyledFormGrid, StyledSpinner, Text2, StyledModalContent, StyledSaveIcon } from "./loanModal.styled";
+import { StyledAlert, StyledFormField, StyledFormGrid, Text2, StyledModalContent } from "./loanModal.styled";
 
 interface FormState {
   loanType: string;
@@ -540,12 +540,7 @@ const LoanForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Saving..." : isEdit ? "Update Loan" : "Save Loan"}
         </Button>
       </ModalFooter>

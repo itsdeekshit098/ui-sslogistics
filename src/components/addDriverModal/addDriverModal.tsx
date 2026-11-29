@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useState, useCallback } from "react";
 import { callApi } from "@/lib/callApi";
 import type { AddDriverModalProps } from "./addDriverModal.types";
@@ -7,7 +8,7 @@ import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
-import { Box2, Item, Paragraph2, Paragraph3, Stack, StyledSpinner, Text2, Text3, Stack2, Stack3, StyledBox, StyledInput, StyledInput2, StyledModalContent, StyledSaveIcon, StyledText, StyledText2 } from "./addDriverModal.styled";
+import { Box2, Item, Paragraph2, Paragraph3, Stack, Text2, Text3, Stack2, Stack3, StyledBox, StyledInput, StyledInput2, StyledModalContent, StyledText, StyledText2 } from "./addDriverModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -226,12 +227,7 @@ const AddDriverForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={() => handleSubmit(similar !== null)} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={() => handleSubmit(similar !== null)} loading={loading} icon={<SaveIcon size={16} />}>
           {similar !== null ? "Add anyway" : isEdit ? "Update Driver" : "Save Driver"}
         </Button>
       </ModalFooter>

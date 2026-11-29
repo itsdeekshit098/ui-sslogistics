@@ -4,7 +4,7 @@ import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
-import { SearchIcon, CheckCircleIcon } from "@ui/icons";
+import { CheckCircleIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { SelectTrigger } from "@ui/components/select";
 import { Label } from "@ui/components/label";
@@ -193,19 +193,6 @@ export const Box10 = styled(Box)`
   @media (width >= 40rem) {
     flex: none;
   }
-`;
-
-export const StyledSearchIcon = styled(SearchIcon)`
-  position: absolute;
-  top: calc(1/2 * 100%);
-  left: 0.75rem;
-  --tw-translate-y: calc(calc(1/2 * 100%) * -1);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  color: var(--muted-foreground);
-`;
-
-export const TripBookingsSearchInput = styled(Input)`
-  padding-left: 2.25rem;
 `;
 
 export const Row3 = styled(Box)`

@@ -5,7 +5,7 @@ import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
 import { Text, Paragraph } from "@ui/components/text";
 import { NativeDateInput } from "@ui/components/nativeDateInput";
-import { SearchIcon, DownloadIcon, AlertTriangleIcon } from "@ui/icons";
+import { AlertTriangleIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { ButtonBase } from "@ui/components/buttonBase";
 import { SegmentedControl } from "@ui/components/segmentedControl";
@@ -135,19 +135,8 @@ export const Box4 = styled(Box)`
   }
 `;
 
-export const StyledSearchIcon = styled(SearchIcon)`
-  position: absolute;
-  top: calc(1/2 * 100%);
-  left: 0.75rem;
-  --tw-translate-y: calc(calc(1/2 * 100%) * -1);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  color: var(--muted-foreground);
-`;
-
 export const AttendanceSearchInput = styled(Input)`
   background-color: var(--background);
-  padding-right: 2.25rem;
-  padding-left: 2.25rem;
   @media (width < 48rem) {
     height: 2.25rem;
   }
@@ -158,40 +147,17 @@ export const AttendanceSearchInput = styled(Input)`
     background-color: var(--muted);
   }
   @media (width < 48rem) {
-    &:focus-visible {
+    &:has(input:focus-visible) {
       --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
       box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
     }
   }
   @media (width < 48rem) {
-    &:focus-visible {
+    &:has(input:focus-visible) {
       --tw-ring-offset-width: 0px;
       --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
     }
   }
-`;
-
-export const Row2 = styled(ButtonBase)`
-  position: absolute;
-  top: calc(1/2 * 100%);
-  right: 0.25rem;
-  display: flex;
-  height: 2.25rem;
-  width: 2.25rem;
-  --tw-translate-y: calc(calc(1/2 * 100%) * -1);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  align-items: center;
-  justify-content: center;
-  color: var(--muted-foreground);
-  &:hover {
-    @media (hover: hover) {
-      color: var(--foreground);
-    }
-  }
-`;
-
-export const StyledDownloadIcon = styled(DownloadIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const Box5 = styled(Box)`

@@ -4,9 +4,7 @@ import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Paragraph, Text } from "@ui/components/text";
 import { List, ListItem } from "@ui/components/list";
-import { Spinner } from "@ui/components/spinner";
 import { Input } from "@ui/components/input";
-import { SaveIcon } from "@ui/icons";
 import { ModalContent } from "@ui/components/modal";
 
 export const Box2 = styled(Box)`
@@ -59,10 +57,6 @@ export const Paragraph3 = styled(Paragraph)`
   color: var(--muted-foreground);
 `;
 
-export const StyledSpinner = styled(Spinner)`
-  margin-right: 0.5rem;
-`;
-
 export const Stack2 = styled(Box)`
   display: flex;
   flex-direction: column;
@@ -106,10 +100,6 @@ export const StyledBox = styled(Box)`
   font-size: 0.875rem;
   border: 1px solid var(--destructive);
   margin-top: 1rem;
-`;
-
-export const StyledSaveIcon = styled(SaveIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const StyledModalContent = styled(ModalContent)`

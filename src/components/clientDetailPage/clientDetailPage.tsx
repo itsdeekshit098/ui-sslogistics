@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import { PencilIcon, Trash2Icon, UndoIcon, ReceiptIcon, HandCoinsIcon, CheckCircleIcon, PhoneIcon, TruckIcon } from "@ui/icons";
+import { PencilIcon, Trash2Icon, UndoIcon, ReceiptIcon, HandCoinsIcon, CheckCircleIcon, PhoneIcon, TruckIcon, PlusIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
@@ -37,7 +37,7 @@ import { describeDeployment, describeFleetMix } from "@/components/clientsPage/c
 import { formatBankAccountLabel } from "@/components/bankAccountsPage/bankAccountsPage.types";
 import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
 import { Text } from "@ui/components/text";
-import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Grid2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, StyledAnchor, StyledAnchor2, StyledButton, StyledModalBody, StyledModalHeader, Text2, Text3, Text4, Text5, StyledModalContent, StyledPlusIcon, StyledReceiptIcon, StyledFileTextIcon } from "./clientDetailPage.styled";
+import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Grid2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, StyledAnchor, StyledAnchor2, StyledButton, StyledModalBody, StyledModalHeader, Text2, Text3, Text4, Text5, StyledModalContent, StyledFileTextIcon } from "./clientDetailPage.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -309,12 +309,10 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         actions={
           canManage ? (
             <>
-              <Button disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("BILL")}>
-                <StyledPlusIcon size={16} />
+              <Button disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("BILL")} icon={<PlusIcon size={16} />}>
                 Add Bill
               </Button>
-              <Button variant="outline" disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("PAYMENT")}>
-                <StyledReceiptIcon size={16} />
+              <Button variant="outline" disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("PAYMENT")} icon={<ReceiptIcon size={16} />}>
                 Record Payment
               </Button>
             </>
@@ -416,8 +414,8 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                   variant="outline"
                   size="sm"
                   onClick={() => setContactModal({ contact: null })}
+                  icon={<PlusIcon size={16} />}
                 >
-                  <StyledPlusIcon size={16} />
                   Add Contact
                 </Button>
               )}
@@ -510,8 +508,8 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                     variant="outline"
                     size="sm"
                     onClick={() => setDeploymentModal({ deployment: null })}
+                    icon={<PlusIcon size={16} />}
                   >
-                    <StyledPlusIcon size={16} />
                     Add Vehicle
                   </Button>
                 )}

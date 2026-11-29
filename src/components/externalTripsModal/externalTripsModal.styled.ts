@@ -3,8 +3,6 @@
 import styled, { css } from "styled-components";
 import { ButtonBase } from "@ui/components/buttonBase";
 import { Button } from "@ui/components/button";
-import { UserPlusIcon, PlusIcon, SaveIcon } from "@ui/icons";
-import { Spinner } from "@ui/components/spinner";
 import { Box } from "@ui/components/box";
 import { Label } from "@ui/components/label";
 import { Text } from "@ui/components/text";
@@ -26,10 +24,6 @@ export const StyledButton = styled(Button)`
   width: 100%;
   justify-content: flex-start;
   color: var(--muted-foreground);
-`;
-
-export const StyledUserPlusIcon = styled(UserPlusIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const StyledButton2 = styled(Button)`
@@ -61,14 +55,6 @@ export const StyledButton3 = styled(Button)`
       color: var(--foreground);
     }
   }
-`;
-
-export const StyledPlusIcon = styled(PlusIcon)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledSpinner = styled(Spinner)`
-  margin-right: 0.5rem;
 `;
 
 export const Row = styled(Box)`
@@ -259,10 +245,6 @@ export const StyledBox5 = styled(Box)`
   font-size: 0.875rem;
   color: var(--destructive);
   margin-top: 1rem;
-`;
-
-export const StyledSaveIcon = styled(SaveIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const StyledModalContent = styled(ModalContent)`

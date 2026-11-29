@@ -6,7 +6,7 @@ import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { Button } from "@ui/components/button";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
-import { PackageIcon, SlidersHorizontalIcon, PencilIcon, Trash2Icon } from "@ui/icons";
+import { PackageIcon, SlidersHorizontalIcon, PencilIcon, Trash2Icon, SearchIcon } from "@ui/icons";
 import { Pagination } from "@ui/components/pagination";
 import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef } from "@ui/patterns/dataTable";
@@ -18,7 +18,7 @@ import { EmptyState } from "@ui/patterns/emptyState";
 import type { WarrantyItem, WarrantyStatusFilter } from "./warrantyPage.types";
 import type { Vendor } from "@/components/partModal";
 import { useVehicles } from "@/hooks/useVehicles";
-import { StyledButton, StyledSelectTrigger, Text2, Row, Row2, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledHeading2, StyledInput, StyledLabel, StyledPackageIcon, StyledPlusIcon, StyledSearchIcon, StyledSlidersHorizontalIcon, StyledText, StyledText2 } from "./warrantyPage.styled";
+import { StyledButton, StyledSelectTrigger, Text2, Row, Row2, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledHeading2, StyledInput, StyledLabel, StyledPackageIcon, StyledPlusIcon, StyledSlidersHorizontalIcon, StyledText, StyledText2 } from "./warrantyPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -283,14 +283,12 @@ export function WarrantyPage() {
       {/* Search bar */}
       <Row3>
         <StyledBox4>
-          <StyledSearchIcon
-            size={16}
-          />
           <StyledInput
             data-testid="warranty-search-input"
             placeholder="Search by part name..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            icon={<SearchIcon size={16} />}
           />
         </StyledBox4>
         {/* Phones: the header row (with its Filters button) is hidden, so

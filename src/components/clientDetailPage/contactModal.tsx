@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
@@ -8,7 +9,7 @@ import { Label } from "@ui/components/label";
 import { LookupSelect } from "@/components/lookupSelect";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { ClientContact } from "@/components/clientsPage/clientsPage.types";
-import { Box2, Grid, Stack, Stack2, StyledCheckbox, StyledInput, StyledInput2, StyledInput3, StyledSpinner, Text2, Text3, Text4, Text5, StyledModalContent, StyledSaveIcon } from "./contactModal.styled";
+import { Box2, Grid, Stack, Stack2, StyledCheckbox, StyledInput, StyledInput2, StyledInput3, Text2, Text3, Text4, Text5, StyledModalContent } from "./contactModal.styled";
 
 export interface ContactModalProps {
   isOpen: boolean;
@@ -211,12 +212,7 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
         <Button variant="outline" onClick={onClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Saving..." : isEdit ? "Update" : "Add"}
         </Button>
       </ModalFooter>

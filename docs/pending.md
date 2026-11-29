@@ -55,6 +55,8 @@ Unit and mocked e2e tests pass; none of this has been checked against real data.
 - [ ] Tooltip near the screen edges flips and stays on screen; a click tooltip closes on Escape and on a click outside
 - [ ] Combobox with "serverSearch" on: spinner while it waits, results after the pause
 - [ ] Also on that page: Accordion (new), field sizes, link button, chip icons, alert actions, toast positions
+- [ ] Search boxes on vehicles, drivers, loans, clients, bank accounts, entities, technicians, salaries, attendance, trip bookings and warranty: type, clear with ×, and check the phone size in light and dark
+- [ ] Save buttons in any form: spinner while saving, cannot be pressed twice
 
 ### Loading placeholders
 - [ ] Loading placeholders look right in light and dark, on desktop and phone

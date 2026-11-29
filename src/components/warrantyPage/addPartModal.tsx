@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback } from "react";
 import { callApi } from "@/lib/callApi";
-import { PlusIcon } from "@ui/icons";
+import { PlusIcon, SaveIcon } from "@ui/icons";
 import type {
   AddPartModalProps,
   VehicleOption,
@@ -23,7 +23,7 @@ import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { todayInIndia } from "@/lib/dateOnly";
-import { StyledSpinner, Row, Row2, Row3, Row4, Stack, Stack2, Stack3, StyledBox, StyledInput, StyledModalContent, StyledSaveIcon, StyledSelectTrigger, StyledText, StyledText2, StyledTextarea } from "./addPartModal.styled";
+import { Row, Row2, Row3, Row4, Stack, Stack2, Stack3, StyledBox, StyledInput, StyledModalContent, StyledSelectTrigger, StyledText, StyledText2, StyledTextarea } from "./addPartModal.styled";
 
 // computeExpiryDate imported from @/utils/warrantyExpiry
 
@@ -477,12 +477,7 @@ const AddPartForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Adding..." : "Add Part"}
         </Button>
       </ModalFooter>

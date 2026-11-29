@@ -6,7 +6,7 @@ import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, XIcon, SlidersHorizontalIcon } from "@ui/icons";
+import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, SlidersHorizontalIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
@@ -58,7 +58,7 @@ import {
   todayString,
 } from "@/lib/format";
 import { Text } from "@ui/components/text";
-import { Box10, Box11, Box12, Box13, Box14, Box15, Box16, Box17, Box18, Box2, Box4, Box5, Box6, Box7, Box8, Box9, Grid, LoansOverdueToggle, LoansSearchInput, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledButton, StyledButton2, StyledList, StyledLookupSelect, StyledSearchIcon, StyledSelectTrigger, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, FilterCombobox, StyledBox3 } from "./loansPage.styled";
+import { Box10, Box11, Box12, Box13, Box14, Box15, Box16, Box17, Box18, Box2, Box4, Box5, Box6, Box7, Box8, Box9, Grid, LoansOverdueToggle, LoansSearchInput, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledButton2, StyledList, StyledLookupSelect, StyledSelectTrigger, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, FilterCombobox, StyledBox3 } from "./loansPage.styled";
 
 const LoanModal = dynamic(
   () => import("@/components/loanModal").then((m) => m.LoanModal),
@@ -710,25 +710,15 @@ export function LoansPage() {
               </FilterDrawer>
               <Row2>
                 <Box10>
-                  <StyledSearchIcon
-                    size={16}
-                  />
                   <LoansSearchInput
                     data-testid="loans-search-input"
                     placeholder="Search by loan number or collateral..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
+                    icon={<SearchIcon size={16} />}
+                    clearable
+                    clearLabel="Clear search"
                   />
-                  {searchQuery && (
-                    <StyledButton
-                      variant="ghost"
-                      type="button"
-                      onClick={() => setSearchQuery("")}
-                      aria-label="Clear search"
-                    >
-                      <XIcon size={16} />
-                    </StyledButton>
-                  )}
                 </Box10>
                 <StyledButton2
                   variant="outline"

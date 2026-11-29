@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
-import { SearchIcon, PencilIcon, Trash2Icon, XIcon } from "@ui/icons";
+import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import dynamic from "next/dynamic";
@@ -15,7 +15,7 @@ import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
 import { ListTable } from "@ui/patterns/enterpriseTable";
-import { Box2, Box3, Box4, Box5, Box6, Box7, DriversSearchInput, StyledButton, StyledCheckCircleIcon, StyledSearchIcon, StyledXCircleIcon, Text2 } from "./driversPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, Box7, DriversSearchInput, StyledCheckCircleIcon, StyledXCircleIcon, Text2 } from "./driversPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -134,25 +134,16 @@ export function DriversPage() {
         {/* Search */}
         <Box4>
           <Box5>
-            <StyledSearchIcon
-              size={16}
-            />
             <DriversSearchInput
               data-testid="drivers-search-input"
               placeholder="Search by name, phone, place or DL..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              icon={<SearchIcon size={16} />}
+              clearable
+              clearLabel="Clear search"
+              onClear={clearSearch}
             />
-            {searchQuery && (
-              <StyledButton
-                variant="ghost"
-                type="button"
-                onClick={clearSearch}
-                aria-label="Clear search"
-              >
-                <XIcon size={16} />
-              </StyledButton>
-            )}
           </Box5>
         </Box4>
 

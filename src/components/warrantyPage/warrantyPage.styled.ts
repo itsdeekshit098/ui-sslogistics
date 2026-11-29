@@ -5,7 +5,7 @@ import { Box } from "@ui/components/box";
 import { Heading, Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
 import { SelectTrigger } from "@ui/components/select";
-import { PlusIcon, PackageIcon, SlidersHorizontalIcon, SearchIcon } from "@ui/icons";
+import { PlusIcon, PackageIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 
@@ -160,16 +160,7 @@ export const StyledBox4 = styled(Box4)`
   max-width: 320px;
 `;
 
-export const StyledSearchIcon = styled(SearchIcon)`
-  position: absolute;
-  left: 0.75rem;
-  top: 50%;
-  transform: translateY(-50%);
-  color: var(--muted-foreground);
-`;
-
 export const StyledInput = styled(Input)`
-  padding-left: 2.25rem;
   width: 100%;
 `;
 

@@ -3,7 +3,7 @@
 import styled, { css } from "styled-components";
 import { Text, Paragraph } from "@ui/components/text";
 import { Box } from "@ui/components/box";
-import { UndoIcon, ReceiptIcon, HandCoinsIcon, PlusIcon, PencilIcon } from "@ui/icons";
+import { UndoIcon } from "@ui/icons";
 
 export const Text2 = styled(Text)`
   --tw-font-weight: 500;
@@ -177,18 +177,3 @@ export const StyledUndoIcon = styled(UndoIcon)`
   margin-right: 0.35rem;
 `;
 
-export const StyledReceiptIcon = styled(ReceiptIcon)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledHandCoinsIcon = styled(HandCoinsIcon)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledPlusIcon = styled(PlusIcon)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledPencilIcon = styled(PencilIcon)`
-  margin-right: 0.5rem;
-`;

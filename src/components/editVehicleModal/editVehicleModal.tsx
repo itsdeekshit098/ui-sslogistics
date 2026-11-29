@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useCallback, useState } from "react";
 import { EditVehicleModalProps } from "./editVehicleModal.types";
 import { Vehicle, VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
@@ -10,7 +11,7 @@ import { AddVehicleOwnerModal } from "@/components/addVehicleOwnerModal";
 import { useVehicleForm } from "@/hooks/useVehicleForm";
 import { useVehicleOwners } from "@/hooks/useVehicleOwners";
 import { updateVehicle } from "@/services/vehiclesService";
-import { Box2, Box3, StyledModalContent, StyledModalDescription, StyledSpinner, StyledSaveIcon } from "./editVehicleModal.styled";
+import { Box2, Box3, StyledModalContent, StyledModalDescription } from "./editVehicleModal.styled";
 
 /**
  * Inner form — mounts/unmounts with modal visibility so form state resets
@@ -100,13 +101,9 @@ const EditVehicleForm: React.FC<{
         <Button
           data-testid="components-editVehicleModal-editVehicleModal-button-2"
           onClick={handleSubmit}
-          disabled={loading}
+          loading={loading}
+          icon={<SaveIcon size={16} />}
         >
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
           {loading ? "Saving..." : "Save changes"}
         </Button>
       </ModalFooter>

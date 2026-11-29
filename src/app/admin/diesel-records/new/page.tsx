@@ -5,7 +5,7 @@ import { Card, CardHeader, CardTitle, CardDescription } from "@ui/components/car
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
-import { ChevronLeftIcon } from "@ui/icons";
+import { ChevronLeftIcon, SaveIcon } from "@ui/icons";
 import { useMemo, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { useRouter } from "next/navigation";
@@ -19,7 +19,7 @@ import {
 } from "@ui/components/select";
 import type { FillType, PaymentMethod } from "../dieselRecords.types";
 import { Box } from "@ui/components/box";
-import { Box2, Box3, Box4, Box5, Box6, Grid, Grid2, Heading2, Paragraph2, Paragraph3, Row, Row2, Row3, Stack, StyledAlertTriangleIcon, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledSpinner, Text2, StyledSaveIcon } from "./page.styled";
+import { Box2, Box3, Box4, Box5, Box6, Grid, Grid2, Heading2, Paragraph2, Paragraph3, Row, Row2, Row3, Stack, StyledAlertTriangleIcon, StyledButton, StyledButton2, StyledButton3, StyledCardContent, Text2 } from "./page.styled";
 
 export default function NewDieselRecordPage() {
   const router = useRouter();
@@ -385,13 +385,9 @@ export default function NewDieselRecordPage() {
               </StyledButton3>
               <StyledButton3
                 onClick={handleSubmit}
-                disabled={loading}
+                loading={loading}
+                icon={<SaveIcon size={16} />}
               >
-                {loading ? (
-                  <StyledSpinner size="sm" />
-                ) : (
-                  <StyledSaveIcon size={16} />
-                )}
                 {loading ? "Saving..." : "Save Record"}
               </StyledButton3>
             </Stack>

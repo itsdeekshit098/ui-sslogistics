@@ -4,12 +4,7 @@ import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import {
-  SearchIcon,
-  PencilIcon,
-  Trash2Icon,
-  XIcon,
-} from "@ui/icons";
+import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Badge } from "@ui/components/badge";
@@ -24,7 +19,7 @@ import {
   getAccountTypeLabel,
   type BankAccount,
 } from "./bankAccountsPage.types";
-import { BankAccountsSearchInput, Box2, Box3, Box4, Box5, Box6, Stack, StyledButton, StyledSearchIcon, Text2, Text3, Text4, Text5 } from "./bankAccountsPage.styled";
+import { BankAccountsSearchInput, Box2, Box3, Box4, Box5, Box6, Stack, Text2, Text3, Text4, Text5 } from "./bankAccountsPage.styled";
 
 const BankAccountModal = dynamic(
   () => import("@/components/bankAccountModal").then((m) => m.BankAccountModal),
@@ -184,25 +179,16 @@ export function BankAccountsPage() {
       <Box3 className="ss-panel">
         <Box4>
           <Box5>
-            <StyledSearchIcon
-              size={16}
-            />
             <BankAccountsSearchInput
               data-testid="bank-accounts-search-input"
               placeholder="Search by bank, nickname or number..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              icon={<SearchIcon size={16} />}
+              clearable
+              clearLabel="Clear search"
+              onClear={clearSearch}
             />
-            {searchQuery && (
-              <StyledButton
-                variant="ghost"
-                type="button"
-                onClick={clearSearch}
-                aria-label="Clear search"
-              >
-                <XIcon size={16} />
-              </StyledButton>
-            )}
           </Box5>
         </Box4>
 

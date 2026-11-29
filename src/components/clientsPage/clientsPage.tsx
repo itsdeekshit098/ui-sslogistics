@@ -5,7 +5,7 @@ import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { XIcon, PencilIcon, Trash2Icon, Building2Icon, AlertTriangleIcon, HandCoinsIcon, CheckCircleIcon } from "@ui/icons";
+import { PencilIcon, Trash2Icon, Building2Icon, AlertTriangleIcon, HandCoinsIcon, CheckCircleIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Badge } from "@ui/components/badge";
@@ -22,7 +22,7 @@ import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { formatDate } from "@/lib/format";
 import type { Client, ClientSummary } from "./clientsPage.types";
 import { getVehicleTypeLabel } from "./clientsPage.utils";
-import { Box2, Box3, Box4, Box5, ClientsSearchInput, Grid, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledButton, StyledButton2, StyledSearchIcon, StyledUserIcon, Text2, Text3, Text4, Text5 } from "./clientsPage.styled";
+import { Box2, Box3, Box4, Box5, ClientsSearchInput, Grid, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledButton2, StyledUserIcon, Text2, Text3, Text4, Text5 } from "./clientsPage.styled";
 
 const ClientModal = dynamic(
   () => import("@/components/clientModal").then((m) => m.ClientModal),
@@ -291,25 +291,16 @@ export function ClientsPage() {
       <Box3 className="ss-panel">
         <Row3>
           <Box4>
-            <StyledSearchIcon
-              size={16}
-            />
             <ClientsSearchInput
               data-testid="clients-search-input"
               placeholder="Search by name, location or GST..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              icon={<SearchIcon size={16} />}
+              clearable
+              clearLabel="Clear search"
+              onClear={clearSearch}
             />
-            {searchQuery && (
-              <StyledButton
-                variant="ghost"
-                type="button"
-                onClick={clearSearch}
-                aria-label="Clear search"
-              >
-                <XIcon size={16} />
-              </StyledButton>
-            )}
           </Box4>
 
           <SegmentedControl

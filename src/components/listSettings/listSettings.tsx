@@ -4,14 +4,14 @@ import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
 import dynamic from "next/dynamic";
-import { Trash2Icon, SlidersIcon } from "@ui/icons";
+import { Trash2Icon, SlidersIcon, PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Badge } from "@ui/components/badge";
 import { Tabs } from "@ui/components/tabs";
 import { Card, CardDescription, CardHeader } from "@ui/components/card";
 import type { LookupOption } from "@/components/lookupSelect";
-import { Box2, Box3, Box4, Row, Row2, Row3, Row4, Row5, StyledButton, StyledCardContent, StyledList, StyledSpinner, Text2, StyledPlusIcon } from "./listSettings.styled";
+import { Box2, Box3, Box4, Row, Row2, Row3, Row4, Row5, StyledButton, StyledCardContent, StyledList, Text2 } from "./listSettings.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -147,12 +147,7 @@ export function ListSettings() {
                 }
               }}
             />
-            <Button onClick={handleAdd} disabled={adding || !newLabel.trim()}>
-              {adding ? (
-                <StyledSpinner size="sm" />
-              ) : (
-                <StyledPlusIcon size={16} />
-              )}
+            <Button onClick={handleAdd} disabled={adding || !newLabel.trim()} loading={adding} icon={<PlusIcon size={16} />}>
               Add
             </Button>
           </Row2>

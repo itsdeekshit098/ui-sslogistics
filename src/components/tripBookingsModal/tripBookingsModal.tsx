@@ -3,7 +3,7 @@
 import React, { useState, useCallback } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { callApi, type ApiResult } from "@/lib/callApi";
-import { ArrowUpDownIcon } from "@ui/icons";
+import { ArrowUpDownIcon, SaveIcon, UserPlusIcon } from "@ui/icons";
 import type { TripBookingsModalProps } from "./tripBookingsModal.types";
 import {
   getDefaultTripBookingFormData,
@@ -28,7 +28,7 @@ import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { todayInIndia } from "@/lib/dateOnly";
-import { StyledButton, StyledSpinner, StyledUserPlusIcon, Grid, Row, Row2, Row3, Stack, Stack2, Stack3, StyledBox, StyledLabel, StyledModalContent, StyledSaveIcon, StyledText, StyledText2, StyledText3, StyledInput, StyledInput2, StyledInput3, StyledInput4, StyledSelectTrigger2, StyledTextarea } from "./tripBookingsModal.styled";
+import { StyledButton, Grid, Row, Row2, Row3, Stack, Stack2, Stack3, StyledBox, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledInput, StyledInput2, StyledInput3, StyledInput4, StyledSelectTrigger2, StyledTextarea } from "./tripBookingsModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -488,8 +488,8 @@ const TripBookingsForm: React.FC<{
                   size="sm"
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => setShowAddDriver(true)}
+                  icon={<UserPlusIcon size={14} />}
                 >
-                  <StyledUserPlusIcon size={14} />
                   Add New Driver
                 </StyledButton>
               }
@@ -576,12 +576,7 @@ const TripBookingsForm: React.FC<{
         <Button variant="outline" onClick={handleClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {isEdit ? "Update Booking" : "Save Booking"}
         </Button>
       </ModalFooter>

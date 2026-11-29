@@ -1,5 +1,6 @@
 "use client";
 
+import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
@@ -17,7 +18,7 @@ import type {
 import { formatCurrency, formatDate } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Text } from "@ui/components/text";
-import { Box2, Row, Stack, StyledAlert, StyledSpinner, Text2, Text3, StyledModalContent, StyledSaveIcon } from "./loanPaymentModal.styled";
+import { Box2, Row, Stack, StyledAlert, Text2, Text3, StyledModalContent } from "./loanPaymentModal.styled";
 
 export interface LoanPaymentModalProps {
   isOpen: boolean;
@@ -215,12 +216,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
         <Button variant="outline" onClick={onClose} disabled={loading}>
           Cancel
         </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <StyledSpinner size="sm" />
-          ) : (
-            <StyledSaveIcon size={16} />
-          )}
+        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
           {loading ? "Saving..." : "Record"}
         </Button>
       </ModalFooter>
