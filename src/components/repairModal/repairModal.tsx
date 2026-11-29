@@ -34,7 +34,7 @@ import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Box } from "@ui/components/box";
-import { Grid, Grid2, Grid3, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledBox6, StyledButton, StyledButton2, StyledInput, StyledInput2, StyledLabel, StyledModalContent, StyledPackageIcon, StyledPlusIcon, StyledSelectTrigger, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledTextarea, StyledZapIcon } from "./repairModal.styled";
+import { Grid, Grid2, Grid3, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledBox6, StyledButton, StyledButton2, StyledInput, StyledInput2, StyledLabel, StyledModalContent, StyledPackageIcon, StyledSelectTrigger, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledTextarea, StyledZapIcon } from "./repairModal.styled";
 
 // ─── Part row form shape ───
 
@@ -689,14 +689,9 @@ const RepairForm: React.FC<{
                         variant="outline"
                         onClick={addCustomIssue}
                         disabled={!customIssue.trim() || addingIssue}
+                        loading={addingIssue}
+                        icon={<PlusIcon size={16} />}
                       >
-                        {addingIssue ? (
-                          <Spinner size="sm" />
-                        ) : (
-                          <StyledPlusIcon
-                            size={16}
-                          />
-                        )}
                         Add
                       </StyledButton>
                     </Row4>

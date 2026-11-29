@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import { CheckCircleIcon, ReceiptIcon, HandCoinsIcon, AlertTriangleIcon, BadgeCheckIcon } from "@ui/icons";
+import { CheckCircleIcon, ReceiptIcon, HandCoinsIcon, AlertTriangleIcon, BadgeCheckIcon, UndoIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
@@ -43,7 +43,7 @@ import {
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Text } from "@ui/components/text";
 import { Box } from "@ui/components/box";
-import { Box2, Box3, Box5, Box6, Box7, Box8, Grid, Grid2, Grid3, Paragraph2, Row, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledUndoIcon, StyledBox4 } from "./loanDetailPage.styled";
+import { Box2, Box3, Box5, Box6, Box7, Box8, Grid, Grid2, Grid3, Paragraph2, Row, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledBox4 } from "./loanDetailPage.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -287,8 +287,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
             cell: (payment: LoanPayment) =>
               !payment.is_reversed && !payment.is_reversal ? (
                 <Row>
-                  <Button size="sm" variant="outline" onClick={() => setReverseTarget(payment)}>
-                    <StyledUndoIcon size={14} />
+                  <Button size="sm" variant="outline" onClick={() => setReverseTarget(payment)} icon={<UndoIcon size={14} />}>
                     Reverse
                   </Button>
                 </Row>

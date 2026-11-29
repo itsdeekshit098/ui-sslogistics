@@ -3,7 +3,6 @@
 import styled, { css } from "styled-components";
 import { Text, Paragraph } from "@ui/components/text";
 import { Box } from "@ui/components/box";
-import { UndoIcon } from "@ui/icons";
 
 export const Text2 = styled(Text)`
   --tw-font-weight: 500;
@@ -172,8 +171,3 @@ export const Paragraph2 = styled(Paragraph)`
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   color: var(--muted-foreground);
 `;
-
-export const StyledUndoIcon = styled(UndoIcon)`
-  margin-right: 0.35rem;
-`;
-

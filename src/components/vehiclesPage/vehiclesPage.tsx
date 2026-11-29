@@ -4,7 +4,7 @@ import { PageHeader } from "@ui/patterns/pageHeader";
 import { Button } from "@ui/components/button";
 import { VehicleTypeIcon } from "@/components/vehicleTypeIcon";
 import { Card } from "@ui/components/card";
-import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon, XIcon, SlidersHorizontalIcon } from "@ui/icons";
+import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon, XIcon, SlidersHorizontalIcon, ArrowLeftIcon } from "@ui/icons";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -67,7 +67,7 @@ import { Badge } from "@ui/components/badge";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { Box } from "@ui/components/box";
 import { Input } from "@ui/components/input";
-import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text5, Text6, Text7, VehiclesBackBtn, VehiclesFilterClearBtn, Row6, Row7, Stack3, StyledArrowLeftIcon, StyledFolderOpenIcon, StyledLabel, StyledText, StyledXIcon } from "./vehiclesPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text5, Text6, Text7, VehiclesBackBtn, VehiclesFilterClearBtn, Row6, Row7, Stack3, StyledLabel, StyledText } from "./vehiclesPage.styled";
 
 /** Renders one document type's expiry badge + validity date range (used per-column on desktop, stacked on mobile). */
 function DocExpiryCell({
@@ -499,8 +499,8 @@ export function VehiclesPage() {
         data-testid="vehicles-back-btn"
         variant="ghost"
         onClick={() => router.back()}
+        icon={<ArrowLeftIcon size={16} />}
       >
-        <StyledArrowLeftIcon size={16} />
         Back
       </VehiclesBackBtn>
       <PageHeader
@@ -547,8 +547,8 @@ export function VehiclesPage() {
                 variant="outline"
                 onClick={openDrawer}
                 aria-label="Filters"
+                icon={<SlidersHorizontalIcon size={16} />}
               >
-                <SlidersHorizontalIcon size={16} />
                 <Text5>Filters</Text5>
                 {(typeFilter !== "all" ||
                   statusFilter !== "" ||
@@ -574,8 +574,9 @@ export function VehiclesPage() {
                   variant="ghost"
                   size="sm"
                   onClick={resetFilters}
+                  icon={<XIcon size={14} />}
                 >
-                  <StyledXIcon size={14} /> Clear
+                  Clear
                 </VehiclesFilterClearBtn>
               )}
             </Row2>
@@ -632,10 +633,8 @@ export function VehiclesPage() {
                         setDocVehicle(row);
                         setIsDocOpen(true);
                       }}
+                      icon={<FolderOpenIcon size={16} />}
                     >
-                      <StyledFolderOpenIcon
-                        size={16}
-                      />{" "}
                       Manage Docs
                     </Button>
                     <Button

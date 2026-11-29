@@ -3,13 +3,13 @@
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { FileInput } from "@ui/components/fileInput";
-import { Spinner } from "@ui/components/spinner";
+
 import { Text, Paragraph } from "@ui/components/text";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Image } from "@ui/components/image";
 import { ButtonBase } from "@ui/components/buttonBase";
 import { Anchor } from "@ui/components/anchor";
-import { FileTextIcon, DownloadIcon, XIcon } from "@ui/icons";
+import { FileTextIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Frame } from "@ui/components/frame";
 import { ModalContent } from "@ui/components/modal";
@@ -54,10 +54,6 @@ export const Box3 = styled(Box)<{ $attachmentsLoading?: boolean }>`
 
 export const StyledFileInput = styled(FileInput)`
   display: none;
-`;
-
-export const StyledSpinner = styled(Spinner)`
-  margin-right: 0.5rem;
 `;
 
 export const Row2 = styled(Box)`
@@ -530,14 +526,6 @@ export const StyledImage2 = styled(Image)`
 export const StyledFrame = styled(Frame)`
   height: 70vh;
   width: 100%;
-`;
-
-export const StyledDownloadIcon = styled(DownloadIcon)`
-  margin-right: 0.375rem;
-`;
-
-export const StyledXIcon = styled(XIcon)`
-  margin-right: 0.375rem;
 `;
 
 export const StyledModalContent = styled(ModalContent)`

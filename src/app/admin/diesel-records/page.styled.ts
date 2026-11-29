@@ -7,7 +7,7 @@ import { Combobox } from "@ui/components/combobox";
 import { CardHeader, CardTitle, CardContent } from "@ui/components/card";
 import { Text } from "@ui/components/text";
 import { Badge } from "@ui/components/badge";
-import { AlertTriangleIcon, ArrowLeftIcon, RefreshCwIcon, PencilIcon, Trash2Icon } from "@ui/icons";
+import { AlertTriangleIcon } from "@ui/icons";
 
 export const Box2 = styled(Box)`
   width: 100%;
@@ -500,20 +500,4 @@ export const Box12 = styled(Box)`
   text-align: left;
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));
-`;
-
-export const StyledArrowLeftIcon = styled(ArrowLeftIcon)`
-  margin-right: 0.5rem;
-`;
-
-export const StyledRefreshCwIcon = styled(RefreshCwIcon)`
-  margin-right: 0.25rem;
-`;
-
-export const StyledPencilIcon = styled(PencilIcon)`
-  margin-right: 0.25rem;
-`;
-
-export const StyledTrash2Icon = styled(Trash2Icon)`
-  margin-right: 0.25rem;
 `;

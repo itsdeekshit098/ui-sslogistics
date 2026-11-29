@@ -724,8 +724,8 @@ export function LoansPage() {
                   variant="outline"
                   onClick={() => setLoanFiltersOpen(true)}
                   aria-label="Filters"
+                  icon={<SlidersHorizontalIcon size={18} />}
                 >
-                  <SlidersHorizontalIcon size={18} />
                   {loanFilterCount > 0 && (
                     <Row3>
                       {loanFilterCount}
@@ -919,9 +919,10 @@ export function LoansPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => changeMonth(-1)}
-                    aria-label="Previous month"
+                    hiddenLabel
+                    icon={<ChevronLeftIcon size={16} />}
                   >
-                    <ChevronLeftIcon size={16} />
+                    Previous month
                   </Button>
                   <Text8>
                     {formatMonth(calendarMonth)}
@@ -930,9 +931,10 @@ export function LoansPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => changeMonth(1)}
-                    aria-label="Next month"
+                    hiddenLabel
+                    icon={<ChevronRightIcon size={16} />}
                   >
-                    <ChevronRightIcon size={16} />
+                    Next month
                   </Button>
                 </Row>
 

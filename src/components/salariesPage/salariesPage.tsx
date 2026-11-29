@@ -468,9 +468,10 @@ export function SalariesPage() {
               size="sm"
               onClick={() => fetchSheet(addMonths(sheet.month, -1))}
               disabled={fetching}
-              aria-label="Previous month"
+              hiddenLabel
+              icon={<ChevronLeftIcon size={16} />}
             >
-              <ChevronLeftIcon size={16} />
+              Previous month
             </Button>
             <Text8>
               {formatMonth(sheet.month)}
@@ -480,9 +481,10 @@ export function SalariesPage() {
               size="sm"
               onClick={() => fetchSheet(addMonths(sheet.month, 1))}
               disabled={fetching || sheet.month >= currentMonth}
-              aria-label="Next month"
+              hiddenLabel
+              icon={<ChevronRightIcon size={16} />}
             >
-              <ChevronRightIcon size={16} />
+              Next month
             </Button>
             <SalariesMonthInput2
               data-testid="salaries-month-input"

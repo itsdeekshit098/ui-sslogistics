@@ -6,7 +6,7 @@ import { Text } from "@ui/components/text";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Button } from "@ui/components/button";
-import { PlusIcon } from "@ui/icons";
+
 import { ModalContent } from "@ui/components/modal";
 
 export const Stack = styled(Box)`
@@ -114,10 +114,6 @@ export const StyledInput3 = styled(Input)`
 
 export const StyledButton = styled(Button)`
   flex-shrink: 0;
-`;
-
-export const StyledPlusIcon = styled(PlusIcon)`
-  margin-right: 0.25rem;
 `;
 
 export const StyledBox = styled(Box)`

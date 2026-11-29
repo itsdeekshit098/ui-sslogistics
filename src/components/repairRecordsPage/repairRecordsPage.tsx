@@ -488,8 +488,8 @@ export function RepairRecordsPage() {
                   variant="outline"
                   onClick={openDrawer}
                   aria-label="Filters"
+                  icon={<SlidersHorizontalIcon size={16} />}
                 >
-                  <SlidersHorizontalIcon size={16} />
                   <Text2>Filters</Text2>
                   {activeFilterCount > 0 && (
                     <Row3>
@@ -502,12 +502,9 @@ export function RepairRecordsPage() {
                   variant="outline"
                   onClick={handleDownload}
                   disabled={isDownloading || recordsLoading}
+                  loading={isDownloading}
+                  icon={<DownloadIcon size={16} />}
                 >
-                  {isDownloading ? (
-                    <Spinner size="sm" />
-                  ) : (
-                    <DownloadIcon size={16} />
-                  )}
                   <Text3>Export</Text3>
                 </RepairRecordsExportBtn>
                 {hasActiveFilters && (

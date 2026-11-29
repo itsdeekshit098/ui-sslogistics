@@ -311,8 +311,7 @@ export function SessionsPage() {
                         </StyledPlainTableCell>
                         <StyledPlainTableCell>
                           {sessionCount > 0 ? (
-                            <StyledButton3 variant="ghost" size="sm" onClick={() => toggleExpand(user.id)}>
-                              {isExpanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
+                            <StyledButton3 variant="ghost" size="sm" onClick={() => toggleExpand(user.id)} icon={isExpanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}>
                               {sessionCount} active
                             </StyledButton3>
                           ) : (
@@ -369,8 +368,7 @@ export function SessionsPage() {
                   <Row4>
                     <Text9>Sessions</Text9>
                     {sessionCount > 0 ? (
-                      <StyledButton3 variant="ghost" size="sm" onClick={() => toggleExpand(user.id)}>
-                        {isExpanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}
+                      <StyledButton3 variant="ghost" size="sm" onClick={() => toggleExpand(user.id)} icon={isExpanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}>
                         {sessionCount} active
                       </StyledButton3>
                     ) : (
@@ -456,9 +454,9 @@ export function SessionsPage() {
                   size="icon"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label={showPassword ? "Hide password" : "Show password"}
+                  icon={showPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
                 >
-                  {showPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
-                </StyledButton4>
+                  </StyledButton4>
               </Box4>
               <Text3>Minimum 6 characters</Text3>
             </Stack7>

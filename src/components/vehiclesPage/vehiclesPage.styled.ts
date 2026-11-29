@@ -5,7 +5,7 @@ import { Text, Heading, Paragraph } from "@ui/components/text";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
 import { CardHeader, CardTitle, CardContent } from "@ui/components/card";
-import { Trash2Icon, ArrowLeftIcon, XIcon, FolderOpenIcon } from "@ui/icons";
+import { Trash2Icon } from "@ui/icons";
 import { ModalContent } from "@ui/components/modal";
 import { Spinner } from "@ui/components/spinner";
 import { SelectTrigger } from "@ui/components/select";
@@ -406,10 +406,6 @@ export const StyledSelectTrigger = styled(SelectTrigger)`
   background-color: var(--background);
 `;
 
-export const StyledArrowLeftIcon = styled(ArrowLeftIcon)`
-  margin-right: 0.5rem;
-`;
-
 export const Row6 = styled(Text)`
   display: inline-flex;
   align-items: center;
@@ -424,10 +420,6 @@ export const Row6 = styled(Text)`
   margin-left: 0.375rem;
 `;
 
-export const StyledXIcon = styled(XIcon)`
-  margin-right: 0.25rem;
-`;
-
 export const Row7 = styled(Box)`
   display: flex;
   align-items: center;
@@ -437,10 +429,6 @@ export const Row7 = styled(Box)`
 export const StyledText = styled(Text)`
   font-weight: 500;
   min-width: 0;
-`;
-
-export const StyledFolderOpenIcon = styled(FolderOpenIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const Stack3 = styled(Box)`

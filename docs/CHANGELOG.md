@@ -8,6 +8,7 @@ What changed for a user or an operator, newest first. One line each — the *how
 - **UI library page (`/admin/ui-library`):** Button, Tooltip, Combobox, Input, Chip, Alert and Toast have many more options to try live, and there is a new Accordion page. ([0019](decisions/0019-component-options-from-a-reference.md))
 - **UI library page:** new pages and options for multi-select, checkbox and radio groups, tabs, select, pagination and a left side panel.
 - **Forms:** a dropdown with a missing or wrong value now gets a red border, like text fields.
+- **Buttons:** icon spacing and the previous / next arrows are the same everywhere.
 - **Forms and lists:** while a form saves, its button shows a spinner at full strength instead of fading. Search boxes use one shared design; their × now sits inside the box.
 - **Loading placeholders:** a white shine now sweeps across them instead of the whole block fading in and out, and loading tables show a tall block in every column.
 - **Vehicles table:** on desktop, Vehicle No., Type and Details stay in place on the left while the table scrolls sideways, and Details now sits next to Type (below 1024px wide only Vehicle No. stays).

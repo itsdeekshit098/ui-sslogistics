@@ -4,7 +4,6 @@ import styled, { css } from "styled-components";
 import { Text, Paragraph } from "@ui/components/text";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
-import { UndoIcon } from "@ui/icons";
 
 export const Text2 = styled(Text)`
   color: var(--muted-foreground);
@@ -384,10 +383,6 @@ export const Box8 = styled(Box)`
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   color: var(--destructive);
-`;
-
-export const StyledUndoIcon = styled(UndoIcon)`
-  margin-right: 0.35rem;
 `;
 
 export const StyledBox4 = styled(Box4).attrs<{ $width: string | number }>((p) => ({ style: { "--width": p.$width } }))<{ $width: string | number }>`

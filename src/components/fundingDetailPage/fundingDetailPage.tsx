@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import { HandCoinsIcon, ReceiptIcon, CheckCircleIcon, PencilIcon, PlusIcon } from "@ui/icons";
+import { HandCoinsIcon, ReceiptIcon, CheckCircleIcon, PencilIcon, PlusIcon, UndoIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
@@ -33,7 +33,7 @@ import {
 } from "@/components/loansPage/loansPage.types";
 import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
 import { Text } from "@ui/components/text";
-import { Box2, Box3, Box4, Box5, Grid, Paragraph2, Row, Row2, Stack, Text2, Text3, Text4, Text5, Text6, StyledUndoIcon } from "./fundingDetailPage.styled";
+import { Box2, Box3, Box4, Box5, Grid, Paragraph2, Row, Row2, Stack, Text2, Text3, Text4, Text5, Text6 } from "./fundingDetailPage.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -214,8 +214,7 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
             cell: (entry: FundingEntry) =>
               !entry.is_reversed && !entry.is_reversal ? (
                 <Row2>
-                  <Button size="sm" variant="outline" onClick={() => setReverseTarget(entry)}>
-                    <StyledUndoIcon size={14} />
+                  <Button size="sm" variant="outline" onClick={() => setReverseTarget(entry)} icon={<UndoIcon size={14} />}>
                     Reverse
                   </Button>
                 </Row2>

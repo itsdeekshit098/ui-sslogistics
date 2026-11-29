@@ -381,9 +381,10 @@ export function AttendancePage() {
         size="sm"
         onClick={() => goToDate(addDays(day.date, -1))}
         disabled={saving}
-        aria-label="Previous day"
+        hiddenLabel
+        icon={<ChevronLeftIcon size={16} />}
       >
-        <ChevronLeftIcon size={16} />
+        Previous day
       </StyledButton>
       {/* The label doubles as the date picker: a transparent native input
           sits over it, so a tap opens the platform calendar. */}
@@ -421,9 +422,10 @@ export function AttendancePage() {
         size="sm"
         onClick={() => goToDate(addDays(day.date, 1))}
         disabled={isToday || saving}
-        aria-label="Next day"
+        hiddenLabel
+        icon={<ChevronRightIcon size={16} />}
       >
-        <ChevronRightIcon size={16} />
+        Next day
       </StyledButton>
       {!isToday && (
         <StyledButton2
@@ -445,9 +447,10 @@ export function AttendancePage() {
         size="sm"
         onClick={() => openMonth(addMonths(activeMonth, -1))}
         disabled={saving}
-        aria-label="Previous month"
+        hiddenLabel
+        icon={<ChevronLeftIcon size={16} />}
       >
-        <ChevronLeftIcon size={16} />
+        Previous month
       </StyledButton>
       <Text5>
         {isMobile ? formatMonthShort(activeMonth) : formatMonth(activeMonth)}
@@ -457,9 +460,10 @@ export function AttendancePage() {
         size="sm"
         onClick={() => openMonth(addMonths(activeMonth, 1))}
         disabled={saving || activeMonth >= today.slice(0, 7)}
-        aria-label="Next month"
+        hiddenLabel
+        icon={<ChevronRightIcon size={16} />}
       >
-        <ChevronRightIcon size={16} />
+        Next month
       </StyledButton>
     </Row>
   );

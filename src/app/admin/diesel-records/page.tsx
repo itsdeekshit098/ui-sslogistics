@@ -3,7 +3,7 @@
 import { css } from "styled-components";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Card } from "@ui/components/card";
-import { Trash2Icon, PencilIcon } from "@ui/icons";
+import { Trash2Icon, PencilIcon, RefreshCwIcon, ArrowLeftIcon } from "@ui/icons";
 import { useState, useEffect, useCallback } from "react";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useLoadData } from "@/hooks/useLoadData";
@@ -25,7 +25,7 @@ import { EmptyState } from "@ui/patterns/emptyState";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box } from "@ui/components/box";
 import { Paragraph } from "@ui/components/text";
-import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, DieselBackBtn, DieselRecordsVehicleTypeahead, Grid, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, StyledAlertTriangleIcon, StyledAlertTriangleIcon2, StyledAlertTriangleIcon3, StyledBadge, StyledBadge2, StyledBadge3, StyledBadge4, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledArrowLeftIcon, StyledPencilIcon, StyledRefreshCwIcon, StyledTrash2Icon } from "./page.styled";
+import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, DieselBackBtn, DieselRecordsVehicleTypeahead, Grid, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, StyledAlertTriangleIcon, StyledAlertTriangleIcon2, StyledAlertTriangleIcon3, StyledBadge, StyledBadge2, StyledBadge3, StyledBadge4, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./page.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -201,8 +201,8 @@ export default function DieselRecordsPage() {
           data-testid="diesel-back-btn"
           variant="ghost"
           onClick={() => router.back()}
+          icon={<ArrowLeftIcon size={16} />}
         >
-          <StyledArrowLeftIcon size={16} />
           Back
         </DieselBackBtn>
         <PageHeader
@@ -241,8 +241,8 @@ export default function DieselRecordsPage() {
                   variant="outline"
                   size="sm"
                   onClick={fetchVehicles}
+                  icon={<RefreshCwIcon size={16} />}
                 >
-                  <StyledRefreshCwIcon size={16} />{" "}
                   Retry
                 </StyledButton>
               )}
@@ -486,10 +486,8 @@ export default function DieselRecordsPage() {
                                     variant="outline"
                                     size="sm"
                                     onClick={() => setEditTarget(record)}
+                                    icon={<PencilIcon size={12} />}
                                   >
-                                    <StyledPencilIcon
-                                      size={12}
-                                    />{" "}
                                     Edit
                                   </StyledButton2>
                                   <StyledButton2
@@ -497,10 +495,8 @@ export default function DieselRecordsPage() {
                                     variant="destructive"
                                     size="sm"
                                     onClick={() => handleDeleteClick(record)}
+                                    icon={<Trash2Icon size={12} />}
                                   >
-                                    <StyledTrash2Icon
-                                      size={12}
-                                    />{" "}
                                     Delete
                                   </StyledButton2>
                                 </Row5>

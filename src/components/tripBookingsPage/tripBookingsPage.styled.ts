@@ -4,7 +4,7 @@ import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
-import { CheckCircleIcon } from "@ui/icons";
+
 import { Input } from "@ui/components/input";
 import { SelectTrigger } from "@ui/components/select";
 import { Label } from "@ui/components/label";
@@ -282,10 +282,6 @@ export const Row5 = styled(Text)`
   white-space: nowrap;
   background-color: rgba(217, 119, 6, 0.12);
   color: var(--warning-subtle-foreground);
-`;
-
-export const StyledCheckCircleIcon = styled(CheckCircleIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const Stack2 = styled(Box)`

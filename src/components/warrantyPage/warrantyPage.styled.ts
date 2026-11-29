@@ -5,7 +5,7 @@ import { Box } from "@ui/components/box";
 import { Heading, Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
 import { SelectTrigger } from "@ui/components/select";
-import { PlusIcon, PackageIcon, SlidersHorizontalIcon } from "@ui/icons";
+import { PackageIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 
@@ -96,10 +96,6 @@ export const StyledButton2 = styled(Button)<{ $refDataError?: boolean }>`
   `}
 `;
 
-export const StyledPlusIcon = styled(PlusIcon)`
-  margin-right: 0.375rem;
-`;
-
 export const Stack = styled(Box2)`
   display: flex;
   flex-direction: column;
@@ -128,10 +124,6 @@ export const Row3 = styled(Box)`
   display: flex;
   gap: 0.5rem;
   align-items: center;
-`;
-
-export const StyledSlidersHorizontalIcon = styled(SlidersHorizontalIcon)`
-  margin-right: 0.375rem;
 `;
 
 export const Row4 = styled(Text)`

@@ -384,8 +384,7 @@ export function ExternalTripsPage() {
                 Clear all
               </StyledButton>
             )}
-            <StyledButton2 variant="outline" onClick={openDrawer}>
-              <SlidersHorizontalIcon size={16} />
+            <StyledButton2 variant="outline" onClick={openDrawer} icon={<SlidersHorizontalIcon size={16} />}>
               Filters
               {activeFilterCount > 0 && (
                 <Row2>

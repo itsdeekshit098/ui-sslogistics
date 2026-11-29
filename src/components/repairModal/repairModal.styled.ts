@@ -4,7 +4,7 @@ import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Label } from "@ui/components/label";
 import { Text } from "@ui/components/text";
-import { ZapIcon, SettingsIcon, PlusIcon, PackageIcon } from "@ui/icons";
+import { ZapIcon, SettingsIcon, PackageIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { Button } from "@ui/components/button";
 import { SelectTrigger } from "@ui/components/select";
@@ -136,10 +136,6 @@ export const StyledInput = styled(Input)`
 
 export const StyledButton = styled(Button)`
   flex-shrink: 0;
-`;
-
-export const StyledPlusIcon = styled(PlusIcon)`
-  margin-right: 0.25rem;
 `;
 
 export const Grid2 = styled(Box)`
