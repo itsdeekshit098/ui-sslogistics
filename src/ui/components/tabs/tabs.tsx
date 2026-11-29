@@ -17,7 +17,7 @@ import type { TabsProps } from "./tabs.types";
  * Renders only the tab strip; the caller renders the active panel and should
  * give it `role="tabpanel"` plus `id={`${idPrefix}-panel-${value}`}`.
  */
-export function Tabs({ items, value, onValueChange, className, idPrefix = "tabs" }: TabsProps) {
+export function Tabs({ items, value, onValueChange, className, idPrefix = "tabs", size, fullWidth }: TabsProps) {
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const { ref: listRef, el: listEl, edges, refresh: refreshFade } = useScrollFade();
 
@@ -74,6 +74,7 @@ export function Tabs({ items, value, onValueChange, className, idPrefix = "tabs"
       role="tablist"
       aria-orientation="horizontal"
       className={className}
+      $fullWidth={fullWidth}
       $fadeLeft={edges.left}
       $fadeRight={edges.right}
     >
@@ -97,12 +98,15 @@ export function Tabs({ items, value, onValueChange, className, idPrefix = "tabs"
             disabled={item.disabled}
             onClick={() => !item.disabled && onValueChange(item.key)}
             onKeyDown={(event) => handleKeyDown(event, index)}
+            $size={size}
+            $fullWidth={fullWidth}
             $active={isActive}
             $disabled={!!item.disabled}
           >
             {item.icon}
             <span>{item.label}</span>
             {item.badge != null && <Badge $active={isActive}>{item.badge}</Badge>}
+            {item.trailingIcon}
           </Tab>
         );
       })}

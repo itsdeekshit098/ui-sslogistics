@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
 import { color, fontWeight, mix, palette, radius, space } from "../../tokens/tokens";
 import { onPhone, text } from "../../styles/mixins";
-import { segment, segmentTrack } from "../../styles/segment";
+import { fullWidthTrack, segment, segmentSize, segmentTrack, type SegmentSize } from "../../styles/segment";
 
 const FADE = "24px";
 
@@ -18,7 +18,7 @@ const edgeFade = ({ $fadeLeft, $fadeRight }: { $fadeLeft: boolean; $fadeRight: b
     );
   `;
 
-export const Track = styled.div<{ $fadeLeft: boolean; $fadeRight: boolean }>`
+export const Track = styled.div<{ $fadeLeft: boolean; $fadeRight: boolean; $fullWidth?: boolean }>`
   @layer ui {
     max-width: 100%;
     overflow-x: auto;
@@ -32,9 +32,10 @@ export const Track = styled.div<{ $fadeLeft: boolean; $fadeRight: boolean }>`
   }
 
   ${segmentTrack}
+  ${fullWidthTrack}
 `;
 
-export const Tab = styled.button<{ $active: boolean; $disabled: boolean }>`
+export const Tab = styled.button<{ $active: boolean; $disabled: boolean; $size?: SegmentSize; $fullWidth?: boolean }>`
   @layer ui {
     position: relative;
     display: flex;
@@ -61,6 +62,7 @@ export const Tab = styled.button<{ $active: boolean; $disabled: boolean }>`
   }
 
   ${segment}
+  ${segmentSize}
 `;
 
 export const Badge = styled.span<{ $active: boolean }>`

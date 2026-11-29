@@ -1,13 +1,14 @@
 import styled, { css } from "styled-components";
 import { color, mix, palette, space } from "../../tokens/tokens";
 import { onPhone, text } from "../../styles/mixins";
-import { segment, segmentTrack } from "../../styles/segment";
+import { fullWidthTrack, segment, segmentSize, segmentTrack, type SegmentSize } from "../../styles/segment";
 
-export const Track = styled.div`
+export const Track = styled.div<{ $fullWidth?: boolean }>`
   ${segmentTrack}
+  ${fullWidthTrack}
 `;
 
-export const Segment = styled.button<{ $active: boolean }>`
+export const Segment = styled.button<{ $active: boolean; $size?: SegmentSize; $fullWidth?: boolean }>`
   @layer ui {
     display: inline-flex;
     align-items: center;
@@ -31,6 +32,7 @@ export const Segment = styled.button<{ $active: boolean }>`
   }
 
   ${segment}
+  ${segmentSize}
 `;
 
 export const Count = styled.span<{ $active: boolean }>`

@@ -79,3 +79,38 @@ export const segment = css<{ $active: boolean }>`
           `}
   `)}
 `;
+
+export type SegmentSize = "sm" | "default" | "lg";
+
+/** Added only when asked for, after the phone rules, so the default look is untouched. */
+export const segmentSize = css<{ $size?: SegmentSize; $fullWidth?: boolean }>`
+  ${(p) =>
+    p.$size === "sm" &&
+    css`
+      padding-inline: ${space[2]};
+      padding-block: ${space[0.5]};
+      ${text("xs")}
+    `}
+  ${(p) =>
+    p.$size === "lg" &&
+    css`
+      padding-inline: ${space[4]};
+      padding-block: ${space[2.5]};
+      ${text("base")}
+    `}
+  ${(p) =>
+    p.$fullWidth &&
+    css`
+      flex: 1;
+      justify-content: center;
+    `}
+`;
+
+export const fullWidthTrack = css<{ $fullWidth?: boolean }>`
+  ${(p) =>
+    p.$fullWidth &&
+    css`
+      display: flex;
+      width: 100%;
+    `}
+`;

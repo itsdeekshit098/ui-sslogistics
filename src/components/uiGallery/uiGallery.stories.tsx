@@ -7,7 +7,8 @@ import { Avatar } from "@ui/components/avatar";
 import { Badge, type BadgeVariant } from "@ui/components/badge";
 import { Button, type ButtonSize, type ButtonVariant } from "@ui/components/button";
 import { CardContent, CardDescription, CardHeader, CardTitle } from "@ui/components/card";
-import { Checkbox } from "@ui/components/checkbox";
+import { Checkbox, CheckboxGroup } from "@ui/components/checkbox";
+import { MultiSelect } from "@ui/components/multiSelect";
 import { Chip } from "@ui/components/chip";
 import { DatePicker } from "@ui/components/datePicker";
 import { FormField } from "@ui/components/formField";
@@ -483,16 +484,20 @@ const moneyInput: Story = {
 
 const checkboxControls = {
   children: { type: "text", default: "Mark as paid" },
-  size: { type: "select", options: ["md", "sm"], default: "md" },
+  size: { type: "select", options: ["md", "sm", "lg"], default: "md" },
   indeterminate: { type: "boolean", default: false },
   disabled: { type: "boolean", default: false },
+  hint: { type: "text", default: "" },
+  error: { type: "text", default: "" },
+  hiddenLabel: { type: "boolean", default: false },
+  readOnly: { type: "boolean", default: false },
 } as const;
 
 const checkbox: Story = {
   id: "checkbox",
   name: "Checkbox",
   group: "Inputs",
-  description: "A yes/no choice with a label.",
+  description: "A yes/no choice with a label, an optional hint or error. `CheckboxGroup` keeps a set of them.",
   controls: checkboxControls,
   Preview: function Preview({ args }) {
     const [checked, setChecked] = useState(true);
@@ -503,11 +508,30 @@ const checkbox: Story = {
         size={args.size as "md"}
         indeterminate={Boolean(args.indeterminate)}
         disabled={Boolean(args.disabled)}
+        hint={args.hint ? String(args.hint) : undefined}
+        error={args.error ? String(args.error) : undefined}
+        hiddenLabel={Boolean(args.hiddenLabel)}
+        readOnly={Boolean(args.readOnly)}
       >
         {String(args.children)}
       </Checkbox>
     );
   },
+  Examples: () => (
+    <CheckboxGroup
+      label="Documents received"
+      showLabel
+      hint="Tick everything in the folder"
+      orientation="horizontal"
+      defaultValue={["rc"]}
+      items={[
+        { value: "rc", label: "RC" },
+        { value: "fc", label: "FC", hint: "Fitness certificate" },
+        { value: "ins", label: "Insurance" },
+        { value: "permit", label: "Permit", disabled: true },
+      ]}
+    />
+  ),
   code: (args) =>
     jsx("Checkbox", args, checkboxControls, {
       children: "children",
@@ -551,13 +575,24 @@ const selectStory: Story = {
   id: "select",
   name: "Select",
   group: "Inputs",
-  description: "Pick one from a short list.",
-  controls: { disabled: { type: "boolean", default: false } },
+  description: "Pick one from a short list. The trigger takes `fieldSize`, `icon` and `loading`; the list takes `maxHeight`.",
+  controls: {
+    fieldSize: { type: "select", options: ["default", "sm", "lg"], default: "default" },
+    icon: { type: "boolean", default: false },
+    loading: { type: "boolean", default: false },
+    invalid: { type: "boolean", default: false },
+    disabled: { type: "boolean", default: false },
+  },
   Preview: function Preview({ args }) {
     const [value, setValue] = useState(VEHICLES[0].value);
     return (
       <Select value={value} onValueChange={setValue} disabled={Boolean(args.disabled)}>
-        <StyledSelectTrigger>
+        <StyledSelectTrigger
+          fieldSize={args.fieldSize as "default"}
+          icon={args.icon ? <TruckIcon size={16} /> : undefined}
+          loading={Boolean(args.loading)}
+          aria-invalid={args.invalid ? true : undefined}
+        >
           <SelectValue />
         </StyledSelectTrigger>
         <SelectContent>
@@ -570,8 +605,8 @@ const selectStory: Story = {
       </Select>
     );
   },
-  code: () =>
-    `<Select value={value} onValueChange={setValue}>\n  <SelectTrigger>\n    <SelectValue />\n  </SelectTrigger>\n  <SelectContent>\n    <SelectItem value="TN-38-BX-4021">TN 38 BX 4021</SelectItem>\n  </SelectContent>\n</Select>`,
+  code: (args) =>
+    `<Select value={value} onValueChange={setValue}>\n  <SelectTrigger${args.fieldSize !== "default" ? ` fieldSize="${args.fieldSize}"` : ""}${args.icon ? " icon={<TruckIcon size={16} />}" : ""}${args.loading ? " loading" : ""}>\n    <SelectValue />\n  </SelectTrigger>\n  <SelectContent>\n    <SelectItem value="TN-38-BX-4021">TN 38 BX 4021</SelectItem>\n  </SelectContent>\n</Select>`,
 };
 
 const formFieldControls = {
@@ -672,25 +707,35 @@ const segmentedControl: Story = {
   id: "segmented-control",
   name: "SegmentedControl",
   group: "Pickers",
-  description: "Pick one of a few views. Chips on phones.",
-  controls: { disabled: { type: "boolean", default: false } },
+  description: "Pick one of a few views. Chips on phones. Segments take a count, an icon and `disabled`.",
+  controls: {
+    size: { type: "select", options: ["default", "sm", "lg"], default: "default" },
+    fullWidth: { type: "boolean", default: false },
+    icons: { type: "boolean", default: false },
+    disableOne: { type: "boolean", default: false },
+    disabled: { type: "boolean", default: false },
+  },
   Preview: function Preview({ args }) {
     const [value, setValue] = useState("all");
     return (
-      <SegmentedControl
-        value={value}
-        onValueChange={setValue}
-        disabled={Boolean(args.disabled)}
-        items={[
-          { key: "all", label: "All", count: 42 },
-          { key: "active", label: "Active", count: 31 },
-          { key: "closed", label: "Closed", count: 11 },
-        ]}
-      />
+      <Box2>
+        <SegmentedControl
+          value={value}
+          onValueChange={setValue}
+          size={args.size as "default"}
+          fullWidth={Boolean(args.fullWidth)}
+          disabled={Boolean(args.disabled)}
+          items={[
+            { key: "all", label: "All", count: 42, icon: args.icons ? <TruckIcon size={14} /> : undefined },
+            { key: "active", label: "Active", count: 31 },
+            { key: "closed", label: "Closed", count: 11, disabled: Boolean(args.disableOne) },
+          ]}
+        />
+      </Box2>
     );
   },
-  code: () =>
-    `<SegmentedControl\n  value={value}\n  onValueChange={setValue}\n  items={[{ key: "all", label: "All", count: 42 }, …]}\n/>`,
+  code: (args) =>
+    `<SegmentedControl\n  value={value}\n  onValueChange={setValue}${args.size !== "default" ? `\n  size="${args.size}"` : ""}${args.fullWidth ? "\n  fullWidth" : ""}\n  items={[{ key: "all", label: "All", count: 42 }, …]}\n/>`,
 };
 
 // ───────────────────────── Feedback ─────────────────────────
@@ -977,24 +1022,34 @@ const tabs: Story = {
   id: "tabs",
   name: "Tabs",
   group: "Navigation",
-  description: "Switch between panels. You render the active panel yourself.",
-  controls: {},
-  Preview: function Preview() {
+  description:
+    "Switch between panels. You render the active panel yourself. A tab takes `icon`, `trailingIcon`, `badge` and `disabled`.",
+  controls: {
+    size: { type: "select", options: ["default", "sm", "lg"], default: "default" },
+    fullWidth: { type: "boolean", default: false },
+    icons: { type: "boolean", default: false },
+  },
+  Preview: function Preview({ args }) {
     const [value, setValue] = useState("details");
     return (
-      <Tabs
-        value={value}
-        onValueChange={setValue}
-        items={[
-          { key: "details", label: "Details" },
-          { key: "schedule", label: "Schedule", badge: "12" },
-          { key: "payments", label: "Payments" },
-          { key: "documents", label: "Documents", disabled: true },
-        ]}
-      />
+      <Box2>
+        <Tabs
+          value={value}
+          onValueChange={setValue}
+          size={args.size as "default"}
+          fullWidth={Boolean(args.fullWidth)}
+          items={[
+            { key: "details", label: "Details", icon: args.icons ? <TruckIcon size={14} /> : undefined },
+            { key: "schedule", label: "Schedule", badge: "12" },
+            { key: "payments", label: "Payments", trailingIcon: args.icons ? <ChevronDownIcon size={14} /> : undefined },
+            { key: "documents", label: "Documents", disabled: true },
+          ]}
+        />
+      </Box2>
     );
   },
-  code: () => `<Tabs\n  value={tab}\n  onValueChange={setTab}\n  items={[{ key: "details", label: "Details" }, …]}\n/>`,
+  code: (args) =>
+    `<Tabs\n  value={tab}\n  onValueChange={setTab}${args.size !== "default" ? `\n  size="${args.size}"` : ""}${args.fullWidth ? "\n  fullWidth" : ""}\n  items={[{ key: "details", label: "Details" }, …]}\n/>`,
 };
 
 const pagination: Story = {
@@ -1004,6 +1059,10 @@ const pagination: Story = {
   description: "Page and page size for a list. The page count comes from the server's total.",
   controls: {
     totalCount: { type: "number", default: 248, min: 0, max: 5000, step: 10 },
+    visiblePages: { type: "number", default: 7, min: 7, max: 13, step: 1 },
+    showFirstAndLast: { type: "boolean", default: false },
+    showPageSize: { type: "boolean", default: true },
+    showPageStatus: { type: "boolean", default: true },
     loading: { type: "boolean", default: false },
   },
   wide: true,
@@ -1022,12 +1081,16 @@ const pagination: Story = {
             setPage(1);
           }}
           loading={Boolean(args.loading)}
+          visiblePages={Number(args.visiblePages)}
+          showFirstAndLast={Boolean(args.showFirstAndLast)}
+          showPageSize={Boolean(args.showPageSize)}
+          showPageStatus={Boolean(args.showPageStatus)}
         />
       </Box3>
     );
   },
   code: (args) =>
-    `<Pagination\n  page={page}\n  pageSize={pageSize}\n  totalCount={${args.totalCount}}\n  onPageChange={setPage}\n  onPageSizeChange={setPageSize}\n/>`,
+    `<Pagination\n  page={page}\n  pageSize={pageSize}\n  totalCount={${args.totalCount}}\n  onPageChange={setPage}\n  onPageSizeChange={setPageSize}${Number(args.visiblePages) !== 7 ? `\n  visiblePages={${args.visiblePages}}` : ""}${args.showFirstAndLast ? "\n  showFirstAndLast" : ""}${args.showPageSize ? "" : "\n  showPageSize={false}"}${args.showPageStatus ? "" : "\n  showPageStatus={false}"}\n/>`,
 };
 
 // ───────────────────────── Overlays ─────────────────────────
@@ -1347,6 +1410,7 @@ const modal: Story = {
       type: "text",
       default: "The number plate is how drivers find it.",
     },
+    placement: { type: "select", options: ["center", "right", "left"], default: "center" },
     disableBackdropClose: { type: "boolean", default: false },
     disableEscapeClose: { type: "boolean", default: false },
   },
@@ -1358,6 +1422,7 @@ const modal: Story = {
         <Modal
           open={open}
           onOpenChange={setOpen}
+          placement={args.placement as "center"}
           disableBackdropClose={Boolean(args.disableBackdropClose)}
           disableEscapeClose={Boolean(args.disableEscapeClose)}
         >
@@ -1383,7 +1448,7 @@ const modal: Story = {
     );
   },
   code: (args) =>
-    `<Modal open={open} onOpenChange={setOpen}${args.disableBackdropClose ? "\n  disableBackdropClose" : ""}${args.disableEscapeClose ? "\n  disableEscapeClose" : ""}>\n  <ModalContent>\n    <ModalHeader>\n      <ModalTitle>${args.title}</ModalTitle>\n      <ModalDescription>${args.description}</ModalDescription>\n    </ModalHeader>\n    <ModalBody>…</ModalBody>\n    <ModalFooter>…</ModalFooter>\n  </ModalContent>\n</Modal>`,
+    `<Modal open={open} onOpenChange={setOpen}${args.placement !== "center" ? `\n  placement="${args.placement}"` : ""}${args.disableBackdropClose ? "\n  disableBackdropClose" : ""}${args.disableEscapeClose ? "\n  disableEscapeClose" : ""}>\n  <ModalContent>\n    <ModalHeader>\n      <ModalTitle>${args.title}</ModalTitle>\n      <ModalDescription>${args.description}</ModalDescription>\n    </ModalHeader>\n    <ModalBody>…</ModalBody>\n    <ModalFooter>…</ModalFooter>\n  </ModalContent>\n</Modal>`,
 };
 
 const bottomSheet: Story = {
@@ -1827,13 +1892,14 @@ const radio: Story = {
   id: "radio",
   name: "Radio",
   group: "Inputs",
-  description: "Pick exactly one of a few visible options. Arrow keys move between them.",
+  description:
+    "Pick exactly one of a few visible options. Arrow keys move between them. A group can show its heading, a hint or an error.",
   controls: {
-    orientation: {
-      type: "select",
-      options: ["vertical", "horizontal"],
-      default: "vertical",
-    },
+    orientation: { type: "select", options: ["vertical", "horizontal"], default: "vertical" },
+    size: { type: "select", options: ["md", "sm", "lg"], default: "md" },
+    showLabel: { type: "boolean", default: false },
+    hint: { type: "text", default: "" },
+    error: { type: "text", default: "" },
     disabled: { type: "boolean", default: false },
   },
   Preview: function Preview({ args }) {
@@ -1844,9 +1910,13 @@ const radio: Story = {
         value={value}
         onValueChange={setValue}
         orientation={args.orientation as "vertical"}
+        size={args.size as "md"}
+        showLabel={Boolean(args.showLabel)}
+        hint={args.hint ? String(args.hint) : undefined}
+        error={args.error ? String(args.error) : undefined}
         disabled={Boolean(args.disabled)}
         items={[
-          { value: "monthly", label: "Monthly salary" },
+          { value: "monthly", label: "Monthly salary", hint: "Same amount every month" },
           { value: "per-trip", label: "Per trip" },
           { value: "contract", label: "Contract", disabled: true },
         ]}
@@ -1865,7 +1935,7 @@ const radio: Story = {
     </Row10>
   ),
   code: (args) =>
-    `<RadioGroup\n  label="Pay type"\n  value={payType}\n  onValueChange={setPayType}${args.orientation !== "vertical" ? `\n  orientation="${args.orientation}"` : ""}\n  items={[{ value: "monthly", label: "Monthly salary" }, …]}\n/>`,
+    `<RadioGroup\n  label="Pay type"\n  value={payType}\n  onValueChange={setPayType}${args.orientation !== "vertical" ? `\n  orientation="${args.orientation}"` : ""}${args.size !== "md" ? `\n  size="${args.size}"` : ""}${args.showLabel ? "\n  showLabel" : ""}\n  items={[{ value: "monthly", label: "Monthly salary" }, …]}\n/>`,
 };
 
 const statusDot: Story = {
@@ -1993,6 +2063,52 @@ const pageContainer: Story = {
   code: (args) => `<PageContainer${args.width !== "default" ? ` width="${args.width}"` : ""}>\n  …\n</PageContainer>`,
 };
 
+const multiSelect: Story = {
+  id: "multi-select",
+  name: "MultiSelect",
+  group: "Inputs",
+  description: "Pick several from a list: search, tick, select all. The field names them, or counts them past `maxLabels`.",
+  controls: {
+    fieldSize: { type: "select", options: ["default", "sm", "lg"], default: "default" },
+    maxLabels: { type: "number", default: 2, min: 0, max: 6, step: 1 },
+    searchable: { type: "boolean", default: true },
+    selectAll: { type: "boolean", default: true },
+    clearable: { type: "boolean", default: true },
+    descriptions: { type: "boolean", default: false },
+    loading: { type: "boolean", default: false },
+    invalid: { type: "boolean", default: false },
+    disabled: { type: "boolean", default: false },
+  },
+  Preview: function Preview({ args }) {
+    const [value, setValue] = useState<string[]>([]);
+    return (
+      <Box2>
+        <MultiSelect<FleetVehicle>
+          aria-label="Vehicles"
+          placeholder="Pick vehicles"
+          options={FLEET_PICKER}
+          value={value}
+          onValueChange={setValue}
+          getOptionLabel={(v) => v.label}
+          getOptionValue={(v) => v.value}
+          getOptionDisabled={(v) => v.retired}
+          getOptionDescription={args.descriptions ? (v) => `${v.kind} · ${v.model}` : undefined}
+          fieldSize={args.fieldSize as "default"}
+          maxLabels={Number(args.maxLabels)}
+          searchable={Boolean(args.searchable)}
+          selectAll={Boolean(args.selectAll)}
+          clearable={Boolean(args.clearable)}
+          loading={Boolean(args.loading)}
+          invalid={Boolean(args.invalid)}
+          disabled={Boolean(args.disabled)}
+        />
+      </Box2>
+    );
+  },
+  code: (args) =>
+    `<MultiSelect\n  aria-label="Vehicles"\n  options={vehicles}\n  value={vehicleIds}\n  onValueChange={setVehicleIds}\n  getOptionLabel={(v) => v.label}\n  getOptionValue={(v) => v.id}${Number(args.maxLabels) !== 2 ? `\n  maxLabels={${args.maxLabels}}` : ""}${args.searchable ? "" : "\n  searchable={false}"}${args.selectAll ? "" : "\n  selectAll={false}"}\n/>`,
+};
+
 export const STORIES: Story[] = [
   colors,
   typography,
@@ -2004,6 +2120,7 @@ export const STORIES: Story[] = [
   numberInput,
   moneyInput,
   checkbox,
+  multiSelect,
   switchStory,
   radio,
   selectStory,

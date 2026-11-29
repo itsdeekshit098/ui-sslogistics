@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-29
-- **Area:** UI library (`src/ui/components`: `button`, `tooltip`, `combobox`, `input`, `chip`, `alert`, `toast`, `accordion`)
+- **Area:** UI library (`src/ui/components`: `button`, `tooltip`, `combobox`, `input`, `chip`, `alert`, `toast`, `accordion`, `select`, `multiSelect`, `checkbox`, `radio`, `tabs`, `segmentedControl`, `pagination`, `modal`)
 
 ## Situation
 
@@ -27,11 +27,17 @@ Every new option is opt-in and its default is the old behaviour, so no screen ch
 | `Chip` | `icon`, `trailingIcon`, `size="lg"` |
 | `Alert` | `size`, `actionsPosition`, `verticalAlign` |
 | Toasts | `ToastProvider` `position` / `maxVisible`, toast `icon` |
+| `Select` | trigger `fieldSize`, `icon`, `loading`; list `maxHeight`; a red border when `aria-invalid` |
+| `MultiSelect` (new) | search, select all, clear, `maxLabels`, disabled and described options, `loading`, `fieldSize` |
+| `Checkbox`, `Radio` | `size="lg"`, `hint`; checkbox also `error`, `hiddenLabel`, `readOnly`; new `CheckboxGroup`; groups take `showLabel`, `hint`, `error`, `size` |
+| `Tabs`, `SegmentedControl` | `size`, `fullWidth`, icons; segments can be `disabled` |
+| `Pagination` | `showPageSize`, `showPageStatus`, `showFirstAndLast`, `visiblePages` (desktop) |
+| `Modal` | `placement="left"`, beside the existing `right` side panel |
 | `Accordion` (new) | `singleExpand`, `iconPosition`, `size`, `bordered`; items take `open` / `defaultOpen`, `icon`, `trailing`, `disabled` |
 
 ## Screens moved onto the options
 
-Save buttons that built `loading ? <Spinner/> : <SaveIcon/>` by hand now pass `loading` and `icon`, and the search boxes that placed a magnifier and a × over an `Input` now pass `icon` and `clearable`. Buttons whose icon sat closer than 0.5rem to its label, icon-only arrows and "Filters" buttons were left alone: moving them would change how they look.
+Save buttons that built `loading ? <Spinner/> : <SaveIcon/>` by hand pass `loading` and `icon`; search boxes that placed a magnifier and a × over an `Input` pass `icon` and `clearable`. In a second pass the rest followed: labelled buttons with an icon use `icon`, and the previous / next arrows use `hiddenLabel`. That second pass changes a few pixels: icons that sat closer than 0.5rem to their label now sit at 0.5rem, and the desktop arrows are square (4px narrower). Back-arrow links built with `asChild` and icon-only buttons that already had an `aria-label` were left alone.
 
 ## Consequences
 
@@ -40,11 +46,12 @@ Save buttons that built `loading ? <Spinner/> : <SaveIcon/>` by hand now pass `l
 - `Button` and `Badge` still keep their original `variant` names; moving them to `variant` + `tone` is a separate change.
 - A phone rule in `globals.css` that sizes search fields by their placeholder now has to name the box as well as the input.
 - While a form is saving, its button is now drawn at full strength with a spinner (a busy button) instead of faded.
-- Not done: select, multi-select, drawer, tabs, pagination, checkbox and radio groups have not been compared option by option.
+- An icon-only `Button` no longer shrinks in a crowded row.
+- A drawer that leaves the page usable behind it was not built; nothing here needs one.
 
 ## Where it shows up
 
-- `src/ui/components/{button,tooltip,combobox,input,chip,alert,toast,accordion}/`
-- Tests: `test/ui/components/{button,tooltip,combobox,input,library}.options.test.tsx`
+- `src/ui/components/{button,tooltip,combobox,input,chip,alert,toast,accordion,select,multiSelect,checkbox,radio,tabs,segmentedControl,pagination,modal}/`
+- Tests: `test/ui/components/{button,tooltip,combobox,input,library}.options.test.tsx`, `test/ui/components/library.more.test.tsx`
 - Gallery: `src/components/uiGallery/uiGallery.stories.tsx`
 - Guide: [docs/ui/README.md](../ui/README.md), changelog: [src/ui/CHANGELOG.md](../../src/ui/CHANGELOG.md)

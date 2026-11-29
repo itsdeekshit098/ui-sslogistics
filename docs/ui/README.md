@@ -43,6 +43,7 @@ import { PlusIcon } from "@ui/icons";
 | Yes/no, or one of a few | `Checkbox`, `Switch`, `RadioGroup` |
 | A menu of actions ("⋯") | `Menu` (a bottom sheet on phones) · anchored panels: `Popover` |
 | Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/…), `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip` |
+| Pick several from a list | `MultiSelect`; for a few visible choices, `CheckboxGroup` |
 | Sections that open and close | `Accordion` / `AccordionItem` |
 | Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` + `useToast()` (transient) |
 | Status | `Chip` (filter/tag, removable), `Badge`, `Avatar`, `StatusDot` (a dot and a word), `Highlight` (marks the part of a text a search matched), `TruncatedText` (one line ending in "…", the whole text in a tooltip when cut off) |

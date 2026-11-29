@@ -148,6 +148,8 @@ const buttonStyles = css<StyleProps>`
         width: ${squareSide[p.$size]};
         height: ${squareSide[p.$size]};
         padding-inline: 0;
+        /* A crowded row must not squeeze the square. */
+        flex-shrink: 0;
       `}
     ${(p) =>
       p.$fullWidth &&

@@ -2,6 +2,13 @@
 
 Changes to `src/ui`, newest first. What a user sees is in [docs/CHANGELOG.md](../../docs/CHANGELOG.md); how to use the library is in [docs/ui/README.md](../../docs/ui/README.md).
 
+## 2026-11-29 — MultiSelect, CheckboxGroup, and options on the pick-one controls
+
+- **Added:** `MultiSelect`; `CheckboxGroup`; `Checkbox` `hint`, `error`, `hiddenLabel`, `readOnly`, `size="lg"`; `Radio` / `RadioGroup` `size`, `hint`, `error`, `showLabel`.
+- **Added:** `Tabs` and `SegmentedControl` `size`, `fullWidth`, icons, disabled segments; `SelectTrigger` `fieldSize`, `icon`, `loading`; `SelectContent` `maxHeight`; `Pagination` `showPageSize`, `showPageStatus`, `showFirstAndLast`, `visiblePages`; `Modal` `placement="left"`.
+- **Changed:** a `SelectTrigger` marked `aria-invalid` (as `FormField` does for an error) now has a red border.
+- **Fixed:** an icon-only `Button` no longer shrinks in a crowded row.
+
 ## 2026-11-29 — Accordion, field sizes, link buttons, and more options
 
 - **Added:** `Accordion` / `AccordionItem` (built on `details`).

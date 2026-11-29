@@ -23,24 +23,28 @@ const slideIn = keyframes`
   from { transform: translate3d(100%, 0, 0); }
 `;
 
+const slideInLeft = keyframes`
+  from { transform: translate3d(-100%, 0, 0); }
+`;
+
 const sheetUp = keyframes`
   from { transform: translate3d(0, 100%, 0); }
 `;
 
-export const Overlay = styled.div<{ $nested: boolean; $placement: "center" | "right" }>`
+export const Overlay = styled.div<{ $nested: boolean; $placement: "center" | "right" | "left" }>`
   ${(p) => locked(css`
     position: fixed;
     inset: 0;
     z-index: ${p.$nested ? zIndex.modalNestedOverlay : zIndex.modalOverlay};
     display: flex;
     align-items: center;
-    justify-content: ${p.$placement === "right" ? "flex-end" : "center"};
+    justify-content: ${{ center: "center", right: "flex-end", left: "flex-start" }[p.$placement]};
     /* Dark mode uses a darker overlay (0.75 vs 0.6) — dimming an already-dark
        page by the light-mode amount barely reads as "this is now background." */
     background-color: ${color.overlay};
     backdrop-filter: blur(4px);
     /* Keeps the modal off the screen edges on small screens. */
-    padding: ${p.$placement === "right" ? "0" : space[4]};
+    padding: ${p.$placement === "center" ? space[4] : "0"};
 
     /* Phone widths turn the dialog into a bottom sheet. */
     ${media.narrow} {
@@ -85,6 +89,14 @@ export const Content = styled.div.attrs<{ $maxWidth?: string; $height?: string; 
       border-radius: 0;
       border-width: 0 0 0 1px;
       animation: ${slideIn} 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    &[data-placement="left"] {
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+      border-width: 0 1px 0 0;
+      animation: ${slideInLeft} 0.24s cubic-bezier(0.32, 0.72, 0, 1);
     }
 
     ${media.narrow} {

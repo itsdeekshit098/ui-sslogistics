@@ -15,13 +15,13 @@ export const Wrapper = styled.label<{ $disabled: boolean }>`
 `;
 
 /** The real <input type="radio">, drawn as a ring: arrow keys, focus and forms stay native. */
-export const Dot = styled.input`
+export const Dot = styled.input<{ $size?: "sm" | "md" | "lg" }>`
   @layer ui {
     appearance: none;
     position: relative;
     flex-shrink: 0;
-    width: 1.25rem;
-    height: 1.25rem;
+    width: ${(p) => ({ sm: "1rem", md: "1.25rem", lg: "1.5rem" })[p.$size ?? "md"]};
+    height: ${(p) => ({ sm: "1rem", md: "1.25rem", lg: "1.5rem" })[p.$size ?? "md"]};
     margin: 0;
     border-radius: ${radius.full};
     border-width: 1px;
@@ -36,6 +36,10 @@ export const Dot = styled.input`
         border-color: ${color.mutedForeground};
       }
     `)}
+
+    &[aria-invalid="true"]:not(:checked) {
+      border-color: ${color.destructive};
+    }
 
     &:focus-visible {
       ${focusRing}

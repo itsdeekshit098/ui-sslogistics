@@ -5,8 +5,8 @@ import type { Tone } from "../../styles/tone";
 /** How wide the dialog is on a desktop. Phones always get a full-width bottom sheet. */
 export type ModalSize = "sm" | "md" | "lg" | "xl" | "full";
 
-/** `center` is a dialog; `right` is a side panel that slides in from the right edge. */
-export type ModalPlacement = "center" | "right";
+/** `center` is a dialog; `right` and `left` are side panels that slide in from that edge. */
+export type ModalPlacement = "center" | "right" | "left";
 
 /** A button in the modal's footer. */
 export interface ModalAction {

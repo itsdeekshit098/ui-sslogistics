@@ -19,32 +19,37 @@ export function SegmentedControl({
   className,
   idPrefix = "segmented",
   disabled = false,
+  size,
+  fullWidth,
 }: SegmentedControlProps) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
-      let nextIndex: number | null = null;
+      // The arrows move among the segments that can be picked.
+      const enabled = items.filter((item) => !item.disabled);
+      const at = enabled.findIndex((item) => item.key === items[index].key);
+      let next: (typeof items)[number] | undefined;
       switch (e.key) {
         case "ArrowRight":
         case "ArrowDown":
-          nextIndex = (index + 1) % items.length;
+          next = enabled[(at + 1) % enabled.length];
           break;
         case "ArrowLeft":
         case "ArrowUp":
-          nextIndex = (index - 1 + items.length) % items.length;
+          next = enabled[(at - 1 + enabled.length) % enabled.length];
           break;
         case "Home":
-          nextIndex = 0;
+          next = enabled[0];
           break;
         case "End":
-          nextIndex = items.length - 1;
+          next = enabled[enabled.length - 1];
           break;
         default:
           return;
       }
       e.preventDefault();
-      const next = items[nextIndex];
+      if (!next) return;
       onValueChange(next.key);
       refs.current[next.key]?.focus();
     },
@@ -52,7 +57,7 @@ export function SegmentedControl({
   );
 
   return (
-    <Track data-ui="segmented-control" role="radiogroup" className={className}>
+    <Track data-ui="segmented-control" role="radiogroup" className={className} $fullWidth={fullWidth}>
       {items.map((item, index) => {
         const isActive = item.key === value;
         return (
@@ -66,11 +71,14 @@ export function SegmentedControl({
             aria-checked={isActive}
             id={`${idPrefix}-${item.key}`}
             tabIndex={isActive ? 0 : -1}
-            disabled={disabled}
+            disabled={disabled || item.disabled}
+            $size={size}
+            $fullWidth={fullWidth}
             onClick={() => onValueChange(item.key)}
             onKeyDown={(e) => handleKeyDown(e, index)}
             $active={isActive}
           >
+            {item.icon}
             {item.label}
             {item.count != null && <Count $active={isActive}>{item.count}</Count>}
           </Segment>

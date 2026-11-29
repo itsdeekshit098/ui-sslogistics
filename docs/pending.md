@@ -57,6 +57,8 @@ Unit and mocked e2e tests pass; none of this has been checked against real data.
 - [ ] Also on that page: Accordion (new), field sizes, link button, chip icons, alert actions, toast positions
 - [ ] Search boxes on vehicles, drivers, loans, clients, bank accounts, entities, technicians, salaries, attendance, trip bookings and warranty: type, clear with ×, and check the phone size in light and dark
 - [ ] Save buttons in any form: spinner while saving, cannot be pressed twice
+- [ ] `/admin/ui-library`: MultiSelect (mouse and keyboard, phone), checkbox and radio hints and errors, tab and segment sizes, left side panel
+- [ ] A form with an empty required dropdown shows a red border
 
 ### Loading placeholders
 - [ ] Loading placeholders look right in light and dark, on desktop and phone

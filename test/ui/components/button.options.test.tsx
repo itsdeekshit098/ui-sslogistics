@@ -76,3 +76,14 @@ describe("Button options", () => {
     expect(css.width).toBeUndefined();
   });
 });
+
+describe("icon-only Button in a crowded row", () => {
+  it("does not shrink", () => {
+    render(
+      <Button hiddenLabel size="sm" icon={<svg />}>
+        Next
+      </Button>,
+    );
+    expect(styleOf(screen.getByRole("button", { name: "Next" }))["flex-shrink"]).toBe("0");
+  });
+});

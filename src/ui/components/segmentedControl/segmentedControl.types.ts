@@ -4,6 +4,8 @@ export interface SegmentedControlItem {
   key: string;
   label: ReactNode;
   count?: number | string;
+  icon?: ReactNode;
+  disabled?: boolean;
 }
 
 export interface SegmentedControlProps {
@@ -14,4 +16,7 @@ export interface SegmentedControlProps {
   idPrefix?: string;
   /** Locks every option, e.g. while a save is in flight. */
   disabled?: boolean;
+  size?: "sm" | "default" | "lg";
+  /** Segments share the container's width equally. */
+  fullWidth?: boolean;
 }

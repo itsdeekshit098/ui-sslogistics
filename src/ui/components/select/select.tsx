@@ -1,6 +1,8 @@
 "use client";
 
-import { forwardRef, type ComponentPropsWithoutRef, type ElementRef } from "react";
+import { forwardRef, type ComponentPropsWithoutRef, type ElementRef, type ReactNode } from "react";
+import type { FieldSize } from "../input";
+import { Spinner } from "../spinner";
 import * as SelectPrimitive from "@radix-ui/react-select";
 import { CheckIcon, ChevronDownIcon as ChevronDown, ChevronUpIcon as ChevronUp } from "../../icons";
 import {
@@ -13,6 +15,8 @@ import {
   Separator,
   Trigger,
   TriggerChevron,
+  TriggerIcon,
+  TriggerValue,
   Viewport,
 } from "./select.styles";
 
@@ -24,13 +28,31 @@ const SelectValue = SelectPrimitive.Value;
 
 const SelectTrigger = forwardRef<
   ElementRef<typeof SelectPrimitive.Trigger>,
-  ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger>
->(({ children, ...props }, ref) => (
-  <Trigger ref={ref} data-ui="select-trigger" {...props}>
-    {children}
-    <SelectPrimitive.Icon asChild>
-      <TriggerChevron size={16} />
-    </SelectPrimitive.Icon>
+  ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & {
+    /** Height of the field, as on `Input`. */
+    fieldSize?: FieldSize;
+    /** An icon before the value. */
+    icon?: ReactNode;
+    /** A spinner in place of the arrow, while the options load. */
+    loading?: boolean;
+  }
+>(({ children, fieldSize, icon, loading = false, ...props }, ref) => (
+  <Trigger ref={ref} data-ui="select-trigger" $fieldSize={fieldSize} aria-busy={loading || undefined} {...props}>
+    {icon != null ? (
+      <TriggerValue>
+        <TriggerIcon aria-hidden>{icon}</TriggerIcon>
+        {children}
+      </TriggerValue>
+    ) : (
+      children
+    )}
+    {loading ? (
+      <Spinner size="sm" />
+    ) : (
+      <SelectPrimitive.Icon asChild>
+        <TriggerChevron size={16} />
+      </SelectPrimitive.Icon>
+    )}
   </Trigger>
 ));
 SelectTrigger.displayName = SelectPrimitive.Trigger.displayName;
@@ -65,8 +87,10 @@ const SelectContent = forwardRef<
     compact?: boolean;
     /** Pins the popover to the trigger's own width (not just a minimum). */
     matchTriggerWidth?: boolean;
+    /** Tallest the list may grow, in px, before it scrolls. Default 384. */
+    maxHeight?: number;
   }
->(({ children, position = "popper", compact = false, matchTriggerWidth = false, ...props }, ref) => (
+>(({ children, position = "popper", compact = false, matchTriggerWidth = false, maxHeight, ...props }, ref) => (
   <SelectPrimitive.Portal>
     <Content
       ref={ref}
@@ -76,6 +100,7 @@ const SelectContent = forwardRef<
       sideOffset={8}
       $position={position}
       $matchTriggerWidth={matchTriggerWidth}
+      $maxHeight={maxHeight}
       {...props}
     >
       <SelectScrollUpButton />
