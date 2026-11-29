@@ -8,6 +8,7 @@ import { Textarea } from "@ui/components/textarea";
 import { ChevronLeftIcon } from "@ui/icons";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
+import { useVehicles } from "@/hooks/useVehicles";
 import {
   Select,
   SelectContent,
@@ -18,15 +19,6 @@ import {
 import type { FillType, PaymentMethod } from "../dieselRecords.types";
 import { Box } from "@ui/components/box";
 import { Box2, Box3, Box4, Box5, Box6, Grid, Grid2, Heading2, Paragraph2, Paragraph3, Row, Row2, Row3, Stack, StyledAlertTriangleIcon, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledSpinner, Text2, StyledSaveIcon } from "./page.styled";
-
-interface VehicleOption {
-  id: number;
-  vehicle_number: string;
-  company: string;
-  model: string;
-  expected_kml: number | null;
-  tank_capacity: number | null;
-}
 
 export default function NewDieselRecordPage() {
   const router = useRouter();
@@ -46,29 +38,10 @@ export default function NewDieselRecordPage() {
     notes: "",
   });
 
-  const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
+  const { vehicles, loading: loadingVehicles } = useVehicles();
   const [loading, setLoading] = useState(false);
-  const [loadingVehicles, setLoadingVehicles] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
-
-  // Fetch vehicles from API
-  useEffect(() => {
-    const fetchVehicles = async () => {
-      try {
-        const res = await fetch("/api/vehicles");
-        if (res.ok) {
-          const json = await res.json();
-          setVehicles(json.data?.data ?? []);
-        }
-      } catch {
-        // non-fatal
-      } finally {
-        setLoadingVehicles(false);
-      }
-    };
-    fetchVehicles();
-  }, []);
 
   // Client-side warnings
   const selectedVehicle = vehicles.find(

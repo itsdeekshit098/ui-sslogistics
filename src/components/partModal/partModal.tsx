@@ -18,7 +18,7 @@ import { AddVendorModal } from "@/components/addVendorModal";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { computeExpiryDateFromStrings as computeExpiryDate } from "@/utils/warrantyExpiry";
 import type { WarrantyItem } from "@/components/warrantyPage/warrantyPage.types";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
@@ -187,7 +187,7 @@ const PartForm: React.FC<{
               getOptionLabel={(v) =>
                 vehicleLabel(v)
               }
-              getOptionKeywords={(v) => [v.vehicle_number, v.company, v.model]}
+              getOptionKeywords={vehicleKeywords}
               placeholder="Search vehicle..."
               emptyMessage="No vehicles found."
               invalid={Boolean(fieldErrors.vehicleId)}

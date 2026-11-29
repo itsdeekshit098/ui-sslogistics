@@ -36,6 +36,7 @@ import {
   type Loan,
 } from "@/components/loansPage/loansPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
+import { useVehicles } from "@/hooks/useVehicles";
 import { applyLoanField } from "./loanModal.utils";
 import type { LoanModalProps } from "./loanModal.types";
 import { StyledAlert, StyledFormField, StyledFormGrid, StyledSpinner, Text2, StyledModalContent, StyledSaveIcon } from "./loanModal.styled";
@@ -96,7 +97,9 @@ const LoanForm: React.FC<{
   const [form, setForm] = useState<FormState>(() => initialState(loanToEdit));
   const [entities, setEntities] = useState<Entity[]>([]);
   const [lenders, setLenders] = useState<Lender[]>([]);
-  const [vehicles, setVehicles] = useState<LinkedVehicle[]>([]);
+  // Vehicles are only offered as collateral; the shared store holds the whole
+  // fleet and the typeahead filters it client-side.
+  const { vehicles, loading: vehiclesLoading } = useVehicles();
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   const [optionsLoading, setOptionsLoading] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -135,13 +138,6 @@ const LoanForm: React.FC<{
         loadEntities(),
         loadLenders(),
         loadBankAccounts(),
-        // Vehicles are only offered as collateral, so the list is fetched once
-        // and filtered client-side by the typeahead rather than round-tripping.
-        (async () => {
-          const res = await fetch("/api/vehicles?page=1&pageSize=500");
-          const payload = await res.json();
-          if (res.ok) setVehicles(payload.data?.data ?? payload.data ?? []);
-        })(),
       ]);
       setOptionsLoading(false);
     })();
@@ -345,9 +341,9 @@ const LoanForm: React.FC<{
               getOptionDescription={(v) =>
                 [v.company, v.model].filter(Boolean).join(" ")
               }
-              placeholder={optionsLoading ? "Loading…" : "Search vehicles..."}
+              placeholder={vehiclesLoading ? "Loading…" : "Search vehicles..."}
               emptyMessage="No vehicles found."
-              disabled={loading || optionsLoading}
+              disabled={loading || vehiclesLoading}
               clearable
             />
           </FormField>

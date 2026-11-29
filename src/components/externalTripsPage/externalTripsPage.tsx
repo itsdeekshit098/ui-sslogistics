@@ -19,7 +19,7 @@ import type {
   ExternalTripFilters,
   ExternalTripSummary,
 } from "./externalTripsPage.types";
-import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
+import { useVehicles } from "@/hooks/useVehicles";
 import dynamic from "next/dynamic";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
@@ -31,7 +31,7 @@ import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
 import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box2, Box3, Box4, Box5, Row, Stack, StyledBadge, StyledButton, StyledButton2, StyledInput, StyledSelectTrigger, Text2, Text3, Text4, Row2, Stack2, Stack3, StyledLabel, StyledText, StyledText2, Grid, StyledText3, StyledText5 } from "./externalTripsPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
@@ -53,7 +53,7 @@ export function ExternalTripsPage() {
   const canManage = isAdminRole(userRole);
 
   const [trips, setTrips] = useState<ExternalTripWithDetails[]>([]);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const { vehicles } = useVehicles();
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -130,22 +130,9 @@ export function ExternalTripsPage() {
     [buildApiUrl]
   );
 
-  const fetchVehicles = useCallback(async () => {
-    try {
-      const res = await fetch("/api/vehicles");
-      if (res.ok) {
-        const json = await res.json();
-        setVehicles(json.data?.data ?? []);
-      }
-    } catch {
-      /* non-fatal */
-    }
-  }, []);
-
   useEffect(() => {
     if (!authLoading) {
       fetchTrips(filters);
-      fetchVehicles();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading]);
@@ -532,11 +519,7 @@ export function ExternalTripsPage() {
             getOptionLabel={(v) =>
               vehicleLabel(v)
             }
-            getOptionKeywords={(v) => [
-              v.vehicle_number,
-              v.company,
-              v.model,
-            ]}
+            getOptionKeywords={vehicleKeywords}
             placeholder="Search vehicle..."
             emptyMessage="No vehicles found."
           />

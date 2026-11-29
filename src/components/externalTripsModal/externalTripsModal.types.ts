@@ -1,5 +1,5 @@
 import type { ExternalTripWithDetails } from "@/components/externalTripsPage/externalTripsPage.types";
-import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
+import type { VehicleSummary } from "@/store/vehiclesSlice";
 
 /** Values carried over from a confirmed trip booking being completed into a trip. */
 export interface ExternalTripPrefill {
@@ -22,7 +22,7 @@ export type ExternalTripsModalProps =
       isOpen: boolean;
       onClose: () => void;
       onSuccess: () => Promise<void>;
-      vehicles: Vehicle[];
+      vehicles: VehicleSummary[];
       record?: undefined;
       /** When set, the created trip completes this booking (see /api/external-trips `booking_id`). */
       bookingId?: number;
@@ -36,7 +36,7 @@ export type ExternalTripsModalProps =
       isOpen: boolean;
       onClose: () => void;
       onSuccess: () => Promise<void>;
-      vehicles: Vehicle[];
+      vehicles: VehicleSummary[];
       bookingId?: undefined;
       prefill?: undefined;
       unifiedTrip?: undefined;

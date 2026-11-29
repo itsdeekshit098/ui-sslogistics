@@ -21,7 +21,7 @@ import type {
   FillType,
   PaymentMethod,
 } from "@/app/admin/diesel-records/dieselRecords.types";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box2, Box3, Box4, Box5, Box6, Box7, ComponentsCreateDieselModalCreateDieselModalButton1, ComponentsCreateDieselModalCreateDieselModalButton3, ComponentsCreateDieselModalCreateDieselModalInput1, ComponentsCreateDieselModalCreateDieselModalInput2, ComponentsCreateDieselModalCreateDieselModalInput4, ComponentsCreateDieselModalCreateDieselModalInput5, ComponentsCreateDieselModalCreateDieselModalInput6, Grid, Paragraph2, Paragraph3, Row, Row2, Row3, Stack, StyledAlertTriangleIcon, StyledModalContent, StyledModalDescription, StyledSpinner, Text2, Text3, StyledSaveIcon } from "./createDieselModal.styled";
 
 const getDefaultFormData = () => ({
@@ -274,11 +274,7 @@ const CreateDieselForm: React.FC<{
               getOptionLabel={(vehicle) =>
                 vehicleLabel(vehicle)
               }
-              getOptionKeywords={(vehicle) => [
-                vehicle.vehicle_number,
-                vehicle.company,
-                vehicle.model,
-              ]}
+              getOptionKeywords={vehicleKeywords}
               placeholder="Search vehicle..."
               emptyMessage="No vehicles found."
               invalid={Boolean(fieldErrors.vehicleId)}

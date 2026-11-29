@@ -9,15 +9,9 @@ import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/s
 import { ListTable } from "@ui/patterns/enterpriseTable";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { useAuth } from "@/context/AuthContext";
+import { useVehicles } from "@/hooks/useVehicles";
 import { Box } from "@ui/components/box";
 import { AppAdminTripSheetsButton1, AppAdminTripSheetsButton2, AppAdminTripSheetsInput1, Box2, Box3, Box4, Box5, Box6, Box7, Heading2, Paragraph2, Paragraph3, Row, Row2, Row3, Stack, Stack2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledSearchIcon, StyledSelectTrigger, Text2, Text3, StyledPlusIcon } from "./page.styled";
-
-interface MockVehicle {
-  id: number;
-  vehicle_number: string;
-  company?: string;
-  model?: string;
-}
 
 interface TripSheet {
   id: string;
@@ -70,22 +64,7 @@ export default function TripSheetsPage() {
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>("");
   const [records, setRecords] = useState<TripSheet[]>([]);
   const [loading, setLoading] = useState(false);
-  const [vehicles, setVehicles] = useState<MockVehicle[]>([]);
-
-  useEffect(() => {
-    const fetchVehicles = async () => {
-      try {
-        const res = await fetch("/api/vehicles");
-        if (res.ok) {
-          const json = await res.json();
-          setVehicles(json.data?.data ?? []);
-        }
-      } catch {
-        /* non-fatal */
-      }
-    };
-    fetchVehicles();
-  }, []);
+  const { vehicles } = useVehicles();
 
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;

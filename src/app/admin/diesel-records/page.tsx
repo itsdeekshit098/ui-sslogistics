@@ -13,13 +13,14 @@ import { CardListSkeleton } from "@ui/patterns/cardListSkeleton";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { Pagination } from "@ui/components/pagination";
 import { useAuth } from "@/context/AuthContext";
+import { useVehicles } from "@/hooks/useVehicles";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import type { DieselRecordWithVehicle } from "./dieselRecords.types";
 import { FuelIcon } from "@ui/icons";
 import { ListTable } from "@ui/patterns/enterpriseTable";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box } from "@ui/components/box";
 import { Paragraph } from "@ui/components/text";
 import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, DieselBackBtn, DieselRecordsVehicleTypeahead, Grid, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, StyledAlertTriangleIcon, StyledAlertTriangleIcon2, StyledAlertTriangleIcon3, StyledBadge, StyledBadge2, StyledBadge3, StyledBadge4, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledArrowLeftIcon, StyledPencilIcon, StyledRefreshCwIcon, StyledTrash2Icon } from "./page.styled";
@@ -40,23 +41,18 @@ const ConfirmModal = dynamic(
   { ssr: false },
 );
 
-interface VehicleOption {
-  id: number;
-  vehicle_number: string;
-  company: string;
-  model: string;
-  expected_kml: number | null;
-  tank_capacity: number | null;
-}
-
 export default function DieselRecordsPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
   // Initialise from URL params
-  const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
-  const [vehiclesLoading, setVehiclesLoading] = useState(true);
-  const [vehiclesError, setVehiclesError] = useState<string | null>(null);
+  const {
+    vehicles,
+    loading: vehiclesLoading,
+    error: vehiclesFailed,
+    reload: fetchVehicles,
+  } = useVehicles();
+  const vehiclesError = vehiclesFailed ? "Failed to load vehicles. Please try again." : null;
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(
     searchParams.get("vehicle_id") || "",
   );
@@ -79,29 +75,6 @@ export default function DieselRecordsPage() {
     Number(searchParams.get("pageSize")) || 10,
   );
   const [totalRecords, setTotalRecords] = useState(0);
-
-  // Fetch vehicles
-  const fetchVehicles = useCallback(async () => {
-    setVehiclesLoading(true);
-    setVehiclesError(null);
-    try {
-      const res = await fetch("/api/vehicles");
-      if (res.ok) {
-        const json = await res.json();
-        setVehicles(json.data?.data ?? []);
-      } else {
-        setVehiclesError("Failed to load vehicles. Please try again.");
-      }
-    } catch {
-      setVehiclesError("Network error loading vehicles. Please try again.");
-    } finally {
-      setVehiclesLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    fetchVehicles();
-  }, [fetchVehicles]);
 
   // Re-sync selected vehicle when the URL's vehicle_id changes externally
   // (e.g. clicking another notification while already on this page, which
@@ -287,11 +260,7 @@ export default function DieselRecordsPage() {
                 getOptionLabel={(vehicle) =>
                   vehicleLabel(vehicle)
                 }
-                getOptionKeywords={(vehicle) => [
-                  vehicle.vehicle_number,
-                  vehicle.company,
-                  vehicle.model,
-                ]}
+                getOptionKeywords={vehicleKeywords}
                 placeholder={
                   vehiclesLoading ? "Loading vehicles..." : "Search vehicle..."
                 }

@@ -8,6 +8,8 @@ import { Badge } from "@ui/components/badge";
 import { Skeleton } from "@ui/components/skeleton";
 import { TruckIcon, UsersIcon, Building2Icon, FuelIcon, WrenchIcon, FileTextIcon, BarChart3Icon, ActivityIcon, ShieldIcon, ShieldCheckIcon, UserCogIcon, ClockIcon, UserIcon, SettingsIcon, LandmarkIcon, CalendarIcon, HandCoinsIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
+import { useAppDispatch } from "@/store/hooks";
+import { loadVehicles } from "@/store/vehiclesSlice";
 import { canRoleAccessPage, type UserRole } from "@/lib/routePermissions";
 import { MobileDashboard, type MobileDashboardAlert } from "@/components/mobileDashboard";
 import { Money } from "@ui/components/money";
@@ -424,6 +426,15 @@ export default function DashboardPage() {
   const [overdueLoans, setOverdueLoans] = useState<{ count: number; amount: number } | null>(
     null,
   );
+
+  // Load the vehicle list into the store early, so the diesel, trip, repair
+  // and other dropdowns open without waiting. A page reached any other way
+  // still loads it itself (useVehicles), so this is only a head start.
+  const dispatch = useAppDispatch();
+  useEffect(() => {
+    if (authLoading || !user) return;
+    void dispatch(loadVehicles());
+  }, [authLoading, user, dispatch]);
 
   // Overdue EMIs for the phone "Needs attention" list — the same summary the
   // Loans page shows, from one row of /api/loans (admin-only, like the page).

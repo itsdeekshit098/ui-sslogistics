@@ -15,7 +15,7 @@ import type {
   TripBookingFilters,
   TripBookingSummary,
 } from "./tripBookingsPage.types";
-import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
+import { useVehicles } from "@/hooks/useVehicles";
 import dynamic from "next/dynamic";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Button } from "@ui/components/button";
@@ -66,7 +66,8 @@ export function TripBookingsPage() {
   const searchParams = useSearchParams();
 
   const [bookings, setBookings] = useState<TripBookingWithDetails[]>([]);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  // The Assigned Vehicle typeahead filters the whole fleet client-side.
+  const { vehicles } = useVehicles();
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -145,30 +146,6 @@ export function TripBookingsPage() {
     [buildApiUrl],
   );
 
-  const fetchVehicles = useCallback(async () => {
-    try {
-      // The Assigned Vehicle typeahead in tripBookingsModal filters this list
-      // client-side, so it needs the whole fleet, not just page 1 — /api/vehicles
-      // caps pageSize at 100, so page through it until every vehicle is loaded.
-      const pageSize = 100;
-      let page = 1;
-      let all: Vehicle[] = [];
-      while (true) {
-        const res = await fetch(`/api/vehicles?page=${page}&pageSize=${pageSize}`);
-        if (!res.ok) break;
-        const json = await res.json();
-        const pageData: Vehicle[] = json.data?.data ?? [];
-        all = all.concat(pageData);
-        const total = json.data?.total ?? all.length;
-        if (pageData.length === 0 || all.length >= total) break;
-        page += 1;
-      }
-      setVehicles(all);
-    } catch {
-      /* non-fatal */
-    }
-  }, []);
-
   useEffect(() => {
     if (!authLoading) {
       const bookingIdParam = searchParams.get("booking_id");
@@ -176,7 +153,6 @@ export function TripBookingsPage() {
         ? { ...getDefaultTripBookingFilters(), status: "all" as const }
         : getDefaultTripBookingFilters();
       fetchBookings(initial);
-      fetchVehicles();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading]);

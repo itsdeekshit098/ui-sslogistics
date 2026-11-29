@@ -15,14 +15,14 @@ import type {
   ExternalTripWithDetails,
 } from "../externalTripsPage/externalTripsPage.types";
 import type { Driver } from "@/components/driversPage/driversPage.types";
-import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
+import type { VehicleSummary } from "@/store/vehiclesSlice";
 import { Combobox } from "@ui/components/combobox";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { AddDriverModal } from "@/components/addDriverModal";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { todayInIndia } from "@/lib/dateOnly";
@@ -39,7 +39,7 @@ const ExternalTripsForm: React.FC<{
   record?: ExternalTripWithDetails;
   onClose: () => void;
   onSuccess: () => Promise<void>;
-  vehicles: Vehicle[];
+  vehicles: VehicleSummary[];
   bookingId?: number;
   prefill?: ExternalTripPrefill;
   unifiedTrip?: boolean;
@@ -389,11 +389,7 @@ const ExternalTripsForm: React.FC<{
                   getOptionLabel={(v) =>
                     vehicleLabel(v)
                   }
-                  getOptionKeywords={(v) => [
-                    v.vehicle_number,
-                    v.company,
-                    v.model,
-                  ]}
+                  getOptionKeywords={vehicleKeywords}
                   placeholder="Search vehicles..."
                   emptyMessage="No vehicles found."
                   invalid={Boolean(fieldErrors.vehicleId)}

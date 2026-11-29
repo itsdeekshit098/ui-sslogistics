@@ -10,6 +10,8 @@ import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAuth } from "@/context/AuthContext";
+import { useAppDispatch } from "@/store/hooks";
+import { clearVehicles } from "@/store/vehiclesSlice";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Modal } from "@ui/components/modal";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
@@ -98,6 +100,7 @@ export function VehiclesPage() {
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const { userRole, loading: authLoading } = useAuth();
+  const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
   // Edit/delete are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
@@ -430,9 +433,11 @@ export function VehiclesPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
 
   const fetchVehiclesRefetch = useCallback(() => {
-    // Re-fetch current page (used after create/edit/delete)
+    // Re-fetch current page (used after create/edit/delete), and clear the
+    // stored vehicle list so every dropdown loads the change too.
+    dispatch(clearVehicles());
     fetchVehicles();
-  }, [fetchVehicles]);
+  }, [fetchVehicles, dispatch]);
 
   const handleEditClick = (vehicle: Vehicle) => {
     setEditingVehicle(vehicle);
@@ -467,6 +472,7 @@ export function VehiclesPage() {
     }
 
     // Refetch to get fresh data from the server
+    dispatch(clearVehicles());
     await fetchVehicles();
 
     setIsDeleting(false);

@@ -14,7 +14,8 @@ import { FloatingActionButton } from "@ui/components/floatingActionButton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import type { WarrantyItem, WarrantyStatusFilter } from "./warrantyPage.types";
-import type { VehicleOption, Vendor } from "@/components/partModal";
+import type { Vendor } from "@/components/partModal";
+import { useVehicles } from "@/hooks/useVehicles";
 import { StyledButton, StyledSelectTrigger, Text2, Row, Row2, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledHeading2, StyledInput, StyledLabel, StyledPackageIcon, StyledPlusIcon, StyledSearchIcon, StyledSlidersHorizontalIcon, StyledText, StyledText2 } from "./warrantyPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
@@ -119,13 +120,19 @@ export function WarrantyPage() {
   const [fetchError, setFetchError] = useState<string | null>(null);
 
   // Reference data state
-  const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
+  const { vehicles, loading: vehiclesLoading, error: vehiclesFailed } = useVehicles();
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [partOptions, setPartOptions] = useState<
     { id: number; name: string }[]
   >([]);
-  const [refDataLoading, setRefDataLoading] = useState(true);
-  const [refDataError, setRefDataError] = useState<string | null>(null);
+  const [otherRefDataLoading, setRefDataLoading] = useState(true);
+  const [otherRefDataError, setRefDataError] = useState<string | null>(null);
+  const refDataLoading = otherRefDataLoading || vehiclesLoading;
+  const refDataError =
+    otherRefDataError ??
+    (vehiclesFailed
+      ? "Failed to load form reference data. Some features may be unavailable."
+      : null);
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -151,12 +158,7 @@ export function WarrantyPage() {
   useEffect(() => {
     const fetchRefData = async () => {
       try {
-        const [vehRes, venRes, partRes] = await Promise.all([
-          fetch(
-            "/api/vehicles?pageSize=200&fields=id,vehicle_number,company,model",
-          )
-            .then((r) => r.json())
-            .catch(() => null),
+        const [venRes, partRes] = await Promise.all([
           fetch("/api/vendors?pageSize=100")
             .then((r) => r.json())
             .catch(() => null),
@@ -165,9 +167,8 @@ export function WarrantyPage() {
             .catch(() => null),
         ]);
         
-        const hadError = !vehRes?.success || !venRes?.success || !partRes?.success;
+        const hadError = !venRes?.success || !partRes?.success;
         
-        if (vehRes?.success) setVehicles(vehRes.data.data ?? vehRes.data ?? []);
         if (venRes?.success) setVendors(venRes.data.data ?? []);
         if (partRes?.success) setPartOptions(partRes.data.data ?? []);
         

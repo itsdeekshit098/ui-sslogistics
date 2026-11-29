@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { renderWithStore as render } from "@test/renderWithStore";
 import { LoanModal } from "@/components/loanModal/loanModal";
 import type { Loan } from "@/components/loansPage/loansPage.types";
 

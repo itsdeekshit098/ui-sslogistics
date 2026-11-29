@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Button } from "@ui/components/button";
 import { FormField } from "@ui/components/formField";
 import { FormGrid } from "@ui/components/formGrid";
@@ -27,6 +27,7 @@ import {
 } from "@/components/vehiclesPage/vehiclesPage.types";
 import type { ClientDeployment } from "@/components/clientsPage/clientsPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
+import { useVehicles } from "@/hooks/useVehicles";
 import { Row, StyledAlert, StyledFormField, StyledSpinner, StyledModalContent, StyledSaveIcon } from "./deploymentModal.styled";
 
 export interface DeploymentModalProps {
@@ -86,30 +87,13 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
   // The business day in India, for the calendar's "Today" and highlight.
   const today = todayInIndia();
 
-  const [vehicles, setVehicles] = useState<FleetVehicle[]>([]);
-  const [vehiclesLoading, setVehiclesLoading] = useState(false);
+  // The fleet comes from the shared store. Until it arrives the picker says
+  // so — an empty list otherwise reads as "we have no vehicles".
+  const { vehicles, loading: vehiclesLoading, error: vehiclesFailed } = useVehicles();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // The fleet is fetched the first time "Pick from our fleet" is chosen. Until
-  // it arrives the picker says so — an empty list otherwise reads as "we have
-  // no vehicles".
-  useEffect(() => {
-    if (mode !== "linked" || vehicles.length > 0) return;
-    (async () => {
-      setVehiclesLoading(true);
-      try {
-        const res = await fetch("/api/vehicles?page=1&pageSize=500");
-        const json = await res.json();
-        if (res.ok) setVehicles(json.data?.data ?? json.data ?? []);
-        else setError(json.error || "Couldn't load the vehicle list");
-      } catch {
-        setError("Couldn't load the vehicle list");
-      } finally {
-        setVehiclesLoading(false);
-      }
-    })();
-  }, [mode, vehicles.length]);
+  const [saveError, setError] = useState<string | null>(null);
+  const error =
+    saveError ?? (mode === "linked" && vehiclesFailed ? "Couldn't load the vehicle list" : null);
 
   const needsSeating = (SEATING_CAPACITY_TYPES as string[]).includes(vehicleType);
   const isTruck = vehicleType === "TRUCK";

@@ -18,7 +18,7 @@ import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { StatCard } from "@ui/patterns/statCard";
-import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
+import { useVehicles } from "@/hooks/useVehicles";
 import type {
   Technician,
   SpecializationOption,
@@ -29,7 +29,7 @@ import type {
   RepairCategory,
   RepairStatus,
 } from "./repairRecordsPage.types";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box2, Box3, Box4, Box5, Box6, RepairRecordsExportBtn, Row, Row2, Stack, StyledBadge, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledInput, StyledSelectTrigger, Text2, Text3, Text4, Row3, Row4, Stack2, Stack3, StyledLabel, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledZapIcon, Grid, Row5 } from "./repairRecordsPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
@@ -56,7 +56,7 @@ export function RepairRecordsPage() {
   const canManage = isAdminRole(userRole);
 
   // ─── Data State ───
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const { vehicles, loading: vehicleListLoading } = useVehicles();
   const [technicians, setTechnicians] = useState<Technician[]>([]);
   const [specializations, setSpecializations] = useState<
     SpecializationOption[]
@@ -84,7 +84,8 @@ export function RepairRecordsPage() {
   });
 
   // ─── Loading / Error ───
-  const [vehiclesLoading, setVehiclesLoading] = useState(true);
+  const [referenceLoading, setReferenceLoading] = useState(true);
+  const vehiclesLoading = vehicleListLoading || referenceLoading;
   const [recordsLoading, setRecordsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,10 +120,7 @@ export function RepairRecordsPage() {
   useEffect(() => {
     const fetchReferenceData = async () => {
       try {
-        const [vehiclesRes, techRes, specRes, issuesRes] = await Promise.all([
-          fetch("/api/vehicles")
-            .then((r) => r.json())
-            .catch(() => ({ data: { data: [] } })),
+        const [techRes, specRes, issuesRes] = await Promise.all([
           fetch("/api/technicians?include_inactive=true&pageSize=1000")
             .then((r) => r.json())
             .catch(() => ({ data: { data: [] } })),
@@ -134,7 +132,6 @@ export function RepairRecordsPage() {
             .catch(() => ({ data: null })),
         ]);
 
-        setVehicles(vehiclesRes?.data?.data ?? []);
         if (techRes?.data?.data && Array.isArray(techRes.data.data)) {
           setTechnicians(techRes.data.data);
         }
@@ -147,7 +144,7 @@ export function RepairRecordsPage() {
       } catch {
         setError("Failed to load page data");
       } finally {
-        setVehiclesLoading(false);
+        setReferenceLoading(false);
       }
     };
     fetchReferenceData();
@@ -533,7 +530,7 @@ export function RepairRecordsPage() {
                     getOptionLabel={(v) =>
                       vehicleLabel(v)
                     }
-                    getOptionKeywords={(v) => [v.vehicle_number, v.company, v.model]}
+                    getOptionKeywords={vehicleKeywords}
                     placeholder={
                       vehiclesLoading ? "Loading vehicles..." : "Search vehicle..."
                     }

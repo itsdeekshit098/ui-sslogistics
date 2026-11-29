@@ -301,6 +301,14 @@ export async function installClientsMocks(page: Page): Promise<MockApi> {
     }
 
     // ─── Clients list ───
+    if (path === "/api/vehicles/all" && method === "GET") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(successfulJson([])),
+      });
+    }
+
     if (path === "/api/clients" && method === "GET") {
       const search = url.searchParams.get("search")?.trim().toLowerCase() ?? "";
       let rows = Array.from(store.clients.values());

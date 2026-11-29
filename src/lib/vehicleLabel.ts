@@ -11,3 +11,18 @@ export function vehicleLabel(vehicle: {
   const makeAndModel = [vehicle.company, vehicle.model].filter(Boolean).join(" ");
   return makeAndModel ? `${vehicle.vehicle_number} — ${makeAndModel}` : vehicle.vehicle_number;
 }
+
+/**
+ * Search words for a vehicle picker: number, make and model. A missing make or
+ * model is dropped rather than passed on as null, which a typeahead can't
+ * search.
+ */
+export function vehicleKeywords(vehicle: {
+  vehicle_number: string;
+  company?: string | null;
+  model?: string | null;
+}): string[] {
+  return [vehicle.vehicle_number, vehicle.company, vehicle.model].filter(
+    (word): word is string => !!word,
+  );
+}

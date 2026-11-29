@@ -17,8 +17,8 @@ export interface PartModalProps {
 export interface VehicleOption {
   id: number;
   vehicle_number: string;
-  company: string;
-  model: string;
+  company: string | null;
+  model: string | null;
 }
 
 export interface PartFormState {

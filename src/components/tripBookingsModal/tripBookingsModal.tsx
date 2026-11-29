@@ -12,7 +12,8 @@ import type {
   TripBookingWithDetails,
 } from "../tripBookingsPage/tripBookingsPage.types";
 import { VEHICLE_TYPES, SEATING_CAPACITY_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
-import type { Vehicle, VehicleType } from "@/components/vehiclesPage/vehiclesPage.types";
+import type { VehicleType } from "@/components/vehiclesPage/vehiclesPage.types";
+import type { VehicleSummary } from "@/store/vehiclesSlice";
 import type { Driver } from "@/components/driversPage/driversPage.types";
 import { Combobox } from "@ui/components/combobox";
 import { Button } from "@ui/components/button";
@@ -20,7 +21,7 @@ import { Label } from "@ui/components/label";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { AddDriverModal } from "@/components/addDriverModal";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
@@ -36,7 +37,7 @@ const TripBookingsForm: React.FC<{
   record?: TripBookingWithDetails;
   onClose: () => void;
   onSuccess: () => Promise<void>;
-  vehicles: Vehicle[];
+  vehicles: VehicleSummary[];
 }> = ({ mode, record, onClose, onSuccess, vehicles }) => {
   const isEdit = mode === "edit";
 
@@ -471,7 +472,7 @@ const TripBookingsForm: React.FC<{
               onValueChange={(val) => setFormData((prev) => ({ ...prev, vehicleId: val }))}
               getOptionValue={(v) => v.id.toString()}
               getOptionLabel={(v) => vehicleLabel(v)}
-              getOptionKeywords={(v) => [v.vehicle_number, v.company, v.model]}
+              getOptionKeywords={vehicleKeywords}
               placeholder="Not decided yet — search to assign"
               emptyMessage="No matching vehicles found."
             />

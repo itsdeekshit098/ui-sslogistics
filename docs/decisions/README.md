@@ -44,3 +44,4 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0014](0014-remove-tailwind-and-inline-style.md) | Tailwind and inline styles are gone; screens use styled-components | Accepted | 2026-11-22 |
 | [0015](0015-enterprise-table-on-tanstack.md) | EnterpriseTable: a new grid on TanStack Table, beside DataTable | Accepted | 2026-11-22 |
 | [0016](0016-list-screens-move-to-enterprise-table.md) | List screens move to EnterpriseTable through ListTable | Accepted | 2026-11-22 |
+| [0017](0017-vehicle-list-in-redux-store.md) | The vehicle list lives in a Redux store | Accepted | 2026-11-24 |

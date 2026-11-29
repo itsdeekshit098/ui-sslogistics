@@ -1,12 +1,12 @@
 import type { RepairRecord } from "@/components/repairRecordsPage";
-import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
+import type { VehicleSummary } from "@/store/vehiclesSlice";
 import type { Technician, SpecializationOption } from "@/components/techniciansPage";
 
 export type RepairModalProps = {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void | Promise<void>;
-  vehicles: Vehicle[];
+  vehicles: VehicleSummary[];
   technicians: Technician[];
   specializations: SpecializationOption[];
   repairOptions: Record<string, string[]>;

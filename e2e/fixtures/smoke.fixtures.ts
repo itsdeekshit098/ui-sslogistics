@@ -113,6 +113,14 @@ export async function installSmokeMocks(page: Page): Promise<void> {
       });
     }
 
+    if (path === "/api/vehicles/all" && method === "GET") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(successfulJson([])),
+      });
+    }
+
     if (PLAIN_ARRAY_LIST_PATHS.has(path) && method === "GET") {
       return route.fulfill({
         status: 200,

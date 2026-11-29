@@ -9,6 +9,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { ThemeToggle } from "@/components/themeToggle";
 import { NotificationBell } from "@/components/notificationBell";
+import { StoreProvider } from "@/components/storeProvider";
 import { AdminLayout2, AdminMain, Box2, Box3, Box4, Box5, Box6, Box7, Row, Row2, Stack, Stack2, StyledMobileTopBar, StyledSidebar, Text2, Text3 } from "./layout.styled";
 
 /** 15 minutes idle → silent auto-logout */
@@ -98,6 +99,7 @@ export default function AdminLayout({
   });
 
   return (
+    <StoreProvider>
     <Stack>
         {/* Desktop Sidebar */}
         <StyledSidebar
@@ -170,5 +172,6 @@ export default function AdminLayout({
 
         {isMobile && <MobileDrawer open={isMobileMenuOpen} onClose={closeMobileMenu} />}
     </Stack>
+    </StoreProvider>
   );
 }
