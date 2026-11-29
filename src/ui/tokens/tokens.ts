@@ -32,6 +32,7 @@ export const color = {
   ring: v("ring"),
   overlay: v("overlay-background"),
   skeleton: v("skeleton"),
+  skeletonShine: v("skeleton-shine"),
   popupBorder: v("popup-border"),
   // Meaning colours. `subtle` is the soft background + readable text pair.
   destructive: v("destructive"),

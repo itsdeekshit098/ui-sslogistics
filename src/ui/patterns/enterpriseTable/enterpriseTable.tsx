@@ -825,7 +825,7 @@ export function EnterpriseTable<TData>(props: EnterpriseTableProps<TData>) {
   };
 
   const visibleCount = displayColumns.length;
-  const skeletonRows = Math.min(paginated ? pageSize : 6, 8);
+  const skeletonRows = Math.min(paginated ? pageSize : 8, 10);
   const selectedRows = table.getSelectedRowModel().flatRows.map((r) => r.original);
 
   let body: ReactNode;
@@ -840,11 +840,19 @@ export function EnterpriseTable<TData>(props: EnterpriseTableProps<TData>) {
   } else if (loading) {
     body = Array.from({ length: skeletonRows }, (_, i) => (
       <Row key={`skeleton-${i}`} role="row" aria-hidden="true">
-        {displayColumns.map((column) => (
-          <Td key={column.id} role="gridcell" $dense={dense}>
-            {!isSynthetic(column.id) && <Skeleton tone="muted" width={`${50 + ((i * 17 + column.id.length * 7) % 40)}%`} height={12} />}
-          </Td>
-        ))}
+        {displayColumns.map((column) => {
+          // Pinned columns stay pinned while loading, so nothing jumps when the rows arrive.
+          const pin = column.getIsPinned() || undefined;
+          const edge = pin === "left" ? column.getIsLastColumn("left") : pin === "right" ? column.getIsFirstColumn("right") : false;
+          const offset = pin === "left" ? column.getStart("left") : pin === "right" ? column.getAfter("right") : 0;
+          // The drag, select and expand columns are too narrow for a block.
+          const hasBlock = column.id === ACTIONS_ID || !isSynthetic(column.id);
+          return (
+            <Td key={column.id} role="gridcell" $dense={dense} $pin={pin} $edge={edge} $offset={offset}>
+              {hasBlock && <Skeleton block width="100%" height={dense ? 20 : 32} />}
+            </Td>
+          );
+        })}
       </Row>
     ));
   } else if (rows.length === 0) {

@@ -19,6 +19,8 @@ A declarative layout, referenced from elsewhere. The compound parts (`ModalConte
 ## 2026-11-22 — List screens on EnterpriseTable ([0016](../../docs/decisions/0016-list-screens-move-to-enterprise-table.md))
 
 - **Added:** `EnterpriseTable` props `rowActions`, `actionsLabel`, `mobileLayout`, `mobileCard` and a column `mobile` role. On a phone a plain list shows `DataTable`'s cards (with the "⋯" sheet); a table with selection, expansion, row reordering or editable cells keeps its grid.
+- **Changed:** `Skeleton` shows a band of light sweeping across it instead of fading in and out (still, when the system asks for reduced motion). New token `--skeleton-shine`; `--skeleton` is lighter in light mode.
+- **Changed:** table loading rows are full-width blocks in every column, actions included, and pinned columns stay pinned.
 - **Added:** `TruncatedText`, one line ending in "…" with the whole text in a tooltip when it is cut off (it wraps on phones).
 - **Added:** `ListTable` columns take `pin` ("left" / "right"); give a pinned column a `width` and pass `enterprise={{ fit: false }}`.
 - **Added:** `ListTable`, `DataTable`'s props on the grid, so a list screen moves over without rewriting its columns.

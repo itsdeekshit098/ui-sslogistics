@@ -238,7 +238,7 @@ describe("DataTable — mobile cards", () => {
       <DataTable columns={columns()} data={[]} rowKey={(r) => r.id} loading />,
     );
     const bars = Array.from(container.querySelectorAll<HTMLElement>("[data-ui=\"data-table-cards\"] [data-ui=\"skeleton\"]")).filter(
-      (el) => styleOf(el).animation?.includes("2s"),
+      (el) => ["var(--skeleton)", "var(--muted)"].includes(styleOf(el)["background-color"] ?? ""),
     );
     expect(bars.length).toBeGreaterThan(0);
   });

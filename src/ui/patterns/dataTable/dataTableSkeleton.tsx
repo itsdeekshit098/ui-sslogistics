@@ -20,7 +20,7 @@ export function SkeletonRows({ colCount }: { colCount: number }) {
         <SkeletonRow key={rowIdx}>
           {Array.from({ length: colCount }).map((_, colIdx) => (
             <SkeletonCell key={colIdx}>
-              <Skeleton tone="muted" block width={colIdx === 0 ? "45%" : colIdx % 3 === 0 ? "70%" : "55%"} height="0.875rem" borderRadius={radius.base} />
+              <Skeleton block width="100%" height="2rem" borderRadius={radius.base} />
             </SkeletonCell>
           ))}
         </SkeletonRow>
