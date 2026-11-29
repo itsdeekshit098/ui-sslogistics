@@ -1,10 +1,11 @@
 "use client";
 
+import { Alert } from "@ui/components/alert";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Button } from "@ui/components/button";
 import { VehicleTypeIcon } from "@/components/vehicleTypeIcon";
 import { Card } from "@ui/components/card";
-import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon, XIcon, SlidersHorizontalIcon, ArrowLeftIcon } from "@ui/icons";
+import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon, XIcon, ArrowLeftIcon } from "@ui/icons";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -67,7 +68,7 @@ import { Badge } from "@ui/components/badge";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { Box } from "@ui/components/box";
 import { Input } from "@ui/components/input";
-import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text5, Text6, Text7, VehiclesBackBtn, VehiclesFilterClearBtn, Row6, Row7, Stack3, StyledLabel, StyledText } from "./vehiclesPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text6, Text7, VehiclesBackBtn, VehiclesFilterClearBtn, Row7, Stack3, StyledLabel, StyledText } from "./vehiclesPage.styled";
 
 /** Renders one document type's expiry badge + validity date range (used per-column on desktop, stacked on mobile). */
 function DocExpiryCell({
@@ -544,30 +545,18 @@ export function VehiclesPage() {
                 />
               </Box3>
               <StyledButton
-                variant="outline"
                 onClick={openDrawer}
-                aria-label="Filters"
-                icon={<SlidersHorizontalIcon size={16} />}
-              >
-                <Text5>Filters</Text5>
-                {(typeFilter !== "all" ||
-                  statusFilter !== "" ||
-                  ownerTypeFilter !== "" ||
-                  ownerNameFilter !== "" ||
-                  fuelTypeFilter !== "" ||
-                  fcStatusFilter !== "" ||
-                  insuranceStatusFilter !== "") && (
-                  <Row6>
-                    {(typeFilter !== "all" ? 1 : 0) +
-                      (statusFilter !== "" ? 1 : 0) +
-                      (ownerTypeFilter !== "" ? 1 : 0) +
-                      (ownerNameFilter !== "" ? 1 : 0) +
-                      (fuelTypeFilter !== "" ? 1 : 0) +
-                      (fcStatusFilter !== "" ? 1 : 0) +
-                      (insuranceStatusFilter !== "" ? 1 : 0)}
-                  </Row6>
-                )}
-              </StyledButton>
+                showLabel="desktop"
+                count={
+                  (typeFilter !== "all" ? 1 : 0) +
+                  (statusFilter !== "" ? 1 : 0) +
+                  (ownerTypeFilter !== "" ? 1 : 0) +
+                  (ownerNameFilter !== "" ? 1 : 0) +
+                  (fuelTypeFilter !== "" ? 1 : 0) +
+                  (fcStatusFilter !== "" ? 1 : 0) +
+                  (insuranceStatusFilter !== "" ? 1 : 0)
+                }
+              />
               {hasActiveFilters && (
                 <VehiclesFilterClearBtn
                   data-testid="vehicles-filter-clear-btn"
@@ -583,6 +572,20 @@ export function VehiclesPage() {
           </Stack>
         </StyledCardHeader>
         <StyledCardContent>
+
+          {fetchError && !loading && (
+            <Alert
+              tone="danger"
+              size="sm"
+              action={
+                <Button variant="outline" size="sm" onClick={() => void fetchVehicles()}>
+                  Try again
+                </Button>
+              }
+            >
+              {fetchError}
+            </Alert>
+          )}
 
           {/* Table — ListTable renders it as cards below md */}
           <ListTable<Vehicle> caption="Vehicles"
@@ -781,13 +784,13 @@ export function VehiclesPage() {
                 ? [
                     {
                       key: "edit",
-                      label: "Edit",
+                      label: "Edit vehicle",
                       icon: <PencilIcon size={14} />,
                       onClick: (row: Vehicle) => handleEditClick(row),
                     },
                     {
                       key: "delete",
-                      label: "Delete",
+                      label: "Delete vehicle",
                       icon: <Trash2Icon size={14} />,
                       variant: "danger" as const,
                       onClick: (row: Vehicle) => handleDeleteClick(row),

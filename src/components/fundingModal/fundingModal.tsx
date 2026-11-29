@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import { entitiesList, lendersList } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { useOptionalToast } from "@ui/components/toast";
+import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
-import { useLoadData } from "@/hooks/useLoadData";
 import { PlusIcon, SaveIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
@@ -87,6 +88,7 @@ const FundingForm: React.FC<{
   onClose: () => void;
   onSuccess: () => void;
 }> = ({ direction, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
   const copy = DIRECTION_COPY[direction];
   const isLent = direction === "LENT";
 
@@ -105,20 +107,16 @@ const FundingForm: React.FC<{
 
   // Private funders only — a bank doesn't lend on these terms, and mixing
   // them into the list is how duplicate "HDFC" rows get created.
-  const funderList = useLoadData<{ data: Lender[] }>("/api/lenders?lender_kind=PRIVATE");
-  const entityList = useLoadData<{ data: Entity[] }>("/api/entities?is_active=true");
-  const funders = funderList.data?.data ?? [];
-  const entities = entityList.data?.data ?? [];
+  const funderList = useStoredList(lendersList, { filter: (l) => l.lender_kind === "PRIVATE" });
+  const entityList = useStoredList(entitiesList);
+  const funders = funderList.list;
+  const entities = entityList.list;
   const optionsLoading = funderList.loading || entityList.loading;
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showAddFunder, setShowAddFunder] = useState(false);
   const [showAddEntity, setShowAddEntity] = useState(false);
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const isPercent = interestMode === "PERCENT";
 
@@ -176,6 +174,7 @@ const FundingForm: React.FC<{
       fallbackError: "Failed to save funding",
     });
     if (result.ok) {
+      toast({ title: "Funding saved", tone: "success" });
       onSuccess();
       onClose();
     } else {
@@ -214,7 +213,7 @@ const FundingForm: React.FC<{
                 getOptionValue={(e) => String(e.id)}
                 getOptionDescription={(e) => (e.entity_kind === "FIRM" ? "Firm" : "Person")}
                 placeholder={optionsLoading ? "Loading…" : copy.counterpartyPlaceholder}
-                emptyMessage={copy.counterpartyEmpty}
+                emptyMessage={listEmptyMessage(entityList.error, copy.counterpartyEmpty)}
                 disabled={loading || optionsLoading}
                 invalid={!!fieldErrors.counterpartyId}
                 footer={
@@ -240,7 +239,7 @@ const FundingForm: React.FC<{
                 getOptionValue={(l) => String(l.id)}
                 getOptionDescription={(l) => l.phone ?? ""}
                 placeholder={optionsLoading ? "Loading…" : copy.counterpartyPlaceholder}
-                emptyMessage={copy.counterpartyEmpty}
+                emptyMessage={listEmptyMessage(funderList.error, copy.counterpartyEmpty)}
                 disabled={loading || optionsLoading}
                 invalid={!!fieldErrors.counterpartyId}
                 footer={
@@ -265,7 +264,7 @@ const FundingForm: React.FC<{
               getOptionLabel={(e) => e.name}
               getOptionValue={(e) => String(e.id)}
               placeholder={optionsLoading ? "Loading…" : "Search firms and people..."}
-              emptyMessage="No entities found."
+              emptyMessage={listEmptyMessage(entityList.error, "No entities found.")}
               disabled={loading || optionsLoading}
               clearable
             />
@@ -415,14 +414,10 @@ const FundingForm: React.FC<{
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : copy.submitLabel}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : copy.submitLabel, onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       <LenderModal
         nested
@@ -430,7 +425,6 @@ const FundingForm: React.FC<{
         defaultKind="PRIVATE"
         onClose={() => setShowAddFunder(false)}
         onSuccess={(lender) => {
-          funderList.updateData((list) => ({ data: [...(list?.data ?? []), lender] }));
           setCounterpartyId(String(lender.id));
         }}
       />
@@ -440,7 +434,6 @@ const FundingForm: React.FC<{
         isOpen={showAddEntity}
         onClose={() => setShowAddEntity(false)}
         onSuccess={(entity) => {
-          entityList.updateData((list) => ({ data: [...(list?.data ?? []), entity] }));
           setCounterpartyId(String(entity.id));
         }}
       />

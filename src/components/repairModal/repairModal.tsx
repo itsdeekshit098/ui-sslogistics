@@ -1,7 +1,12 @@
 "use client";
 
-import React, { useState, useCallback, useEffect } from "react";
-import { useLoadData } from "@/hooks/useLoadData";
+import { partOptionsList, vendorsList, techniciansList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
+import React, { useState, useEffect } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { XIcon, PlusIcon, UserPlusIcon, SaveIcon } from "@ui/icons";
 import type { RepairModalProps } from "./repairModal.types";
@@ -20,7 +25,6 @@ import type {
 import { Combobox } from "@ui/components/combobox";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Spinner } from "@ui/components/spinner";
@@ -34,7 +38,7 @@ import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Box } from "@ui/components/box";
-import { Grid, Grid2, Grid3, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledBox6, StyledButton, StyledButton2, StyledInput, StyledInput2, StyledLabel, StyledModalContent, StyledPackageIcon, StyledSelectTrigger, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledTextarea, StyledZapIcon } from "./repairModal.styled";
+import { Grid, Grid2, Grid3, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledButton, StyledButton2, StyledInput, StyledInput2, StyledLabel, StyledModalContent, StyledPackageIcon, StyledSelectTrigger, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledTextarea, StyledZapIcon, StyledError } from "./repairModal.styled";
 
 // ─── Part row form shape ───
 
@@ -98,6 +102,9 @@ const RepairForm: React.FC<{
   onTechnicianAdded,
   onSpecializationAdded,
 }) => {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = mode === "edit";
 
   const [formData, setFormData] = useState<RepairFormData>(() => {
@@ -131,12 +138,12 @@ const RepairForm: React.FC<{
   const [showParts, setShowParts] = useState(false);
   const [parts, setParts] = useState<PartFormRow[]>([]);
   // Vendors and part names load only once the parts section is opened.
-  const vendorList = useLoadData<{ data: Vendor[] }>(showParts ? "/api/vendors?pageSize=100" : null);
-  const partOptionList = useLoadData<{ data: { id: number; name: string }[] }>(
-    showParts ? "/api/part-options?limit=100" : null,
-  );
-  const vendors = vendorList.data?.data ?? [];
-  const partOptions = partOptionList.data?.data ?? [];
+  const vendorList = useStoredList(showParts ? vendorsList : null);
+  const vendors = vendorList.list;
+  const partOptionList = useStoredList(showParts ? partOptionsList : null);
+  const partOptions = partOptionList.list;
+  // Only asks whether the list failed; the page passes the technicians in.
+  const techniciansFailed = useStoredList(techniciansList).error;
   const [activeVendorPartIdx, setActiveVendorPartIdx] = useState<number | null>(
     null,
   );
@@ -194,7 +201,6 @@ const RepairForm: React.FC<{
   }, [isEdit, record]);
 
   const handleVendorAdded = (newVendor: Vendor) => {
-    vendorList.updateData((list) => ({ data: [...(list?.data ?? []), newVendor] }));
     if (activeVendorPartIdx !== null) {
       handlePartChange(activeVendorPartIdx, "vendor_id", newVendor.id.toString());
     }
@@ -240,18 +246,14 @@ const RepairForm: React.FC<{
   };
 
   const handleSpecializationAdded = (newSpec: SpecializationOption) => {
-    onSpecializationAdded(newSpec);
+    onSpecializationAdded?.(newSpec);
   };
 
   const handleTechnicianAdded = (newTech: Technician) => {
-    onTechnicianAdded(newTech);
+    onTechnicianAdded?.(newTech);
     setFormData((prev) => ({ ...prev, technicianId: newTech.id.toString() }));
     setShowAddTechnician(false);
   };
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   // ─── Category selection ───
 
@@ -470,6 +472,7 @@ const RepairForm: React.FC<{
     }
 
     if (result.ok) {
+      toast({ title: "Repair record saved", tone: "success" });
       await onSuccess();
       setLoading(false);
       onClose();
@@ -500,73 +503,64 @@ const RepairForm: React.FC<{
       <ModalBody>
         <Stack>
           {/* ── Vehicle ── */}
-          <Stack2>
-            <StyledLabel>
-              Vehicle
-              {!isEdit && <StyledText>*</StyledText>}
-            </StyledLabel>
-            {isEdit && selectedVehicle ? (
-              <Row
-              >
-                {selectedVehicle.vehicle_number} — {selectedVehicle.company}{" "}
-                {selectedVehicle.model}
-              </Row>
-            ) : (
-              <>
-                <Combobox disabled={loading}
-                  id="vehicleId"
-                  options={vehicles}
-                  value={formData.vehicleId}
-                  onValueChange={(vehicleId) => {
-                    setFormData((prev) => ({ ...prev, vehicleId }));
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      vehicleId: "",
-                    }));
-                    setSubmitError(null);
-                  }}
-                  getOptionValue={(v) => v.id.toString()}
-                  getOptionLabel={(v) =>
-                    vehicleLabel(v)
-                  }
-                  getOptionKeywords={vehicleKeywords}
-                  placeholder="Search vehicle..."
-                  emptyMessage="No vehicles found."
-                  invalid={Boolean(fieldErrors.vehicleId)}
-                />
-                {fieldErrors.vehicleId && (
-                  <StyledText2>{fieldErrors.vehicleId}</StyledText2>
-                )}
-              </>
-            )}
-          </Stack2>
+          <FormField label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId}>
+            <>
+              {isEdit && selectedVehicle ? (
+                <Row
+                >
+                  {selectedVehicle.vehicle_number} — {selectedVehicle.company}{" "}
+                  {selectedVehicle.model}
+                </Row>
+              ) : (
+                <>
+                  <Combobox disabled={loading}
+                    id="vehicleId"
+                    options={vehicles}
+                    value={formData.vehicleId}
+                    onValueChange={(vehicleId) => {
+                      setFormData((prev) => ({ ...prev, vehicleId }));
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        vehicleId: "",
+                      }));
+                      setSubmitError(null);
+                    }}
+                    getOptionValue={(v) => v.id.toString()}
+                    getOptionLabel={(v) =>
+                      vehicleLabel(v)
+                    }
+                    getOptionKeywords={vehicleKeywords}
+                    placeholder="Search vehicle..."
+                    emptyMessage={vehicleEmptyMessage}
+                    invalid={Boolean(fieldErrors.vehicleId)}
+                  />
+                </>
+              )}
+            </>
+          </FormField>
 
           {/* ── Date ── */}
-          <Stack2>
-            <Label htmlFor="date">
-              Date <StyledText>*</StyledText>
-            </Label>
-            {isEdit ? (
-              <Row
-              >
-                {formData.date}
-              </Row>
-            ) : (
-              <>
-                <DatePicker
-                  disabled={loading}
-                  id="date"
-                  today={todayInIndia()}
-                  value={formData.date || null}
-                  onValueChange={(value) => setField("date", value ?? "")}
-                  invalid={!!fieldErrors.date}
-                />
-                {fieldErrors.date && (
-                  <StyledText2>{fieldErrors.date}</StyledText2>
-                )}
-              </>
-            )}
-          </Stack2>
+          <FormField label="Date" required htmlFor="date" error={fieldErrors.date}>
+            <>
+              {isEdit ? (
+                <Row
+                >
+                  {formData.date}
+                </Row>
+              ) : (
+                <>
+                  <DatePicker
+                    disabled={loading}
+                    id="date"
+                    today={todayInIndia()}
+                    value={formData.date || null}
+                    onValueChange={(value) => setField("date", value ?? "")}
+                    invalid={!!fieldErrors.date}
+                  />
+                </>
+              )}
+            </>
+          </FormField>
 
           {/* ── Category (radio-style cards) ── */}
           <Stack2>
@@ -624,15 +618,16 @@ const RepairForm: React.FC<{
             )}
 
             {fieldErrors.category && (
-              <StyledText2>{fieldErrors.category}</StyledText2>
+              <StyledText2 role="alert">{fieldErrors.category}</StyledText2>
             )}
           </Stack2>
 
           {/* ── Sub-issues (Combobox) ── */}
           {formData.category && (
             <Stack2>
-              <StyledLabel>Specific Issues</StyledLabel>
+              <StyledLabel htmlFor="repair-issues">Specific Issues</StyledLabel>
               <Combobox
+                id="repair-issues"
                 placeholder={
                   formData.category
                     ? `Search ${formData.category.toLowerCase()} issues...`
@@ -721,17 +716,14 @@ const RepairForm: React.FC<{
                 </Grid2>
               )}
               {fieldErrors.issues && (
-                <StyledText2>{fieldErrors.issues}</StyledText2>
+                <StyledText2 role="alert">{fieldErrors.issues}</StyledText2>
               )}
             </Stack2>
           )}
 
           {/* ── Technician & Cost ── */}
           <Grid3>
-            <Stack2>
-              <Label htmlFor="technician">
-                Technician <StyledText>*</StyledText>
-              </Label>
+            <FormField label="Technician" required htmlFor="technicianId" error={fieldErrors.technicianId}>
               <Combobox
                 id="technicianId"
                 options={technicians}
@@ -758,7 +750,7 @@ const RepairForm: React.FC<{
                   ...(t.specializations || []),
                 ]}
                 placeholder="Search technician..."
-                emptyMessage="No technicians found."
+                emptyMessage={listEmptyMessage(techniciansFailed, "No technicians found.")}
                 invalid={Boolean(fieldErrors.technicianId)}
                 footer={
                   <Row7
@@ -776,40 +768,30 @@ const RepairForm: React.FC<{
                   </Row7>
                 }
               />
-              {fieldErrors.technicianId && (
-                <StyledText2>
-                  {fieldErrors.technicianId}
-                </StyledText2>
+            </FormField>
+            <FormField label="Cost (₹)" required htmlFor="cost" error={fieldErrors.cost}>
+              {(control) => (
+                <MoneyInput {...control}
+                  placeholder="0.00"
+                  value={formData.cost === "" ? null : Number(formData.cost)}
+                  onValueChange={(amount) => setField("cost", amount === null ? "" : String(amount))}
+                  aria-invalid={fieldErrors.cost ? true : undefined}
+                />
               )}
-            </Stack2>
-            <Stack2>
-              <Label htmlFor="cost">
-                Cost (₹) <StyledText>*</StyledText>
-              </Label>
-              <MoneyInput
-                id="cost"
-                placeholder="0.00"
-                value={formData.cost === "" ? null : Number(formData.cost)}
-                onValueChange={(amount) => setField("cost", amount === null ? "" : String(amount))}
-                aria-invalid={fieldErrors.cost ? true : undefined}
-              />
-              {fieldErrors.cost && (
-                <StyledText2>{fieldErrors.cost}</StyledText2>
-              )}
-            </Stack2>
+            </FormField>
           </Grid3>
 
           {/* ── Description ── */}
-          <Stack2>
-            <Label htmlFor="description">Description / Notes</Label>
-            <Textarea
-              id="description"
-              placeholder="Describe the work done or parts replaced..."
-              value={formData.description}
-              onChange={handleChange}
-              rows={3}
-            />
-          </Stack2>
+          <FormField label="Description / Notes" htmlFor="description">
+            {(control) => (
+              <Textarea {...control}
+                placeholder="Describe the work done or parts replaced..."
+                value={formData.description}
+                onChange={handleChange}
+                rows={3}
+              />
+            )}
+          </FormField>
 
           {/* ── Parts Toggle ── */}
           <Box>
@@ -866,8 +848,7 @@ const RepairForm: React.FC<{
 
                     <Grid>
                       {/* Part Name */}
-                      <Stack2>
-                        <Label>Part Name *</Label>
+                      <FormField label="Part Name" required htmlFor={`repairPartTypeahead_${part._key}`} error={fieldErrors[`part_${idx}_name`]}>
                         <Combobox
                           id={`repairPartTypeahead_${part._key}`}
                           options={partOptions}
@@ -884,7 +865,7 @@ const RepairForm: React.FC<{
                           getOptionValue={(o) => o.name}
                           getOptionLabel={(o) => o.name}
                           placeholder="Select Part"
-                          emptyMessage="No match found."
+                          emptyMessage={listEmptyMessage(partOptionList.error, "No match found.")}
                           invalid={Boolean(fieldErrors[`part_${idx}_name`])}
                           footer={
                             <Row11
@@ -914,7 +895,6 @@ const RepairForm: React.FC<{
                                     customPartNames[part._key] || ""
                                   ).trim();
                                   if (!customName || isSavingPart) return;
-
                                   // 1. Local duplicate check — select existing without hitting API
                                   const normalizedNew = customName
                                     .toLowerCase()
@@ -954,7 +934,6 @@ const RepairForm: React.FC<{
                                     }
                                     return;
                                   }
-
                                   // 2. Not found locally — POST to create
                                   setIsSavingPart(true);
                                   const result = await callApi<{ partOption?: { id: number; name: string } }>("/api/part-options", {
@@ -965,9 +944,7 @@ const RepairForm: React.FC<{
                                   setIsSavingPart(false);
                                   const partOption = result.ok ? result.data?.partOption : undefined;
                                   if (partOption) {
-                                    partOptionList.updateData((list) => ({
-                                      data: [...(list?.data ?? []), partOption],
-                                    }));
+                                    dispatch(partOptionsList.add(partOption));
                                     handlePartChange(
                                       idx,
                                       "part_name",
@@ -1016,17 +993,12 @@ const RepairForm: React.FC<{
                             </Row11>
                           }
                         />
-                        {fieldErrors[`part_${idx}_name`] && (
-                          <StyledText2>
-                            {fieldErrors[`part_${idx}_name`]}
-                          </StyledText2>
-                        )}
-                      </Stack2>
+                      </FormField>
 
                       {/* Vendor */}
-                      <Stack2>
-                        <Label>Vendor *</Label>
+                      <FormField label="Vendor" required htmlFor={`repair-part-vendor-${idx}`}>
                         <Combobox
+                          id={`repair-part-vendor-${idx}`}
                           options={vendors}
                           value={part.vendor_id}
                           onValueChange={(val) =>
@@ -1036,7 +1008,7 @@ const RepairForm: React.FC<{
                           getOptionLabel={(v) => v.name}
                           getOptionDescription={(v) => v.location || undefined}
                           placeholder="Search vendor..."
-                          emptyMessage="No vendors found."
+                          emptyMessage={listEmptyMessage(vendorList.error, "No vendors found.")}
                           footer={
                             <Row7
                               variant="ghost"
@@ -1052,45 +1024,37 @@ const RepairForm: React.FC<{
                             </Row7>
                           }
                         />
-                      </Stack2>
+                      </FormField>
 
                       {/* Cost */}
-                      <Stack2>
-                        <Label>Cost (₹) *</Label>
-                        <MoneyInput
-                          placeholder="0.00"
-                          value={part.cost === "" || part.cost === undefined ? null : Number(part.cost)}
-                          onValueChange={(n) => handlePartChange(idx, "cost", n === null ? "" : String(n))}
-                          aria-invalid={!!fieldErrors[`part_${idx}_cost`] || undefined}
-                        />
-                        {fieldErrors[`part_${idx}_cost`] && (
-                          <StyledText2>
-                            {fieldErrors[`part_${idx}_cost`]}
-                          </StyledText2>
+                      <FormField label="Cost (₹)" required error={fieldErrors[`part_${idx}_cost`]}>
+                        {(control) => (
+                          <MoneyInput {...control}
+                            placeholder="0.00"
+                            value={part.cost === "" || part.cost === undefined ? null : Number(part.cost)}
+                            onValueChange={(n) => handlePartChange(idx, "cost", n === null ? "" : String(n))}
+                            aria-invalid={!!fieldErrors[`part_${idx}_cost`] || undefined}
+                          />
                         )}
-                      </Stack2>
+                      </FormField>
 
                       {/* Purchase Date */}
-                      <Stack2>
-                        <Label>Purchase Date *</Label>
-                        <DatePicker
-                          today={todayInIndia()}
-                          value={part.purchase_date || null}
-                          onValueChange={(value) => handlePartChange(idx, "purchase_date", value ?? "")}
-                          invalid={!!fieldErrors[`part_${idx}_date`]}
-                        />
-                        {fieldErrors[`part_${idx}_date`] && (
-                          <StyledText2>
-                            {fieldErrors[`part_${idx}_date`]}
-                          </StyledText2>
+                      <FormField label="Purchase Date" required error={fieldErrors[`part_${idx}_date`]}>
+                        {(control) => (
+                          <DatePicker {...control}
+                            today={todayInIndia()}
+                            value={part.purchase_date || null}
+                            onValueChange={(value) => handlePartChange(idx, "purchase_date", value ?? "")}
+                            invalid={!!fieldErrors[`part_${idx}_date`]}
+                          />
                         )}
-                      </Stack2>
+                      </FormField>
 
                       {/* Warranty Duration */}
-                      <Stack2>
-                        <Label>Warranty *</Label>
+                      <FormField label="Warranty" required htmlFor={`repair-part-warranty-${idx}`} error={fieldErrors[`part_${idx}_warranty`]}>
                         <Row12>
                           <NumberInput
+                            id={`repair-part-warranty-${idx}`}
                             placeholder="12"
                             value={
                               part.warranty_duration === "" || part.warranty_duration === undefined
@@ -1113,7 +1077,7 @@ const RepairForm: React.FC<{
                               )
                             }
                           >
-                            <StyledSelectTrigger>
+                            <StyledSelectTrigger aria-label="Warranty unit">
                               <SelectValue placeholder="Unit" />
                             </StyledSelectTrigger>
                             <SelectContent>
@@ -1122,30 +1086,27 @@ const RepairForm: React.FC<{
                             </SelectContent>
                           </Select>
                         </Row12>
-                        {fieldErrors[`part_${idx}_warranty`] && (
-                          <StyledText2>
-                            {fieldErrors[`part_${idx}_warranty`]}
-                          </StyledText2>
-                        )}
-                      </Stack2>
+                      </FormField>
 
                       {/* Notes */}
-                      <Stack2>
-                        <Label>Expiry Date (auto)</Label>
-                        <StyledInput2 type="text" value={part.warranty_expiry} readOnly />
-                      </Stack2>
+                      <FormField label="Expiry Date (auto)">
+                        {(control) => (
+                          <StyledInput2 {...control} type="text" value={part.warranty_expiry} readOnly />
+                        )}
+                      </FormField>
                     </Grid>
 
                     {/* Notes (Full Width) */}
-                    <Stack5>
-                      <Label>Notes</Label>
-                      <StyledTextarea
-                        placeholder="Optional"
-                        value={part.notes}
-                        onChange={(e) =>
-                          handlePartChange(idx, "notes", e.target.value)
-                        }
-                      />
+                    <Stack5 label="Notes">
+                      {(control) => (
+                        <StyledTextarea {...control}
+                          placeholder="Optional"
+                          value={part.notes}
+                          onChange={(e) =>
+                            handlePartChange(idx, "notes", e.target.value)
+                          }
+                        />
+                      )}
                     </Stack5>
 
                     {/* Part-level error display */}
@@ -1196,21 +1157,17 @@ const RepairForm: React.FC<{
 
         {/* ── Error banner ── */}
         {submitError && (
-          <StyledBox6>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </StyledBox6>
+          </StyledError>
         )}
       </ModalBody>
 
       {/* ── Footer ── */}
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : isEdit ? "Update Record" : "Save Record"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update Record" : "Save Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       {/* ── Stacked Add Technician Modal ── */}
       <AddTechnicianModal

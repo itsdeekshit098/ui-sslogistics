@@ -1,7 +1,9 @@
+import { textFieldsProblem } from "@/lib/textFields";
+import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
-import { apiError, apiSuccess, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
 import { escapeLike } from "@/lib/escapeLike";
 
@@ -17,6 +19,9 @@ const PHONE_PATTERN = /^[6-9]\d{9}$/;
 
 const SELECT_COLUMNS =
   "id, name, lender_kind, phone, contact_person, notes, is_active, created_at";
+
+/** Longest each free-text field may be. */
+const TEXT_LIMITS = { name: 150 };
 
 export async function GET(req: Request) {
   try {
@@ -55,7 +60,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const textError = textFieldsProblem(body, TEXT_LIMITS);
+    if (textError) return textError;
 
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name) {
@@ -118,9 +126,12 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const textError = textFieldsProblem(body, TEXT_LIMITS);
+    if (textError) return textError;
 
-    const id = Number(body.id);
+    const id = parseId(body.id) ?? Number.NaN;
     if (!body.id || !Number.isFinite(id)) {
       return apiError("Missing lender ID", 400);
     }
@@ -167,7 +178,9 @@ export async function PUT(req: Request) {
     }
 
     if (body.is_active !== undefined) {
-      updatePayload.is_active = Boolean(body.is_active);
+      // `Boolean("false")` is true, so only a real boolean is accepted.
+      if (typeof body.is_active !== "boolean") return apiError("is_active must be true or false", 400);
+      updatePayload.is_active = body.is_active;
     }
 
     if (Object.keys(updatePayload).length === 0) {
@@ -217,7 +230,7 @@ export async function DELETE(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const idParam = searchParams.get("id");
-    const id = Number(idParam);
+    const id = parseId(idParam) ?? Number.NaN;
 
     if (!idParam || !Number.isFinite(id)) {
       return apiError("Missing lender ID", 400);

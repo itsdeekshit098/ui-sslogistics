@@ -7,8 +7,10 @@ export interface AddPartModalProps {
   vehicles: VehicleOption[];
   vendors: Vendor[];
   partOptions: { id: number; name: string }[];
-  onVendorAdded: (vendor: Vendor) => void;
-  onPartAdded: (part: { id: number; name: string }) => void;
+  /** Optional: AddVendorModal already puts the new vendor in the stored list. */
+  onVendorAdded?: (vendor: Vendor) => void;
+  /** Optional: the new part name is already put in the stored list. */
+  onPartAdded?: (part: { id: number; name: string }) => void;
 }
 
 export interface VehicleOption {

@@ -1,9 +1,9 @@
 "use client";
 
+import { useOptionalToast } from "@ui/components/toast";
 import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
@@ -34,6 +34,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
+  const { toast } = useOptionalToast();
   const isBill = kind === "BILL";
 
   const [amount, setAmount] = useState<number | null>(null);
@@ -72,6 +73,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
       fallbackError: "Failed to save",
     });
     if (result.ok) {
+      toast({ title: "Entry recorded", tone: "success" });
       onSuccess();
       onClose();
     } else {
@@ -208,14 +210,10 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : isBill ? "Add Bill" : "Record Payment"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isBill ? "Add Bill" : "Record Payment", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

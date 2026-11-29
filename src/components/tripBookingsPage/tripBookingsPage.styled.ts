@@ -1,11 +1,12 @@
 "use client";
 
+import { FilterButton } from "@ui/patterns/filterButton";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
 
-import { Input } from "@ui/components/input";
+import { DatePicker } from "@ui/components/datePicker";
 import { SelectTrigger } from "@ui/components/select";
 import { Label } from "@ui/components/label";
 
@@ -212,7 +213,7 @@ export const StyledButton2 = styled(Button)`
   color: var(--primary);
 `;
 
-export const StyledButton3 = styled(Button)`
+export const StyledButton3 = styled(FilterButton)`
   gap: 0.5rem;
   @media (width < 40rem) {
     height: 2.75rem;
@@ -225,20 +226,6 @@ export const StyledButton3 = styled(Button)`
   }
 `;
 
-export const Text6 = styled(Text)`
-  @media (width < 40rem) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border-width: 0;
-  }
-`;
-
 export const Box11 = styled(Box)`
   margin-top: 1rem;
 `;
@@ -247,11 +234,8 @@ export const StyledSelectTrigger = styled(SelectTrigger)`
   background-color: var(--background);
 `;
 
-export const StyledInput = styled(Input)`
+export const StyledDatePicker = styled(DatePicker)`
   background-color: var(--background);
-  @media (width < 48rem) {
-    background-color: var(--card);
-  }
 `;
 
 export const Text7 = styled(Text)`
@@ -312,20 +296,6 @@ export const StyledText3 = styled(Text)`
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--destructive);
-`;
-
-export const Row6 = styled(Text)`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: var(--badge-radius);
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  margin-left: 0.375rem;
 `;
 
 export const Stack3 = styled(Box)`

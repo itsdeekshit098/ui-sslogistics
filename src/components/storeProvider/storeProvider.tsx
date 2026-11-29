@@ -5,6 +5,9 @@ import { Provider } from "react-redux";
 import { useAuth } from "@/context/AuthContext";
 import { makeStore } from "@/store/store";
 import { clearVehicles } from "@/store/vehiclesSlice";
+import { clearLookups } from "@/store/lookupsSlice";
+import { allLists } from "@/store/lists";
+import { invalidateVehicleOwnersCache } from "@/hooks/useVehicleOwners";
 import type { StoreProviderProps } from "./storeProvider.types";
 
 /**
@@ -24,6 +27,10 @@ export const StoreProvider = ({ children }: StoreProviderProps) => {
     if (loading) return;
     if (lastUserId.current !== undefined && lastUserId.current !== userId) {
       store.dispatch(clearVehicles());
+      store.dispatch(clearLookups());
+      for (const list of allLists) store.dispatch(list.clear());
+      // Cached outside the store.
+      invalidateVehicleOwnersCache();
     }
     lastUserId.current = userId;
   }, [loading, userId, store]);

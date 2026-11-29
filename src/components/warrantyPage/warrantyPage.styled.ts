@@ -80,15 +80,6 @@ export const Row = styled(Text)<{ $statusActive?: boolean; $statusExpiringSoon?:
   `}
 `;
 
-export const StyledText = styled(Text)`
-  display: -webkit-box;
-  -webkit-line-clamp: 2px;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: normal;
-  max-width: 200px;
-`;
 
 export const StyledButton2 = styled(Button)<{ $refDataError?: boolean }>`
   ${(p) => (p.$refDataError) && css`
@@ -105,25 +96,35 @@ export const Stack = styled(Box2)`
 export const Row2 = styled(Box3)`
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 1rem;
 `;
 
 export const StyledHeading2 = styled(Heading2)`
   font-size: 1.5rem;
   font-weight: 600;
+  /* Icon beside the title. Desktop only, so the phone rule above still hides it. */
+  @media (width >= 48rem) {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
 `;
 
 export const StyledPackageIcon = styled(PackageIcon)`
-  margin-right: 0.5rem;
-  vertical-align: middle;
+  flex-shrink: 0;
 `;
 
 export const Row3 = styled(Box)`
   display: flex;
   gap: 0.5rem;
   align-items: center;
+`;
+
+/** Filters and Add Part, at the right end of the search row. Hidden on phones. */
+export const SearchRowActions = styled(Box3)`
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-left: auto;
 `;
 
 export const Row4 = styled(Text)`

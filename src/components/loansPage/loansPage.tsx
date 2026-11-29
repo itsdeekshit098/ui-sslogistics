@@ -1,27 +1,35 @@
 "use client";
 
+import { entitiesList, lendersList } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
+import { PeriodStepper } from "@ui/patterns/periodStepper";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useLoadData } from "@/hooks/useLoadData";
 import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useLatestOnly } from "@/hooks/useLatestOnly";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, SlidersHorizontalIcon, SearchIcon } from "@ui/icons";
+import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, FileTextIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
-import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
 import { MonthPicker } from "@ui/components/monthPicker";
 import { todayInIndia } from "@/lib/dateOnly";
-import { Tabs } from "@ui/components/tabs";
+import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
-import { SegmentedControl } from "@ui/components/segmentedControl";
+import { FormField } from "@ui/components/formField";
+import { Checkbox } from "@ui/components/checkbox";
+import { Button } from "@ui/components/button";
+import { FilterButton } from "@ui/patterns/filterButton";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Pagination } from "@ui/components/pagination";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
-import { LoadingOverlay } from "@ui/components/loadingOverlay";
+import { Skeleton } from "@ui/components/skeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
@@ -42,6 +50,8 @@ import {
   FUNDING_SORT_OPTIONS,
   LOAN_SORT_OPTIONS,
   installmentStatusVariant,
+  calendarUrl,
+  fundingsUrl,
   monthBounds,
   progressPercent,
   relativeDueLabel,
@@ -58,7 +68,7 @@ import {
   todayString,
 } from "@/lib/format";
 import { Text } from "@ui/components/text";
-import { Box10, Box11, Box12, Box13, Box14, Box15, Box16, Box17, Box18, Box2, Box4, Box5, Box6, Box7, Box8, Box9, Grid, LoansOverdueToggle, LoansSearchInput, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledButton2, StyledList, StyledLookupSelect, StyledSelectTrigger, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, FilterCombobox, StyledBox3 } from "./loansPage.styled";
+import { Box10, Box13, Box14, Box15, Box16, Box17, Box18, Box2, Box5, Box6, Box7, Box8, Box9, Grid, LoansSearchInput, Paragraph2, Row, Row2, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledList, StyledLookupSelect, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, FilterCombobox, StyledBox3, SkeletonInstallment, ToolbarActions, DrawerSelectTrigger } from "./loansPage.styled";
 
 const LoanModal = dynamic(
   () => import("@/components/loanModal").then((m) => m.LoanModal),
@@ -86,7 +96,34 @@ const TABS = [
   { key: "calendar", label: "EMI Calendar" },
 ];
 
+interface LoanFilterDraft {
+  status: string;
+  overdueOnly: boolean;
+  loanType: string;
+  borrower: string;
+  lender: string;
+  sort: LoanSortKey;
+}
+
+const NO_LOAN_FILTERS: LoanFilterDraft = {
+  status: "",
+  overdueOnly: false,
+  loanType: "",
+  borrower: "",
+  lender: "",
+  sort: "ending_soon",
+};
+
+interface FundingFilterValues {
+  status: string;
+  funder: string;
+  sort: FundingSortKey;
+}
+
+const NO_FUNDING_FILTERS: FundingFilterValues = { status: "", funder: "", sort: "newest" };
+
 export function LoansPage() {
+  const { toast } = useOptionalToast();
   const router = useRouter();
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
@@ -105,37 +142,57 @@ export function LoansPage() {
   const [loanTypeFilter, setLoanTypeFilter] = useState("");
   const [borrowerFilter, setBorrowerFilter] = useState("");
   const [lenderFilter, setLenderFilter] = useState("");
+  // What the drawer shows while it is open; nothing changes until Apply.
+  const [draft, setDraft] = useState<LoanFilterDraft>(NO_LOAN_FILTERS);
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // For the Borrower/Lender filter typeaheads — loaded once, not scoped to
   // the currently-open create/edit modal (which fetches its own copies).
-  // Choices for the borrower and lender filters. A failed one just leaves its filter empty.
-  const filterEntities = useLoadData<{ data: Entity[] }>("/api/entities?is_active=true").data?.data ?? [];
-  const filterLenders = useLoadData<{ data: Lender[] }>("/api/lenders?lender_kind=INSTITUTION").data?.data ?? [];
-
-  const [fundings, setFundings] = useState<Funding[]>([]);
-  const [fundingsLoaded, setFundingsLoaded] = useState(false);
-  const [fundingsFetching, setFundingsFetching] = useState(false);
+  // Choices for the borrower and lender filters.
+  const entityChoices = useStoredList(entitiesList);
+  const lenderChoices = useStoredList(lendersList, { filter: (l) => l.lender_kind === "INSTITUTION" });
+  const filterEntities = entityChoices.list;
+  const filterLenders = lenderChoices.list;
 
   // Money lent out is a separate list from money borrowed — the two must
-  // never total together, so they get their own tab and their own state
+  // never total together, so they get their own tab and their own request
   // rather than one list filtered client-side.
-  const [lentFundings, setLentFundings] = useState<Funding[]>([]);
-  const [fundingSort, setFundingSort] = useState<FundingSortKey>("newest");
-  const [lentSort, setLentSort] = useState<FundingSortKey>("newest");
-  const [lentLoaded, setLentLoaded] = useState(false);
-  const [lentFetching, setLentFetching] = useState(false);
+  const [fundingFilters, setFundingFilters] = useState(NO_FUNDING_FILTERS);
+  const [lentFilters, setLentFilters] = useState(NO_FUNDING_FILTERS);
+  // The drawer for those two tabs; what it shows changes nothing until Apply.
+  const [fundingFiltersOpen, setFundingFiltersOpen] = useState(false);
+  const [fundingDraft, setFundingDraft] = useState(NO_FUNDING_FILTERS);
+  const funderChoices = useStoredList(lendersList, { filter: (l) => l.lender_kind === "PRIVATE" });
   const [fundingModalDirection, setFundingModalDirection] =
     useState<FundingDirection>("BORROWED");
 
   // Defaults to the current month, so the tab opens on something useful.
   const [calendarMonth, setCalendarMonth] = useState(() => monthBounds(new Date()).from);
-  const [calendarDays, setCalendarDays] = useState<CalendarDay[]>([]);
-  const [calendarTotal, setCalendarTotal] = useState(0);
-  const [calendarLoaded, setCalendarLoaded] = useState(false);
-  const [calendarFetching, setCalendarFetching] = useState(false);
+
+  // The other three tabs load when visited rather than up front — most sessions
+  // only look at the loans list. Sorting is server-side: principal, rate and
+  // interest are computed per request, so only the API can order every funding.
+  const fundingList = useLoadData<{ data: Funding[] }>(
+    activeTab === "fundings" ? fundingsUrl("BORROWED", fundingFilters) : null,
+    { fallbackError: "Failed to load fundings" },
+  );
+  const lentList = useLoadData<{ data: Funding[] }>(
+    activeTab === "lent" ? fundingsUrl("LENT", lentFilters) : null,
+    { fallbackError: "Failed to load lent fundings" },
+  );
+  const calendar = useLoadData<{ days: CalendarDay[]; total_due: number }>(
+    activeTab === "calendar" ? calendarUrl(calendarMonth) : null,
+    { fallbackError: "Failed to load calendar" },
+  );
+  const fundings = fundingList.data?.data ?? [];
+  const lentFundings = lentList.data?.data ?? [];
+  const calendarDays = calendar.data?.days ?? [];
+  // Until an answer exists there is nothing true to show but a skeleton.
+  const fundingsLoading = fundingList.loading || (!fundingList.data && !fundingList.error);
+  const lentLoading = lentList.loading || (!lentList.data && !lentList.error);
+  const calendarLoading = calendar.loading || (!calendar.data && !calendar.error);
 
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -157,9 +214,11 @@ export function LoansPage() {
 
   const [attachmentsTarget, setAttachmentsTarget] = useState<Loan | null>(null);
 
+  const startRequest = useLatestOnly();
   const fetchLoans = useCallback(async () => {
     setFetching(true);
     setError(null);
+    const isLatest = startRequest();
 
     const params = new URLSearchParams({
       page: String(page),
@@ -175,6 +234,7 @@ export function LoansPage() {
     if (debouncedSearch) params.set("search", debouncedSearch);
 
     const result = await callApi<{ data: Loan[]; total: number; summary?: LoanSummary }>(`/api/loans?${params}`, { fallbackError: "Failed to load loans" });
+    if (!isLatest()) return;
     if (result.ok) {
       setLoans(result.data.data ?? []);
       setTotal(result.data.total ?? 0);
@@ -193,6 +253,7 @@ export function LoansPage() {
     borrowerFilter,
     lenderFilter,
     debouncedSearch,
+    startRequest,
   ]);
 
   // Debounce search — matches the pattern in clientsPage.tsx.
@@ -208,53 +269,6 @@ export function LoansPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchQuery]);
 
-  // Sorting is server-side: principal, rate and interest are computed per
-  // request, so only the API can order across every funding, not just the 50
-  // loaded here. A sort change passes its new key straight in rather than
-  // waiting a render for the state to land.
-  const fetchFundings = useCallback(async (sort: FundingSortKey = fundingSort) => {
-    setFundingsFetching(true);
-    setError(null);
-    const result = await callApi<{ data: Funding[] }>(`/api/fundings?page_size=50&direction=BORROWED&sort=${sort}`, { fallbackError: "Failed to load fundings" });
-    if (result.ok) {
-      setFundings(result.data.data ?? []);
-      setFundingsLoaded(true);
-    } else {
-      setError(result.error);
-    }
-    setFundingsFetching(false);
-  }, [fundingSort]);
-
-  const fetchLentFundings = useCallback(async (sort: FundingSortKey = lentSort) => {
-    setLentFetching(true);
-    setError(null);
-    const result = await callApi<{ data: Funding[] }>(`/api/fundings?page_size=50&direction=LENT&sort=${sort}`, { fallbackError: "Failed to load lent fundings" });
-    if (result.ok) {
-      setLentFundings(result.data.data ?? []);
-      setLentLoaded(true);
-    } else {
-      setError(result.error);
-    }
-    setLentFetching(false);
-  }, [lentSort]);
-
-  const fetchCalendar = useCallback(async (monthStart: string) => {
-    setCalendarFetching(true);
-    setError(null);
-    const [year, month] = monthStart.slice(0, 7).split("-").map(Number);
-    const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
-
-    const result = await callApi<{ days: CalendarDay[]; total_due: number }>(`/api/loans/calendar?from=${monthStart}&to=${to}`, { fallbackError: "Failed to load calendar" });
-    if (result.ok) {
-      setCalendarDays(result.data.days ?? []);
-      setCalendarTotal(result.data.total_due ?? 0);
-      setCalendarLoaded(true);
-    } else {
-      setError(result.error);
-    }
-    setCalendarFetching(false);
-  }, []);
-
   const initialFetchDone = useRef(false);
   useEffect(() => {
     if (authLoading) return;
@@ -262,26 +276,66 @@ export function LoansPage() {
     void fetchLoans();
   }, [authLoading, fetchLoans]);
 
-  // The other two tabs are fetched on first visit rather than up front — most
-  // sessions only ever look at the loans list.
-  const handleTabChange = (tab: string) => {
-    const next = tab as TabKey;
-    setActiveTab(next);
-    if (next === "fundings" && !fundingsLoaded) void fetchFundings();
-    if (next === "lent" && !lentLoaded) void fetchLentFundings();
-    if (next === "calendar" && !calendarLoaded) void fetchCalendar(calendarMonth);
+  const changeMonth = (delta: number) => setCalendarMonth(shiftMonth(calendarMonth, delta));
+
+  // Each tab fails on its own; one tab's error never covers another.
+  const tabError =
+    activeTab === "loans"
+      ? error
+      : activeTab === "fundings"
+        ? fundingList.error
+        : activeTab === "lent"
+          ? lentList.error
+          : null;
+
+  const activeFilterCount = [statusFilter, overdueOnly, loanTypeFilter, borrowerFilter, lenderFilter].filter(Boolean).length;
+
+  const openFilters = () => {
+    setDraft({
+      status: statusFilter,
+      overdueOnly,
+      loanType: loanTypeFilter,
+      borrower: borrowerFilter,
+      lender: lenderFilter,
+      sort: loanSort,
+    });
+    setLoanFiltersOpen(true);
   };
 
-  const changeMonth = (delta: number) => {
-    const next = shiftMonth(calendarMonth, delta);
-    setCalendarMonth(next);
-    void fetchCalendar(next);
+  const applyFilters = (next: LoanFilterDraft) => {
+    setStatusFilter(next.status);
+    setOverdueOnly(next.overdueOnly);
+    setLoanTypeFilter(next.loanType);
+    setBorrowerFilter(next.borrower);
+    setLenderFilter(next.lender);
+    setLoanSort(next.sort);
+    setPage(1);
+    setLoanFiltersOpen(false);
   };
+
+  /** Everything the drawer narrows by; the sort order and the search stay. */
+  const clearFilters = () => applyFilters({ ...NO_LOAN_FILTERS, sort: loanSort });
+
+  const editDraft = (change: Partial<LoanFilterDraft>) => setDraft((prev) => ({ ...prev, ...change }));
+
+  // Private Fundings and Lent Out keep their own filters.
+  const isLentTab = activeTab === "lent";
+  const tabFilters = isLentTab ? lentFilters : fundingFilters;
+  const setTabFilters = isLentTab ? setLentFilters : setFundingFilters;
+  const fundingFilterCount = [tabFilters.status, tabFilters.funder].filter(Boolean).length;
+  const clearFundingFilters = () => setTabFilters({ ...NO_FUNDING_FILTERS, sort: tabFilters.sort });
+  const openFundingFilters = () => {
+    setFundingDraft(tabFilters);
+    setFundingFiltersOpen(true);
+  };
+  const editFundingDraft = (change: Partial<FundingFilterValues>) =>
+    setFundingDraft((prev) => ({ ...prev, ...change }));
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
     const result = await remove.send(`/api/loans?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
     if (!result.ok) return;
+    toast({ title: "Loan deleted", tone: "success" });
     setDeleteTarget(null);
     void fetchLoans();
   };
@@ -294,7 +348,7 @@ export function LoansPage() {
         <Stack>
           <Text2>{loan.loan_type}</Text2>
           {loan.loan_number && (
-            <Text3>{loan.loan_number}</Text3>
+            <Text3><TruncatedText text={loan.loan_number} maxWidth="14rem" /></Text3>
           )}
         </Stack>
       ),
@@ -304,7 +358,7 @@ export function LoansPage() {
       header: "In Whose Name",
       cell: (loan) => (
         <Stack>
-          <Text>{loan.entities?.name ?? "—"}</Text>
+          <Text><TruncatedText text={loan.entities?.name ?? "—"} maxWidth="14rem" /></Text>
           {loan.entities && (
             <Text3>
               {loan.entities.entity_kind === "FIRM" ? "Firm" : "Person"}
@@ -318,9 +372,9 @@ export function LoansPage() {
       header: "Lender / Collateral",
       cell: (loan) => (
         <Stack>
-          <Text>{loan.lenders?.name ?? "—"}</Text>
+          <Text><TruncatedText text={loan.lenders?.name ?? "—"} maxWidth="14rem" /></Text>
           <Text3>
-            {loan.vehicles?.vehicle_number ?? loan.collateral_description ?? ""}
+            <TruncatedText text={loan.vehicles?.vehicle_number ?? loan.collateral_description ?? ""} maxWidth="14rem" />
           </Text3>
         </Stack>
       ),
@@ -415,13 +469,13 @@ export function LoansPage() {
   const loanActions: RowAction<Loan>[] = [
     {
       key: "attachments",
-      label: "Documents",
+      label: "Loan documents",
       icon: <FileTextIcon size={14} />,
       onClick: (loan) => setAttachmentsTarget(loan),
     },
     {
       key: "edit",
-      label: "Edit",
+      label: "Edit loan",
       icon: <PencilIcon size={14} />,
       hidden: () => !canManage,
       onClick: (loan) => {
@@ -431,7 +485,7 @@ export function LoansPage() {
     },
     {
       key: "delete",
-      label: "Delete",
+      label: "Delete loan",
       icon: <Trash2Icon size={14} />,
       variant: "danger",
       hidden: () => !canManage,
@@ -445,17 +499,13 @@ export function LoansPage() {
       header: direction === "LENT" ? "Borrower" : "Funder",
       cell: (funding) =>
         direction === "LENT" ? (
-          <Text2>
-            {funding.counterparty?.name ?? "—"}
-          </Text2>
+          <Text2><TruncatedText text={funding.counterparty?.name ?? "—"} maxWidth="14rem" /></Text2>
         ) : (
           <Stack>
-            <Text2>
-              {funding.lenders?.name ?? "—"}
-            </Text2>
+            <Text2><TruncatedText text={funding.lenders?.name ?? "—"} maxWidth="14rem" /></Text2>
             {funding.borrower && (
               <Text3>
-                for {funding.borrower.name}
+                <TruncatedText text={`for ${funding.borrower.name}`} maxWidth="14rem" />
               </Text3>
             )}
           </Stack>
@@ -515,91 +565,78 @@ export function LoansPage() {
     },
   ];
 
-  // Shared by Private Fundings and Lent Out. A dropdown rather than sortable
-  // headers so it also works in the phone card layout, which has no headers.
-  const renderSort = <K extends string>(
-    idPrefix: string,
-    options: { value: K; label: string }[],
-    value: K,
-    onChange: (key: K) => void,
-  ) => (
-    <Row>
-      <Box4 forwardedAs="label" htmlFor={`${idPrefix}-sort`}>
-        Sort by
-      </Box4>
-      <Select value={value} onValueChange={(v) => onChange(v as K)}>
-        <StyledSelectTrigger id={`${idPrefix}-sort`}>
-          <SelectValue />
-        </StyledSelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option.value} value={option.value}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </Row>
-  );
-
-  const renderFundingSort = (
-    idPrefix: string,
-    value: FundingSortKey,
-    onChange: (key: FundingSortKey) => void,
-  ) => renderSort(idPrefix, FUNDING_SORT_OPTIONS, value, onChange);
-
-  if (authLoading) return <PageSkeleton variant="admin" />;
-
-  const loanFilterCount = [loanTypeFilter, borrowerFilter, lenderFilter].filter(Boolean).length;
-
-  // Type / borrower / lender filters — inline on sm+, inside a bottom-sheet
-  // FilterDrawer on phones (three stacked full-width dropdowns pushed the
-  // loan list a whole screen down).
-  const renderLoanFilters = (inSheet: boolean) => (
+  // Shared by Private Fundings and Lent Out; shown above the list even when
+  // the filters leave it empty, so they can be changed back.
+  const renderFundingToolbar = () => (
     <>
-      <StyledLookupSelect
-        category="loan_type"
-        value={loanTypeFilter}
-        onValueChange={(val) => {
-          setLoanTypeFilter(val);
-          setPage(1);
+      <FilterDrawer
+        open={fundingFiltersOpen}
+        onClose={() => setFundingFiltersOpen(false)}
+        onApply={() => {
+          setTabFilters(fundingDraft);
+          setFundingFiltersOpen(false);
         }}
-        placeholder="All types"
-        allowAdd={false}
-        clearable
-        $inSheet={Boolean(inSheet)}
-      />
-      <FilterCombobox<Entity>
-        options={filterEntities}
-        value={borrowerFilter}
-        onValueChange={(val) => {
-          setBorrowerFilter(val);
-          setPage(1);
-        }}
-        getOptionLabel={(e) => e.name}
-        getOptionValue={(e) => String(e.id)}
-        getOptionDescription={(e) => (e.entity_kind === "FIRM" ? "Firm" : "Person")}
-        placeholder="All borrowers"
-        emptyMessage="No entities found."
-        clearable
-        $inSheet={Boolean(inSheet)}
-      />
-      <FilterCombobox<Lender>
-        options={filterLenders}
-        value={lenderFilter}
-        onValueChange={(val) => {
-          setLenderFilter(val);
-          setPage(1);
-        }}
-        getOptionLabel={(l) => l.name}
-        getOptionValue={(l) => String(l.id)}
-        placeholder="All lenders"
-        emptyMessage="No lenders found."
-        clearable
-        $inSheet={Boolean(inSheet)}
-      />
+      >
+        <FormField label="Status" htmlFor="funding-filter-status">
+          <Select
+            value={fundingDraft.status || "all"}
+            onValueChange={(v) => editFundingDraft({ status: v === "all" ? "" : v })}
+          >
+            <DrawerSelectTrigger id="funding-filter-status">
+              <SelectValue />
+            </DrawerSelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              <SelectItem value="OPEN">Open</SelectItem>
+              <SelectItem value="SETTLED">Settled</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+        {!isLentTab && (
+          <FormField label="Funder" htmlFor="funding-filter-funder">
+            <FilterCombobox<Lender>
+              id="funding-filter-funder"
+              options={funderChoices.list}
+              value={fundingDraft.funder}
+              onValueChange={(funder) => editFundingDraft({ funder })}
+              getOptionLabel={(l) => l.name}
+              getOptionValue={(l) => String(l.id)}
+              placeholder="All funders"
+              loading={funderChoices.loading}
+              emptyMessage={listEmptyMessage(funderChoices.error, "No funders found.")}
+              clearable
+            />
+          </FormField>
+        )}
+        <FormField label="Sort by" htmlFor="funding-filter-sort">
+          <Select value={fundingDraft.sort} onValueChange={(v) => editFundingDraft({ sort: v as FundingSortKey })}>
+            <DrawerSelectTrigger id="funding-filter-sort">
+              <SelectValue />
+            </DrawerSelectTrigger>
+            <SelectContent>
+              {FUNDING_SORT_OPTIONS.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+      </FilterDrawer>
+      <Row2>
+        <ToolbarActions>
+          {fundingFilterCount > 0 && (
+            <Button variant="ghost" size="sm" onClick={clearFundingFilters}>
+              Clear all
+            </Button>
+          )}
+          <FilterButton onClick={openFundingFilters} showLabel="desktop" count={fundingFilterCount} />
+        </ToolbarActions>
+      </Row2>
     </>
   );
+
+  if (authLoading) return <PageSkeleton variant="admin" />;
 
   return (
     <Box5>
@@ -677,26 +714,24 @@ export function LoansPage() {
         <Box7>
           <Tabs
             idPrefix="loans"
+            divider={false}
             items={TABS}
             value={activeTab}
-            onValueChange={handleTabChange}
+            onValueChange={(tab) => setActiveTab(tab as TabKey)}
           />
         </Box7>
 
         <Box8
-          role="tabpanel"
-          id={`loans-panel-${activeTab}`}
-          aria-labelledby={`loans-tab-${activeTab}`}
+          {...tabPanelProps(activeTab, "loans")}
         >
-          {error ? (
+          {tabError ? (
             <ErrorState
               title="Couldn't load"
-              description={error}
+              description={tabError}
               onRetry={() => {
                 if (activeTab === "loans") void fetchLoans();
-                else if (activeTab === "fundings") void fetchFundings();
-                else if (activeTab === "lent") void fetchLentFundings();
-                else void fetchCalendar(calendarMonth);
+                else if (activeTab === "fundings") fundingList.reload();
+                else lentList.reload();
               }}
             />
           ) : activeTab === "loans" ? (
@@ -704,9 +739,84 @@ export function LoansPage() {
               <FilterDrawer
                 open={loanFiltersOpen}
                 onClose={() => setLoanFiltersOpen(false)}
-                onApply={() => setLoanFiltersOpen(false)}
+                onApply={() => applyFilters(draft)}
               >
-                {renderLoanFilters(true)}
+                <FormField label="Status" htmlFor="loan-filter-status">
+                  <Select
+                    value={draft.status || "all"}
+                    onValueChange={(v) => editDraft({ status: v === "all" ? "" : v })}
+                  >
+                    <DrawerSelectTrigger id="loan-filter-status">
+                      <SelectValue />
+                    </DrawerSelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All statuses</SelectItem>
+                      <SelectItem value="ACTIVE">Active</SelectItem>
+                      <SelectItem value="CLOSED">Closed</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormField>
+                <Checkbox
+                  data-testid="loans-overdue-toggle"
+                  checked={draft.overdueOnly}
+                  onCheckedChange={(overdue) => editDraft({ overdueOnly: overdue })}
+                >
+                  Overdue only
+                </Checkbox>
+                <FormField label="Loan type" htmlFor="loan-filter-type">
+                  <StyledLookupSelect
+                    id="loan-filter-type"
+                    category="loan_type"
+                    value={draft.loanType}
+                    onValueChange={(loanType) => editDraft({ loanType })}
+                    placeholder="All types"
+                    allowAdd={false}
+                    clearable
+                  />
+                </FormField>
+                <FormField label="Borrower" htmlFor="loan-filter-borrower">
+                  <FilterCombobox<Entity>
+                    id="loan-filter-borrower"
+                    options={filterEntities}
+                    value={draft.borrower}
+                    onValueChange={(borrower) => editDraft({ borrower })}
+                    getOptionLabel={(e) => e.name}
+                    getOptionValue={(e) => String(e.id)}
+                    getOptionDescription={(e) => (e.entity_kind === "FIRM" ? "Firm" : "Person")}
+                    placeholder="All borrowers"
+                    loading={entityChoices.loading}
+                    emptyMessage={listEmptyMessage(entityChoices.error, "No entities found.")}
+                    clearable
+                  />
+                </FormField>
+                <FormField label="Lender" htmlFor="loan-filter-lender">
+                  <FilterCombobox<Lender>
+                    id="loan-filter-lender"
+                    options={filterLenders}
+                    value={draft.lender}
+                    onValueChange={(lender) => editDraft({ lender })}
+                    getOptionLabel={(l) => l.name}
+                    getOptionValue={(l) => String(l.id)}
+                    placeholder="All lenders"
+                    loading={lenderChoices.loading}
+                    emptyMessage={listEmptyMessage(lenderChoices.error, "No lenders found.")}
+                    clearable
+                  />
+                </FormField>
+                <FormField label="Sort by" htmlFor="loan-filter-sort">
+                  <Select value={draft.sort} onValueChange={(v) => editDraft({ sort: v as LoanSortKey })}>
+                    <DrawerSelectTrigger id="loan-filter-sort">
+                      <SelectValue />
+                    </DrawerSelectTrigger>
+                    <SelectContent>
+                      {LOAN_SORT_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </FormField>
               </FilterDrawer>
               <Row2>
                 <Box10>
@@ -720,59 +830,15 @@ export function LoansPage() {
                     clearLabel="Clear search"
                   />
                 </Box10>
-                <StyledButton2
-                  variant="outline"
-                  onClick={() => setLoanFiltersOpen(true)}
-                  aria-label="Filters"
-                  icon={<SlidersHorizontalIcon size={18} />}
-                >
-                  {loanFilterCount > 0 && (
-                    <Row3>
-                      {loanFilterCount}
-                    </Row3>
+                <ToolbarActions>
+                  {activeFilterCount > 0 && (
+                    <Button variant="ghost" size="sm" onClick={clearFilters}>
+                      Clear all
+                    </Button>
                   )}
-                </StyledButton2>
-                {/* Tablet/desktop: inline. Phones: in the filter sheet below. */}
-                <Box11>{renderLoanFilters(false)}</Box11>
+                  <FilterButton onClick={openFilters} showLabel="desktop" count={activeFilterCount} />
+                </ToolbarActions>
               </Row2>
-
-              <Row4>
-                <SegmentedControl
-                  idPrefix="loan-status"
-                  items={[
-                    { key: "", label: "All" },
-                    { key: "ACTIVE", label: "Active" },
-                    { key: "CLOSED", label: "Closed" },
-                  ]}
-                  value={statusFilter}
-                  onValueChange={(key) => {
-                    setStatusFilter(key);
-                    setPage(1);
-                  }}
-                />
-                {/* A filter chip, not a primary action — kept off the
-                    solid-fill button style so it doesn't compete with
-                    "New Loan" for attention. */}
-                <LoansOverdueToggle
-                  data-testid="loans-overdue-toggle"
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={overdueOnly}
-                  $overdueOnly={Boolean(overdueOnly)}
-                  onClick={() => {
-                    setOverdueOnly((prev) => !prev);
-                    setPage(1);
-                  }}
-                >
-                  Overdue only
-                </LoansOverdueToggle>
-                <Box12>
-                  {renderSort("loans", LOAN_SORT_OPTIONS, loanSort, (key) => {
-                    setLoanSort(key);
-                    setPage(1);
-                  })}
-                </Box12>
-              </Row4>
 
               {!fetching && loans.length === 0 ? (
                 <EmptyState
@@ -839,36 +905,34 @@ export function LoansPage() {
                 outstanding.
               </Paragraph2>
 
-              {fundingsLoaded && !fundingsFetching && fundings.length === 0 ? (
+              {renderFundingToolbar()}
+
+              {!fundingsLoading && fundings.length === 0 ? (
                 <EmptyState
-                  title="No private fundings"
-                  description="Nothing borrowed from private funders yet."
-                  actionLabel={canManage ? "Add Funding" : undefined}
+                  title={fundingFilterCount > 0 ? "Nothing matches" : "No private fundings"}
+                  description={fundingFilterCount > 0 ? "Nothing fits the filters you've set." : "Nothing borrowed from private funders yet."}
+                  actionLabel={fundingFilterCount > 0 ? "Clear filters" : canManage ? "Add Funding" : undefined}
                   onAction={
-                    canManage
-                      ? () => {
-                          setFundingModalDirection("BORROWED");
-                          setShowFundingModal(true);
-                        }
-                      : undefined
+                    fundingFilterCount > 0
+                      ? clearFundingFilters
+                      : canManage
+                        ? () => {
+                            setFundingModalDirection("BORROWED");
+                            setShowFundingModal(true);
+                          }
+                        : undefined
                   }
                   icon={LandmarkIcon}
                 />
               ) : (
-                <>
-                  {renderFundingSort("fundings", fundingSort, (key) => {
-                    setFundingSort(key);
-                    void fetchFundings(key);
-                  })}
-                  <ListTable caption="Borrowed fundings"
-                    columns={buildFundingColumns("BORROWED")}
-                    data={fundings}
-                    rowKey={(funding) => String(funding.id)}
-                    loading={!fundingsLoaded || fundingsFetching}
-                    rowClickable
-                    onRowClick={(funding) => router.push(`/admin/fundings/${funding.id}`)}
-                  />
-                </>
+                <ListTable caption="Borrowed fundings"
+                  columns={buildFundingColumns("BORROWED")}
+                  data={fundings}
+                  rowKey={(funding) => String(funding.id)}
+                  loading={fundingsLoading}
+                  rowClickable
+                  onRowClick={(funding) => router.push(`/admin/fundings/${funding.id}`)}
+                />
               )}
             </Box9>
           ) : activeTab === "lent" ? (
@@ -879,64 +943,49 @@ export function LoansPage() {
                 still out.
               </Paragraph2>
 
-              {lentLoaded && !lentFetching && lentFundings.length === 0 ? (
+              {renderFundingToolbar()}
+
+              {!lentLoading && lentFundings.length === 0 ? (
                 <EmptyState
-                  title="Nothing lent out"
-                  description="Nothing lent to individuals yet."
-                  actionLabel={canManage ? "Lend Money" : undefined}
+                  title={fundingFilterCount > 0 ? "Nothing matches" : "Nothing lent out"}
+                  description={fundingFilterCount > 0 ? "Nothing fits the filters you've set." : "Nothing lent to individuals yet."}
+                  actionLabel={fundingFilterCount > 0 ? "Clear filters" : canManage ? "Lend Money" : undefined}
                   onAction={
-                    canManage
-                      ? () => {
-                          setFundingModalDirection("LENT");
-                          setShowFundingModal(true);
-                        }
-                      : undefined
+                    fundingFilterCount > 0
+                      ? clearFundingFilters
+                      : canManage
+                        ? () => {
+                            setFundingModalDirection("LENT");
+                            setShowFundingModal(true);
+                          }
+                        : undefined
                   }
                   icon={LandmarkIcon}
                 />
               ) : (
-                <>
-                  {renderFundingSort("lent", lentSort, (key) => {
-                    setLentSort(key);
-                    void fetchLentFundings(key);
-                  })}
-                  <ListTable caption="Lent fundings"
-                    columns={buildFundingColumns("LENT")}
-                    data={lentFundings}
-                    rowKey={(funding) => String(funding.id)}
-                    loading={!lentLoaded || lentFetching}
-                    rowClickable
-                    onRowClick={(funding) => router.push(`/admin/fundings/${funding.id}`)}
-                  />
-                </>
+                <ListTable caption="Lent fundings"
+                  columns={buildFundingColumns("LENT")}
+                  data={lentFundings}
+                  rowKey={(funding) => String(funding.id)}
+                  loading={lentLoading}
+                  rowClickable
+                  onRowClick={(funding) => router.push(`/admin/fundings/${funding.id}`)}
+                />
               )}
             </Box9>
           ) : (
             <Box9>
               <Row5>
-                <Row>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => changeMonth(-1)}
-                    hiddenLabel
-                    icon={<ChevronLeftIcon size={16} />}
-                  >
-                    Previous month
-                  </Button>
+                <PeriodStepper
+                  previousLabel="Previous month"
+                  nextLabel="Next month"
+                  onPrevious={() => changeMonth(-1)}
+                  onNext={() => changeMonth(1)}
+                >
                   <Text8>
                     {formatMonth(calendarMonth)}
                   </Text8>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => changeMonth(1)}
-                    hiddenLabel
-                    icon={<ChevronRightIcon size={16} />}
-                  >
-                    Next month
-                  </Button>
-                </Row>
+                </PeriodStepper>
 
                 <Row6>
                   <MonthPicker
@@ -945,23 +994,40 @@ export function LoansPage() {
                     currentMonth={todayInIndia().slice(0, 7)}
                     value={calendarMonth.slice(0, 7)}
                     onValueChange={(month) => {
-                      if (!month) return;
-                      const next = `${month}-01`;
-                      setCalendarMonth(next);
-                      void fetchCalendar(next);
+                      if (month) setCalendarMonth(`${month}-01`);
                     }}
                   />
                   <Box13>
                     <Text5>Due: </Text5>
                     <Text9>
-                      <Money value={calendarTotal} />
+                      {calendarLoading || calendar.error ? "—" : <Money value={calendar.data?.total_due ?? 0} />}
                     </Text9>
                   </Box13>
                 </Row6>
               </Row5>
 
-              <LoadingOverlay busy={calendarFetching}>
-                {calendarLoaded && !calendarFetching && calendarDays.length === 0 ? (
+              {/* A different month is a different set of days, so the old ones
+                  are never left under the new month's name. */}
+              {calendarLoading ? (
+                <Box14 role="status" aria-label="Loading EMI calendar" data-testid="loans-calendar-loading">
+                  {[0, 1, 2].map((day) => (
+                    <Box15 key={day}>
+                      <Row7>
+                        <Skeleton width="9rem" height="1rem" />
+                        <Skeleton width="4.5rem" height="1rem" />
+                      </Row7>
+                      {[0, 1].map((row) => (
+                        <SkeletonInstallment key={row}>
+                          <Skeleton width="45%" height="0.875rem" />
+                          <Skeleton width="4rem" height="0.875rem" />
+                        </SkeletonInstallment>
+                      ))}
+                    </Box15>
+                  ))}
+                </Box14>
+              ) : calendar.error ? (
+                <ErrorState title="Couldn't load the calendar" description={calendar.error} onRetry={calendar.reload} />
+              ) : calendarDays.length === 0 ? (
                 <EmptyState
                   title="Nothing due"
                   description="No EMIs fall in this month, and nothing is overdue."
@@ -1039,7 +1105,6 @@ export function LoansPage() {
                     })}
                 </Box14>
               )}
-              </LoadingOverlay>
             </Box9>
           )}
         </Box8>
@@ -1056,9 +1121,7 @@ export function LoansPage() {
         isOpen={showFundingModal}
         direction={fundingModalDirection}
         onClose={() => setShowFundingModal(false)}
-        onSuccess={() =>
-          void (fundingModalDirection === "LENT" ? fetchLentFundings() : fetchFundings())
-        }
+        onSuccess={() => (fundingModalDirection === "LENT" ? lentList.reload() : fundingList.reload())}
       />
 
       <ConfirmModal

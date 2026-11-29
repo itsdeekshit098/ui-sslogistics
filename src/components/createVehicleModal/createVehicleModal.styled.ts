@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert } from "@ui/components/alert";
 import styled from "styled-components";
 import { ModalDescription, ModalContent } from "@ui/components/modal";
 import { Box } from "@ui/components/box";
@@ -17,25 +18,6 @@ export const Box2 = styled(Box)`
     margin-block-start: calc(1.5rem * var(--tw-space-y-reverse));
     margin-block-end: calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));
   }
-`;
-
-export const Box3 = styled(Box)`
-  margin-bottom: 0.5rem;
-  border-radius: var(--radius);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--destructive);
-  @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in oklab, var(--destructive) 20%, transparent);
-  }
-  background-color: var(--destructive);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
-  }
-  padding: 0.75rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  color: var(--destructive);
 `;
 
 export const Box4 = styled(Box)`
@@ -62,3 +44,6 @@ export const StyledModalContent = styled(ModalContent)`
   }
 `;
 
+export const StyledError = styled(Alert)`
+  margin-bottom: 0.5rem;
+`;

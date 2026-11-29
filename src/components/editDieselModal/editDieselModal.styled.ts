@@ -1,13 +1,10 @@
 "use client";
 
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 import { ModalDescription, ModalContent } from "@ui/components/modal";
 import { Box } from "@ui/components/box";
 import { Text, Paragraph } from "@ui/components/text";
 import { Button } from "@ui/components/button";
-import { Input } from "@ui/components/input";
-import { Spinner } from "@ui/components/spinner";
-import { SaveIcon } from "@ui/icons";
 
 export const StyledModalDescription = styled(ModalDescription)`
   display: none;
@@ -44,37 +41,11 @@ export const Text2 = styled(Text)`
   color: var(--muted-foreground);
 `;
 
-export const Box4 = styled(Box)`
-  border-radius: var(--radius);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--destructive);
-  @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in oklab, var(--destructive) 20%, transparent);
-  }
-  background-color: var(--destructive);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
-  }
-  padding: 0.75rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  color: var(--destructive);
-`;
-
 export const Box5 = styled(Box)`
   :where(& > :not(:last-child)) {
     --tw-space-y-reverse: 0;
     margin-block-start: calc(1rem * var(--tw-space-y-reverse));
     margin-block-end: calc(1rem * calc(1 - var(--tw-space-y-reverse)));
-  }
-`;
-
-export const Box6 = styled(Box)`
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(0.5rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));
   }
 `;
 
@@ -120,24 +91,6 @@ export const Grid = styled(Box)`
   }
 `;
 
-export const ComponentsEditDieselModalEditDieselModalInput2 = styled(Input)<{ $fieldErrorsFuelLitres?: boolean }>`
-  ${(p) => (p.$fieldErrorsFuelLitres) && css`
-    border-color: var(--destructive);
-    &:focus-visible {
-      --tw-ring-color: var(--destructive);
-    }
-  `}
-`;
-
-export const ComponentsEditDieselModalEditDieselModalInput3 = styled(Input)<{ $fieldErrorsPricePerL?: boolean }>`
-  ${(p) => (p.$fieldErrorsPricePerL) && css`
-    border-color: var(--destructive);
-    &:focus-visible {
-      --tw-ring-color: var(--destructive);
-    }
-  `}
-`;
-
 export const Box7 = styled(Box)`
   border-radius: var(--radius);
   background-color: var(--muted);
@@ -154,35 +107,6 @@ export const Text4 = styled(Text)`
   font-weight: 600;
 `;
 
-export const Stack = styled(Box)`
-  margin-top: 1rem;
-  display: flex;
-  flex-direction: column-reverse;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  border-top-style: var(--tw-border-style);
-  border-top-width: 1px;
-  padding-top: 1rem;
-  padding-bottom: 0.5rem;
-  @media (width >= 40rem) {
-    flex-direction: row;
-  }
-  @media (width >= 40rem) {
-    gap: 1rem;
-  }
-`;
-
-export const ComponentsEditDieselModalEditDieselModalButton1 = styled(Button)`
-  width: 100%;
-  @media (width >= 40rem) {
-    width: auto;
-  }
-`;
-
-export const StyledSpinner = styled(Spinner)`
-  margin-right: 0.5rem;
-`;
-
 export const StyledModalContent = styled(ModalContent)`
   width: 95vw;
   border-radius: var(--radius);
@@ -192,8 +116,4 @@ export const StyledModalContent = styled(ModalContent)`
   @media (width >= 40rem) {
     border-radius: var(--radius);
   }
-`;
-
-export const StyledSaveIcon = styled(SaveIcon)`
-  margin-right: 0.5rem;
 `;

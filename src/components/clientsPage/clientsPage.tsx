@@ -1,6 +1,15 @@
 "use client";
 
+import { Button } from "@ui/components/button";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
+import { FilterButton } from "@ui/patterns/filterButton";
+import { FormField } from "@ui/components/formField";
+import { Checkbox } from "@ui/components/checkbox";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useLatestOnly } from "@/hooks/useLatestOnly";
 import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
@@ -13,7 +22,6 @@ import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
 import { Pagination } from "@ui/components/pagination";
-import { SegmentedControl } from "@ui/components/segmentedControl";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
@@ -22,7 +30,7 @@ import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { formatDate } from "@/lib/format";
 import type { Client, ClientSummary } from "./clientsPage.types";
 import { getVehicleTypeLabel } from "./clientsPage.utils";
-import { Box2, Box3, Box4, Box5, ClientsSearchInput, Grid, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledButton2, StyledUserIcon, Text2, Text3, Text4, Text5 } from "./clientsPage.styled";
+import { Box2, Box3, Box4, Box5, ClientsSearchInput, Grid, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledUserIcon, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger } from "./clientsPage.styled";
 
 const ClientModal = dynamic(
   () => import("@/components/clientModal").then((m) => m.ClientModal),
@@ -34,6 +42,7 @@ const ConfirmModal = dynamic(
 );
 
 export function ClientsPage() {
+  const { toast } = useOptionalToast();
   const router = useRouter();
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
@@ -59,11 +68,13 @@ export function ClientsPage() {
   const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
   const remove = useChangeData();
 
+  const startRequest = useLatestOnly();
   const fetchClients = useCallback(
     async (opts?: { overrideSearch?: string }) => {
       const search = opts?.overrideSearch ?? debouncedSearch;
       setFetching(true);
       setError(null);
+      const isLatest = startRequest();
 
       const params = new URLSearchParams({
         page: String(page),
@@ -75,6 +86,7 @@ export function ClientsPage() {
       if (partyKind) params.set("party_kind", partyKind);
 
       const result = await callApi<{ data: Client[]; total: number; summary?: ClientSummary }>(`/api/clients?${params}`, { fallbackError: "Failed to load clients" });
+      if (!isLatest()) return;
       if (result.ok) {
         setClients(result.data.data ?? []);
         setTotal(result.data.total ?? 0);
@@ -85,7 +97,7 @@ export function ClientsPage() {
       }
       setFetching(false);
     },
-    [page, pageSize, hasDues, partyKind, debouncedSearch],
+    [page, pageSize, hasDues, partyKind, debouncedSearch, startRequest],
   );
 
   // Debounce search
@@ -107,10 +119,29 @@ export function ClientsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, page, pageSize, hasDues, partyKind]);
 
+  const activeFilterCount = [partyKind, hasDues].filter(Boolean).length;
+
+  // What the drawer shows while it is open; nothing changes until Apply.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draft, setDraft] = useState({ partyKind: "", hasDues: false });
+
+  const openFilters = () => {
+    setDraft({ partyKind, hasDues });
+    setFiltersOpen(true);
+  };
+
+  const applyFilters = (next: { partyKind: string; hasDues: boolean }) => {
+    setPartyKind(next.partyKind as typeof partyKind);
+    setHasDues(next.hasDues);
+    setPage(1);
+    setFiltersOpen(false);
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     const result = await remove.send(`/api/clients?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
     if (!result.ok) return;
+    toast({ title: "Client deleted", tone: "success" });
     setDeleteTarget(null);
     void fetchClients();
   };
@@ -133,9 +164,9 @@ export function ClientsPage() {
             <StyledBuilding2Icon size={14} />
           )}
           <Stack>
-            <Text2>{client.name}</Text2>
+            <Text2><TruncatedText text={client.name} maxWidth="16rem" /></Text2>
             {client.location && (
-              <Text3>{client.location}</Text3>
+              <Text3><TruncatedText text={client.location} maxWidth="16rem" /></Text3>
             )}
           </Stack>
         </Row>
@@ -208,7 +239,7 @@ export function ClientsPage() {
   const rowActions: RowAction<Client>[] = [
     {
       key: "edit",
-      label: "Edit",
+      label: "Edit client",
       icon: <PencilIcon size={14} />,
       hidden: () => !canManage,
       onClick: (client) => {
@@ -218,7 +249,7 @@ export function ClientsPage() {
     },
     {
       key: "delete",
-      label: "Delete",
+      label: "Delete client",
       icon: <Trash2Icon size={14} />,
       variant: "danger",
       hidden: () => !canManage,
@@ -288,6 +319,30 @@ export function ClientsPage() {
         </Grid>
       )}
 
+      <FilterDrawer open={filtersOpen} onClose={() => setFiltersOpen(false)} onApply={() => applyFilters(draft)}>
+        <FormField label="Client type" htmlFor="client-filter-kind">
+          <Select
+            value={draft.partyKind || "all"}
+            onValueChange={(v) => setDraft((prev) => ({ ...prev, partyKind: v === "all" ? "" : v }))}
+          >
+            <DrawerSelectTrigger id="client-filter-kind">
+              <SelectValue />
+            </DrawerSelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All clients</SelectItem>
+              <SelectItem value="COMPANY">Companies</SelectItem>
+              <SelectItem value="INDIVIDUAL">Individuals</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+        <Checkbox
+          checked={draft.hasDues}
+          onCheckedChange={(owes) => setDraft((prev) => ({ ...prev, hasDues: owes }))}
+        >
+          Owes money
+        </Checkbox>
+      </FilterDrawer>
+
       <Box3 className="ss-panel">
         <Row3>
           <Box4>
@@ -303,31 +358,14 @@ export function ClientsPage() {
             />
           </Box4>
 
-          <SegmentedControl
-            idPrefix="client-party-kind"
-            items={[
-              { key: "", label: "All" },
-              { key: "COMPANY", label: "Companies" },
-              { key: "INDIVIDUAL", label: "Individuals" },
-            ]}
-            value={partyKind}
-            onValueChange={(key) => {
-              setPartyKind(key);
-              setPage(1);
-            }}
-          />
-
-          <StyledButton2
-            variant="outline"
-            size="sm"
-            $hasDues={Boolean(hasDues)}
-            onClick={() => {
-              setHasDues((prev) => !prev);
-              setPage(1);
-            }}
-          >
-            Owes money
-          </StyledButton2>
+          <ToolbarActions>
+            {activeFilterCount > 0 && (
+              <Button variant="ghost" size="sm" onClick={() => applyFilters({ partyKind: "", hasDues: false })}>
+                Clear all
+              </Button>
+            )}
+            <FilterButton onClick={openFilters} showLabel="desktop" count={activeFilterCount} />
+          </ToolbarActions>
         </Row3>
 
         <Box5>

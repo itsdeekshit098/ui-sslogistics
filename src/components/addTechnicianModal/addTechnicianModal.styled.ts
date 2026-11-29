@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert } from "@ui/components/alert";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
@@ -26,22 +27,10 @@ export const StyledText = styled(Text)`
   margin-left: 0.125rem;
 `;
 
-export const StyledInput = styled(Input)<{ $fieldErrorsName?: boolean }>`
-  ${(p) => (p.$fieldErrorsName) && css`
-    border-color: var(--destructive);
-  `}
-`;
-
 export const StyledText2 = styled(Text)`
   color: var(--destructive);
   font-size: 0.75rem;
   margin-top: 0.25rem;
-`;
-
-export const StyledInput2 = styled(Input)<{ $fieldErrorsPhone?: boolean }>`
-  ${(p) => (p.$fieldErrorsPhone) && css`
-    border-color: var(--destructive);
-  `}
 `;
 
 export const StyledLabel = styled(Label)`
@@ -116,17 +105,11 @@ export const StyledButton = styled(Button)`
   flex-shrink: 0;
 `;
 
-export const StyledBox = styled(Box)`
-  background-color: var(--destructive-subtle);
-  color: var(--destructive-subtle-foreground);
-  padding: 0.75rem;
-  border-radius: 0.375rem;
-  font-size: 0.875rem;
-  border: 1px solid var(--destructive);
-  margin-top: 1rem;
-`;
-
 export const StyledModalContent = styled(ModalContent)`
   max-width: 32rem;
   padding: 0;
+`;
+
+export const StyledError = styled(Alert)`
+  margin-top: 1rem;
 `;

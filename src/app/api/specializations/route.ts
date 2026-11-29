@@ -1,8 +1,12 @@
+import { textFieldsProblem } from "@/lib/textFields";
 import { after } from "next/server";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
+
+/** Longest each free-text field may be. */
+const TEXT_LIMITS = { name: 100 };
 
 export async function GET() {
   try {
@@ -26,7 +30,10 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const textError = textFieldsProblem(body, TEXT_LIMITS);
+    if (textError) return textError;
 
     if (!body.name || body.name.trim() === "") {
       return apiError("Specialization name is required", 400);

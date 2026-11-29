@@ -1,12 +1,16 @@
 "use client";
 
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { bankAccountsList, entitiesList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { invalidateVehicleOwnersCache } from "@/hooks/useVehicleOwners";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
+import { Textarea } from "@ui/components/textarea";
 import { SaveIcon } from "@ui/icons";
 import React, { useCallback, useState } from "react";
 import { callApi } from "@/lib/callApi";
-import { useLoadData } from "@/hooks/useLoadData";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { Combobox } from "@ui/components/combobox";
 import {
   Select,
@@ -25,7 +29,7 @@ import {
   type EntityRelationship,
 } from "@/components/entitiesPage/entitiesPage.types";
 import type { EntityModalProps } from "./entityModal.types";
-import { Box2, Grid, Stack, Stack2, StyledInput, StyledInput2, StyledInput3, StyledSelectTrigger, StyledTextarea, Text2, Text3, Text4, Text5, StyledModalContent } from "./entityModal.styled";
+import { Grid, Stack, StyledModalContent, StyledError } from "./entityModal.styled";
 
 interface FormState {
   name: string;
@@ -62,6 +66,8 @@ const EntityForm: React.FC<{
   onClose: () => void;
   onSuccess: (entity: Entity) => void;
 }> = ({ entityToEdit, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = !!entityToEdit;
 
   const [form, setForm] = useState<FormState>(() => initialState(entityToEdit));
@@ -74,11 +80,9 @@ const EntityForm: React.FC<{
   // Only a firm has a proprietor, so the person list is fetched lazily — the
   // moment the user picks "Firm", not on every open. A failed load leaves the
   // list empty, which means "no proprietor" and is still valid.
-  const peopleList = useLoadData<{ data: Entity[] }>(
-    isFirm ? "/api/entities?entity_kind=PERSON&is_active=true" : null,
-  );
-  const people = peopleList.data?.data ?? [];
-  const peopleLoading = peopleList.loading;
+  const { list: people, loading: peopleLoading, error: peopleFailed } = useStoredList(isFirm ? entitiesList : null, {
+    filter: (e) => e.entity_kind === "PERSON",
+  });
 
   const setField = useCallback(
     <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -87,10 +91,6 @@ const EntityForm: React.FC<{
     },
     [],
   );
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
@@ -142,6 +142,14 @@ const EntityForm: React.FC<{
       fallbackError: "Failed to save",
     });
     if (result.ok) {
+      toast({ title: isEdit ? "Changes saved" : "Firm or person added", tone: "success" });
+      // Every dropdown that offers this list shows the change: a new record is
+      // added to the stored list; an edit clears it so it loads again.
+      dispatch(isEdit ? entitiesList.clear() : entitiesList.add(result.data.entity));
+      // The vehicle forms keep their own copy of the owner names.
+      invalidateVehicleOwnersCache();
+      // Bank accounts show their holder's name.
+      if (isEdit) dispatch(bankAccountsList.clear());
       onSuccess(result.data.entity);
       onClose();
     } else {
@@ -163,80 +171,64 @@ const EntityForm: React.FC<{
 
       <ModalBody>
         <Grid>
-          <Stack>
-            <Label htmlFor="entity-name">
-              Name <Text2>*</Text2>
-            </Label>
-            <StyledInput
-              id="entity-name"
-              disabled={loading}
-              value={form.name}
-              placeholder="e.g. SS LOGISTICS - DEEKSHITH"
-              onChange={(e) => setField("name", e.target.value)}
-              $fieldErrorsName={Boolean(fieldErrors.name)}
-            />
-            {fieldErrors.name && (
-              <Text3>{fieldErrors.name}</Text3>
+          <Stack label="Name" required htmlFor="entity-name" error={fieldErrors.name}>
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                value={form.name}
+                placeholder="e.g. SS LOGISTICS - DEEKSHITH"
+                onChange={(e) => setField("name", e.target.value)}
+              />
             )}
           </Stack>
 
-          <Stack2>
-            <Label htmlFor="entity-kind">
-              Type <Text2>*</Text2>
-            </Label>
-            <Select
-              disabled={loading}
-              value={form.entityKind}
-              onValueChange={(val) => setField("entityKind", val as EntityKind)}
-            >
-              <StyledSelectTrigger
-                id="entity-kind"
-                $fieldErrorsEntityKind={Boolean(fieldErrors.entityKind)}
+          <FormField label="Type" required htmlFor="entity-kind" error={fieldErrors.entityKind}>
+            {(control) => (
+              <Select
+                disabled={loading}
+                value={form.entityKind}
+                onValueChange={(val) => setField("entityKind", val as EntityKind)}
               >
-                <SelectValue placeholder="Firm or Person" />
-              </StyledSelectTrigger>
-              <SelectContent>
-                {ENTITY_KINDS.map((k) => (
-                  <SelectItem key={k.value} value={k.value}>
-                    {k.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {fieldErrors.entityKind && (
-              <Text3>{fieldErrors.entityKind}</Text3>
+                <SelectTrigger {...control}
+                >
+                  <SelectValue placeholder="Firm or Person" />
+                </SelectTrigger>
+                <SelectContent>
+                  {ENTITY_KINDS.map((k) => (
+                    <SelectItem key={k.value} value={k.value}>
+                      {k.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          </Stack2>
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="entity-relationship">Relationship</Label>
-            <Select
-              disabled={loading}
-              value={form.relationship}
-              onValueChange={(val) =>
-                setField("relationship", val as EntityRelationship)
-              }
-            >
-              <SelectTrigger id="entity-relationship">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {RELATIONSHIPS.map((r) => (
-                  <SelectItem key={r.value} value={r.value}>
-                    {r.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <Text4>
-              &ldquo;Ours&rdquo; covers our own firms and family; &ldquo;External&rdquo;
-              is a third party.
-            </Text4>
-          </Stack2>
+          <FormField label="Relationship" htmlFor="entity-relationship" hint="&ldquo;Ours&rdquo; covers our own firms and family; &ldquo;External&rdquo; is a third party.">
+            {(control) => (
+              <Select
+                disabled={loading}
+                value={form.relationship}
+                onValueChange={(val) =>
+                  setField("relationship", val as EntityRelationship)
+                }
+              >
+                <SelectTrigger {...control}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {RELATIONSHIPS.map((r) => (
+                    <SelectItem key={r.value} value={r.value}>
+                      {r.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
 
           {isFirm && (
-            <Stack>
-              <Label htmlFor="entity-proprietor">Proprietor (optional)</Label>
+            <Stack label="Proprietor (optional)" htmlFor="entity-proprietor" hint="The person this proprietorship belongs to.">
               <Combobox<Entity>
                 id="entity-proprietor"
                 options={people.filter((p) => p.id !== entityToEdit?.id)}
@@ -245,109 +237,90 @@ const EntityForm: React.FC<{
                 getOptionLabel={(p) => p.name}
                 getOptionValue={(p) => String(p.id)}
                 placeholder={peopleLoading ? "Loading…" : "Search people..."}
-                emptyMessage="No people added yet."
+                emptyMessage={listEmptyMessage(peopleFailed, "No people added yet.")}
                 disabled={loading || peopleLoading}
                 clearable
               />
-              <Text4>
-                The person this proprietorship belongs to.
-              </Text4>
             </Stack>
           )}
 
-          <Stack2>
-            <Label htmlFor="entity-phone">Phone</Label>
-            <StyledInput2
-              id="entity-phone"
-              inputMode="numeric"
-              disabled={loading}
-              value={form.phone}
-              placeholder="10-digit mobile"
-              onChange={(e) => setField("phone", e.target.value)}
-              $fieldErrorsPhone={Boolean(fieldErrors.phone)}
-            />
-            {fieldErrors.phone && (
-              <Text3>{fieldErrors.phone}</Text3>
+          <FormField label="Phone" htmlFor="entity-phone" error={fieldErrors.phone}>
+            {(control) => (
+              <Input {...control}
+                inputMode="numeric"
+                disabled={loading}
+                value={form.phone}
+                placeholder="10-digit mobile"
+                onChange={(e) => setField("phone", e.target.value)}
+              />
             )}
-          </Stack2>
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="entity-email">Email</Label>
-            <StyledInput3
-              id="entity-email"
-              type="email"
-              disabled={loading}
-              value={form.email}
-              onChange={(e) => setField("email", e.target.value)}
-              $fieldErrorsEmail={Boolean(fieldErrors.email)}
-            />
-            {fieldErrors.email && (
-              <Text3>{fieldErrors.email}</Text3>
+          <FormField label="Email" htmlFor="entity-email" error={fieldErrors.email}>
+            {(control) => (
+              <Input {...control}
+                type="email"
+                disabled={loading}
+                value={form.email}
+                onChange={(e) => setField("email", e.target.value)}
+              />
             )}
-          </Stack2>
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="entity-pan">PAN</Label>
-            <Input
-              id="entity-pan"
-              disabled={loading}
-              value={form.pan}
-              onChange={(e) => setField("pan", e.target.value.toUpperCase())}
-            />
-          </Stack2>
+          <FormField label="PAN" htmlFor="entity-pan">
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                value={form.pan}
+                onChange={(e) => setField("pan", e.target.value.toUpperCase())}
+              />
+            )}
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="entity-gst">GST Number</Label>
-            <Input
-              id="entity-gst"
-              disabled={loading}
-              value={form.gstNumber}
-              onChange={(e) => setField("gstNumber", e.target.value.toUpperCase())}
-            />
-          </Stack2>
+          <FormField label="GST Number" htmlFor="entity-gst">
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                value={form.gstNumber}
+                onChange={(e) => setField("gstNumber", e.target.value.toUpperCase())}
+              />
+            )}
+          </FormField>
 
-          <Stack>
-            <Label htmlFor="entity-address">Address</Label>
-            <Input
-              id="entity-address"
-              disabled={loading}
-              value={form.address}
-              onChange={(e) => setField("address", e.target.value)}
-            />
+          <Stack label="Address" htmlFor="entity-address">
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                value={form.address}
+                onChange={(e) => setField("address", e.target.value)}
+              />
+            )}
           </Stack>
 
-          <Stack>
-            <Label htmlFor="entity-notes">Notes</Label>
-            <StyledTextarea
-              id="entity-notes"
-              disabled={loading}
-              rows={3}
-              maxLength={ENTITY_NOTES_MAX_LENGTH}
-              value={form.notes}
-              onChange={(e) => setField("notes", e.target.value)}
-              $fieldErrorsNotes={Boolean(fieldErrors.notes)}
-            />
-            <Text5>
-              {form.notes.length}/{ENTITY_NOTES_MAX_LENGTH}
-            </Text5>
+          <Stack label="Notes" htmlFor="entity-notes" hint={<>{form.notes.length}/{ENTITY_NOTES_MAX_LENGTH}</>}>
+            {(control) => (
+              <Textarea {...control}
+                disabled={loading}
+                rows={3}
+                maxLength={ENTITY_NOTES_MAX_LENGTH}
+                value={form.notes}
+                onChange={(e) => setField("notes", e.target.value)}
+              />
+            )}
           </Stack>
         </Grid>
 
         {submitError && (
-          <Box2>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </Box2>
+          </StyledError>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : isEdit ? "Update" : "Save"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update" : "Save", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

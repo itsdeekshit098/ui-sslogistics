@@ -1,4 +1,7 @@
+import { todayInIndia } from "@/lib/dateOnly";
 import { apiError } from "@/lib/apiResponse";
+import { isValidDateString } from "@/app/api/loans/loans.utils";
+import { VEHICLE_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
 
 /**
  * The most vehicles any one response returns: the page-size cap on
@@ -96,3 +99,27 @@ export function validateVehicleNumbers(body: Record<string, unknown>): Response 
   }
   return null;
 }
+
+/**
+ * The type must be one the database enum holds, and the last service date a real
+ * `YYYY-MM-DD` day. Postgres refused an unknown type or 30 February with a 500,
+ * and read the word "tomorrow" as a date. Empty or absent fields are skipped.
+ */
+export function validateVehicleChoices(body: Record<string, unknown>): Response | null {
+  const type = body.vehicle_type;
+  if (type !== null && type !== undefined && type !== "" && !VEHICLE_TYPES.some((t) => t.value === type)) {
+    return apiError(`Invalid vehicle type. Allowed values: ${VEHICLE_TYPES.map((t) => t.value).join(", ")}`, 400);
+  }
+  const serviced = body.last_service_date;
+  if (serviced !== null && serviced !== undefined && serviced !== "" && !isValidDateString(serviced)) {
+    return apiError("Last Service Date must be a real date (YYYY-MM-DD)", 400);
+  }
+  return null;
+}
+
+/** A service date after today in India. A service that has not happened is not the last one. */
+export function isFutureServiceDate(value: unknown): boolean {
+  return typeof value === "string" && value > todayInIndia();
+}
+
+export const FUTURE_SERVICE_DATE_MESSAGE = "Last Service Date cannot be in the future";

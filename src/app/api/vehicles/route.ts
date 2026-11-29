@@ -12,8 +12,11 @@ import { escapeLike } from "@/lib/escapeLike";
 import { parseId } from "@/app/api/loans/loans.utils";
 import {
   DEFAULT_PAGE_SIZE,
+  FUTURE_SERVICE_DATE_MESSAGE,
+  isFutureServiceDate,
   MAX_VEHICLES,
   parseWholeNumber,
+  validateVehicleChoices,
   validateVehicleNumbers,
   validateVehicleText,
 } from "./vehicles.utils";
@@ -436,6 +439,11 @@ export async function POST(req: Request) {
     if (textError) return textError;
     const numberError = validateVehicleNumbers(body);
     if (numberError) return numberError;
+    const choiceError = validateVehicleChoices(body);
+    if (choiceError) return choiceError;
+    if (isFutureServiceDate(body.last_service_date)) {
+      return apiError(FUTURE_SERVICE_DATE_MESSAGE, 400);
+    }
     if (typeof body.vehicle_number !== "string" || body.vehicle_number.trim() === "") {
       return apiError("Vehicle Number is required", 400);
     }
@@ -547,6 +555,21 @@ export async function PUT(req: Request) {
     if (textError) return textError;
     const numberError = validateVehicleNumbers(body);
     if (numberError) return numberError;
+    const choiceError = validateVehicleChoices(body);
+    if (choiceError) return choiceError;
+    // An edit form sends every field back, so a future date already stored must not
+    // block other edits; only a new one is refused.
+    if (isFutureServiceDate(body.last_service_date)) {
+      const { data: stored, error: storedError } = await supabaseAdmin
+        .from("vehicles")
+        .select("last_service_date")
+        .eq("id", id)
+        .maybeSingle();
+      if (storedError) return serverError(storedError);
+      if (stored?.last_service_date !== body.last_service_date) {
+        return apiError(FUTURE_SERVICE_DATE_MESSAGE, 400);
+      }
+    }
     if (
       "vehicle_number" in body &&
       (typeof body.vehicle_number !== "string" || body.vehicle_number.trim() === "")

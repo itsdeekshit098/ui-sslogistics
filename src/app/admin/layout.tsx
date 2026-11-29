@@ -1,4 +1,5 @@
 "use client";
+import { ToastProvider } from "@ui/components/toast";
 import { SignOutButton } from "@/components/signOutButton";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
@@ -11,7 +12,8 @@ import { useAuth } from "@/context/AuthContext";
 import { ThemeToggle } from "@/components/themeToggle";
 import { NotificationBell } from "@/components/notificationBell";
 import { StoreProvider } from "@/components/storeProvider";
-import { AdminLayout2, AdminMain, Box2, Box3, Box4, Box5, Box6, Box7, Row, Row2, Stack, Stack2, StyledMobileTopBar, StyledSidebar, Text2, Text3 } from "./layout.styled";
+import { Spinner } from "@ui/components/spinner";
+import { AdminBoot, AdminLayout2, AdminMain, Box2, Box3, Box4, Box5, Box6, Box7, Row, Row2, Stack, Stack2, StyledMobileTopBar, StyledSidebar, Text2, Text3 } from "./layout.styled";
 
 /** 15 minutes idle → silent auto-logout */
 const IDLE_MS = 15 * 60 * 1000;
@@ -95,8 +97,20 @@ export default function AdminLayout({
     onTimeout: handleIdleTimeout,
   });
 
+  // Until we know who is signed in, the menu and the page can't be drawn for
+  // the right role, so the whole screen shows one spinner instead of a shell
+  // of placeholder bars.
+  if (loading) {
+    return (
+      <AdminBoot role="status" aria-label="Loading" data-testid="admin-boot">
+        <Spinner size="lg" centered label="Loading…" />
+      </AdminBoot>
+    );
+  }
+
   return (
     <StoreProvider>
+    <ToastProvider>
     <Stack>
         {/* Desktop Sidebar */}
         <StyledSidebar
@@ -169,6 +183,7 @@ export default function AdminLayout({
 
         {isMobile && <MobileDrawer open={isMobileMenuOpen} onClose={closeMobileMenu} />}
     </Stack>
+    </ToastProvider>
     </StoreProvider>
   );
 }

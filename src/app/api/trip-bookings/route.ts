@@ -1,9 +1,11 @@
+import { tripInputProblem, validateCostItems } from "@/app/api/external-trips/trip.utils";
+import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
 import { todayInIndia } from "@/lib/dateOnly";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { likeOrPattern } from "@/lib/escapeLike";
 import { VEHICLE_TYPES, SEATING_CAPACITY_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
 import type { VehicleType } from "@/components/vehiclesPage/vehiclesPage.types";
@@ -16,6 +18,7 @@ import type {
 
 const VALID_VEHICLE_TYPES: VehicleType[] = VEHICLE_TYPES.map((t) => t.value);
 const VALID_STATUSES: TripBookingStatus[] = ["confirmed", "completed", "cancelled"];
+const VALID_TRIP_TYPES = ["company_oncall", "external_user"];
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 function todayStr(): string {
@@ -173,7 +176,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body: CreateTripBookingPayload = await req.json();
+    const body: CreateTripBookingPayload = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const inputError = tripInputProblem(body);
+    if (inputError) return inputError;
 
     const customerName = body.customer_name?.trim();
     if (!customerName) {
@@ -322,7 +328,10 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const inputError = tripInputProblem(body);
+    if (inputError) return inputError;
     const { id, ...fields } = body;
 
     if (!id) {
@@ -331,7 +340,7 @@ export async function PUT(req: Request) {
 
     const { data: existing, error: existingErr } = await supabaseAdmin
       .from("trip_bookings")
-      .select("id, status, vehicle_type")
+      .select("id, status, vehicle_type, start_date, end_date, driver_id")
       .eq("id", Number(id))
       .single();
 
@@ -339,8 +348,13 @@ export async function PUT(req: Request) {
       return apiError("Booking not found", 404);
     }
 
-    if (existing.status === "completed") {
-      return apiError("Completed bookings cannot be edited", 400);
+    // A completed trip can be corrected, but stays completed (decision 0020).
+    const isCompleted = existing.status === "completed";
+    if (isCompleted && fields.status !== undefined) {
+      return apiError("A completed trip cannot change status", 400);
+    }
+    if (isCompleted && fields.vehicle_id !== undefined && !fields.vehicle_id) {
+      return apiError("A completed trip needs a vehicle", 400);
     }
 
     const updatePayload: Record<string, unknown> = {
@@ -459,7 +473,9 @@ export async function PUT(req: Request) {
         if (dErr || !driver) {
           return apiError("Driver not found", 400);
         }
-        if (!driver.is_active) {
+        // The driver who made a finished trip may have left since.
+        const keptDriver = isCompleted && Number(fields.driver_id) === existing.driver_id;
+        if (!driver.is_active && !keptDriver) {
           return apiError("Selected driver is inactive", 400);
         }
       }
@@ -494,10 +510,36 @@ export async function PUT(req: Request) {
       updatePayload.notes = notes;
     }
 
-    const startDate = updatePayload.start_date;
-    const endDate = updatePayload.end_date ?? fields.end_date;
-    if (startDate && endDate) {
-      if (new Date(endDate as string) < new Date(startDate as string)) {
+    if (isCompleted) {
+      if (fields.trip_type !== undefined) {
+        if (!VALID_TRIP_TYPES.includes(fields.trip_type)) {
+          return apiError("A valid trip_type is required", 400);
+        }
+        updatePayload.trip_type = fields.trip_type;
+      }
+      if (fields.cost_items !== undefined) {
+        const costs = validateCostItems(fields.cost_items);
+        if (!costs.valid) return apiError(costs.error, 400);
+        updatePayload.cost_items = costs.parsed;
+        updatePayload.total_cost = costs.parsed.reduce((total, item) => total + item.amount, 0);
+      }
+      if (fields.amount_received !== undefined) {
+        // `Number(null)` and `Number("")` are 0: a blank amount must not be saved as nothing received.
+        const received = Number(fields.amount_received);
+        if (fields.amount_received === null || fields.amount_received === "" || !Number.isFinite(received) || received < 0) {
+          return apiError("Amount received must be a non-negative number", 400);
+        }
+        updatePayload.amount_received = received;
+      }
+    }
+
+    // Compare with what is stored, so changing one date alone cannot put the end first.
+    // Only when a date is being changed: a row already stored the wrong way round
+    // must still be cancellable.
+    if (fields.start_date !== undefined || fields.end_date !== undefined) {
+      const startDate = (updatePayload.start_date ?? existing.start_date) as string | null;
+      const endDate = (fields.end_date !== undefined ? updatePayload.end_date : existing.end_date) as string | null;
+      if (startDate && endDate && new Date(endDate) < new Date(startDate)) {
         return apiError("End date cannot be before start date", 400);
       }
     }
@@ -540,7 +582,7 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
-    if (!id) {
+    if (!id || parseId(id) === null) {
       return apiError("Missing booking ID", 400);
     }
 

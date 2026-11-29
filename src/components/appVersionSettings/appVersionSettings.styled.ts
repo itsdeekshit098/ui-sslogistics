@@ -89,14 +89,6 @@ export const AppVersionStatusBanner = styled(Box)<{ $isOn?: boolean }>`
   `}
 `;
 
-export const Box2 = styled(Box)`
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(0.5rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));
-  }
-`;
-
 export const Paragraph2 = styled(Paragraph)`
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));

@@ -529,4 +529,26 @@ describe("DELETE /api/diesel-records", () => {
       expect.objectContaining({ action: "DELETE_DIESEL_RECORD", recordId: 1 }),
     );
   });
+
+  it("works the later closed cycle out again after removing an entry it counted", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    const mock = mockSupabaseAdmin({
+      diesel_records: [
+        { data: { id: 2, vehicle_id: 1, driver_name: "Ravi", fill_type: "partial", fuel_litres: 5, current_odo: 1100, cycle_id: 1 }, error: null },
+        { error: null }, // delete
+        { data: { id: 3, current_odo: 1300, fuel_litres: 15, amount: 1500 }, error: null }, // next closing fill
+        { data: { id: 1, current_odo: 1000, fill_date: "2026-11-01" }, error: null }, // opening fill
+        { data: [], error: null }, // nothing left between them
+        { error: null }, // update
+      ],
+      vehicles: [{ data: { expected_kml: 10 }, error: null }],
+    });
+    const { DELETE } = await importRoute();
+
+    const res = await DELETE(new NextRequest("http://localhost/api/diesel-records?id=2"));
+
+    expect(res.status).toBe(200);
+    expect(mock.callCount("diesel_records")).toBe(6); // the last one writes the new figures
+    expect(mock.callCount("vehicles")).toBe(1);
+  });
 });

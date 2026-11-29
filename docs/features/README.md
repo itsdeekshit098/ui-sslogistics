@@ -33,5 +33,6 @@ Every page uses the same headings so they can be scanned the same way:
 | Drivers | [drivers.md](drivers.md) | 2026-10-31 |
 | Fundings | [fundings.md](fundings.md) | 2026-11-22 |
 | Clients | [clients.md](clients.md) | 2026-11-22 |
+| Activity log | [activity-log.md](activity-log.md) | 2026-11-29 |
 
-Not yet written: Vehicles, Trips, Diesel, Repair records, Warranty, Technicians, Firms & Owners, Bank accounts, Activity log, Sessions, Settings. Add one when you next work on that module (`/test-module` does this as part of its close-out).
+Not yet written: Vehicles, Trips, Diesel, Repair records, Warranty, Technicians, Firms & Owners, Bank accounts, Sessions, Settings. Add one when you next work on that module (`/test-module` does this as part of its close-out).

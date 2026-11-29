@@ -27,3 +27,4 @@ Nine screens needed the list of vehicles for a dropdown (diesel, new diesel entr
 - **Costs.** Two new dependencies (`@reduxjs/toolkit`, `react-redux`). A change made by someone else, or in the mobile app, can take up to 10 minutes to show in a dropdown. With more than 200 vehicles the dropdowns would miss some; the endpoint logs a warning when it hits the cap.
 - **Easy now.** Another screen that needs vehicles calls `useVehicles()`. Other rarely-changing lists (drivers, owners) can get a slice the same way.
 - **Not done.** The Vehicles page still loads on every visit. `useVehicleOwners` keeps its own small cache.
+- **Since:** the same rules now cover the other dropdown lists, and vehicles are built by the shared `createListSlice` ([0023](0023-dropdown-lists-in-the-store.md)).

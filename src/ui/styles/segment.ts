@@ -3,8 +3,8 @@ import { color, fontWeight, palette, radius, shadow, space } from "../tokens/tok
 import { colorTransition, onHover, onPhone, text } from "./mixins";
 
 /*
- * The "pick one" look shared by Tabs and SegmentedControl: a grey track with a
- * raised card for the active segment. On phones the track disappears and each
+ * The look of SegmentedControl: a grey track with a raised card for the active
+ * segment. On phones the track disappears and each
  * segment becomes a selectable chip (the Flutter app's filter chips).
  */
 

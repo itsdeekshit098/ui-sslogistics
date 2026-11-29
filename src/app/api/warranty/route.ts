@@ -1,7 +1,9 @@
+import { partLimitsProblem } from "@/app/api/repair-records/repair.utils";
+import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
-import { apiError, apiSuccess, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { computeWarrantyExpiry } from "@/utils/warrantyExpiry";
 import { getStatusDates, type ExpiryStatus } from "@/utils/expiryStatus";
 import { logActivity } from "@/lib/activityLog";
@@ -99,7 +101,10 @@ const DATE_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 export async function POST(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const limits = partLimitsProblem(body);
+    if (limits) return apiError(`Part ${limits}`, 400);
 
     // Validate vehicle_id (required)
     const vehicleId = Number(body.vehicle_id);
@@ -186,6 +191,16 @@ export async function POST(req: Request) {
       ? Number(body.repair_record_id)
       : null;
 
+    if (repairRecordId !== null) {
+      const { data: repair, error: repairErr } = await supabaseAdmin
+        .from("repair_records")
+        .select("id")
+        .eq("id", repairRecordId)
+        .maybeSingle();
+      if (repairErr) return serverError(repairErr);
+      if (!repair) return apiError("Repair record not found", 404);
+    }
+
     const insertPayload = {
       repair_record_id: repairRecordId,
       vehicle_id: vehicleId,
@@ -240,7 +255,7 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
-    if (!id || isNaN(Number(id))) {
+    if (!id || parseId(id) === null) {
       return apiError("Valid ID is required", 400);
     }
 
@@ -289,7 +304,10 @@ export async function DELETE(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const limits = partLimitsProblem(body);
+    if (limits) return apiError(`Part ${limits}`, 400);
 
     const id = Number(body.id);
     if (!Number.isFinite(id) || !Number.isInteger(id) || id <= 0) {

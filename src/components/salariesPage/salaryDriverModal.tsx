@@ -1,5 +1,7 @@
 "use client";
 
+import { Alert } from "@ui/components/alert";
+import { useOptionalToast } from "@ui/components/toast";
 import React, { useCallback, useEffect, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { Badge } from "@ui/components/badge";
@@ -107,7 +109,10 @@ const SalaryDriverBody: React.FC<
     return () => controller.abort();
   }, [load]);
 
+  const { toast } = useOptionalToast();
+  // Every section calls this once the server has accepted its change.
   const afterChange = async () => {
+    toast({ title: "Saved", tone: "success" });
     await load();
     onChanged();
   };
@@ -139,6 +144,19 @@ const SalaryDriverBody: React.FC<
 
   return (
     <>
+      {loadError && (
+        <Alert
+          tone="danger"
+          size="sm"
+          action={
+            <Button variant="outline" size="sm" onClick={() => void load()}>
+              Try again
+            </Button>
+          }
+        >
+          These figures may be out of date. {loadError}
+        </Alert>
+      )}
       <ModalHeader>
         <ModalTitle>{row.name}</ModalTitle>
         <ModalDescription>{formatMonth(month)}</ModalDescription>

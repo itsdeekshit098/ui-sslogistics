@@ -21,13 +21,14 @@ export function Popover({
   placement = "bottom-start",
   matchAnchorWidth = false,
   width,
+  minRoom,
   role = "dialog",
   children,
   ...props
 }: PopoverProps) {
   const surface = useRef<HTMLDivElement>(null);
 
-  const position = usePopoverPosition(anchor, open, placement, matchAnchorWidth ? 0 : width);
+  const position = usePopoverPosition(anchor, open, placement, matchAnchorWidth ? 0 : width, minRoom);
 
   const close = () => {
     onOpenChange(false);

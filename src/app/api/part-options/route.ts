@@ -1,7 +1,7 @@
 import { after } from "next/server";
 import { requireAdminAuth, requireUserAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
-import { apiError, apiSuccess, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
 
 // ─── GET — List/search part options (typeahead) ───
@@ -45,7 +45,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
 
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name) {

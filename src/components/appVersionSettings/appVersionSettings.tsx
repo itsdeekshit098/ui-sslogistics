@@ -1,16 +1,16 @@
 "use client";
 
+import { FormField } from "@ui/components/formField";
 import { useCallback, useEffect, useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { UploadCloudIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Textarea } from "@ui/components/textarea";
-import { Label } from "@ui/components/label";
 import { CardDescription, CardHeader } from "@ui/components/card";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { SettingsCardSkeleton } from "@/components/settingsCardSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
-import { AppVersionSettingsCard, AppVersionStatusBanner, Box2, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./appVersionSettings.styled";
+import { AppVersionSettingsCard, AppVersionStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./appVersionSettings.styled";
 
 interface AppVersionConfig {
   minAndroidVersionCode: number | null;
@@ -74,7 +74,7 @@ export function AppVersionSettings() {
     setSaving(false);
   };
 
-  if (loading) return <PageSkeleton variant="admin" />;
+  if (loading) return <SettingsCardSkeleton label="Loading app version" />;
   if (error && !config) return <ErrorState description={error} onRetry={retry} />;
 
   const isOn = !!config?.minAndroidVersionCode;
@@ -104,33 +104,30 @@ export function AppVersionSettings() {
             : "Force update is OFF — no minimum version enforced."}
         </AppVersionStatusBanner>
 
-        <Box2>
-          <Label htmlFor="min-version-code">Minimum Android versionCode</Label>
-          <Input
-            id="min-version-code"
-            type="number"
-            min={1}
-            step={1}
-            placeholder="e.g. 5"
-            value={versionCode}
-            onChange={(e) => setVersionCode(e.target.value)}
-            disabled={saving}
-          />
-          {!isValidVersionCode && (
-            <Paragraph2>Must be a positive whole number, or blank.</Paragraph2>
+        <FormField label="Minimum Android versionCode" htmlFor="min-version-code" error={!isValidVersionCode ? "Must be a positive whole number, or blank." : undefined}>
+          {(control) => (
+            <Input {...control}
+              type="number"
+              min={1}
+              step={1}
+              placeholder="e.g. 5"
+              value={versionCode}
+              onChange={(e) => setVersionCode(e.target.value)}
+              disabled={saving}
+            />
           )}
-        </Box2>
+        </FormField>
 
-        <Box2>
-          <Label htmlFor="app-version-message">Message shown to users (optional)</Label>
-          <Textarea
-            id="app-version-message"
-            placeholder="A new version is available. Please update to continue."
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            disabled={saving}
-          />
-        </Box2>
+        <FormField label="Message shown to users (optional)" htmlFor="app-version-message">
+          {(control) => (
+            <Textarea {...control}
+              placeholder="A new version is available. Please update to continue."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              disabled={saving}
+            />
+          )}
+        </FormField>
 
         {error && <Paragraph2>{error}</Paragraph2>}
       </StyledCardContent>

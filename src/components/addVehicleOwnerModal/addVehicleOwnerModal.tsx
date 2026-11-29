@@ -1,15 +1,19 @@
 "use client";
 
+import { useOptionalToast } from "@ui/components/toast";
+import { useAppDispatch } from "@/store/hooks";
+import { bankAccountsList, entitiesList } from "@/store/lists";
+import { SelectTrigger } from "@ui/components/select";
+import { FormField } from "@ui/components/formField";
+import { Input } from "@ui/components/input";
 import { SaveIcon } from "@ui/icons";
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import type { AddVehicleOwnerModalProps } from "./addVehicleOwnerModal.types";
-import { Button } from "@ui/components/button";
-import { Label } from "@ui/components/label";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { OWNER_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
-import { Box2, Stack, Stack2, StyledInput, StyledSelectTrigger, Text2, Text3, StyledModalContent } from "./addVehicleOwnerModal.styled";
+import { Stack, StyledModalContent, StyledError } from "./addVehicleOwnerModal.styled";
 
 const AddVehicleOwnerForm: React.FC<{
   defaultOwnerType?: AddVehicleOwnerModalProps["defaultOwnerType"];
@@ -17,6 +21,8 @@ const AddVehicleOwnerForm: React.FC<{
   onClose: () => void;
   onSuccess: AddVehicleOwnerModalProps["onSuccess"];
 }> = ({ defaultOwnerType, ownerToEdit, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = !!ownerToEdit;
   const [name, setName] = useState(ownerToEdit?.name ?? "");
   const [ownerType, setOwnerType] = useState(
@@ -25,10 +31,6 @@ const AddVehicleOwnerForm: React.FC<{
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
@@ -56,6 +58,11 @@ const AddVehicleOwnerForm: React.FC<{
       fallbackError: "Failed to save owner",
     });
     if (result.ok) {
+      toast({ title: "Owner saved", tone: "success" });
+      // An owner is a firm or person: every dropdown of those loads again, and
+      // so do bank accounts, which show their holder's name.
+      dispatch(entitiesList.clear());
+      if (isEdit) dispatch(bankAccountsList.clear());
       onSuccess(result.data.owner);
       onClose();
     } else {
@@ -77,74 +84,57 @@ const AddVehicleOwnerForm: React.FC<{
 
       <ModalBody>
         <Stack>
-          <Stack2>
-            <Label htmlFor="owner_type">
-              Owner Type <Text2>*</Text2>
-            </Label>
-            <Select
-              disabled={loading}
-              value={ownerType}
-              onValueChange={(val) => {
-                setOwnerType(val as typeof ownerType);
-                setFieldErrors((prev) => ({ ...prev, owner_type: "" }));
-              }}
-            >
-              <StyledSelectTrigger
-                $fieldErrorsOwnerType={Boolean(fieldErrors.owner_type)}
+          <FormField label="Owner Type" required htmlFor="new-owner-type" error={fieldErrors.owner_type}>
+            {(control) => (
+              <Select
+                disabled={loading}
+                value={ownerType}
+                onValueChange={(val) => {
+                  setOwnerType(val as typeof ownerType);
+                  setFieldErrors((prev) => ({ ...prev, owner_type: "" }));
+                }}
               >
-                <SelectValue placeholder="Select Owner Type" />
-              </StyledSelectTrigger>
-              <SelectContent>
-                {OWNER_TYPES.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {fieldErrors.owner_type && (
-              <Text3>
-                {fieldErrors.owner_type}
-              </Text3>
+                <SelectTrigger {...control}
+                >
+                  <SelectValue placeholder="Select Owner Type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {OWNER_TYPES.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          </Stack2>
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="name">
-              Owner Name <Text2>*</Text2>
-            </Label>
-            <StyledInput
-              disabled={loading}
-              id="name"
-              placeholder="e.g. My Proprietorship / Dad's Proprietorship / ABC Logistics"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, name: "" }));
-              }}
-              $fieldErrorsName={Boolean(fieldErrors.name)}
-            />
-            {fieldErrors.name && (
-              <Text3>{fieldErrors.name}</Text3>
+          <FormField label="Owner Name" required htmlFor="new-owner-name" error={fieldErrors.name}>
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                placeholder="e.g. My Proprietorship / Dad's Proprietorship / ABC Logistics"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, name: "" }));
+                }}
+              />
             )}
-          </Stack2>
+          </FormField>
         </Stack>
 
         {submitError && (
-          <Box2>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </Box2>
+          </StyledError>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : isEdit ? "Update Owner" : "Add Owner"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update Owner" : "Add Owner", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

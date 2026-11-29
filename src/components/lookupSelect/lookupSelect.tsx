@@ -1,15 +1,14 @@
 "use client";
 
+import { Input } from "@ui/components/input";
 import React, { useCallback, useState } from "react";
 import { callApi } from "@/lib/callApi";
-import { useLoadData } from "@/hooks/useLoadData";
+import { listEmptyMessage, useLookupOptions } from "@/hooks/useStoredList";
 import { Combobox, ComboboxFooterAction } from "@ui/components/combobox";
-import { Button } from "@ui/components/button";
-import { Label } from "@ui/components/label";
 import { PlusIcon } from "@ui/icons";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { LookupOption, LookupSelectProps } from "./lookupSelect.types";
-import { Box2, Stack, StyledInput, StyledSpinner, Text2, StyledModalContent } from "./lookupSelect.styled";
+import { Stack, StyledSpinner, StyledModalContent, StyledError } from "./lookupSelect.styled";
 
 /**
  * Dropdown backed by the `lookup_options` registry, with an inline
@@ -35,29 +34,21 @@ const LookupSelect: React.FC<LookupSelectProps> = ({
   clearable = true,
   className,
 }) => {
-  // A failed load leaves the dropdown empty rather than breaking the form
-  // around it; the user can retry by reopening it.
-  const optionList = useLoadData<{ data: LookupOption[] }>(
-    `/api/lookups?category=${encodeURIComponent(category)}`,
-  );
-  const options = optionList.data?.data ?? [];
-  const loading = optionList.loading;
-  const { updateData } = optionList;
+  // A failed load leaves the form usable and says so in the open dropdown;
+  // reopening the form tries again.
+  // Kept in the store, so opening another form doesn't load the list again.
+  const { list: options, loading, error, add } = useLookupOptions(category);
   const [showAdd, setShowAdd] = useState(false);
 
   // A newly added option is appended and selected straight away, so the user
   // never has to reopen the list to pick what they just typed.
   const handleAdded = useCallback(
     (option: LookupOption) => {
-      updateData((list) => ({
-        data: [...(list?.data ?? []), option].sort(
-          (a, b) => a.sort_order - b.sort_order || a.label.localeCompare(b.label),
-        ),
-      }));
+      add(option);
       onValueChange(option.value);
       setShowAdd(false);
     },
-    [onValueChange, updateData],
+    [onValueChange, add],
   );
 
   return (
@@ -70,7 +61,7 @@ const LookupSelect: React.FC<LookupSelectProps> = ({
         getOptionLabel={(option) => option.label}
         getOptionValue={(option) => option.value}
         placeholder={loading ? "Loading…" : placeholder}
-        emptyMessage={`No ${addLabel}s found.`}
+        emptyMessage={listEmptyMessage(error, `No ${addLabel}s found.`)}
         disabled={disabled || loading}
         invalid={invalid}
         clearable={clearable}
@@ -155,46 +146,39 @@ const AddLookupOptionModal: React.FC<AddLookupOptionModalProps> = ({
         </ModalHeader>
 
         <ModalBody>
-          <Stack>
-            <Label htmlFor="lookup-option-label">
-              Name <Text2>*</Text2>
-            </Label>
-            <StyledInput
-              id="lookup-option-label"
-              autoFocus
-              disabled={saving}
-              value={label}
-              placeholder={`e.g. Machinery Loan`}
-              onChange={(e) => {
-                setLabel(e.target.value);
-                setError(null);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  void handleSubmit();
-                }
-              }}
-              $error={Boolean(error)}
-            />
+          <Stack label="Name" required htmlFor="lookup-option-label">
+            {(control) => (
+              <Input {...control}
+                autoFocus
+                disabled={saving}
+                value={label}
+                placeholder={`e.g. Machinery Loan`}
+                onChange={(e) => {
+                  setLabel(e.target.value);
+                  setError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void handleSubmit();
+                  }
+                }}
+              />
+            )}
           </Stack>
 
           {error && (
-            <Box2>
-              {error}
-            </Box2>
-          )}
+          <StyledError tone="danger" scrollIntoView>
+            {error}
+          </StyledError>
+        )}
         </ModalBody>
 
-        <ModalFooter>
-          <Button variant="outline" onClick={onClose} disabled={saving}>
-            Cancel
-          </Button>
-          <Button onClick={handleSubmit} disabled={saving}>
-            {saving && <StyledSpinner size="sm" />}
-            {saving ? "Adding…" : "Add"}
-          </Button>
-        </ModalFooter>
+        <ModalFooter
+          busy={saving}
+          secondaryAction={{ label: "Cancel" }}
+          primaryAction={{ label: <>{saving && <StyledSpinner size="sm" />}{saving ? "Adding…" : "Add"}</>, onClick: handleSubmit, disabled: saving }}
+        />
       </StyledModalContent>
     </Modal>
   );

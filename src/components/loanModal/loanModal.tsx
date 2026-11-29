@@ -1,10 +1,12 @@
 "use client";
 
+import { bankAccountsList, entitiesList, lendersList } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { vehicleKeywords, vehicleLabel } from "@/lib/vehicleLabel";
+import { useOptionalToast } from "@ui/components/toast";
 import React, { useCallback, useState } from "react";
 import { callApi } from "@/lib/callApi";
-import { useLoadData } from "@/hooks/useLoadData";
 import { PlusIcon, SaveIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
@@ -38,7 +40,7 @@ import {
   type Loan,
 } from "@/components/loansPage/loansPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
-import { useVehicles } from "@/hooks/useVehicles";
+import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
 import { applyLoanField } from "./loanModal.utils";
 import type { LoanModalProps } from "./loanModal.types";
 import { StyledAlert, StyledFormField, StyledFormGrid, Text2, StyledModalContent } from "./loanModal.styled";
@@ -94,18 +96,20 @@ const LoanForm: React.FC<{
   onClose: () => void;
   onSuccess: () => void;
 }> = ({ loanToEdit, onClose, onSuccess }) => {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const isEdit = !!loanToEdit;
 
   const [form, setForm] = useState<FormState>(() => initialState(loanToEdit));
   // Vehicles are only offered as collateral; the shared store holds the whole
   // fleet and the typeahead filters it client-side.
   const { vehicles, loading: vehiclesLoading } = useVehicles();
-  const entityList = useLoadData<{ data: Entity[] }>("/api/entities?is_active=true");
-  const lenderList = useLoadData<{ data: Lender[] }>("/api/lenders?lender_kind=INSTITUTION");
-  const bankAccountList = useLoadData<{ data: BankAccount[] }>("/api/bank-accounts?is_active=true");
-  const entities = entityList.data?.data ?? [];
-  const lenders = lenderList.data?.data ?? [];
-  const bankAccounts = bankAccountList.data?.data ?? [];
+  const entityList = useStoredList(entitiesList);
+  const lenderList = useStoredList(lendersList, { filter: (l) => l.lender_kind === "INSTITUTION" });
+  const bankAccountList = useStoredList(bankAccountsList);
+  const entities = entityList.list;
+  const lenders = lenderList.list;
+  const bankAccounts = bankAccountList.list;
   // Until all three lists arrive the pickers read "Loading…" rather than
   // "No entities found." — an empty list and a missing one look the same.
   const optionsLoading = entityList.loading || lenderList.loading || bankAccountList.loading;
@@ -131,10 +135,6 @@ const LoanForm: React.FC<{
     },
     [form],
   );
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
@@ -199,6 +199,7 @@ const LoanForm: React.FC<{
       fallbackError: "Failed to save loan",
     });
     if (result.ok) {
+      toast({ title: isEdit ? "Loan updated" : "Loan added", tone: "success" });
       onSuccess();
       onClose();
     } else {
@@ -247,7 +248,7 @@ const LoanForm: React.FC<{
                 e.entity_kind === "FIRM" ? "Firm" : "Person"
               }
               placeholder={optionsLoading ? "Loading…" : "Search firms and people..."}
-              emptyMessage="No entities found."
+              emptyMessage={listEmptyMessage(entityList.error, "No entities found.")}
               disabled={loading || optionsLoading}
               invalid={!!fieldErrors.borrowerEntityId}
               footer={
@@ -271,7 +272,7 @@ const LoanForm: React.FC<{
               getOptionLabel={(l) => l.name}
               getOptionValue={(l) => String(l.id)}
               placeholder={optionsLoading ? "Loading…" : "Search lenders..."}
-              emptyMessage="No lenders found."
+              emptyMessage={listEmptyMessage(lenderList.error, "No lenders found.")}
               disabled={loading || optionsLoading}
               clearable
               footer={
@@ -303,13 +304,14 @@ const LoanForm: React.FC<{
               options={vehicles}
               value={form.vehicleId}
               onValueChange={(val) => setField("vehicleId", val)}
-              getOptionLabel={(v) => v.vehicle_number}
+              getOptionLabel={(v) => vehicleLabel(v)}
+              getOptionKeywords={vehicleKeywords}
               getOptionValue={(v) => String(v.id)}
               getOptionDescription={(v) =>
                 [v.company, v.model].filter(Boolean).join(" ")
               }
               placeholder={vehiclesLoading ? "Loading…" : "Search vehicles..."}
-              emptyMessage="No vehicles found."
+              emptyMessage={vehicleEmptyMessage}
               disabled={loading || vehiclesLoading}
               clearable
             />
@@ -337,7 +339,7 @@ const LoanForm: React.FC<{
               getOptionValue={(a) => String(a.id)}
               getOptionDescription={(a) => [a.ifsc, a.branch].filter(Boolean).join(" · ")}
               placeholder={optionsLoading ? "Loading…" : "Search accounts..."}
-              emptyMessage="No accounts found."
+              emptyMessage={listEmptyMessage(bankAccountList.error, "No accounts found.")}
               disabled={loading || optionsLoading}
               clearable
               footer={
@@ -530,27 +532,22 @@ const LoanForm: React.FC<{
         </StyledFormGrid>
 
         {submitError && (
-          <StyledAlert tone="danger">
+          <StyledAlert tone="danger" scrollIntoView>
             {submitError}
           </StyledAlert>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : isEdit ? "Update Loan" : "Save Loan"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update Loan" : "Save Loan", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       <EntityModal
         nested
         isOpen={showAddEntity}
         onClose={() => setShowAddEntity(false)}
         onSuccess={(entity) => {
-          entityList.updateData((list) => ({ data: [...(list?.data ?? []), entity] }));
           setField("borrowerEntityId", String(entity.id));
         }}
       />
@@ -561,7 +558,6 @@ const LoanForm: React.FC<{
         defaultKind="INSTITUTION"
         onClose={() => setShowAddLender(false)}
         onSuccess={(lender) => {
-          lenderList.updateData((list) => ({ data: [...(list?.data ?? []), lender] }));
           setField("lenderId", String(lender.id));
         }}
       />
@@ -571,7 +567,6 @@ const LoanForm: React.FC<{
         isOpen={showAddAccount}
         onClose={() => setShowAddAccount(false)}
         onSuccess={(account) => {
-          bankAccountList.updateData((list) => ({ data: [...(list?.data ?? []), account] }));
           setField("debitAccountId", String(account.id));
         }}
       />

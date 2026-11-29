@@ -82,25 +82,6 @@ export const Stack2 = styled(Box)<{ $collapsedIsMobile?: boolean }>`
   `}
 `;
 
-export const Box4 = styled(Box)<{ $collapsedIsMobile?: boolean }>`
-  ${(p) => (p.$collapsedIsMobile) && css`
-    margin-inline: auto;
-  `}
-  height: 2.25rem;
-  ${(p) => (p.$collapsedIsMobile) && css`
-    width: 2.25rem;
-  `}
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    width: 100%;
-  `}
-  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
-  border-radius: var(--radius);
-  background-color: var(--sidebar-foreground);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--sidebar-foreground) 10%, transparent);
-  }
-`;
-
 export const Box5 = styled(Box)`
   margin-block: 0.5rem;
   height: 1px;

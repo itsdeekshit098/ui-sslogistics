@@ -36,16 +36,19 @@ import { PlusIcon } from "@ui/icons";
 | Need | Use |
 |---|---|
 | Buttons, badges, cards, text fields, labels | `Button` (icons, icon-only, full width, loading), `Badge`, `Card…`, `Input` (prefix, suffix, icons, clear button, loading), `Textarea`, `Label` |
+| A password field with show/hide | `PasswordInput` |
+| The button that opens a list's filters | `FilterButton` (pattern) |
+| Previous / next around a month or day | `PeriodStepper` (pattern) |
 | A labelled field with hint and error (replaces `fieldGroup`/`fieldLabel`) | `FormField` (+ `FormGrid` for columns) |
 | A number / an amount in rupees | `NumberInput`, `MoneyInput` (no `1e20`, ≤ 2 decimals, never silently altered) |
 | A date / a month | `DatePicker`, `MonthPicker` (`YYYY-MM-DD` / `YYYY-MM` strings, no time zones; pass `today`) |
-| One of a list | `Select` (Radix), `Combobox` (searchable; server search, groups, disabled options, highlighted matches), `SegmentedControl`, `Tabs` |
+| One of a list | `Select` (Radix), `Combobox` (searchable; server search, groups, disabled options, highlighted matches), `SegmentedControl` (filters a list), `Tabs` (switches panels; spread `tabPanelProps` on the panel; counts, tones, link tabs, scroll buttons) |
 | Yes/no, or one of a few | `Checkbox`, `Switch`, `RadioGroup` |
 | A menu of actions ("⋯") | `Menu` (a bottom sheet on phones) · anchored panels: `Popover` |
-| Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/…), `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip` |
+| Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/… and give `ModalFooter` its `primaryAction` and `secondaryAction`), `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip` |
 | Pick several from a list | `MultiSelect`; for a few visible choices, `CheckboxGroup` |
 | Sections that open and close | `Accordion` / `AccordionItem` |
-| Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` + `useToast()` (transient) |
+| Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` (mounted in the admin layout) + `useOptionalToast()` / `useToast()` (transient) |
 | Status | `Chip` (filter/tag, removable), `Badge`, `Avatar`, `StatusDot` (a dot and a word), `Highlight` (marks the part of a text a search matched), `TruncatedText` (one line ending in "…", the whole text in a tooltip when cut off) |
 | Lists and tables | `DataTable` (cards on phones; the everyday list), `EnterpriseTable` (the list and data grid: selection, expansion, pinned columns, resizing, editing, reordering, server paging, row actions, phone cards), `ListTable` (`DataTable`'s props on the grid; what most list screens use), `Table…`, `Pagination` |
 | Loading / empty / error | `Spinner`, `Skeleton` (the one loading block; every placeholder is built from it), `PageSkeleton`, `LoadingOverlay`, `EmptyState`, `ErrorState` |

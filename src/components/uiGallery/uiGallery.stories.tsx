@@ -19,6 +19,9 @@ import { StatusDot } from "@ui/components/statusDot";
 import { Highlight } from "@ui/components/highlight";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { PageContainer } from "@ui/patterns/pageContainer";
+import { PasswordInput } from "@ui/components/passwordInput";
+import { FilterButton } from "@ui/patterns/filterButton";
+import { PeriodStepper } from "@ui/patterns/periodStepper";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { Combobox } from "@ui/components/combobox";
 import { BottomSheet } from "@ui/components/bottomSheet";
@@ -735,7 +738,7 @@ const segmentedControl: Story = {
     );
   },
   code: (args) =>
-    `<SegmentedControl\n  value={value}\n  onValueChange={setValue}${args.size !== "default" ? `\n  size="${args.size}"` : ""}${args.fullWidth ? "\n  fullWidth" : ""}\n  items={[{ key: "all", label: "All", count: 42 }, …]}\n/>`,
+    `<SegmentedControl\n  value={value}\n  onValueChange={setValue}${args.size !== "default" ? `\n  size="${args.size}"` : ""}${args.fullWidth ? "\n  fullWidth" : ""}${args.divider ? "" : "\n  divider={false}"}\n  items={[{ key: "all", label: "All", count: 42 }, …]}\n/>`,
 };
 
 // ───────────────────────── Feedback ─────────────────────────
@@ -1023,11 +1026,12 @@ const tabs: Story = {
   name: "Tabs",
   group: "Navigation",
   description:
-    "Switch between panels. You render the active panel yourself. A tab takes `icon`, `trailingIcon`, `badge` and `disabled`.",
+    "Underlined tabs that switch between panels; spread `tabPanelProps` on the panel. A tab takes `icon`, `trailingIcon`, `badge`, `badgeTone`, `disabled` and `href`. A strip too wide for its space scrolls. To filter a list use SegmentedControl.",
   controls: {
     size: { type: "select", options: ["default", "sm", "lg"], default: "default" },
     fullWidth: { type: "boolean", default: false },
     icons: { type: "boolean", default: false },
+    divider: { type: "boolean", default: true },
   },
   Preview: function Preview({ args }) {
     const [value, setValue] = useState("details");
@@ -1038,9 +1042,11 @@ const tabs: Story = {
           onValueChange={setValue}
           size={args.size as "default"}
           fullWidth={Boolean(args.fullWidth)}
+          divider={Boolean(args.divider)}
           items={[
             { key: "details", label: "Details", icon: args.icons ? <TruckIcon size={14} /> : undefined },
             { key: "schedule", label: "Schedule", badge: "12" },
+            { key: "overdue", label: "Overdue", badge: "3", badgeTone: "danger" },
             { key: "payments", label: "Payments", trailingIcon: args.icons ? <ChevronDownIcon size={14} /> : undefined },
             { key: "documents", label: "Documents", disabled: true },
           ]}
@@ -2109,6 +2115,66 @@ const multiSelect: Story = {
     `<MultiSelect\n  aria-label="Vehicles"\n  options={vehicles}\n  value={vehicleIds}\n  onValueChange={setVehicleIds}\n  getOptionLabel={(v) => v.label}\n  getOptionValue={(v) => v.id}${Number(args.maxLabels) !== 2 ? `\n  maxLabels={${args.maxLabels}}` : ""}${args.searchable ? "" : "\n  searchable={false}"}${args.selectAll ? "" : "\n  selectAll={false}"}\n/>`,
 };
 
+const passwordInputControls = {
+  disabled: { type: "boolean", default: false },
+} as const;
+
+const passwordInput: Story = {
+  id: "password-input",
+  name: "PasswordInput",
+  group: "Inputs",
+  description: "A password field with a button that shows what was typed. Takes the same options as `Input`.",
+  controls: passwordInputControls,
+  Preview: ({ args }) => <PasswordInput aria-label="Password" defaultValue="open-sesame" disabled={Boolean(args.disabled)} />,
+  code: (args) => jsx("PasswordInput", args, passwordInputControls),
+};
+
+const filterButtonControls = {
+  count: { type: "number", default: 2, min: 0, max: 20, step: 1 },
+  showLabel: { type: "select", options: ["always", "desktop", "never"], default: "always" },
+} as const;
+
+const filterButton: Story = {
+  id: "filter-button",
+  name: "FilterButton",
+  group: "Actions",
+  description:
+    "The button that opens a list's filters, with the number that are on. `showLabel=\"desktop\"` keeps only the icon on a narrow screen, `never` everywhere.",
+  controls: filterButtonControls,
+  Preview: ({ args }) => <FilterButton count={Number(args.count)} showLabel={args.showLabel as "always"} />,
+  code: (args) => jsx("FilterButton", args, filterButtonControls),
+};
+
+const periodStepperControls = {
+  disabled: { type: "boolean", default: false },
+} as const;
+
+const periodStepper: Story = {
+  id: "period-stepper",
+  name: "PeriodStepper",
+  group: "Navigation",
+  description: "Back one, the current period, on one. The middle takes any content, e.g. a month's name or a picker.",
+  controls: periodStepperControls,
+  Preview: function Preview({ args }) {
+    const [day, setDay] = useState(1);
+    return (
+      <PeriodStepper
+        previousLabel="Previous day"
+        nextLabel="Next day"
+        onPrevious={() => setDay((d) => Math.max(1, d - 1))}
+        onNext={() => setDay((d) => Math.min(31, d + 1))}
+        previousDisabled={day === 1}
+        nextDisabled={day === 31}
+        disabled={Boolean(args.disabled)}
+      >
+        {day} October
+      </PeriodStepper>
+    );
+  },
+  code: (args) =>
+    jsx("PeriodStepper", args, periodStepperControls, { extra: ["onPrevious={back}", "onNext={forward}"] }),
+};
+
 export const STORIES: Story[] = [
   colors,
   typography,
@@ -2157,6 +2223,9 @@ export const STORIES: Story[] = [
   statCard,
   card,
   emptyState,
+  passwordInput,
+  filterButton,
+  periodStepper,
 ];
 
 export type { Args };

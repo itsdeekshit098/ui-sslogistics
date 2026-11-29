@@ -166,3 +166,19 @@ describe("Tooltip options", () => {
     expect(bubble()!.children).toHaveLength(0);
   });
 });
+
+describe("Tooltip and screen readers", () => {
+  it("describes the control itself while open, and keeps its own description", () => {
+    render(
+      <Tooltip content="More about it" open>
+        <button type="button" aria-describedby="own">
+          Info
+        </button>
+      </Tooltip>,
+    );
+    const button = screen.getByRole("button", { name: "Info" });
+    const ids = button.getAttribute("aria-describedby")!.split(" ");
+    expect(ids).toContain("own");
+    expect(ids).toContain(screen.getByRole("tooltip").id);
+  });
+});

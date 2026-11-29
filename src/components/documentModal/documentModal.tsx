@@ -30,10 +30,13 @@ const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
  * dropped focus after the first digit.
  */
 function DateField({
+  label,
   value,
   disabled,
   onCommit,
 }: {
+  /** The input's accessible name, e.g. "Insurance start date". */
+  label: string;
   value: string;
   disabled: boolean;
   onCommit: (value: string) => void;
@@ -88,6 +91,7 @@ function DateField({
   return (
     <Row>
       <StyledNativeDateInput
+        aria-label={label}
         type="date"
         value={draft}
         min={`${MIN_YEAR}-01-01`}
@@ -377,6 +381,8 @@ export function DocumentModal({
                         data-testid="components-documentModal-documentModal-button-2"
                         variant="outline"
                         size="icon"
+                        aria-label={`Delete ${doc.label}`}
+                        title={`Delete ${doc.label}`}
                         onClick={() =>
                           setDeleteDocTarget({ key: doc.key, filePath })
                         }
@@ -406,6 +412,7 @@ export function DocumentModal({
                       <Row5>
                         <Box4 forwardedAs="label">Start</Box4>
                         <DateField
+                          label={`${doc.label} start date`}
                           value={
                             (localVehicle[
                               doc.dateFields.start as keyof Vehicle
@@ -420,6 +427,7 @@ export function DocumentModal({
                       <Row5>
                         <Box4 forwardedAs="label">End</Box4>
                         <DateField
+                          label={`${doc.label} end date`}
                           value={
                             (localVehicle[
                               doc.dateFields.end as keyof Vehicle

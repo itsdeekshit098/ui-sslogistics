@@ -1,13 +1,16 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import { useLoadData } from "@/hooks/useLoadData";
+import { driversList as storedDrivers } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { Alert } from "@ui/components/alert";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
+import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { EditDieselModalProps } from "./editDieselModal.types";
-import { UserPlusIcon } from "@ui/icons";
+import { SaveIcon, UserPlusIcon } from "@ui/icons";
 import { Combobox } from "@ui/components/combobox";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
 import {
   Select,
@@ -16,18 +19,19 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import { Modal, ModalHeader, ModalTitle, ModalBody } from "@ui/components/modal";
+import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from "@ui/components/modal";
 import { AddDriverModal } from "@/components/addDriverModal";
 import type { Driver } from "@/components/driversPage/driversPage.types";
 import type { PaymentMethod } from "@/app/admin/diesel-records/dieselRecords.types";
 import { Paragraph } from "@ui/components/text";
-import { Box2, Box3, Box4, Box5, Box6, Box7, ComponentsEditDieselModalEditDieselModalButton1, ComponentsEditDieselModalEditDieselModalInput2, ComponentsEditDieselModalEditDieselModalInput3, Grid, Paragraph2, Row, Stack, StyledModalContent, StyledModalDescription, StyledSpinner, Text2, Text3, Text4, StyledSaveIcon } from "./editDieselModal.styled";
+import { Box2, Box3, Box5, Box7, Grid, Row, StyledModalContent, StyledModalDescription, Text2, Text4 } from "./editDieselModal.styled";
 
 const EditDieselForm: React.FC<{
   record: NonNullable<EditDieselModalProps["record"]>;
   onClose: () => void;
   onSuccess: () => void | Promise<void>;
 }> = ({ record, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
   const [formData, setFormData] = useState({
     driverName: record.driver_name,
     fuelLitres: record.fuel_litres.toString(),
@@ -41,27 +45,15 @@ const EditDieselForm: React.FC<{
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   // Drivers for the name picker. A failed load just leaves it empty: the name can still be typed.
-  const driverList = useLoadData<{ data: Driver[] }>("/api/drivers?pageSize=100");
-  const driversList = driverList.data?.data ?? [];
+  // Every driver, inactive included, from the store; the picker filters what it offers.
+  const driverList = useStoredList(storedDrivers);
+  const driversList = driverList.list;
   const [showAddDriver, setShowAddDriver] = useState(false);
 
   const handleDriverAdded = (newDriver: Driver) => {
-    driverList.updateData((list) => ({ data: [...(list?.data ?? []), newDriver] }));
     setFormData((prev) => ({ ...prev, driverName: newDriver.name }));
     setShowAddDriver(false);
   };
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !showAddDriver) handleClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleClose, showAddDriver]);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -108,6 +100,7 @@ const EditDieselForm: React.FC<{
       fallbackError: "Failed to update record",
     });
     if (result.ok) {
+      toast({ title: "Diesel record updated", tone: "success" });
       await onSuccess();
       setLoading(false);
       onClose();
@@ -163,18 +156,15 @@ const EditDieselForm: React.FC<{
 
         {/* Error */}
         {submitError && (
-          <Box4>
+          <Alert tone="danger" scrollIntoView>
             {submitError}
-          </Box4>
+          </Alert>
         )}
 
         {/* Editable Fields */}
         <Box5>
           {/* Driver */}
-          <Box6>
-            <Label htmlFor="driverName">
-              Driver Name <Text3>*</Text3>
-            </Label>
+          <FormField label="Driver Name" required htmlFor="driverName" error={fieldErrors.driverName}>
             <Combobox disabled={loading}
               id="driverName"
               data-testid="components-editDieselModal-editDieselModal-driver-typeahead"
@@ -200,7 +190,9 @@ const EditDieselForm: React.FC<{
               }
               getOptionKeywords={(d) => [d.name, d.phone || "", d.place || ""]}
               placeholder="Search drivers..."
-              emptyMessage="No drivers found."
+              loading={driverList.loading}
+              loadingMessage="Loading drivers…"
+              emptyMessage={listEmptyMessage(driverList.error, "No drivers found.")}
               invalid={Boolean(fieldErrors.driverName)}
               footer={
                 <Row
@@ -216,51 +208,38 @@ const EditDieselForm: React.FC<{
                 </Row>
               }
             />
-            {fieldErrors.driverName && (
-              <Paragraph2>{fieldErrors.driverName}</Paragraph2>
-            )}
-          </Box6>
+          </FormField>
 
           {/* Fuel & Price */}
           <Grid>
-            <Box6>
-              <Label htmlFor="fuelLitres">
-                Fuel Added (Litres) <Text3>*</Text3>
-              </Label>
-              <ComponentsEditDieselModalEditDieselModalInput2 disabled={loading}
-                data-testid="components-editDieselModal-editDieselModal-input-2"
-                id="fuelLitres"
-                type="number"
-                placeholder="0.00"
-                step="0.01"
-                min="0"
-                value={formData.fuelLitres}
-                onChange={handleChange}
-                onWheel={(e) => e.currentTarget.blur()}
-                $fieldErrorsFuelLitres={Boolean(fieldErrors.fuelLitres)}
-              />
-              {fieldErrors.fuelLitres && (
-                <Paragraph2>{fieldErrors.fuelLitres}</Paragraph2>
+            <FormField label="Fuel Added (Litres)" required htmlFor="fuelLitres" error={fieldErrors.fuelLitres}>
+              {(control) => (
+                <Input {...control} disabled={loading}
+                  data-testid="components-editDieselModal-editDieselModal-input-2"
+                  type="number"
+                  placeholder="0.00"
+                  step="0.01"
+                  min="0"
+                  value={formData.fuelLitres}
+                  onChange={handleChange}
+                  onWheel={(e) => e.currentTarget.blur()}
+                />
               )}
-            </Box6>
-            <Box6>
-              <Label htmlFor="pricePerL">Price per L (₹)</Label>
-              <ComponentsEditDieselModalEditDieselModalInput3 disabled={loading}
-                data-testid="components-editDieselModal-editDieselModal-input-3"
-                id="pricePerL"
-                type="number"
-                placeholder="0.00"
-                step="0.01"
-                min="0"
-                value={formData.pricePerL}
-                onChange={handleChange}
-                onWheel={(e) => e.currentTarget.blur()}
-                $fieldErrorsPricePerL={Boolean(fieldErrors.pricePerL)}
-              />
-              {fieldErrors.pricePerL && (
-                <Paragraph2>{fieldErrors.pricePerL}</Paragraph2>
+            </FormField>
+            <FormField label="Price per L (₹)" htmlFor="pricePerL" error={fieldErrors.pricePerL}>
+              {(control) => (
+                <Input {...control} disabled={loading}
+                  data-testid="components-editDieselModal-editDieselModal-input-3"
+                  type="number"
+                  placeholder="0.00"
+                  step="0.01"
+                  min="0"
+                  value={formData.pricePerL}
+                  onChange={handleChange}
+                  onWheel={(e) => e.currentTarget.blur()}
+                />
               )}
-            </Box6>
+            </FormField>
           </Grid>
 
           {/* Computed Amount */}
@@ -271,92 +250,82 @@ const EditDieselForm: React.FC<{
           )}
 
           {/* Station */}
-          <Box6>
-            <Label htmlFor="station">Fuel Station</Label>
-            <Input disabled={loading}
-              data-testid="components-editDieselModal-editDieselModal-input-4"
-              id="station"
-              placeholder="Station Name / Location"
-              value={formData.station}
-              onChange={handleChange}
-            />
-          </Box6>
+          <FormField label="Fuel Station" htmlFor="station">
+            {(control) => (
+              <Input {...control} disabled={loading}
+                data-testid="components-editDieselModal-editDieselModal-input-4"
+                placeholder="Station Name / Location"
+                value={formData.station}
+                onChange={handleChange}
+              />
+            )}
+          </FormField>
 
           {/* Payment & Receipt */}
           <Grid>
-            <Box6>
-              <Label>Payment Method</Label>
-              <Select disabled={loading}
-                data-testid="components-editDieselModal-editDieselModal-select-1"
-                value={formData.paymentMethod}
-                onValueChange={(v) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    paymentMethod: v as PaymentMethod,
-                  }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Payment" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Cash">Cash</SelectItem>
-                  <SelectItem value="Card">Card</SelectItem>
-                  <SelectItem value="UPI">UPI</SelectItem>
-                  <SelectItem value="Fleet">Fleet Card</SelectItem>
-                </SelectContent>
-              </Select>
-            </Box6>
-            <Box6>
-              <Label htmlFor="receiptNumber">Receipt Number</Label>
-              <Input disabled={loading}
-                data-testid="components-editDieselModal-editDieselModal-input-5"
-                id="receiptNumber"
-                placeholder="Receipt / Bill No."
-                value={formData.receiptNumber}
-                onChange={handleChange}
-              />
-            </Box6>
+            <FormField label="Payment Method">
+              {(control) => (
+                <Select disabled={loading}
+                  data-testid="components-editDieselModal-editDieselModal-select-1"
+                  value={formData.paymentMethod}
+                  onValueChange={(v) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      paymentMethod: v as PaymentMethod,
+                    }))
+                  }
+                >
+                  <SelectTrigger {...control}>
+                    <SelectValue placeholder="Select Payment" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Cash">Cash</SelectItem>
+                    <SelectItem value="Card">Card</SelectItem>
+                    <SelectItem value="UPI">UPI</SelectItem>
+                    <SelectItem value="Fleet">Fleet Card</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+            <FormField label="Receipt Number" htmlFor="receiptNumber">
+              {(control) => (
+                <Input {...control} disabled={loading}
+                  data-testid="components-editDieselModal-editDieselModal-input-5"
+                  placeholder="Receipt / Bill No."
+                  value={formData.receiptNumber}
+                  onChange={handleChange}
+                />
+              )}
+            </FormField>
           </Grid>
 
           {/* Notes */}
-          <Box6>
-            <Label htmlFor="notes">Notes</Label>
-            <Textarea disabled={loading}
-              id="notes"
-              placeholder="Any additional notes..."
-              value={formData.notes}
-              onChange={handleChange}
-              rows={2}
-            />
-          </Box6>
+          <FormField label="Notes" htmlFor="notes">
+            {(control) => (
+              <Textarea {...control} disabled={loading}
+                placeholder="Any additional notes..."
+                value={formData.notes}
+                onChange={handleChange}
+                rows={2}
+              />
+            )}
+          </FormField>
         </Box5>
 
         {/* Footer */}
-        <Stack>
-          <ComponentsEditDieselModalEditDieselModalButton1
-            data-testid="components-editDieselModal-editDieselModal-button-1"
-            variant="outline"
-            onClick={handleClose}
-            disabled={loading}
-          >
-            Cancel
-          </ComponentsEditDieselModalEditDieselModalButton1>
-          <ComponentsEditDieselModalEditDieselModalButton1
-            data-testid="components-editDieselModal-editDieselModal-button-2"
-            onClick={handleSubmit}
-            disabled={loading}
-          >
-            {loading ? (
-              <StyledSpinner size="sm" />
-            ) : (
-              <StyledSaveIcon size={16} />
-            )}
-            {loading ? "Updating..." : "Update Record"}
-          </ComponentsEditDieselModalEditDieselModalButton1>
-        </Stack>
         </Box2>
       </ModalBody>
+
+      <ModalFooter
+        secondaryAction={{ label: "Cancel", "data-testid": "components-editDieselModal-editDieselModal-button-1" }}
+        primaryAction={{
+          label: loading ? "Updating..." : "Update Record",
+          onClick: handleSubmit,
+          icon: <SaveIcon size={16} />,
+          loading,
+          "data-testid": "components-editDieselModal-editDieselModal-button-2",
+        }}
+      />
 
       {/* ── Stacked Add Driver Modal ── */}
       <AddDriverModal

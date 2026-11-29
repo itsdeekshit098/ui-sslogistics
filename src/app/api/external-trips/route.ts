@@ -1,8 +1,10 @@
+import { tripInputProblem } from "@/app/api/external-trips/trip.utils";
+import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import type {
   CreateExternalTripPayload,
   CostItem,
@@ -172,7 +174,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body: CreateExternalTripPayload = await req.json();
+    const body: CreateExternalTripPayload = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const inputError = tripInputProblem(body);
+    if (inputError) return inputError;
 
     if (!body.vehicle_id || !Number.isFinite(Number(body.vehicle_id))) {
       return apiError("Valid vehicle_id is required", 400);
@@ -200,8 +205,9 @@ export async function POST(req: Request) {
       return apiError(costValidation.error, 400);
     }
 
+    // `Number(null)` and `Number("")` are 0: a blank amount must not be saved as nothing received.
     const amountReceived = Number(body.amount_received);
-    if (!Number.isFinite(amountReceived) || amountReceived < 0) {
+    if (body.amount_received === null || (body.amount_received as unknown) === "" || !Number.isFinite(amountReceived) || amountReceived < 0) {
       return apiError(
         "Amount received is required and must be a non-negative number",
         400,
@@ -345,10 +351,13 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const inputError = tripInputProblem(body);
+    if (inputError) return inputError;
     const { id, ...fields } = body;
 
-    if (!id) {
+    if (parseId(id) === null) {
       return apiError("Missing trip ID", 400);
     }
 
@@ -425,17 +434,30 @@ export async function PUT(req: Request) {
     }
 
     if (fields.amount_received !== undefined) {
+      // `Number(null)` and `Number("")` are 0: a blank amount must not be saved as nothing received.
       const amountReceived = Number(fields.amount_received);
-      if (!Number.isFinite(amountReceived) || amountReceived < 0) {
+      if (fields.amount_received === null || fields.amount_received === "" || !Number.isFinite(amountReceived) || amountReceived < 0) {
         return apiError("Amount received must be a non-negative number", 400);
       }
       updatePayload.amount_received = amountReceived;
     }
 
-    const startDate = updatePayload.start_date ?? fields.start_date;
-    const endDate = updatePayload.end_date ?? fields.end_date;
-    if (startDate && endDate) {
-      if (new Date(endDate as string) < new Date(startDate as string)) {
+    // Changing one date alone is compared with the stored other, so the end cannot come first.
+    if (fields.start_date !== undefined || fields.end_date !== undefined) {
+      let startDate = updatePayload.start_date as string | null | undefined;
+      let endDate = updatePayload.end_date as string | null | undefined;
+      if (fields.start_date === undefined || fields.end_date === undefined) {
+        const { data: stored, error: storedErr } = await supabaseAdmin
+          .from("external_trips")
+          .select("start_date, end_date")
+          .eq("id", Number(id))
+          .maybeSingle();
+        if (storedErr) return serverError(storedErr);
+        if (!stored) return apiError("Trip not found", 404);
+        if (fields.start_date === undefined) startDate = stored.start_date;
+        if (fields.end_date === undefined) endDate = stored.end_date;
+      }
+      if (startDate && endDate && new Date(endDate) < new Date(startDate)) {
         return apiError("End date cannot be before start date", 400);
       }
     }
@@ -445,11 +467,12 @@ export async function PUT(req: Request) {
       .update(updatePayload)
       .eq("id", Number(id))
       .select("*")
-      .single();
+      .maybeSingle();
 
     if (error) {
       return serverError(error);
     }
+    if (!updated) return apiError("Trip not found", 404);
 
     after(async () => {
       await logActivity({
@@ -478,7 +501,7 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
-    if (!id) {
+    if (!id || parseId(id) === null) {
       return apiError("Missing trip ID", 400);
     }
 

@@ -4,6 +4,40 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/mobile-web-parity`, not yet pushed)
 
+- **Fixes from review:** a booking whose stored dates are the wrong way round can be cancelled again; a vehicle owner added or edited from the vehicle form shows in the other dropdowns at once, and a firm or person added from a loan, funding or bank account form shows in the vehicle form; Trips search can be retried after a failure; the old trips API refuses a blank amount received; in the app, scrolling while a list reloads no longer mixes old and new rows.
+- **Warranty:** the page icon sits beside the title instead of on its own line above it, and Filters and Add Part are on the search row.
+- **Settings:** Dropdown Lists has a Bank Names tab, so a bank added from the bank account form can be switched off or deleted.
+- **Loading:** while the app checks who is signed in, the whole screen shows one loading indicator instead of grey bars in the menu. Sessions and Settings load with placeholders shaped like their table and cards.
+- **Table action tooltips** use the app's own style and appear quickly, on desktop.
+- **Tooltips:** icon buttons now say what they act on (Complete trip, Deactivate driver, Delete vehicle, …), and the ones that had no tooltip have one. Web and mobile app.
+- **Trips:** amounts, revenue and profit are always shown, to staff as well as admins; the eye button that hid them behind dots is gone. Web and mobile app.
+- **Filters:** Loans, Clients and Firms & Owners keep only the search box on the page; every other filter (and the loan sort order) is behind one Filters button, with a count and Clear all, like Trips and Vehicles. Private Fundings and Lent Out have the same button, with Status, Funder (borrowed money) and the sort order. The app's Clients and Fundings screens use filter sheets too.
+- **Loading and failures:** the EMI calendar shows placeholders and no total while a month loads. A list, dropdown, history, document panel, notification list or the dashboard's "Needs attention" that failed to load now says so (with a retry where possible) instead of looking empty or "All clear", and a slow old answer no longer replaces a newer search, filter or month. Web and mobile app.
+- **Tabs** are underlined, with a line that slides to the selected one, so they no longer look like filter buttons; Payments, Entries, Rates, Contacts and Vehicles show how many rows they hold. A strip too wide to fit gets scroll buttons on desktop. Web and mobile app.
+- **Activity log:** entries are grouped by day with the time, read as what happened ("Reversed loan payment · Loan #4"), are coloured by kind, and open to show every recorded field; paging matches the other lists; a new page shows a loading skeleton and Refresh shows that it is refreshing. Web and mobile apps.
+- **Diesel Records** opens on the latest fills across all vehicles instead of an empty "Select a vehicle" screen; a vehicle number narrows the list to that vehicle. Web and mobile apps.
+- **Forms open faster:** dropdown lists (drivers, firms and people, bank accounts, lenders, vendors, part names, client and loan types, …) load once and are reused; adding, editing or deleting a record updates them everywhere.
+- **Long text in tables** (names, places, routes, notes, descriptions, references) is cut to one line on desktop, with the whole text on hover; phones show it in full.
+- **Page changes:** the thin loading bar at the top of the screen is gone.
+- **Filter drawers** (Repair Records, Trips) use the same date picker as the forms, with a Clear button, in place of the browser's date box. Web only.
+- **Delete dialogs** stay open while deleting, so a refusal is not lost by pressing Escape.
+- **Search:** Warranty and Trips search boxes have a × button. Trips searches as you type, in the web and mobile apps.
+- **Removed:** the unused New Diesel Entry page (`/admin/diesel-records/new`); entries are added from the Diesel Records dialog.
+- **Loan form:** a server refusal scrolls into view.
+- **Mobile app:** forms cannot be closed while saving; saving and deleting show a short message; vehicle pickers search by company too.
+- **Completed trips** can now be edited (admin, web and mobile app): vehicle, route, dates, driver, costs and amount received.
+- **Last service date** can no longer be in the future, in the web and mobile apps.
+- **Bad input is refused, not crashed or stored:** across the API, a malformed body or id answers 400; updating a missing technician or trip answers 404; text fields have length limits; on/off values must be true or false.
+- **Diesel:** future or impossible dates and absurd litres, price or odometer values are refused; deleting a fill now recalculates the mileage of its cycle.
+- **Repairs, warranty and trips:** impossible dates, huge amounts and bad parts are refused; a bad part no longer leaves a half-saved repair; "Amount received" can no longer be blank.
+- **Vehicles:** an unknown vehicle type or a date that is not a real date is refused.
+- **Forms:** the remaining trip and repair fields, document dates and a few icon buttons now have labels screen readers can read; server errors show in one red banner and scroll into view.
+- **Vehicle dropdowns:** the loan and deployment forms also search by company and model; if the list cannot load, the dropdown says so instead of "No vehicles found".
+- **Phones:** saved messages appear above the "+" button.
+- **Saved messages:** saving or deleting a record now shows a short message in the corner ("Driver added", "Part deleted").
+- **Forms:** every form labels its fields, marks required ones and shows errors the same way; screen readers read the error with its field.
+- **Dialogs:** while a form is saving, Escape, the backdrop, the × and Cancel no longer close it. The diesel add and edit dialogs now keep their buttons pinned at the bottom.
+- **Tooltips:** screen readers now read a tooltip's text for the button it belongs to.
 - **Under the hood, mostly no visible change:** every screen now talks to the API through one shared function (`callApi`) and two hooks (decision 0018). Small visible effects: a failed load or save shows the server's own message more often instead of a generic one; typing or paging quickly can no longer let an older answer replace a newer one on the pages moved to `useLoadData`; dropdown options (people, firms, lenders, vendors, parts, drivers) load through the same path everywhere; the activity log's refresh icon now also spins while a page change loads.
 - **UI library page (`/admin/ui-library`):** Button, Tooltip, Combobox, Input, Chip, Alert and Toast have many more options to try live, and there is a new Accordion page. ([0019](decisions/0019-component-options-from-a-reference.md))
 - **UI library page:** new pages and options for multi-select, checkbox and radio groups, tabs, select, pagination and a left side panel.

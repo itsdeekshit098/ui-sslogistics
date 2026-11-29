@@ -1,5 +1,7 @@
 "use client";
 
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
 import { css } from "styled-components";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Card } from "@ui/components/card";
@@ -15,7 +17,7 @@ import { CardListSkeleton } from "@ui/patterns/cardListSkeleton";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { Pagination } from "@ui/components/pagination";
 import { useAuth } from "@/context/AuthContext";
-import { useVehicles } from "@/hooks/useVehicles";
+import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import type { DieselRecordWithVehicle } from "./dieselRecords.types";
 import { FuelIcon } from "@ui/icons";
@@ -25,7 +27,7 @@ import { EmptyState } from "@ui/patterns/emptyState";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box } from "@ui/components/box";
 import { Paragraph } from "@ui/components/text";
-import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, DieselBackBtn, DieselRecordsVehicleTypeahead, Grid, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, StyledAlertTriangleIcon, StyledAlertTriangleIcon2, StyledAlertTriangleIcon3, StyledBadge, StyledBadge2, StyledBadge3, StyledBadge4, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./page.styled";
+import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, DieselBackBtn, DieselRecordsVehicleTypeahead, Grid, VehicleLink, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, StyledAlertTriangleIcon, StyledAlertTriangleIcon2, StyledAlertTriangleIcon3, StyledBadge, StyledBadge2, StyledBadge3, StyledBadge4, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./page.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -44,6 +46,8 @@ const ConfirmModal = dynamic(
 );
 
 export default function DieselRecordsPage() {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -73,14 +77,14 @@ export default function DieselRecordsPage() {
     Number(searchParams.get("pageSize")) || 10,
   );
 
-  // Records of the chosen vehicle; nothing is loaded until one is chosen.
+  // The latest fills across every vehicle, or one vehicle's when one is chosen.
   const recordList = useLoadData<{ data: DieselRecordWithVehicle[]; total: number }>(
-    selectedVehicleId
-      ? `/api/diesel-records?vehicle_id=${selectedVehicleId}&page=${page}&pageSize=${pageSize}`
-      : null,
+    `/api/diesel-records?${selectedVehicleId ? `vehicle_id=${selectedVehicleId}&` : ""}page=${page}&pageSize=${pageSize}`,
   );
-  const records = selectedVehicleId ? (recordList.data?.data ?? []) : [];
-  const totalRecords = selectedVehicleId ? (recordList.data?.total ?? 0) : 0;
+  const records = recordList.data?.data ?? [];
+  const totalRecords = recordList.data?.total ?? 0;
+  const allVehicles = !selectedVehicleId;
+  const selectedVehicle = vehicles.find((v) => v.id.toString() === selectedVehicleId);
   const { loading, reload: fetchRecords } = recordList;
   const recordsError = !recordList.error
     ? null
@@ -132,6 +136,7 @@ export default function DieselRecordsPage() {
       fallbackError: "Failed to delete record",
     });
     if (!result.ok) return;
+    toast({ title: "Diesel record deleted", tone: "success" });
     setDeleteTarget(null);
     fetchRecords();
   };
@@ -233,7 +238,7 @@ export default function DieselRecordsPage() {
                 placeholder={
                   vehiclesLoading ? "Loading vehicles..." : "Search vehicle..."
                 }
-                emptyMessage="No vehicles found."
+                emptyMessage={vehicleEmptyMessage}
                 disabled={vehiclesLoading || Boolean(vehiclesError)}
               />
               {vehiclesError && (
@@ -255,25 +260,15 @@ export default function DieselRecordsPage() {
               />
             )}
 
-            {!vehiclesLoading && !vehiclesError && !selectedVehicleId && (
-              <EmptyState
-                icon={FuelIcon}
-                title="Select a Vehicle"
-                description="Choose a vehicle from the dropdown above to view its diesel records."
-              />
-            )}
 
-            {selectedVehicleId && (
+            {!vehiclesError && (
                 <Card className="ss-panel">
                   <StyledCardHeader>
                     <Stack>
                       <StyledCardTitle>
-                        Records for{" "}
-                        {
-                          vehicles.find(
-                            (v) => v.id.toString() === selectedVehicleId,
-                          )?.vehicle_number
-                        }
+                        {allVehicles
+                          ? "Latest fills, all vehicles"
+                          : `Records for ${selectedVehicle?.vehicle_number ?? "this vehicle"}`}
                       </StyledCardTitle>
                     </Stack>
                   </StyledCardHeader>
@@ -292,7 +287,11 @@ export default function DieselRecordsPage() {
                         <EmptyState
                           icon={FuelIcon}
                           title="No Diesel Records"
-                          description="No diesel entries recorded for this vehicle yet."
+                          description={
+                            allVehicles
+                              ? "No diesel entries have been recorded yet."
+                              : "No diesel entries recorded for this vehicle yet."
+                          }
                           actionLabel="Add Diesel Entry"
                           onAction={() => setIsCreateOpen(true)}
                         />
@@ -303,6 +302,14 @@ export default function DieselRecordsPage() {
                             <Box4
                               key={record.id}
                             >
+                              {allVehicles && record.vehicles?.vehicle_number && (
+                                <VehicleLink
+                                  data-testid={`diesel-vehicle-filter-${record.id}`}
+                                  onClick={() => handleVehicleChange(String(record.vehicle_id))}
+                                >
+                                  {record.vehicles.vehicle_number}
+                                </VehicleLink>
+                              )}
                               <Row2>
                                 <Text2>
                                   {date}
@@ -511,6 +518,26 @@ export default function DieselRecordsPage() {
                     <Box9>
                       <ListTable<DieselRecordWithVehicle> caption="Diesel records"
                         columns={[
+                          ...(allVehicles
+                            ? [
+                                {
+                                  key: "vehicle",
+                                  header: "Vehicle",
+                                  cell: (row: DieselRecordWithVehicle) =>
+                                    row.vehicles?.vehicle_number ? (
+                                      <VehicleLink
+                                        data-testid={`diesel-vehicle-filter-${row.id}`}
+                                        title="Show only this vehicle"
+                                        onClick={() => handleVehicleChange(String(row.vehicle_id))}
+                                      >
+                                        {row.vehicles.vehicle_number}
+                                      </VehicleLink>
+                                    ) : (
+                                      "—"
+                                    ),
+                                },
+                              ]
+                            : []),
                           {
                             key: "fill_date",
                             header: "Date & Time",
@@ -531,7 +558,7 @@ export default function DieselRecordsPage() {
                           {
                             key: "driver_name",
                             header: "Driver",
-                            cell: (row) => row.driver_name,
+                            cell: (row) => <TruncatedText text={row.driver_name || "—"} maxWidth="14rem" />,
                           },
                           {
                             key: "prev_odo",
@@ -659,7 +686,7 @@ export default function DieselRecordsPage() {
                           {
                             key: "station",
                             header: "Station",
-                            cell: (row) => row.station || "—",
+                            cell: (row) => <TruncatedText text={row.station || "—"} maxWidth="14rem" />,
                           },
                           {
                             key: "payment_method",
@@ -669,12 +696,12 @@ export default function DieselRecordsPage() {
                           {
                             key: "receipt_number",
                             header: "Receipt",
-                            cell: (row) => row.receipt_number || "—",
+                            cell: (row) => <TruncatedText text={row.receipt_number || "—"} maxWidth="14rem" />,
                           },
                           {
                             key: "verified_by",
                             header: "Verified",
-                            cell: (row) => row.verified_by || "—",
+                            cell: (row) => <TruncatedText text={row.verified_by || "—"} maxWidth="14rem" />,
                           },
                           {
                             key: "alerts",
@@ -730,7 +757,7 @@ export default function DieselRecordsPage() {
                         rowActions={[
                           {
                             key: "edit",
-                            label: "Edit",
+                            label: "Edit diesel record",
                             icon: <PencilIcon size={14} />,
                             onClick: (row) => setEditTarget(row),
                             hidden: () => !canManage,
@@ -738,7 +765,7 @@ export default function DieselRecordsPage() {
                           },
                           {
                             key: "delete",
-                            label: "Delete",
+                            label: "Delete diesel record",
                             icon: <Trash2Icon size={14} />,
                             variant: "danger",
                             onClick: (row) => handleDeleteClick(row),

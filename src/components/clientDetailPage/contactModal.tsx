@@ -1,15 +1,15 @@
 "use client";
 
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
 import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { LookupSelect } from "@/components/lookupSelect";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { ClientContact } from "@/components/clientsPage/clientsPage.types";
-import { Box2, Grid, Stack, Stack2, StyledCheckbox, StyledInput, StyledInput2, StyledInput3, Text2, Text3, Text4, Text5, StyledModalContent } from "./contactModal.styled";
+import { Grid, Stack, StyledCheckbox, Text4, Text5, StyledModalContent, StyledError } from "./contactModal.styled";
 
 export interface ContactModalProps {
   isOpen: boolean;
@@ -25,6 +25,7 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
+  const { toast } = useOptionalToast();
   const isEdit = !!contactToEdit;
 
   const [name, setName] = useState(contactToEdit?.name ?? "");
@@ -74,6 +75,7 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
       fallbackError: "Failed to save contact",
     });
     if (result.ok) {
+      toast({ title: isEdit ? "Contact updated" : "Contact added", tone: "success" });
       onSuccess();
       onClose();
     } else {
@@ -94,29 +96,22 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
 
       <ModalBody>
         <Grid>
-          <Stack>
-            <Label htmlFor="contact-name">
-              Name <Text2>*</Text2>
-            </Label>
-            <StyledInput
-              id="contact-name"
-              autoFocus
-              disabled={loading}
-              maxLength={150}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setFieldErrors((p) => ({ ...p, name: "" }));
-              }}
-              $fieldErrorsName={Boolean(fieldErrors.name)}
-            />
-            {fieldErrors.name && (
-              <Text3>{fieldErrors.name}</Text3>
+          <Stack label="Name" required htmlFor="contact-name" error={fieldErrors.name}>
+            {(control) => (
+              <Input {...control}
+                autoFocus
+                disabled={loading}
+                maxLength={150}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setFieldErrors((p) => ({ ...p, name: "" }));
+                }}
+              />
             )}
           </Stack>
 
-          <Stack2>
-            <Label htmlFor="contact-role">Role</Label>
+          <FormField label="Role" htmlFor="contact-role">
             <LookupSelect
               id="contact-role"
               category="contact_role"
@@ -126,65 +121,57 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
               onValueChange={setRole}
               disabled={loading}
             />
-          </Stack2>
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="contact-designation">Designation</Label>
-            <Input
-              id="contact-designation"
-              disabled={loading}
-              placeholder="e.g. Senior Manager"
-              maxLength={100}
-              value={designation}
-              onChange={(e) => setDesignation(e.target.value)}
-            />
-          </Stack2>
-
-          <Stack2>
-            <Label htmlFor="contact-phone">Phone</Label>
-            <StyledInput2
-              id="contact-phone"
-              inputMode="numeric"
-              disabled={loading}
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                setFieldErrors((p) => ({ ...p, phone: "" }));
-              }}
-              $fieldErrorsPhone={Boolean(fieldErrors.phone)}
-            />
-            {fieldErrors.phone && (
-              <Text3>{fieldErrors.phone}</Text3>
+          <FormField label="Designation" htmlFor="contact-designation">
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                placeholder="e.g. Senior Manager"
+                maxLength={100}
+                value={designation}
+                onChange={(e) => setDesignation(e.target.value)}
+              />
             )}
-          </Stack2>
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="contact-alt-phone">Alternate Phone</Label>
-            <StyledInput3
-              id="contact-alt-phone"
-              inputMode="numeric"
-              disabled={loading}
-              value={altPhone}
-              onChange={(e) => {
-                setAltPhone(e.target.value);
-                setFieldErrors((p) => ({ ...p, altPhone: "" }));
-              }}
-              $fieldErrorsAltPhone={Boolean(fieldErrors.altPhone)}
-            />
-            {fieldErrors.altPhone && (
-              <Text3>{fieldErrors.altPhone}</Text3>
+          <FormField label="Phone" htmlFor="contact-phone" error={fieldErrors.phone}>
+            {(control) => (
+              <Input {...control}
+                inputMode="numeric"
+                disabled={loading}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setFieldErrors((p) => ({ ...p, phone: "" }));
+                }}
+              />
             )}
-          </Stack2>
+          </FormField>
 
-          <Stack>
-            <Label htmlFor="contact-email">Email</Label>
-            <Input
-              id="contact-email"
-              type="email"
-              disabled={loading}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
+          <FormField label="Alternate Phone" htmlFor="contact-alt-phone" error={fieldErrors.altPhone}>
+            {(control) => (
+              <Input {...control}
+                inputMode="numeric"
+                disabled={loading}
+                value={altPhone}
+                onChange={(e) => {
+                  setAltPhone(e.target.value);
+                  setFieldErrors((p) => ({ ...p, altPhone: "" }));
+                }}
+              />
+            )}
+          </FormField>
+
+          <Stack label="Email" htmlFor="contact-email">
+            {(control) => (
+              <Input {...control}
+                type="email"
+                disabled={loading}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            )}
           </Stack>
 
           <StyledCheckbox
@@ -202,20 +189,16 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
         </Grid>
 
         {error && (
-          <Box2>
+          <StyledError tone="danger" scrollIntoView>
             {error}
-          </Box2>
+          </StyledError>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : isEdit ? "Update" : "Add"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update" : "Add", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

@@ -1,14 +1,17 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import { specializationsList } from "@/store/lists";
+import { techniciansList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
+import React, { useState, useEffect } from "react";
 import { callApi } from "@/lib/callApi";
 import { XIcon, SaveIcon, PlusIcon } from "@ui/icons";
 import type { AddTechnicianModalProps } from "./addTechnicianModal.types";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
-import { Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledBox, StyledButton, StyledInput, StyledInput2, StyledInput3, StyledLabel, StyledModalContent, StyledText, StyledText2 } from "./addTechnicianModal.styled";
+import { Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledInput3, StyledLabel, StyledModalContent, StyledError } from "./addTechnicianModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -25,6 +28,8 @@ const AddTechnicianForm: React.FC<{
   onSpecializationAdded,
   technicianToEdit,
 }) => {
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = !!technicianToEdit;
   const [localSpecializations, setLocalSpecializations] = useState(
     initialSpecializations,
@@ -47,10 +52,6 @@ const AddTechnicianForm: React.FC<{
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [customSpec, setCustomSpec] = useState("");
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const toggleSpecialization = (specName: string) => {
     setFormData((prev) => ({
@@ -80,6 +81,7 @@ const AddTechnicianForm: React.FC<{
     if (newSpec && !localSpecializations.find((s) => s.id === newSpec.id)) {
       setLocalSpecializations((prev) => [...prev, newSpec]);
       onSpecializationAdded?.(newSpec);
+      dispatch(specializationsList.add(newSpec));
     }
 
     setFormData((prev) => ({
@@ -130,6 +132,10 @@ const AddTechnicianForm: React.FC<{
     setLoading(false);
 
     if (result.ok) {
+      toast({ title: "Technician saved", tone: "success" });
+      // Every dropdown that offers this list shows the change: a new record is
+      // added to the stored list; an edit clears it so it loads again.
+      dispatch(isEdit ? techniciansList.clear() : techniciansList.add(result.data.technician));
       onSuccess(result.data.technician);
       onClose();
     } else {
@@ -150,47 +156,37 @@ const AddTechnicianForm: React.FC<{
 
       <ModalBody>
         <Stack>
-        <Stack2>
-          <Label htmlFor="name">
-            Name <StyledText>*</StyledText>
-          </Label>
-          <StyledInput disabled={loading}
-            id="name"
-            placeholder="Technician name"
-            value={formData.name}
-            onChange={handleChange}
-            $fieldErrorsName={Boolean(fieldErrors.name)}
-          />
-          {fieldErrors.name && (
-            <StyledText2>{fieldErrors.name}</StyledText2>
+        <FormField label="Name" required htmlFor="name" error={fieldErrors.name}>
+          {(control) => (
+            <Input {...control} disabled={loading}
+              placeholder="Technician name"
+              value={formData.name}
+              onChange={handleChange}
+            />
           )}
-        </Stack2>
+        </FormField>
 
-        <Stack2>
-          <Label htmlFor="phone">Phone Number</Label>
-          <StyledInput2 disabled={loading}
-            id="phone"
-            type="tel"
-            autoComplete="tel"
-            placeholder="10-digit mobile number"
-            value={formData.phone}
-            onChange={handleChange}
-            $fieldErrorsPhone={Boolean(fieldErrors.phone)}
-          />
-          {fieldErrors.phone && (
-            <StyledText2>{fieldErrors.phone}</StyledText2>
+        <FormField label="Phone Number" htmlFor="phone" error={fieldErrors.phone}>
+          {(control) => (
+            <Input {...control} disabled={loading}
+              type="tel"
+              autoComplete="tel"
+              placeholder="10-digit mobile number"
+              value={formData.phone}
+              onChange={handleChange}
+            />
           )}
-        </Stack2>
+        </FormField>
 
-        <Stack2>
-          <Label htmlFor="location">Location / Address</Label>
-          <Input disabled={loading}
-            id="location"
-            placeholder="Workshop location"
-            value={formData.location}
-            onChange={handleChange}
-          />
-        </Stack2>
+        <FormField label="Location / Address" htmlFor="location">
+          {(control) => (
+            <Input {...control} disabled={loading}
+              placeholder="Workshop location"
+              value={formData.location}
+              onChange={handleChange}
+            />
+          )}
+        </FormField>
 
         <Stack2>
           <StyledLabel>Specializations</StyledLabel>
@@ -226,6 +222,7 @@ const AddTechnicianForm: React.FC<{
           </Row>
           <Row5>
             <StyledInput3 disabled={loading}
+              aria-label="Custom specialization"
               placeholder="Custom specialization..."
               value={customSpec}
               onChange={(e) => setCustomSpec(e.target.value)}
@@ -249,21 +246,17 @@ const AddTechnicianForm: React.FC<{
         </Stack2>
 
         {submitError && (
-          <StyledBox>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </StyledBox>
+          </StyledError>
         )}
         </Stack>
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {isEdit ? "Update Technician" : "Save Technician"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: isEdit ? "Update Technician" : "Save Technician", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

@@ -1,11 +1,13 @@
 "use client";
 
+import { lendersList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
 import { SaveIcon } from "@ui/icons";
-import React, { useCallback, useState } from "react";
+import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import {
   Select,
   SelectContent,
@@ -16,7 +18,7 @@ import {
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { Lender } from "@/components/loansPage/loansPage.types";
 import type { LenderModalProps } from "./lenderModal.types";
-import { Box2, Stack, Stack2, StyledInput, StyledInput2, Text2, Text3, StyledModalContent } from "./lenderModal.styled";
+import { Stack, StyledModalContent, StyledError } from "./lenderModal.styled";
 
 const LENDER_KINDS = [
   { value: "INSTITUTION", label: "Bank / Finance company" },
@@ -29,6 +31,8 @@ const LenderForm: React.FC<{
   onClose: () => void;
   onSuccess: (lender: Lender) => void;
 }> = ({ defaultKind, lenderToEdit, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = !!lenderToEdit;
 
   const [name, setName] = useState(lenderToEdit?.name ?? "");
@@ -42,10 +46,6 @@ const LenderForm: React.FC<{
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
@@ -76,6 +76,10 @@ const LenderForm: React.FC<{
       fallbackError: "Failed to save lender",
     });
     if (result.ok) {
+      toast({ title: isEdit ? "Changes saved" : "Lender added", tone: "success" });
+      // Every dropdown that offers this list shows the change: a new record is
+      // added to the stored list; an edit clears it so it loads again.
+      dispatch(isEdit ? lendersList.clear() : lendersList.add(result.data.lender));
       onSuccess(result.data.lender);
       onClose();
     } else {
@@ -97,91 +101,78 @@ const LenderForm: React.FC<{
 
       <ModalBody>
         <Stack>
-          <Stack2>
-            <Label htmlFor="lender-name">
-              Name <Text2>*</Text2>
-            </Label>
-            <StyledInput
-              id="lender-name"
-              autoFocus
-              disabled={loading}
-              placeholder="e.g. Shriram Finance"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, name: "" }));
-              }}
-              $fieldErrorsName={Boolean(fieldErrors.name)}
-            />
-            {fieldErrors.name && (
-              <Text3>{fieldErrors.name}</Text3>
+          <FormField label="Name" required htmlFor="lender-name" error={fieldErrors.name}>
+            {(control) => (
+              <Input {...control}
+                autoFocus
+                disabled={loading}
+                placeholder="e.g. Shriram Finance"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, name: "" }));
+                }}
+              />
             )}
-          </Stack2>
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="lender-kind">Type</Label>
-            <Select
-              disabled={loading}
-              value={lenderKind}
-              onValueChange={setLenderKind}
-            >
-              <SelectTrigger id="lender-kind">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LENDER_KINDS.map((k) => (
-                  <SelectItem key={k.value} value={k.value}>
-                    {k.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Stack2>
-
-          <Stack2>
-            <Label htmlFor="lender-phone">Phone</Label>
-            <StyledInput2
-              id="lender-phone"
-              inputMode="numeric"
-              disabled={loading}
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, phone: "" }));
-              }}
-              $fieldErrorsPhone={Boolean(fieldErrors.phone)}
-            />
-            {fieldErrors.phone && (
-              <Text3>{fieldErrors.phone}</Text3>
+          <FormField label="Type" htmlFor="lender-kind">
+            {(control) => (
+              <Select
+                disabled={loading}
+                value={lenderKind}
+                onValueChange={setLenderKind}
+              >
+                <SelectTrigger {...control}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LENDER_KINDS.map((k) => (
+                    <SelectItem key={k.value} value={k.value}>
+                      {k.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          </Stack2>
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="lender-contact">Contact Person</Label>
-            <Input
-              id="lender-contact"
-              disabled={loading}
-              value={contactPerson}
-              onChange={(e) => setContactPerson(e.target.value)}
-            />
-          </Stack2>
+          <FormField label="Phone" htmlFor="lender-phone" error={fieldErrors.phone}>
+            {(control) => (
+              <Input {...control}
+                inputMode="numeric"
+                disabled={loading}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, phone: "" }));
+                }}
+              />
+            )}
+          </FormField>
+
+          <FormField label="Contact Person" htmlFor="lender-contact">
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                value={contactPerson}
+                onChange={(e) => setContactPerson(e.target.value)}
+              />
+            )}
+          </FormField>
         </Stack>
 
         {submitError && (
-          <Box2>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </Box2>
+          </StyledError>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : isEdit ? "Update" : "Add"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update" : "Add", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

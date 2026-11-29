@@ -20,7 +20,7 @@ function timeAgo(iso: string): string {
 
 export function NotificationBell({ className, variant = "default" }: NotificationBellProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
+  const { notifications, unreadCount, status, refresh, markRead, markAllRead } = useNotifications();
   const router = useRouter();
 
   useEffect(() => {
@@ -43,7 +43,11 @@ export function NotificationBell({ className, variant = "default" }: Notificatio
       <Row
         variant="outline"
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          // Opening after a failed load tries again.
+          if (!isOpen && status === "failed") void refresh();
+          setIsOpen((prev) => !prev);
+        }}
         aria-expanded={isOpen}
         aria-haspopup="true"
         aria-label="Notifications"
@@ -94,7 +98,11 @@ export function NotificationBell({ className, variant = "default" }: Notificatio
               <Stack2>
                 {notifications.length === 0 && (
                   <Box6>
-                    No notifications yet
+                    {status === "loading"
+                      ? "Loading…"
+                      : status === "failed"
+                        ? "Couldn't load notifications. Close this and open it again."
+                        : "No notifications yet"}
                   </Box6>
                 )}
                 {notifications.map((n) => (

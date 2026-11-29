@@ -1,5 +1,9 @@
 "use client";
 
+import { driversList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
 import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
@@ -32,7 +36,9 @@ const ConfirmModal = dynamic(
 const DEFAULT_PAGE_SIZE = 10;
 
 export function DriversPage() {
+  const { toast } = useOptionalToast();
   const { userRole, loading: authLoading } = useAuth();
+  const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
   // Edit/delete/status-toggle are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
@@ -100,7 +106,10 @@ export function DriversPage() {
       method: "PUT",
       body: { id: driver.id, is_active: !driver.is_active },
     });
-    if (result.ok) reload();
+    if (!result.ok) return;
+    // Driver pickers elsewhere load the list again.
+    dispatch(driversList.clear());
+    reload();
   };
 
   const handleDelete = async () => {
@@ -110,6 +119,8 @@ export function DriversPage() {
       fallbackError: "Failed to delete",
     });
     if (!result.ok) return;
+    toast({ title: "Driver deleted", tone: "success" });
+    dispatch(driversList.clear());
     reload();
     setDeleteTarget(null);
   };
@@ -180,9 +191,7 @@ export function DriversPage() {
                     key: "name",
                     header: "Name",
                     cell: (row) => (
-                      <Text2>
-                        {row.name}
-                      </Text2>
+                      <Text2><TruncatedText text={row.name} maxWidth="14rem" /></Text2>
                     ),
                   },
                   {
@@ -193,12 +202,12 @@ export function DriversPage() {
                   {
                     key: "place",
                     header: "Place",
-                    cell: (row) => row.place || "—",
+                    cell: (row) => <TruncatedText text={row.place || "—"} maxWidth="14rem" />,
                   },
                   {
                     key: "dl_number",
                     header: "DL Number",
-                    cell: (row) => row.dl_number || "—",
+                    cell: (row) => <TruncatedText text={row.dl_number || "—"} maxWidth="14rem" />,
                   },
                   {
                     key: "status",
@@ -238,7 +247,7 @@ export function DriversPage() {
                   {
                     key: "toggle",
                     label: (row) =>
-                      row.is_active ? "Deactivate" : "Activate",
+                      row.is_active ? "Deactivate driver" : "Activate driver",
                     icon: (row) =>
                       row.is_active ? (
                         <StyledXCircleIcon size={14} />
@@ -253,7 +262,7 @@ export function DriversPage() {
                   },
                   {
                     key: "edit",
-                    label: "Edit",
+                    label: "Edit driver",
                     icon: <PencilIcon size={14} />,
                     onClick: (row) => handleEdit(row),
                     hidden: () => !canManage,
@@ -261,7 +270,7 @@ export function DriversPage() {
                   },
                   {
                     key: "delete",
-                    label: "Delete",
+                    label: "Delete driver",
                     icon: <Trash2Icon size={14} />,
                     variant: "danger",
                     onClick: (row) => setDeleteTarget(row),

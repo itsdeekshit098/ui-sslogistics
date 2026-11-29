@@ -1,5 +1,11 @@
 "use client";
 
+import { Alert } from "@ui/components/alert";
+import { partOptionsList, vendorsList } from "@/store/lists";
+import { useStoredList } from "@/hooks/useStoredList";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
+import { FilterButton } from "@ui/patterns/filterButton";
 import React, { useState, useEffect, useRef } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
@@ -16,9 +22,8 @@ import { FloatingActionButton } from "@ui/components/floatingActionButton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import type { WarrantyItem, WarrantyStatusFilter } from "./warrantyPage.types";
-import type { Vendor } from "@/components/partModal";
 import { useVehicles } from "@/hooks/useVehicles";
-import { StyledButton, StyledSelectTrigger, Text2, Row, Row2, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledHeading2, StyledInput, StyledLabel, StyledPackageIcon, StyledText, StyledText2 } from "./warrantyPage.styled";
+import { StyledButton, StyledSelectTrigger, Text2, Row, Row2, SearchRowActions, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledHeading2, StyledInput, StyledLabel, StyledPackageIcon, StyledText2 } from "./warrantyPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -51,7 +56,7 @@ const columns: ColumnDef<WarrantyItem>[] = [
     key: "part_name",
     header: "Part Name",
     sortable: true,
-    cell: (row) => row.part_name,
+    cell: (row) => <TruncatedText text={row.part_name} maxWidth="14rem" />,
   },
   {
     key: "vehicle",
@@ -62,15 +67,16 @@ const columns: ColumnDef<WarrantyItem>[] = [
       // company/model are optional — skip the missing ones rather than
       // printing "GSHAHA — null null".
       const makeModel = [row.vehicles.company, row.vehicles.model].filter(Boolean).join(" ");
-      return makeModel
+      const label = makeModel
         ? `${row.vehicles.vehicle_number} — ${makeModel}`
         : row.vehicles.vehicle_number;
+      return <TruncatedText text={label} maxWidth="16rem" />;
     },
   },
   {
     key: "vendor",
     header: "Vendor",
-    cell: (row) => row.vendors?.name ?? "—",
+    cell: (row) => <TruncatedText text={row.vendors?.name ?? "—"} maxWidth="14rem" />,
   },
   {
     key: "cost",
@@ -98,14 +104,7 @@ const columns: ColumnDef<WarrantyItem>[] = [
   {
     key: "notes",
     header: "Notes",
-    cell: (row) =>
-      row.notes ? (
-        <Tooltip content={row.notes}>
-          <StyledText>{row.notes}</StyledText>
-        </Tooltip>
-      ) : (
-        "—"
-      ),
+    cell: (row) => <TruncatedText text={row.notes || "—"} maxWidth="16rem" />,
   },
   {
     key: "warranty_status",
@@ -116,13 +115,14 @@ const columns: ColumnDef<WarrantyItem>[] = [
 ];
 
 export function WarrantyPage() {
+  const { toast } = useOptionalToast();
 
   // Reference data state
   const { vehicles, loading: vehiclesLoading, error: vehiclesFailed } = useVehicles();
-  const vendorList = useLoadData<{ data: Vendor[] }>("/api/vendors?pageSize=100");
-  const partOptionList = useLoadData<{ data: { id: number; name: string }[] }>("/api/part-options?limit=100");
-  const vendors = vendorList.data?.data ?? [];
-  const partOptions = partOptionList.data?.data ?? [];
+  const vendorList = useStoredList(vendorsList);
+  const partOptionList = useStoredList(partOptionsList);
+  const vendors = vendorList.list;
+  const partOptions = partOptionList.list;
   const otherRefDataLoading = vendorList.loading || partOptionList.loading;
   const otherRefDataError =
     vendorList.error || partOptionList.error
@@ -213,6 +213,7 @@ export function WarrantyPage() {
       fallbackError: "Failed to delete part",
     });
     if (!result.ok) return;
+    toast({ title: "Part deleted", tone: "success" });
     setDeleteItem(null);
     // The last row on a later page: step back a page instead of showing it empty.
     if (items.length === 1 && page > 1) {
@@ -244,30 +245,6 @@ export function WarrantyPage() {
           />
           Warranty Tracking
         </StyledHeading2>
-        <Row3>
-          <Button variant="outline" onClick={openDrawer} icon={<SlidersHorizontalIcon size={16} />}>
-            Filters
-            {activeFilterCount > 0 && (
-              <Row4>{activeFilterCount}</Row4>
-            )}
-          </Button>
-          {activeFilterCount > 0 && (
-            <Button variant="ghost" size="sm" onClick={clearAllFilters}>
-              Clear all
-            </Button>
-          )}
-          <Text2>
-            {refDataError ? (
-              <Tooltip content={refDataError}>
-                <StyledText2>
-                  {addPartBtn}
-                </StyledText2>
-              </Tooltip>
-            ) : (
-              addPartBtn
-            )}
-          </Text2>
-        </Row3>
       </Row2>
       <FloatingActionButton
         label="Add Part"
@@ -286,10 +263,12 @@ export function WarrantyPage() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             icon={<SearchIcon size={16} />}
+            clearable
+            clearLabel="Clear search"
           />
         </StyledBox4>
-        {/* Phones: the header row (with its Filters button) is hidden, so
-            filters sit beside the search like every other list page. */}
+        {/* Phones: an icon-only Filters button; the labelled actions after it
+            are desktop only, and adding is the floating button. */}
         <StyledButton
           variant="outline"
           onClick={openDrawer}
@@ -300,7 +279,40 @@ export function WarrantyPage() {
             <Row4>{activeFilterCount}</Row4>
           )}
         </StyledButton>
+        <SearchRowActions>
+          <FilterButton onClick={openDrawer} count={activeFilterCount} />
+          {activeFilterCount > 0 && (
+            <Button variant="ghost" size="sm" onClick={clearAllFilters}>
+              Clear all
+            </Button>
+          )}
+          <Text2>
+            {refDataError ? (
+              <Tooltip content={refDataError}>
+                <StyledText2>
+                  {addPartBtn}
+                </StyledText2>
+              </Tooltip>
+            ) : (
+              addPartBtn
+            )}
+          </Text2>
+        </SearchRowActions>
       </Row3>
+
+      {fetchError && items.length > 0 && (
+        <Alert
+          tone="danger"
+          size="sm"
+          action={
+            <Button variant="outline" size="sm" onClick={() => fetchData()}>
+              Try again
+            </Button>
+          }
+        >
+          {fetchError}
+        </Alert>
+      )}
 
       {/* Content — Table on desktop, Cards on mobile */}
       {/* ListTable renders cards below md */}
@@ -329,7 +341,7 @@ export function WarrantyPage() {
             rowActions={[
               {
                 key: "edit",
-                label: "Edit",
+                label: "Edit part",
                 icon: <PencilIcon size={14} />,
                 disabled: () => !!refDataError,
                 disabledTooltip: refDataError || undefined,
@@ -338,7 +350,7 @@ export function WarrantyPage() {
               },
               {
                 key: "delete",
-                label: "Delete",
+                label: "Delete part",
                 icon: <Trash2Icon size={14} />,
                 variant: "danger",
                 onClick: (row) => setDeleteItem(row),
@@ -404,8 +416,6 @@ export function WarrantyPage() {
         vehicles={vehicles}
         vendors={vendors}
         partOptions={partOptions}
-        onVendorAdded={(v) => vendorList.updateData((l) => ({ data: [...(l?.data ?? []), v] }))}
-        onPartAdded={(p) => partOptionList.updateData((l) => ({ data: [...(l?.data ?? []), p] }))}
       />
 
       {/* Edit Part Modal */}
@@ -422,8 +432,6 @@ export function WarrantyPage() {
           vehicles={vehicles}
           vendors={vendors}
           partOptions={partOptions}
-          onVendorAdded={(v) => vendorList.updateData((l) => ({ data: [...(l?.data ?? []), v] }))}
-          onPartAdded={(p) => partOptionList.updateData((l) => ({ data: [...(l?.data ?? []), p] }))}
         />
       )}
 

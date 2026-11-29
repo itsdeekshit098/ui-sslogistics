@@ -50,6 +50,8 @@ Fields: Full Name (required), Phone (10 digits, must start 6–9), City or area,
 
 ## 5. Rules the user can notice
 
+- **Saving or deleting shows a short message** ("Driver added", "Driver deleted"), and the dialog cannot be closed while it is saving.
+
 - **A driver can't be deleted once they've been used anywhere.** Deactivate is the real "remove" action for a driver who's left; delete only clears out a mistaken add.
 - **Deactivating is instant and silent everywhere else.** A driver dropped from attendance mid-month simply stops appearing for new days; their earlier marks for that month are unaffected.
 - **The exact-name and licence-number checks can't be waived**, even by confirming a similar-name warning — those two always block the save.

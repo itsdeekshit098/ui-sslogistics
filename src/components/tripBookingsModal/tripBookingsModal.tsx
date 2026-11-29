@@ -1,7 +1,12 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
-import { useLoadData } from "@/hooks/useLoadData";
+import { driversList as storedDrivers } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
+import { useOptionalToast } from "@ui/components/toast";
+import { Text } from "@ui/components/text";
+import { FormField } from "@ui/components/formField";
+import React, { useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { ArrowUpDownIcon, SaveIcon, UserPlusIcon } from "@ui/icons";
 import type { TripBookingsModalProps } from "./tripBookingsModal.types";
@@ -18,8 +23,6 @@ import type { VehicleType } from "@/components/vehiclesPage/vehiclesPage.types";
 import type { VehicleSummary } from "@/store/vehiclesSlice";
 import type { Driver } from "@/components/driversPage/driversPage.types";
 import { Combobox } from "@ui/components/combobox";
-import { Button } from "@ui/components/button";
-import { Label } from "@ui/components/label";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { AddDriverModal } from "@/components/addDriverModal";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
@@ -28,7 +31,7 @@ import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { todayInIndia } from "@/lib/dateOnly";
-import { StyledButton, Grid, Row, Row2, Row3, Stack, Stack2, Stack3, StyledBox, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledInput, StyledInput2, StyledInput3, StyledInput4, StyledSelectTrigger2, StyledTextarea } from "./tripBookingsModal.styled";
+import { StyledButton, Grid, Row, Row2, Row3, Stack, Stack3, StyledModalContent, StyledText2, StyledText3, StyledInput, StyledInput2, StyledInput3, StyledInput4, StyledSelectTrigger2, StyledTextarea, StyledError } from "./tripBookingsModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -41,11 +44,14 @@ const TripBookingsForm: React.FC<{
   onSuccess: () => Promise<void>;
   vehicles: VehicleSummary[];
 }> = ({ mode, record, onClose, onSuccess, vehicles }) => {
+  const vehicleEmptyMessage = useVehicleEmptyMessage("No matching vehicles found.");
+  const { toast } = useOptionalToast();
   const isEdit = mode === "edit";
 
   // Drivers for the picker. A failed load just leaves it empty.
-  const driverList = useLoadData<{ data: Driver[] }>("/api/drivers?include_inactive=true");
-  const driversList = driverList.data?.data ?? [];
+  // Every driver, inactive included, from the store; the picker filters what it offers.
+  const driverList = useStoredList(storedDrivers);
+  const driversList = driverList.list;
   const [showAddDriver, setShowAddDriver] = useState(false);
 
   const [formData, setFormData] = useState<TripBookingFormData>(() => {
@@ -82,12 +88,7 @@ const TripBookingsForm: React.FC<{
     setFieldErrors((prev) => ({ ...prev, fromLocation: "", toLocation: "" }));
   };
 
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
-
   const handleDriverAdded = (newDriver: Driver) => {
-    driverList.updateData((list) => ({ data: [...(list?.data ?? []), newDriver] }));
     setFormData((prev) => ({ ...prev, driverId: String(newDriver.id) }));
     setShowAddDriver(false);
   };
@@ -224,6 +225,7 @@ const TripBookingsForm: React.FC<{
     }
 
     if (result.ok) {
+      toast({ title: "Booking saved", tone: "success" });
       await onSuccess();
       setLoading(false);
       onClose();
@@ -248,12 +250,8 @@ const TripBookingsForm: React.FC<{
         <Stack>
           {/* ── Customer ── */}
           <Grid>
-            <Stack2>
-              <StyledLabel>
-                Customer Name
-                <StyledText>*</StyledText>
-              </StyledLabel>
-              <StyledInput
+            <FormField label="Customer Name" required htmlFor="booking-customer-name" error={fieldErrors.customerName}>
+              <StyledInput id="booking-customer-name" aria-invalid={Boolean(fieldErrors.customerName) || undefined}
                 disabled={loading}
                 placeholder="Person or company name"
                 value={formData.customerName}
@@ -261,38 +259,27 @@ const TripBookingsForm: React.FC<{
                   setFormData((prev) => ({ ...prev, customerName: e.target.value }));
                   setFieldErrors((prev) => ({ ...prev, customerName: "" }));
                 }}
-                $fieldErrorsCustomerName={Boolean(fieldErrors[("customerName")])}
               />
-              {fieldErrors.customerName && (
-                <StyledText2>{fieldErrors.customerName}</StyledText2>
+            </FormField>
+            <FormField label="Customer Phone" error={fieldErrors.customerPhone}>
+              {(control) => (
+                <StyledInput2 {...control}
+                  disabled={loading}
+                  placeholder="10-digit mobile"
+                  value={formData.customerPhone}
+                  onChange={(e) => {
+                    setFormData((prev) => ({ ...prev, customerPhone: e.target.value }));
+                    setFieldErrors((prev) => ({ ...prev, customerPhone: "" }));
+                  }}
+                />
               )}
-            </Stack2>
-            <Stack2>
-              <Label>Customer Phone</Label>
-              <StyledInput2
-                disabled={loading}
-                placeholder="10-digit mobile"
-                value={formData.customerPhone}
-                onChange={(e) => {
-                  setFormData((prev) => ({ ...prev, customerPhone: e.target.value }));
-                  setFieldErrors((prev) => ({ ...prev, customerPhone: "" }));
-                }}
-                $fieldErrorsCustomerPhone={Boolean(fieldErrors[("customerPhone")])}
-              />
-              {fieldErrors.customerPhone && (
-                <StyledText2>{fieldErrors.customerPhone}</StyledText2>
-              )}
-            </Stack2>
+            </FormField>
           </Grid>
 
           {/* ── Route ── */}
           <Stack3>
-            <Stack2>
-              <StyledLabel>
-                From Location
-                <StyledText>*</StyledText>
-              </StyledLabel>
-              <StyledInput3
+            <FormField label="From Location" required htmlFor="booking-from-location" error={fieldErrors.fromLocation}>
+              <StyledInput3 id="booking-from-location" aria-invalid={Boolean(fieldErrors.fromLocation) || undefined}
                 disabled={loading}
                 placeholder="Origin"
                 value={formData.fromLocation}
@@ -300,12 +287,8 @@ const TripBookingsForm: React.FC<{
                   setFormData((prev) => ({ ...prev, fromLocation: e.target.value }));
                   setFieldErrors((prev) => ({ ...prev, fromLocation: "" }));
                 }}
-                $fieldErrorsFromLocation={Boolean(fieldErrors[("fromLocation")])}
               />
-              {fieldErrors.fromLocation && (
-                <StyledText2>{fieldErrors.fromLocation}</StyledText2>
-              )}
-            </Stack2>
+            </FormField>
             <Row>
               <Row2
                 type="button"
@@ -317,12 +300,8 @@ const TripBookingsForm: React.FC<{
                 <ArrowUpDownIcon size={14} />
               </Row2>
             </Row>
-            <Stack2>
-              <StyledLabel>
-                To Location
-                <StyledText>*</StyledText>
-              </StyledLabel>
-              <StyledInput4
+            <FormField label="To Location" required htmlFor="booking-to-location" error={fieldErrors.toLocation}>
+              <StyledInput4 id="booking-to-location" aria-invalid={Boolean(fieldErrors.toLocation) || undefined}
                 disabled={loading}
                 placeholder="Destination"
                 value={formData.toLocation}
@@ -330,65 +309,50 @@ const TripBookingsForm: React.FC<{
                   setFormData((prev) => ({ ...prev, toLocation: e.target.value }));
                   setFieldErrors((prev) => ({ ...prev, toLocation: "" }));
                 }}
-                $fieldErrorsToLocation={Boolean(fieldErrors[("toLocation")])}
               />
-              {fieldErrors.toLocation && (
-                <StyledText2>{fieldErrors.toLocation}</StyledText2>
-              )}
-            </Stack2>
+            </FormField>
           </Stack3>
 
           {/* ── Dates ── */}
           <Grid>
-            <Stack2>
-              <StyledLabel>
-                Start Date
-                <StyledText>*</StyledText>
-              </StyledLabel>
-              <DatePicker
-                disabled={loading}
-                today={todayInIndia()}
-                value={formData.startDate || null}
-                onValueChange={(value) => {
-                  setFormData((prev) => ({ ...prev, startDate: value ?? "" }));
-                  setFieldErrors((prev) => ({ ...prev, startDate: "" }));
-                }}
-                invalid={!!fieldErrors.startDate}
-              />
-              {fieldErrors.startDate && (
-                <StyledText2>{fieldErrors.startDate}</StyledText2>
+            <FormField label="Start Date" required htmlFor="booking-start-date" error={fieldErrors.startDate}>
+              <>
+                <DatePicker id="booking-start-date"
+                  disabled={loading}
+                  today={todayInIndia()}
+                  value={formData.startDate || null}
+                  onValueChange={(value) => {
+                    setFormData((prev) => ({ ...prev, startDate: value ?? "" }));
+                    setFieldErrors((prev) => ({ ...prev, startDate: "" }));
+                  }}
+                  invalid={!!fieldErrors.startDate}
+                />
+                {!fieldErrors.startDate && isPastStartDate && (
+                  <StyledText2>
+                    This date is in the past — double check before saving.
+                  </StyledText2>
+                )}
+              </>
+            </FormField>
+            <FormField label="End Date" error={fieldErrors.endDate}>
+              {(control) => (
+                <DatePicker {...control}
+                  disabled={loading}
+                  today={todayInIndia()}
+                  value={formData.endDate || null}
+                  onValueChange={(value) => {
+                    setFormData((prev) => ({ ...prev, endDate: value ?? "" }));
+                    setFieldErrors((prev) => ({ ...prev, endDate: "" }));
+                  }}
+                  invalid={!!fieldErrors.endDate}
+                />
               )}
-              {!fieldErrors.startDate && isPastStartDate && (
-                <StyledText2>
-                  This date is in the past — double check before saving.
-                </StyledText2>
-              )}
-            </Stack2>
-            <Stack2>
-              <Label>End Date</Label>
-              <DatePicker
-                disabled={loading}
-                today={todayInIndia()}
-                value={formData.endDate || null}
-                onValueChange={(value) => {
-                  setFormData((prev) => ({ ...prev, endDate: value ?? "" }));
-                  setFieldErrors((prev) => ({ ...prev, endDate: "" }));
-                }}
-                invalid={!!fieldErrors.endDate}
-              />
-              {fieldErrors.endDate && (
-                <StyledText2>{fieldErrors.endDate}</StyledText2>
-              )}
-            </Stack2>
+            </FormField>
           </Grid>
 
           {/* ── Vehicle Requirement ── */}
           <Grid>
-            <Stack2>
-              <StyledLabel>
-                Vehicle Type
-                <StyledText>*</StyledText>
-              </StyledLabel>
+            <FormField label="Vehicle Type" required htmlFor="booking-vehicle-type" error={fieldErrors.vehicleType}>
               <Select
                 value={formData.vehicleType ?? ""}
                 onValueChange={(v) => {
@@ -405,7 +369,7 @@ const TripBookingsForm: React.FC<{
                 }}
                 disabled={loading}
               >
-                <StyledSelectTrigger2 $fieldErrorsVehicleTypeInline={Boolean(fieldErrors[("vehicleType")])}>
+                <StyledSelectTrigger2 id="booking-vehicle-type" aria-invalid={Boolean(fieldErrors.vehicleType) || undefined}>
                   <SelectValue placeholder="Select vehicle type" />
                 </StyledSelectTrigger2>
                 <SelectContent>
@@ -416,39 +380,33 @@ const TripBookingsForm: React.FC<{
                   ))}
                 </SelectContent>
               </Select>
-              {fieldErrors.vehicleType && (
-                <StyledText2>{fieldErrors.vehicleType}</StyledText2>
-              )}
-            </Stack2>
+            </FormField>
             {showsSeating && (
-              <Stack2>
-                <Label>Seating Capacity</Label>
-                <NumberInput
-                  disabled={loading}
-                  placeholder="No. of seats"
-                  value={
-                    formData.seatingCapacity === "" || formData.seatingCapacity === undefined
-                      ? null
-                      : Number(formData.seatingCapacity)
-                  }
-                  onValueChange={(n) => {
-                    setFormData((prev) => ({ ...prev, seatingCapacity: n === null ? "" : String(n) }));
-                    setFieldErrors((prev) => ({ ...prev, seatingCapacity: "" }));
-                  }}
-                  min={1}
-                  aria-invalid={!!fieldErrors.seatingCapacity || undefined}
-                />
-                {fieldErrors.seatingCapacity && (
-                  <StyledText2>{fieldErrors.seatingCapacity}</StyledText2>
+              <FormField label="Seating Capacity" error={fieldErrors.seatingCapacity}>
+                {(control) => (
+                  <NumberInput {...control}
+                    disabled={loading}
+                    placeholder="No. of seats"
+                    value={
+                      formData.seatingCapacity === "" || formData.seatingCapacity === undefined
+                        ? null
+                        : Number(formData.seatingCapacity)
+                    }
+                    onValueChange={(n) => {
+                      setFormData((prev) => ({ ...prev, seatingCapacity: n === null ? "" : String(n) }));
+                      setFieldErrors((prev) => ({ ...prev, seatingCapacity: "" }));
+                    }}
+                    min={1}
+                    aria-invalid={!!fieldErrors.seatingCapacity || undefined}
+                  />
                 )}
-              </Stack2>
+              </FormField>
             )}
           </Grid>
 
           {/* ── Assign vehicle (optional) ── */}
-          <Stack2>
-            <StyledLabel>Assigned Vehicle (optional)</StyledLabel>
-            <Combobox
+          <FormField label="Assigned Vehicle (optional)" htmlFor="booking-assigned-vehicle">
+            <Combobox id="booking-assigned-vehicle"
               disabled={loading}
               options={vehiclesOfType}
               value={formData.vehicleId}
@@ -457,14 +415,13 @@ const TripBookingsForm: React.FC<{
               getOptionLabel={(v) => vehicleLabel(v)}
               getOptionKeywords={vehicleKeywords}
               placeholder="Not decided yet — search to assign"
-              emptyMessage="No matching vehicles found."
+              emptyMessage={vehicleEmptyMessage}
             />
-          </Stack2>
+          </FormField>
 
           {/* ── Driver (optional) ── */}
-          <Stack2>
-            <StyledLabel>Driver (optional)</StyledLabel>
-            <Combobox
+          <FormField label="Driver (optional)" htmlFor="booking-driver">
+            <Combobox id="booking-driver"
               disabled={loading}
               options={driversList}
               value={formData.driverId}
@@ -480,7 +437,9 @@ const TripBookingsForm: React.FC<{
               }
               getOptionKeywords={(d) => [d.name, d.phone || "", d.place || ""]}
               placeholder="Search drivers..."
-              emptyMessage="No drivers found."
+              loading={driverList.loading}
+              loadingMessage="Loading drivers…"
+              emptyMessage={listEmptyMessage(driverList.error, "No drivers found.")}
               footer={
                 <StyledButton
                   type="button"
@@ -494,92 +453,87 @@ const TripBookingsForm: React.FC<{
                 </StyledButton>
               }
             />
-          </Stack2>
+          </FormField>
 
           {/* ── Amounts ── */}
           <Grid>
-            <Stack2>
-              <Label>Quoted Amount (₹)</Label>
-              <MoneyInput
-                disabled={loading}
-                placeholder="Amount agreed with customer"
-                value={
-                  formData.quotedAmount === "" || formData.quotedAmount === undefined
-                    ? null
-                    : Number(formData.quotedAmount)
-                }
-                onValueChange={(n) => {
-                  setFormData((prev) => ({ ...prev, quotedAmount: n === null ? "" : String(n) }));
-                  setFieldErrors((prev) => ({ ...prev, quotedAmount: "" }));
-                }}
-                aria-invalid={!!fieldErrors.quotedAmount || undefined}
-              />
-              {fieldErrors.quotedAmount && (
-                <StyledText2>{fieldErrors.quotedAmount}</StyledText2>
+            <FormField label="Quoted Amount (₹)" error={fieldErrors.quotedAmount}>
+              {(control) => (
+                <MoneyInput {...control}
+                  disabled={loading}
+                  placeholder="Amount agreed with customer"
+                  value={
+                    formData.quotedAmount === "" || formData.quotedAmount === undefined
+                      ? null
+                      : Number(formData.quotedAmount)
+                  }
+                  onValueChange={(n) => {
+                    setFormData((prev) => ({ ...prev, quotedAmount: n === null ? "" : String(n) }));
+                    setFieldErrors((prev) => ({ ...prev, quotedAmount: "" }));
+                  }}
+                  aria-invalid={!!fieldErrors.quotedAmount || undefined}
+                />
               )}
-            </Stack2>
-            <Stack2>
-              <Label>Advance Received (₹)</Label>
-              <MoneyInput
-                disabled={loading}
-                placeholder="0"
-                value={
-                  formData.advanceAmount === "" || formData.advanceAmount === undefined
-                    ? null
-                    : Number(formData.advanceAmount)
-                }
-                onValueChange={(n) => {
-                  setFormData((prev) => ({ ...prev, advanceAmount: n === null ? "" : String(n) }));
-                  setFieldErrors((prev) => ({ ...prev, advanceAmount: "" }));
-                }}
-                aria-invalid={!!fieldErrors.advanceAmount || undefined}
-              />
-              {fieldErrors.advanceAmount && (
-                <StyledText2>{fieldErrors.advanceAmount}</StyledText2>
+            </FormField>
+            <FormField label="Advance Received (₹)" error={fieldErrors.advanceAmount}>
+              {(control) => (
+                <MoneyInput {...control}
+                  disabled={loading}
+                  placeholder="0"
+                  value={
+                    formData.advanceAmount === "" || formData.advanceAmount === undefined
+                      ? null
+                      : Number(formData.advanceAmount)
+                  }
+                  onValueChange={(n) => {
+                    setFormData((prev) => ({ ...prev, advanceAmount: n === null ? "" : String(n) }));
+                    setFieldErrors((prev) => ({ ...prev, advanceAmount: "" }));
+                  }}
+                  aria-invalid={!!fieldErrors.advanceAmount || undefined}
+                />
               )}
-            </Stack2>
+            </FormField>
           </Grid>
 
           {/* ── Notes ── */}
-          <Stack2>
-            <Label>Notes</Label>
-            <StyledTextarea
-              disabled={loading}
-              placeholder="Any additional details..."
-              value={formData.notes}
-              onChange={(e) => {
-                if (e.target.value.length <= NOTES_MAX_LENGTH) {
-                  setFormData((prev) => ({ ...prev, notes: e.target.value }));
-                }
-                setFieldErrors((prev) => ({ ...prev, notes: "" }));
-              }}
-              rows={2}
-              $fieldErrorsNotes={Boolean(fieldErrors[("notes")])}
-            />
-            <Row3>
-              {fieldErrors.notes && <StyledText2>{fieldErrors.notes}</StyledText2>}
-              <StyledText3
-                $notesNOTESMAXLENGTH={Boolean(formData.notes.length > NOTES_MAX_LENGTH * 0.9)}
-              >
-                {formData.notes.length}/{NOTES_MAX_LENGTH}
-              </StyledText3>
-            </Row3>
-          </Stack2>
+          <FormField label="Notes" htmlFor="trip-booking-notes" error={fieldErrors.notes}>
+            <>
+              <StyledTextarea aria-invalid={Boolean(fieldErrors.notes) || undefined}
+              id="trip-booking-notes"
+                disabled={loading}
+                placeholder="Any additional details..."
+                value={formData.notes}
+                onChange={(e) => {
+                  if (e.target.value.length <= NOTES_MAX_LENGTH) {
+                    setFormData((prev) => ({ ...prev, notes: e.target.value }));
+                  }
+                  setFieldErrors((prev) => ({ ...prev, notes: "" }));
+                }}
+                rows={2}
+              />
+              <Row3>
+                <Text />
+                <StyledText3
+                  $notesNOTESMAXLENGTH={Boolean(formData.notes.length > NOTES_MAX_LENGTH * 0.9)}
+                >
+                  {formData.notes.length}/{NOTES_MAX_LENGTH}
+                </StyledText3>
+              </Row3>
+            </>
+          </FormField>
         </Stack>
 
         {submitError && (
-          <StyledBox>{submitError}</StyledBox>
+          <StyledError tone="danger" scrollIntoView>
+            {submitError}
+          </StyledError>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {isEdit ? "Update Booking" : "Save Booking"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: isEdit ? "Update Booking" : "Save Booking", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       <AddDriverModal
         isOpen={showAddDriver}

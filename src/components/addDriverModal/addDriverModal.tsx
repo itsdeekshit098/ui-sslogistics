@@ -1,14 +1,16 @@
 "use client";
 
+import { driversList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
 import { SaveIcon } from "@ui/icons";
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import type { AddDriverModalProps } from "./addDriverModal.types";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
-import { Box2, Item, Paragraph2, Paragraph3, Stack, Text2, Text3, Stack2, Stack3, StyledBox, StyledInput, StyledInput2, StyledModalContent, StyledText, StyledText2 } from "./addDriverModal.styled";
+import { Box2, Item, Paragraph2, Paragraph3, Stack, Text2, Text3, Stack2, StyledModalContent, StyledError } from "./addDriverModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -26,6 +28,8 @@ const AddDriverForm: React.FC<{
   onSuccess: AddDriverModalProps["onSuccess"];
   driverToEdit?: AddDriverModalProps["driverToEdit"];
 }> = ({ onClose, onSuccess, driverToEdit }) => {
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = !!driverToEdit;
 
   const [formData, setFormData] = useState({
@@ -43,10 +47,6 @@ const AddDriverForm: React.FC<{
   // can see who they might be duplicating and decide; an exact name or a
   // repeated DL is refused outright and never lands here.
   const [similar, setSimilar] = useState<SimilarDriver[] | null>(null);
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value } = e.target;
@@ -94,6 +94,10 @@ const AddDriverForm: React.FC<{
     setLoading(false);
 
     if (result.ok) {
+      toast({ title: isEdit ? "Driver updated" : "Driver added", tone: "success" });
+      // Every dropdown that offers this list shows the change: a new record is
+      // added to the stored list; an edit clears it so it loads again.
+      dispatch(isEdit ? driversList.clear() : driversList.add(result.data.driver));
       onSuccess(result.data.driver);
       onClose();
     } else if (result.code === "SIMILAR_DRIVER_EXISTS") {
@@ -118,76 +122,66 @@ const AddDriverForm: React.FC<{
       <ModalBody>
         <Stack2>
         {/* Name */}
-        <Stack3>
-          <Label htmlFor="name">
-            Name <StyledText>*</StyledText>
-          </Label>
-          <StyledInput disabled={loading}
-            id="name"
-            placeholder="Driver name"
-            value={formData.name}
-            onChange={handleChange}
-            $fieldErrorsName={Boolean(fieldErrors.name)}
-          />
-          {fieldErrors.name && (
-            <StyledText2>{fieldErrors.name}</StyledText2>
+        <FormField label="Name" required htmlFor="name" error={fieldErrors.name}>
+          {(control) => (
+            <Input {...control} disabled={loading}
+              placeholder="Driver name"
+              value={formData.name}
+              onChange={handleChange}
+            />
           )}
-        </Stack3>
+        </FormField>
 
         {/* Phone */}
-        <Stack3>
-          <Label htmlFor="phone">Phone Number</Label>
-          <StyledInput2 disabled={loading}
-            id="phone"
-            type="tel"
-            autoComplete="tel"
-            placeholder="10-digit mobile number"
-            value={formData.phone}
-            onChange={handleChange}
-            $fieldErrorsPhone={Boolean(fieldErrors.phone)}
-          />
-          {fieldErrors.phone && (
-            <StyledText2>{fieldErrors.phone}</StyledText2>
+        <FormField label="Phone Number" htmlFor="phone" error={fieldErrors.phone}>
+          {(control) => (
+            <Input {...control} disabled={loading}
+              type="tel"
+              autoComplete="tel"
+              placeholder="10-digit mobile number"
+              value={formData.phone}
+              onChange={handleChange}
+            />
           )}
-        </Stack3>
+        </FormField>
 
         {/* Place */}
-        <Stack3>
-          <Label htmlFor="place">Place / Address</Label>
-          <Input disabled={loading}
-            id="place"
-            placeholder="City or area"
-            value={formData.place}
-            onChange={handleChange}
-          />
-        </Stack3>
+        <FormField label="Place / Address" htmlFor="place">
+          {(control) => (
+            <Input {...control} disabled={loading}
+              placeholder="City or area"
+              value={formData.place}
+              onChange={handleChange}
+            />
+          )}
+        </FormField>
 
         {/* DL Number */}
-        <Stack3>
-          <Label htmlFor="dl_number">DL Number</Label>
-          <Input disabled={loading}
-            id="dl_number"
-            placeholder="Driving licence number"
-            value={formData.dl_number}
-            onChange={handleChange}
-          />
-        </Stack3>
+        <FormField label="DL Number" htmlFor="dl_number">
+          {(control) => (
+            <Input {...control} disabled={loading}
+              placeholder="Driving licence number"
+              value={formData.dl_number}
+              onChange={handleChange}
+            />
+          )}
+        </FormField>
 
         {/* Photo URL */}
-        <Stack3>
-          <Label htmlFor="photo_url">Photo URL</Label>
-          <Input disabled={loading}
-            id="photo_url"
-            placeholder="Paste a photo link"
-            value={formData.photo_url}
-            onChange={handleChange}
-          />
-        </Stack3>
+        <FormField label="Photo URL" htmlFor="photo_url">
+          {(control) => (
+            <Input {...control} disabled={loading}
+              placeholder="Paste a photo link"
+              value={formData.photo_url}
+              onChange={handleChange}
+            />
+          )}
+        </FormField>
 
         {submitError && (
-          <StyledBox>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </StyledBox>
+          </StyledError>
         )}
 
         {similar && similar.length > 0 && (
@@ -223,14 +217,10 @@ const AddDriverForm: React.FC<{
         </Stack2>
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={() => handleSubmit(similar !== null)} loading={loading} icon={<SaveIcon size={16} />}>
-          {similar !== null ? "Add anyway" : isEdit ? "Update Driver" : "Save Driver"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: similar !== null ? "Add anyway" : isEdit ? "Update Driver" : "Save Driver", onClick: () => handleSubmit(similar !== null), icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
 import { enterFrom } from "../../tokens/keyframes";
 import { color, fontWeight, radius, shadow, space, zIndex } from "../../tokens/tokens";
-import { colorTransition, onDesktop, playOnce, text } from "../../styles/mixins";
+import { colorTransition, onDesktop, onPhone, playOnce, text } from "../../styles/mixins";
 import { toneColors, type Tone } from "../../styles/tone";
 import type { ToastPosition } from "./toast.types";
 
@@ -22,6 +22,13 @@ export const Viewport = styled.div<{ $position: ToastPosition }>`
     padding: ${space[4]};
     padding-bottom: calc(${space[4]} + env(safe-area-inset-bottom));
   }
+
+  /* A phone screen with the floating "+" button: sit above it rather than on it. */
+  ${onPhone(css`
+    body:has([data-ui="floating-action-button"]) & {
+      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    }
+  `)}
 
   /* On larger screens the stack sits in the bottom-right corner. */
   ${onDesktop(css`

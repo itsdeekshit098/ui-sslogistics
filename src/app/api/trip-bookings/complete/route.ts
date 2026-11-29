@@ -1,46 +1,21 @@
+import { tripInputProblem, validateCostItems } from "@/app/api/external-trips/trip.utils";
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
-import { apiError, apiSuccess, handleApiError, serverError } from "@/lib/apiResponse";
-import type { CostItem, TripType } from "@/components/externalTripsPage/externalTripsPage.types";
+import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
+import type { TripType } from "@/components/externalTripsPage/externalTripsPage.types";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 const VALID_TRIP_TYPES: TripType[] = ["company_oncall", "external_user"];
-const REQUIRED_COST_LABELS = ["Diesel", "Driver"];
-
-function validateCostItems(
-  items: unknown,
-): { valid: true; parsed: CostItem[] } | { valid: false; error: string } {
-  if (!Array.isArray(items)) {
-    return { valid: false, error: "cost_items must be an array" };
-  }
-
-  const parsed: CostItem[] = [];
-  for (const item of items) {
-    if (!item || typeof item !== "object") {
-      return { valid: false, error: "Each cost item must be an object" };
-    }
-    const label = String((item as CostItem).label || "").trim();
-    const amount = Number((item as CostItem).amount);
-    if (!label || !Number.isFinite(amount) || amount < 0) {
-      return { valid: false, error: "Each cost item needs a label and non-negative amount" };
-    }
-    parsed.push({ label, amount });
-  }
-
-  for (const label of REQUIRED_COST_LABELS) {
-    if (!parsed.some((item) => item.label === label)) {
-      return { valid: false, error: `"${label}" cost item is required` };
-    }
-  }
-  return { valid: true, parsed };
-}
 
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const inputError = tripInputProblem(body);
+    if (inputError) return inputError;
     const bookingId = body.booking_id == null ? null : Number(body.booking_id);
     if (bookingId != null && (!Number.isFinite(bookingId) || bookingId <= 0)) {
       return apiError("Valid booking_id is required", 400);
@@ -66,8 +41,9 @@ export async function POST(req: Request) {
     const costs = validateCostItems(body.cost_items);
     if (!costs.valid) return apiError(costs.error, 400);
 
+    // `Number(null)` and `Number("")` are 0: a blank amount must not be saved as nothing received.
     const amountReceived = Number(body.amount_received);
-    if (!Number.isFinite(amountReceived) || amountReceived < 0) {
+    if (body.amount_received === null || body.amount_received === "" || !Number.isFinite(amountReceived) || amountReceived < 0) {
       return apiError("Amount received must be a non-negative number", 400);
     }
 

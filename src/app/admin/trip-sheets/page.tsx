@@ -246,7 +246,7 @@ export default function TripSheetsPage() {
                 rowActions={[
                   {
                     key: "view",
-                    label: "View",
+                    label: "View trip sheet",
                     icon: <EyeIcon size={14} />,
                     onClick: () => {},
                     disabled: () => true,

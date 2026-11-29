@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { renderWithStore } from "../../support/renderWithStore";
 import { DriversPage } from "@/components/driversPage";
 
 vi.mock("@/context/AuthContext", () => ({
@@ -40,7 +41,7 @@ afterEach(() => {
 describe("DriversPage data loading", () => {
   it("loads page 1, then loads again with the typed search", async () => {
     vi.stubGlobal("fetch", fetchMock);
-    render(<DriversPage />);
+    renderWithStore(<DriversPage />);
 
     expect(await screen.findByText("Ravi Kumar")).toBeInTheDocument();
     expect(urls()).toHaveLength(1);
@@ -54,7 +55,7 @@ describe("DriversPage data loading", () => {
 
   it("shows the server's message when a delete is refused, and keeps the row", async () => {
     vi.stubGlobal("fetch", fetchMock);
-    render(<DriversPage />);
+    renderWithStore(<DriversPage />);
     await screen.findByText("Ravi Kumar");
 
     fireEvent.click(screen.getByTestId("drivers-delete-btn-7"));

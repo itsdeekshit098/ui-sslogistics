@@ -1,12 +1,12 @@
 "use client";
 
+import { FormField } from "@ui/components/formField";
 import styled, { css } from "styled-components";
 import { ShieldIcon, ShieldCheckIcon, LogOutIcon, KeyRoundIcon, MonitorIcon } from "@ui/icons";
 import { Box } from "@ui/components/box";
 import { Text, Heading, Paragraph } from "@ui/components/text";
 import { Button } from "@ui/components/button";
 import { PlainTable, PlainTableRow, PlainTableHeaderCell, PlainTableCell } from "@ui/components/plainTable";
-import { Input } from "@ui/components/input";
 
 export const StyledShieldIcon = styled(ShieldIcon)`
   color: var(--destructive);
@@ -320,29 +320,41 @@ export const Row6 = styled(Box)`
   gap: 1rem;
 `;
 
-export const Stack7 = styled(Box)`
-  display: flex;
+export const Stack7 = styled(FormField)`
   width: 100%;
-  flex-direction: column;
   gap: 0.375rem;
   text-align: left;
 `;
 
-export const Box4 = styled(Box)`
-  position: relative;
+
+// ── Loading skeleton ──
+export const SkeletonHeader = styled(Box)`
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
 `;
 
-export const StyledInput = styled(Input)`
-  padding-right: 2.5rem;
+export const SkeletonTable = styled(Box)`
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  overflow: hidden;
 `;
 
-export const StyledButton4 = styled(Button)`
-  position: absolute;
-  top: calc(1/2 * 100%);
-  right: 0.25rem;
-  height: 2rem;
-  width: 2rem;
-  --tw-translate-y: calc(calc(1/2 * 100%) * -1);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  color: var(--muted-foreground);
+export const SkeletonRow = styled(Box)<{ $head?: boolean }>`
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr 1fr 1.5fr 2fr;
+  align-items: center;
+  gap: 1rem;
+  padding: ${(p) => (p.$head ? "0.875rem 1rem" : "1.125rem 1rem")};
+  background-color: ${(p) => (p.$head ? "var(--muted)" : "transparent")};
+  &:not(:last-child) {
+    border-bottom: 1px solid var(--border);
+  }
+  @media (width < 48rem) {
+    grid-template-columns: 1fr 1fr;
+    & > :nth-child(n + 3) {
+      display: none;
+    }
+  }
 `;

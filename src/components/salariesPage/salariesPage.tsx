@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callApi, downloadFile } from "@/lib/callApi";
 import dynamic from "next/dynamic";
+import { TruncatedText } from "@ui/components/truncatedText";
 import { AlertTriangleIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, HandCoinsIcon, SearchIcon, WalletIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
@@ -22,7 +23,7 @@ import { formatMonthShort } from "@/components/attendancePage/attendancePage.uti
 import { SalaryMobileList, SalaryMobileSummary } from "./salaryMobileList";
 import type { SalaryRow, SalarySheet } from "./salariesPage.types";
 import { Text } from "@ui/components/text";
-import { Box10, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row3, Row4, Row5, Row6, Row7, Row8, Row9, SalariesMonthInput, SalariesMonthInput2, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, Text7, Text8 } from "./salariesPage.styled";
+import { Box10, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row3, Row4, Row5, Row6, Row7, Row8, Row9, SalariesMonthInput, SalariesMonthInput2, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, Text7, Text8, StyledStepper } from "./salariesPage.styled";
 
 // Lazy-loaded: only needed once a driver is opened.
 const SalaryDriverModal = dynamic(
@@ -137,10 +138,10 @@ export function SalariesPage() {
       header: "Driver",
       cell: (row) => (
         <Stack>
-          <Text2>{row.name}</Text2>
+          <Text2><TruncatedText text={row.name} maxWidth="14rem" /></Text2>
           {(row.place || !row.is_active) && (
             <Text3>
-              {[row.place, !row.is_active && "Inactive"].filter(Boolean).join(" · ")}
+              <TruncatedText text={[row.place, !row.is_active && "Inactive"].filter(Boolean).join(" · ")} maxWidth="14rem" />
             </Text3>
           )}
         </Stack>
@@ -463,29 +464,18 @@ export function SalariesPage() {
       <Box6 className="ss-panel">
         <Row7>
           <Row8>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fetchSheet(addMonths(sheet.month, -1))}
+            <StyledStepper
+              previousLabel="Previous month"
+              nextLabel="Next month"
+              onPrevious={() => fetchSheet(addMonths(sheet.month, -1))}
+              onNext={() => fetchSheet(addMonths(sheet.month, 1))}
+              nextDisabled={sheet.month >= currentMonth}
               disabled={fetching}
-              hiddenLabel
-              icon={<ChevronLeftIcon size={16} />}
             >
-              Previous month
-            </Button>
-            <Text8>
-              {formatMonth(sheet.month)}
-            </Text8>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fetchSheet(addMonths(sheet.month, 1))}
-              disabled={fetching || sheet.month >= currentMonth}
-              hiddenLabel
-              icon={<ChevronRightIcon size={16} />}
-            >
-              Next month
-            </Button>
+              <Text8>
+                {formatMonth(sheet.month)}
+              </Text8>
+            </StyledStepper>
             <SalariesMonthInput2
               data-testid="salaries-month-input"
               aria-label="Choose month"

@@ -6,7 +6,7 @@ import { Badge } from "@ui/components/badge";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
 import { SelectTrigger } from "@ui/components/select";
-import { Input } from "@ui/components/input";
+import { DatePicker } from "@ui/components/datePicker";
 import { Label } from "@ui/components/label";
 
 export const Text2 = styled(Text)`
@@ -141,10 +141,6 @@ export const StyledButton = styled(Button)`
   color: var(--primary);
 `;
 
-export const StyledButton2 = styled(Button)`
-  gap: 0.5rem;
-`;
-
 export const Box5 = styled(Box)`
   margin-top: 1rem;
 `;
@@ -153,11 +149,8 @@ export const StyledSelectTrigger = styled(SelectTrigger)`
   background-color: var(--background);
 `;
 
-export const StyledInput = styled(Input)`
+export const StyledDatePicker = styled(DatePicker)`
   background-color: var(--background);
-  @media (width < 48rem) {
-    background-color: var(--card);
-  }
 `;
 
 export const Stack2 = styled(Box)`
@@ -181,20 +174,6 @@ export const StyledText2 = styled(Text)`
   font-size: 1.25rem;
   font-weight: 600;
   letter-spacing: -0.01em;
-`;
-
-export const Row2 = styled(Text)`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: var(--badge-radius);
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  margin-left: 0.375rem;
 `;
 
 export const Stack3 = styled(Box)`

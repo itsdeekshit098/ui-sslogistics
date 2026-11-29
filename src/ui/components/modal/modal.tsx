@@ -7,6 +7,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
   type FC,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
@@ -15,6 +16,7 @@ import { AlertCircleIcon, AlertTriangleIcon, BadgeCheckIcon, XIcon } from "../..
 import { Alert } from "../alert";
 import { Button } from "../button";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
+import type { Tone } from "../../styles/tone";
 import {
   Body,
   CloseButton,
@@ -58,6 +60,8 @@ const ModalContext = createContext<{
   hideCloseButton: boolean;
   /** Closes unless a save is in progress. */
   requestClose: () => void;
+  /** A footer says a save is in progress. */
+  setFooterBusy: (busy: boolean) => void;
 }>({
   open: false,
   onOpenChange: () => {},
@@ -67,6 +71,7 @@ const ModalContext = createContext<{
   placement: "center",
   hideCloseButton: false,
   requestClose: () => {},
+  setFooterBusy: () => {},
 });
 
 const SIZE_WIDTH: Record<ModalSize, string> = {
@@ -84,6 +89,36 @@ const TONE_ICON = {
   info: AlertCircleIcon,
   success: BadgeCheckIcon,
 } as const;
+
+/** A footer button, for both the ready-made layout and `ModalFooter`. */
+function renderModalAction(
+  action: ModalAction,
+  kind: "primary" | "secondary",
+  { busy, tone, close }: { busy: boolean; tone?: Tone; close: () => void },
+) {
+  const closes = action.closes ?? kind === "secondary";
+  return (
+    <Button
+      type={action.type ?? "button"}
+      form={action.form}
+      variant={action.variant ?? (kind === "secondary" ? "outline" : tone === "danger" ? "destructive" : "default")}
+      loading={action.loading}
+      disabled={action.disabled || busy}
+      icon={action.icon}
+      onClick={
+        action.type === "submit"
+          ? action.onClick
+          : () => {
+              action.onClick?.();
+              if (closes) close();
+            }
+      }
+      data-testid={action["data-testid"]}
+    >
+      {action.label}
+    </Button>
+  );
+}
 
 /** How many modals hold the page still. The page scrolls again when the last one closes. */
 let scrollLocks = 0;
@@ -139,9 +174,11 @@ export const Modal: FC<ModalProps> = ({
     return was;
   };
 
+  const [footerBusy, setFooterBusy] = useState(false);
+
   // Every way of closing goes through here, so a save in progress can hold the dialog open.
   const requestClose = () => {
-    if (busy) return;
+    if (busy || footerBusy) return;
     onOpenChange(false);
     onClose?.();
   };
@@ -160,23 +197,8 @@ export const Modal: FC<ModalProps> = ({
     if (!disableBackdropClose) requestClose();
   };
 
-  const runAction = (action: ModalAction, closesByDefault: boolean) => () => {
-    action.onClick?.();
-    if (action.closes ?? closesByDefault) requestClose();
-  };
-  const renderAction = (action: ModalAction, kind: "primary" | "secondary") => (
-    <Button
-      type={action.type ?? "button"}
-      form={action.form}
-      variant={action.variant ?? (kind === "secondary" ? "outline" : tone === "danger" ? "destructive" : "default")}
-      loading={action.loading}
-      disabled={action.disabled || busy}
-      onClick={action.type === "submit" ? action.onClick : runAction(action, kind === "secondary")}
-      data-testid={action["data-testid"]}
-    >
-      {action.label}
-    </Button>
-  );
+  const renderAction = (action: ModalAction, kind: "primary" | "secondary") =>
+    renderModalAction(action, kind, { busy, tone, close: requestClose });
 
   const ToneIcon = tone in TONE_ICON ? TONE_ICON[tone as keyof typeof TONE_ICON] : null;
   const resolvedIcon = icon === undefined ? (ToneIcon ? <ToneIcon size={20} /> : null) : icon;
@@ -235,6 +257,7 @@ export const Modal: FC<ModalProps> = ({
         placement,
         hideCloseButton,
         requestClose,
+        setFooterBusy,
       }}
     >
       <Overlay data-ui="modal-overlay" $nested={nested} $placement={placement} onClick={handleOverlayClick}>
@@ -328,4 +351,23 @@ export const ModalTitle: FC<ModalTitleProps> = (props) => {
 
 export const ModalDescription: FC<ModalDescriptionProps> = (props) => <Description {...props} />;
 
-export const ModalFooter: FC<ModalFooterProps> = (props) => <Footer data-ui="modal-footer" {...props} />;
+export const ModalFooter: FC<ModalFooterProps> = ({ primaryAction, secondaryAction, busy, children, ...props }) => {
+  const { requestClose, setFooterBusy } = useContext(ModalContext);
+  const saving = Boolean(busy || primaryAction?.loading);
+
+  // Holds the dialog open (Escape, backdrop, close button) while saving.
+  useEffect(() => {
+    if (!saving) return;
+    setFooterBusy(true);
+    return () => setFooterBusy(false);
+  }, [saving, setFooterBusy]);
+
+  const shared = { busy: saving, close: requestClose };
+  return (
+    <Footer data-ui="modal-footer" {...props}>
+      {children}
+      {secondaryAction && renderModalAction(secondaryAction, "secondary", shared)}
+      {primaryAction && renderModalAction(primaryAction, "primary", shared)}
+    </Footer>
+  );
+};

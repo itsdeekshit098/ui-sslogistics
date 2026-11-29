@@ -9,7 +9,7 @@ import { Tooltip } from "@ui/components/tooltip";
 import { useAuth } from "@/context/AuthContext";
 import type { UserRole } from "@/lib/routePermissions";
 import { filterNavSections, matchNavItem } from "../navConfig";
-import { Box3, Box4, Box5, Box6, Box7, Row, Row2, Row3, Row4, Row5, Row6, SidebarLogoLink, SidebarToggleBtn, Stack, Stack2, Stack3, StyledLockIcon, Text2, Text3, Text4, Text5, SidebarIcon, StyledBox2, StyledImage } from "./sidebar.styled";
+import { Box3, Box5, Box6, Box7, Row, Row2, Row3, Row4, Row5, Row6, SidebarLogoLink, SidebarToggleBtn, Stack, Stack2, Stack3, StyledLockIcon, Text2, Text3, Text4, Text5, SidebarIcon, StyledBox2, StyledImage } from "./sidebar.styled";
 
 interface SidebarProps {
   className?: string;
@@ -65,14 +65,7 @@ export function Sidebar({
           <Stack2 forwardedAs="nav"
             $collapsedIsMobile={Boolean(collapsed && !isMobile)}
           >
-            {authLoading
-              ? Array.from({ length: 7 }).map((_, i) => (
-                  <Box4
-                    key={i}
-                    $collapsedIsMobile={Boolean(collapsed && !isMobile)}
-                  />
-                ))
-              : filteredSections.map((section, sectionIndex) => (
+            {filteredSections.map((section, sectionIndex) => (
                   <Fragment key={section.label}>
                     {collapsed && !isMobile ? (
                       sectionIndex > 0 && <Box5 />

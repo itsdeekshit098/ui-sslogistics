@@ -1,5 +1,6 @@
 "use client";
 
+import { FormField } from "@ui/components/formField";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { ButtonBase } from "@ui/components/buttonBase";
@@ -190,4 +191,8 @@ export const Row3 = styled(Box)`
 
 export const StyledModalContent = styled(ModalContent)`
   max-width: 30rem;
+`;
+
+export const FieldStack4 = styled(FormField)`
+  gap: 0.375rem;
 `;

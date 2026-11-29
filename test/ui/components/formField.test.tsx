@@ -78,3 +78,22 @@ describe("FormField", () => {
     expect(styleOf(screen.getByRole("alert")).color).toBe("var(--destructive)");
   });
 });
+
+describe("FormField with an element child", () => {
+  it("links the error and required mark to the element named by htmlFor", () => {
+    const { rerender } = render(
+      <FormField label="Lender" required htmlFor="lender" error="Pick a lender">
+        <input id="lender" aria-describedby="own" />
+      </FormField>,
+    );
+    const input = screen.getByRole("textbox");
+    expect(input.getAttribute("aria-describedby")!.split(" ")).toEqual(["own", screen.getByRole("alert").id]);
+    expect(input).toHaveAttribute("aria-required", "true");
+    rerender(
+      <FormField label="Lender" required htmlFor="lender">
+        <input id="lender" aria-describedby="own" />
+      </FormField>,
+    );
+    expect(input.getAttribute("aria-describedby")).toBe("own");
+  });
+});

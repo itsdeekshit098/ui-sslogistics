@@ -1,5 +1,6 @@
 "use client";
 
+import { PeriodStepper } from "@ui/patterns/periodStepper";
 import styled from "styled-components";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
@@ -18,27 +19,6 @@ export const Row = styled(Box)`
   gap: 0.25rem;
   @media (width >= 48rem) {
     gap: 0.5rem;
-  }
-`;
-
-export const StyledButton = styled(Button)`
-  @media (width < 48rem) {
-    height: 2.25rem;
-  }
-  @media (width < 48rem) {
-    width: 2rem;
-  }
-  @media (width < 48rem) {
-    flex-shrink: 0;
-  }
-  @media (width < 48rem) {
-    border-color: transparent;
-  }
-  @media (width < 48rem) {
-    background-color: transparent;
-  }
-  @media (width < 48rem) {
-    padding: 0rem;
   }
 `;
 
@@ -419,9 +399,10 @@ export const Box10 = styled(Box)`
   border-bottom-style: var(--tw-border-style);
   border-bottom-width: 1px;
   border-color: var(--border);
-  padding: 1rem;
+  /* Tab labels line up with the content below: its padding less the tab's own. */
+  padding: 0.25rem 0.25rem 0;
   @media (width >= 40rem) {
-    padding: 1.5rem;
+    padding: 0.25rem 0.75rem 0;
   }
 `;
 
@@ -654,4 +635,18 @@ export const Paragraph5 = styled(Paragraph)`
 
 export const StyledAlertTriangleIcon = styled(AlertTriangleIcon)`
   color: var(--warning);
+`;
+
+export const StyledStepper = styled(PeriodStepper)`
+  /* Phones: bare arrows, so the stepper fits beside the search. */
+  @media (width < 48rem) {
+    [data-ui-step] {
+      height: 2.25rem;
+      width: 2rem;
+      flex-shrink: 0;
+      border-color: transparent;
+      background-color: transparent;
+      padding: 0rem;
+    }
+  }
 `;

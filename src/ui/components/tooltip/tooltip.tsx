@@ -9,6 +9,8 @@ import type { TooltipProps } from "./tooltip.types";
 import { Beak, Bubble, Trigger } from "./tooltip.styles";
 import { computeTooltipCoords, normaliseTriggers, type TooltipCoords } from "./tooltip.utils";
 
+const FOCUSABLE = "button, a[href], input, select, textarea, [tabindex]";
+
 export function Tooltip({
   children,
   content,
@@ -98,6 +100,18 @@ export function Tooltip({
   }, [visible, wantedPlacement, content]);
 
   useEffect(() => clearTimer, []);
+
+  // A screen reader reads the description of the focused element, which is the control inside the wrapper.
+  useEffect(() => {
+    const control = visible ? triggerRef.current?.querySelector(FOCUSABLE) : null;
+    if (!control) return;
+    const before = control.getAttribute("aria-describedby");
+    control.setAttribute("aria-describedby", before ? `${before} ${id}` : id);
+    return () => {
+      if (before) control.setAttribute("aria-describedby", before);
+      else control.removeAttribute("aria-describedby");
+    };
+  }, [visible, id]);
 
   const hover = triggers.has("hover");
   const focus = triggers.has("focus");

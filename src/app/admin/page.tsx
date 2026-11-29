@@ -11,7 +11,8 @@ import { TruckIcon, UsersIcon, Building2Icon, FuelIcon, WrenchIcon, FileTextIcon
 import { useAuth } from "@/context/AuthContext";
 import { useAppDispatch } from "@/store/hooks";
 import { loadVehicles } from "@/store/vehiclesSlice";
-import { canRoleAccessPage, type UserRole } from "@/lib/routePermissions";
+import { canRoleAccessPage, isAdmin as isAdminRole, type UserRole } from "@/lib/routePermissions";
+import { bankAccountsList, driversList, entitiesList, lendersList } from "@/store/lists";
 import { MobileDashboard, type MobileDashboardAlert } from "@/components/mobileDashboard";
 import { Money } from "@ui/components/money";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
@@ -433,8 +434,7 @@ export default function DashboardPage() {
   const canSeeLoans =
     !authLoading && !!userRole && canRoleAccessPage("/admin/loans", userRole as UserRole);
 
-  // Phone only, like the Flutter dashboard. A failed read settles the
-  // "Checking…" state as nothing overdue.
+  // Phone only, like the Flutter dashboard. A failed read says so in the list.
   const loanSummary = useLoadData<{ summary?: { overdueCount: number; overdueAmount: number } }>(
     canSeeLoans && isMobile ? "/api/loans?page=1&page_size=1&include_summary=true" : null,
   );
@@ -446,14 +446,21 @@ export default function DashboardPage() {
           amount: Number(loanSummary.data?.summary?.overdueAmount) || 0,
         };
 
-  // Load the vehicle list into the store early, so the diesel, trip, repair
-  // and other dropdowns open without waiting. A page reached any other way
-  // still loads it itself (useVehicles), so this is only a head start.
+  // Load the shared dropdown lists into the store early, so forms open
+  // without waiting. Only the lists this role may read: the money lists are
+  // admin-only on the server and would just answer 403. A page reached any
+  // other way still loads what it needs itself, so this is only a head start.
   const dispatch = useAppDispatch();
   useEffect(() => {
     if (authLoading || !user) return;
     void dispatch(loadVehicles());
-  }, [authLoading, user, dispatch]);
+    if (userRole === "driver") return;
+    void dispatch(driversList.load());
+    if (!isAdminRole(userRole)) return;
+    void dispatch(entitiesList.load());
+    void dispatch(bankAccountsList.load());
+    void dispatch(lendersList.load());
+  }, [authLoading, user, userRole, dispatch]);
 
   // Overdue EMIs for the phone "Needs attention" list — the same summary the
   // Loans page shows, from one row of /api/loans (admin-only, like the page).
@@ -483,6 +490,25 @@ export default function DashboardPage() {
       href: "/admin/vehicles?insuranceStatus=expiring_soon",
       title: `${expiringCounts.insurance} insurance polic${expiringCounts.insurance === 1 ? "y" : "ies"} expiring`,
       detail: "Within the next 30 days",
+      tone: "warning",
+    });
+  }
+  // "All clear" is only true if every check actually answered.
+  if (canSeeLoans && isMobile && !loanSummary.loading && loanSummary.error) {
+    alerts.push({
+      key: "overdue-emis-failed",
+      href: "/admin/loans",
+      title: "Couldn't check overdue EMIs",
+      detail: "Open Loans to see them",
+      tone: "warning",
+    });
+  }
+  if (expiringCounts && (fcExpiring.error || insuranceExpiring.error)) {
+    alerts.push({
+      key: "expiries-failed",
+      href: "/admin/vehicles",
+      title: "Couldn't check FC and insurance expiries",
+      detail: "Open Vehicles to see them",
       tone: "warning",
     });
   }

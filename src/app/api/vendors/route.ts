@@ -1,12 +1,16 @@
+import { textFieldsProblem } from "@/lib/textFields";
 import { after } from "next/server";
 import { requireAdminAuth, requireUserAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
-import { apiError, apiSuccess, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 // ─── GET — List/search vendors (for typeahead) ───
+
+/** Longest each free-text field may be. */
+const TEXT_LIMITS = { name: 100, phone: 20, location: 150 };
 
 export async function GET(req: Request) {
   try {
@@ -52,7 +56,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const textError = textFieldsProblem(body, TEXT_LIMITS);
+    if (textError) return textError;
 
     const name = typeof body.name === "string" ? body.name.trim() : "";
     if (!name) {

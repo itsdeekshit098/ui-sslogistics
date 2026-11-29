@@ -152,9 +152,10 @@ export const Box4 = styled(Box)`
   border-bottom-style: var(--tw-border-style);
   border-bottom-width: 1px;
   border-color: var(--border);
-  padding: 1rem;
+  /* Tab labels line up with the content below: its padding less the tab's own. */
+  padding: 0.25rem 0.25rem 0;
   @media (width >= 40rem) {
-    padding: 1.5rem;
+    padding: 0.25rem 0.75rem 0;
   }
 `;
 

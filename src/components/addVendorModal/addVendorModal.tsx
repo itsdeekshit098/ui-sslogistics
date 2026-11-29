@@ -1,14 +1,16 @@
 "use client";
 
+import { vendorsList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
 import { SaveIcon } from "@ui/icons";
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import type { AddVendorModalProps } from "./addVendorModal.types";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
-import { Stack, Stack2, StyledBox, StyledInput, StyledInput2, StyledModalContent, StyledText, StyledText2 } from "./addVendorModal.styled";
+import { Stack, StyledModalContent, StyledError } from "./addVendorModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -16,6 +18,8 @@ const AddVendorForm: React.FC<{
   onClose: () => void;
   onSuccess: AddVendorModalProps["onSuccess"];
 }> = ({ onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const [formData, setFormData] = useState({
     name: "",
     phone: "",
@@ -25,10 +29,6 @@ const AddVendorForm: React.FC<{
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { id, value } = e.target;
@@ -66,6 +66,9 @@ const AddVendorForm: React.FC<{
       fallbackError: "Failed to create vendor",
     });
     if (result.ok) {
+      toast({ title: "Vendor added", tone: "success" });
+      // Every vendor dropdown shows the new vendor at once.
+      dispatch(vendorsList.add(result.data.vendor));
       onSuccess(result.data.vendor);
       onClose();
     } else {
@@ -85,65 +88,51 @@ const AddVendorForm: React.FC<{
 
       <ModalBody>
         <Stack>
-          <Stack2>
-            <Label htmlFor="name">
-              Vendor Name <StyledText>*</StyledText>
-            </Label>
-            <StyledInput disabled={loading}
-              id="name"
-              placeholder="e.g. AutoParts India"
-              value={formData.name}
-              onChange={handleChange}
-              $fieldErrorsName={Boolean(fieldErrors.name)}
-            />
-            {fieldErrors.name && (
-              <StyledText2>{fieldErrors.name}</StyledText2>
+          <FormField label="Vendor Name" required htmlFor="name" error={fieldErrors.name}>
+            {(control) => (
+              <Input {...control} disabled={loading}
+                placeholder="e.g. AutoParts India"
+                value={formData.name}
+                onChange={handleChange}
+              />
             )}
-          </Stack2>
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="phone">Phone</Label>
-            <StyledInput2 disabled={loading}
-              id="phone"
-              type="tel"
-              autoComplete="tel"
-              placeholder="e.g. 9876543210"
-              value={formData.phone}
-              onChange={handleChange}
-              maxLength={10}
-              $fieldErrorsPhone={Boolean(fieldErrors.phone)}
-            />
-            {fieldErrors.phone && (
-              <StyledText2>{fieldErrors.phone}</StyledText2>
+          <FormField label="Phone" htmlFor="phone" error={fieldErrors.phone}>
+            {(control) => (
+              <Input {...control} disabled={loading}
+                type="tel"
+                autoComplete="tel"
+                placeholder="e.g. 9876543210"
+                value={formData.phone}
+                onChange={handleChange}
+                maxLength={10}
+              />
             )}
-          </Stack2>
+          </FormField>
 
-          <Stack2>
-            <Label htmlFor="location">Location</Label>
-            <Input disabled={loading}
-              id="location"
-              placeholder="e.g. Chennai"
-              value={formData.location}
-              onChange={handleChange}
-            />
-          </Stack2>
+          <FormField label="Location" htmlFor="location">
+            {(control) => (
+              <Input {...control} disabled={loading}
+                placeholder="e.g. Chennai"
+                value={formData.location}
+                onChange={handleChange}
+              />
+            )}
+          </FormField>
         </Stack>
 
         {submitError && (
-          <StyledBox>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </StyledBox>
+          </StyledError>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Adding..." : "Add Vendor"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Adding..." : "Add Vendor", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

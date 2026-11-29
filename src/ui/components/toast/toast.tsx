@@ -137,3 +137,10 @@ export function useToast(): ToastApi {
   if (!api) throw new Error("useToast must be used inside a <ToastProvider>");
   return api;
 }
+
+const SILENT: ToastApi = { toast: () => "", dismiss: () => {}, dismissAll: () => {} };
+
+/** Like `useToast`, but does nothing without a `ToastProvider`. For forms that may be shown on their own. */
+export function useOptionalToast(): ToastApi {
+  return useContext(ToastContext) ?? SILENT;
+}

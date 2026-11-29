@@ -1,9 +1,9 @@
 "use client";
 
+import { useOptionalToast } from "@ui/components/toast";
 import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
@@ -62,6 +62,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
+  const { toast } = useOptionalToast();
   // Prefilled with exactly what's still due, which is the answer in almost
   // every case — the field stays editable for a part payment.
   const [amount, setAmount] = useState<number | null>(
@@ -101,6 +102,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
       fallbackError: "Failed to record payment",
     });
     if (result.ok) {
+      toast({ title: "Payment recorded", tone: "success" });
       onSuccess();
       onClose();
     } else {
@@ -212,14 +214,10 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : "Record"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : "Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

@@ -132,3 +132,10 @@ export const StyledButton = styled(Button)`
   }
 `;
 
+
+export const LoadingRows = styled(Box)`
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+`;

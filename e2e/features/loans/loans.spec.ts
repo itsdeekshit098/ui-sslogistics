@@ -23,13 +23,52 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("Loans list", () => {
-  test("renders stat cards and the status/overdue filters", async ({ page }) => {
+  test("renders stat cards, with every filter behind one button", async ({ page }) => {
     await page.goto("/admin/loans");
     await expect(page.getByRole("heading", { name: "Loans", exact: true })).toBeVisible();
     await expect(page.getByText("Total Outstanding")).toBeVisible();
-    await expect(page.getByRole("radio", { name: "Active" })).toBeVisible();
-    await expect(page.getByTestId("loans-overdue-toggle")).toBeVisible();
+    await expect(page.getByTestId("loans-overdue-toggle")).toHaveCount(0);
+
+    await page.getByRole("button", { name: "Filters" }).click();
+    const drawer = page.getByRole("dialog", { name: "Filters" });
+    for (const label of ["Status", "Loan type", "Borrower", "Lender", "Sort by"]) {
+      await expect(drawer.getByLabel(label)).toBeVisible();
+    }
+    await drawer.getByText("Overdue only").click();
+    const request = page.waitForRequest((r) => r.url().includes("overdue_only=true"));
+    await drawer.getByRole("button", { name: "Apply Filters" }).click();
+    await request;
+
+    await expect(drawer).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Filters/ }).locator("[data-ui='filter-count']")).toHaveText("1");
+    await page.getByRole("button", { name: "Clear all" }).click();
+    await expect(page.getByRole("button", { name: "Clear all" })).toHaveCount(0);
   });
+});
+
+test.describe("Funding tabs", () => {
+  for (const [tab, labels] of [
+    ["Private Fundings", ["Status", "Funder", "Sort by"]],
+    ["Lent Out", ["Status", "Sort by"]],
+  ] as const) {
+    test(`${tab}: filters in a drawer, kept reachable when nothing matches`, async ({ page }) => {
+      await page.goto("/admin/loans");
+      await page.getByRole("tab", { name: tab }).click();
+      await page.getByRole("button", { name: "Filters" }).click();
+      const drawer = page.getByRole("dialog", { name: "Filters" });
+      for (const label of labels) await expect(drawer.getByLabel(label)).toBeVisible();
+      await expect(drawer.getByLabel("Funder")).toHaveCount(labels.length === 3 ? 1 : 0);
+
+      await drawer.getByLabel("Status").click();
+      await page.getByRole("option", { name: "Settled" }).click();
+      const request = page.waitForRequest((r) => r.url().includes("status=SETTLED"));
+      await drawer.getByRole("button", { name: "Apply Filters" }).click();
+      await request;
+
+      await expect(page.getByRole("button", { name: "Clear all" })).toBeVisible();
+      await expect(page.getByRole("button", { name: /Filters/ })).toBeVisible();
+    });
+  }
 });
 
 test.describe("New loan — validation", () => {

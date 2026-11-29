@@ -1,5 +1,9 @@
 "use client";
 
+import { bankAccountsList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
 import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
@@ -31,7 +35,9 @@ const ConfirmModal = dynamic(
 );
 
 export function BankAccountsPage() {
+  const { toast } = useOptionalToast();
   const { userRole, loading: authLoading } = useAuth();
+  const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
   const canManage = isAdminRole(userRole);
 
@@ -80,6 +86,8 @@ export function BankAccountsPage() {
       fallbackError: "Failed to delete",
     });
     if (!result.ok) return;
+    toast({ title: "Bank account deleted", tone: "success" });
+    dispatch(bankAccountsList.clear());
     updateData((current) => current && { ...current, data: current.data.filter((a) => a.id !== deleteTarget.id) });
     setDeleteTarget(null);
   };
@@ -90,12 +98,10 @@ export function BankAccountsPage() {
       header: "Account",
       cell: (account) => (
         <Stack>
-          <Text2>
-            {formatBankAccountLabel(account)}
-          </Text2>
+          <Text2><TruncatedText text={formatBankAccountLabel(account)} maxWidth="18rem" /></Text2>
           {(account.ifsc || account.branch) && (
             <Text3>
-              {[account.ifsc, account.branch].filter(Boolean).join(" · ")}
+              <TruncatedText text={[account.ifsc, account.branch].filter(Boolean).join(" · ")} maxWidth="18rem" />
             </Text3>
           )}
         </Stack>
@@ -105,7 +111,7 @@ export function BankAccountsPage() {
       key: "holder",
       header: "Holder",
       mobile: "subtitle",
-      cell: (account) => account.entities?.name ?? "—",
+      cell: (account) => <TruncatedText text={account.entities?.name ?? "—"} maxWidth="14rem" />,
     },
     {
       key: "account_type",
@@ -138,14 +144,14 @@ export function BankAccountsPage() {
   const rowActions: RowAction<BankAccount>[] = [
     {
       key: "edit",
-      label: "Edit",
+      label: "Edit bank account",
       icon: <PencilIcon size={14} />,
       hidden: () => !canManage,
       onClick: handleEdit,
     },
     {
       key: "delete",
-      label: "Delete",
+      label: "Delete bank account",
       icon: <Trash2Icon size={14} />,
       variant: "danger",
       hidden: () => !canManage,

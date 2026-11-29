@@ -1,5 +1,6 @@
+import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
@@ -95,8 +96,13 @@ async function validateBankAccountFields(
 
   for (const key of ["branch", "nickname"] as const) {
     if (body[key] !== undefined) {
-      const value = body[key] === null ? "" : String(body[key]).trim();
-      payload[key] = value || null;
+      if (body[key] !== null && typeof body[key] !== "string") {
+        errors[key] = `${key} must be text`;
+        continue;
+      }
+      const value = body[key] === null ? "" : (body[key] as string).trim();
+      if (value.length > 100) errors[key] = `${key} can be at most 100 characters`;
+      else payload[key] = value || null;
     }
   }
 
@@ -110,7 +116,9 @@ async function validateBankAccountFields(
   }
 
   if (body.is_active !== undefined) {
-    payload.is_active = Boolean(body.is_active);
+    // `Boolean("false")` is true, so only a real boolean is accepted.
+    if (typeof body.is_active !== "boolean") errors.is_active = "is_active must be true or false";
+    else payload.is_active = body.is_active;
   }
 
   return errors;
@@ -135,7 +143,11 @@ export async function GET(req: Request) {
       .order("bank_name", { ascending: true })
       .order("account_number", { ascending: true });
 
-    if (holderId) query = query.eq("holder_entity_id", Number(holderId));
+    if (holderId) {
+      const holder = parseId(holderId);
+      if (holder === null) return apiError("Invalid holder_entity_id", 400);
+      query = query.eq("holder_entity_id", holder);
+    }
     if (isActive === "true" || isActive === "false") {
       query = query.eq("is_active", isActive === "true");
     }
@@ -198,7 +210,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = (await req.json()) as Record<string, unknown>;
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
 
     const payload: Record<string, unknown> = { account_type: "SAVINGS" };
     const fieldErrors = await validateBankAccountFields(body, payload, { partial: false });
@@ -245,9 +258,10 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = (await req.json()) as Record<string, unknown>;
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
 
-    const id = Number(body.id);
+    const id = parseId(body.id) ?? Number.NaN;
     if (!body.id || !Number.isFinite(id)) {
       return apiError("Missing bank account ID", 400);
     }
@@ -315,7 +329,7 @@ export async function DELETE(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const idParam = searchParams.get("id");
-    const id = Number(idParam);
+    const id = parseId(idParam) ?? Number.NaN;
 
     if (!idParam || !Number.isFinite(id)) {
       return apiError("Missing bank account ID", 400);

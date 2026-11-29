@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import { NavigationProgress } from "@ui/components/navigationProgress";
 import { ThemeProvider } from "@wrksz/themes/next";
 import { AuthProvider } from "@/context/AuthContext";
 import { MaintenanceProvider } from "@/context/MaintenanceContext";
@@ -75,7 +74,6 @@ export default function RootLayout({
           >
             <AuthProvider>
               <MaintenanceProvider>
-                <NavigationProgress />
                 <MaintenanceGate>{children}</MaintenanceGate>
               </MaintenanceProvider>
             </AuthProvider>

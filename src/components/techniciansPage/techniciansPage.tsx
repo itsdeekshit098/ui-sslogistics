@@ -1,14 +1,19 @@
 "use client";
 
+import { specializationsList, techniciansList } from "@/store/lists";
+import { useStoredList } from "@/hooks/useStoredList";
+import { useAppDispatch } from "@/store/hooks";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
 import { css } from "styled-components";
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import dynamic from "next/dynamic";
-import type { Technician, SpecializationOption } from "./techniciansPage.types";
+import type { Technician } from "./techniciansPage.types";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Badge } from "@ui/components/badge";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
@@ -34,14 +39,16 @@ const ConfirmModal = dynamic(
 const DEFAULT_PAGE_SIZE = 10;
 
 export function TechniciansPage() {
+  const { toast } = useOptionalToast();
   const { userRole, loading: authLoading } = useAuth();
+  const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
   // Edit/delete/status-toggle are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
 
-  const specializationList = useLoadData<SpecializationOption[]>(authLoading ? null : "/api/specializations");
-  const specializations = specializationList.data ?? [];
-  const { updateData: setSpecializations, reload: reloadSpecializations } = specializationList;
+  const specializationList = useStoredList(authLoading ? null : specializationsList);
+  const specializations = specializationList.list;
+  const { reload: reloadSpecializations } = specializationList;
 
   const [searchQuery, setSearchQuery] = useState("");
   // What the list is showing: changing any of these loads it again.
@@ -95,15 +102,6 @@ export function TechniciansPage() {
     reloadSpecializations();
   };
 
-  const handleSpecializationAdded = useCallback(
-    (spec: SpecializationOption) => {
-      setSpecializations((prev = []) => {
-        if (prev.find((s) => s.id === spec.id)) return prev;
-        return [...prev, spec];
-      });
-    },
-    [setSpecializations],
-  );
 
   const handleEdit = (tech: Technician) => {
     setTechnicianToEdit(tech);
@@ -121,7 +119,10 @@ export function TechniciansPage() {
       method: "PUT",
       body: { id: tech.id, is_active: !tech.is_active },
     });
-    if (result.ok) reload();
+    if (!result.ok) return;
+    // Technician pickers elsewhere load the list again.
+    dispatch(techniciansList.clear());
+    reload();
   };
 
   const handleDelete = async () => {
@@ -131,6 +132,8 @@ export function TechniciansPage() {
       fallbackError: "Failed to delete",
     });
     if (!result.ok) return;
+    toast({ title: "Technician deleted", tone: "success" });
+    dispatch(techniciansList.clear());
     reload();
     setDeleteTarget(null);
   };
@@ -140,7 +143,7 @@ export function TechniciansPage() {
     {
       key: "name",
       header: "Name",
-      cell: (tech) => <Text2>{tech.name}</Text2>,
+      cell: (tech) => <Text2><TruncatedText text={tech.name} maxWidth="14rem" /></Text2>,
     },
     {
       key: "phone",
@@ -150,7 +153,7 @@ export function TechniciansPage() {
     {
       key: "location",
       header: "Location",
-      cell: (tech) => <Text3>{tech.location || "—"}</Text3>,
+      cell: (tech) => <Text3><TruncatedText text={tech.location || "—"} maxWidth="14rem" /></Text3>,
     },
     {
       key: "specializations",
@@ -191,7 +194,7 @@ export function TechniciansPage() {
     },
     {
       key: "edit",
-      label: "Edit",
+      label: "Edit technician",
       icon: <PencilIcon size={14} />,
       hidden: () => !canManage,
       onClick: handleEdit,
@@ -199,7 +202,7 @@ export function TechniciansPage() {
     },
     {
       key: "delete",
-      label: "Delete",
+      label: "Delete technician",
       icon: <Trash2Icon size={14} />,
       variant: "danger",
       hidden: () => !canManage,
@@ -213,7 +216,7 @@ export function TechniciansPage() {
     if (action.key === "status") {
       return {
         ...action,
-        label: (tech: Technician) => (tech.is_active ? "Deactivate" : "Activate"),
+        label: (tech: Technician) => (tech.is_active ? "Deactivate technician" : "Activate technician"),
         icon: (tech: Technician) =>
           tech.is_active ? (
             <StyledXCircleIcon size={14} />
@@ -339,7 +342,6 @@ export function TechniciansPage() {
         onClose={() => setShowModal(false)}
         onSuccess={handleSuccess}
         specializations={specializations}
-        onSpecializationAdded={handleSpecializationAdded}
         technicianToEdit={technicianToEdit}
         mode="standalone"
       />

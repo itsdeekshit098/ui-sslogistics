@@ -1,5 +1,7 @@
 "use client";
 
+import { Alert } from "@ui/components/alert";
+import { FormField } from "@ui/components/formField";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Label } from "@ui/components/label";
@@ -301,10 +303,7 @@ export const StyledInput2 = styled(Input)`
   cursor: default;
 `;
 
-export const Stack5 = styled(Box)`
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+export const Stack5 = styled(FormField)`
   margin-top: 1rem;
 `;
 
@@ -343,17 +342,11 @@ export const StyledButton2 = styled(Button)`
   min-width: 6rem;
 `;
 
-export const StyledBox6 = styled(Box)`
-  padding: 0.75rem;
-  border-radius: var(--input-radius, 0.5rem);
-  border: 1px solid color-mix(in srgb, var(--destructive) 20%, transparent);
-  background-color: color-mix(in srgb, var(--destructive) 8%, transparent);
-  font-size: 0.875rem;
-  color: var(--destructive);
-  margin-top: 1rem;
-`;
-
 export const StyledModalContent = styled(ModalContent)`
   max-width: 48rem;
   padding: 0;
+`;
+
+export const StyledError = styled(Alert)`
+  margin-top: 1rem;
 `;

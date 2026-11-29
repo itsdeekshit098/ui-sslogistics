@@ -25,16 +25,15 @@ Top to bottom on desktop:
 2. **Five summary tiles** across all *active* loans (the filters below do not change them): Total Outstanding, Monthly EMI Outgo, Due This Month, Overdue (count, with the amount underneath), Active Loans. Clicking the Overdue tile when it is not "None" switches to the loans list with "Overdue only" on.
 3. **Tabs:** Loans, Private Fundings, Lent Out, EMI Calendar. The last three load the first time they are opened.
 4. **Search box** — "Search by loan number or collateral…", applied half a second after typing stops.
-5. **Dropdowns:** loan type, borrower ("In whose name"), lender — all clearable.
-6. **Status chips** All / Active / Closed, an **"Overdue only"** toggle, and a **Sort by** dropdown: "Ending soonest" (default) or "Newest first".
-7. **The table**, one row per loan: Type (with loan number underneath), In Whose Name (Firm or Person), Lender / Collateral (vehicle number or collateral text), EMI, Paid (`3 / 36 - 33 rem` with a progress bar), Outstanding, Next EMI (date and "in 3 days"; red with "N overdue" when something is late), Last EMI (date and "in 5 months" for active loans), Status badge.
-8. **Pagination** — 10 rows by default, page size selectable.
+5. **Filters** button opposite the search box. It opens a drawer with Status (All / Active / Closed), "Overdue only", loan type, borrower, lender and **Sort by** ("Ending soonest", the default, or "Newest first"); nothing changes until Apply. The button counts the filters in use (not the sort), and "Clear all" removes them.
+6. **The table**, one row per loan: Type (with loan number underneath), In Whose Name (Firm or Person), Lender / Collateral (vehicle number or collateral text), EMI, Paid (`3 / 36 - 33 rem` with a progress bar), Outstanding, Next EMI (date and "in 3 days"; red with "N overdue" when something is late), Last EMI (date and "in 5 months" for active loans), Status badge.
+7. **Pagination** — 10 rows by default, page size selectable.
 
 Clicking a row opens the loan. Row actions (Documents for everyone who can see the page; Edit and Delete for admins) appear on hover or keyboard focus. Delete asks for confirmation.
 
 Empty states: "No loans yet" with a "New Loan" button when nothing exists; "No loans match" with a "Clear filters" button when filters or search hide everything.
 
-**Phone (390px):** the three dropdowns move into a bottom sheet behind a filter button that shows how many are set; each loan becomes a card (lender name and status, borrower, type · number · vehicle, Outstanding on the left, "Next EMI" or a red "Overdue" on the right, a thin progress bar and "3/36 - 33 rem · Last EMI …"). A fully paid loan says "Fully paid" where the next date would be.
+**Phone (390px):** the same drawer opens as a bottom sheet; each loan becomes a card (lender name and status, borrower, type · number · vehicle, Outstanding on the left, "Next EMI" or a red "Overdue" on the right, a thin progress bar and "3/36 - 33 rem · Last EMI …"). A fully paid loan says "Fully paid" where the next date would be.
 
 ### Detail — `/admin/loans/[id]`
 
@@ -42,6 +41,7 @@ Empty states: "No loans yet" with a "New Loan" button when nothing exists; "No l
 - **Header buttons — Prepayment, Charge, Foreclose** — appear only for admins and only while the loan is Active.
 - **Hero card:** Outstanding (large), with an "Overridden" badge and an explanation when the lender's figure was typed in; Principal, Total Payable, Flat ROI (an estimate from the schedule, "—" when it can't be worked out); "N of M installments paid", the next due date, a progress bar.
 - **Three tiles:** Total Paid, EMI (with "Due day 5 of each month"), Overdue (count and amount).
+- **Tabs** Schedule · Payments, underlined; Payments shows how many there are (web and app).
 - **Tab "Schedule":** one row per installment — #, Due Date (with "in 3 days" / "2 days ago" while unsettled), Amount, Paid, Status (Paid, Partly paid, Overdue, Pending, Waived, Bounced), and an Action column with **Mark Paid** (not on paid or waived rows), **Bounced**, or **Clear** (when an installment is flagged).
 - **Tab "Payments":** newest first with date, type (EMI, Prepayment, Foreclosure, Charge / Penalty, Adjustment; a "Reversal" badge on correcting rows), notes, amount, reference or method, and a **Reverse** button. A reversed payment and its reversal both stay listed; the reversed one is struck through.
 
@@ -49,11 +49,11 @@ The Mark Paid, Bounced, Clear and Reverse buttons are invisible until you hover 
 
 ### EMI Calendar tab
 
-A month picker (arrows and a month calendar) with the month's total due. Dates are grouped into cards listing each installment with lender, borrower, vehicle, "EMI 7", status badge and amount still to pay. Overdue days come first whatever their date, then the rest in date order; today is badged "Today". Closed loans never appear.
+A month picker (arrows and a month calendar) with the month's total due. Dates are grouped into cards listing each installment with lender, borrower, vehicle, "EMI 7", status badge and amount still to pay. Overdue days come first whatever their date, then the rest in date order; today is badged "Today". Closed loans never appear. While a month loads, placeholder day cards show and the total reads "—"; a failed load shows the reason with a retry, and the other tabs are unaffected.
 
 ### Private Fundings and Lent Out tabs
 
-Lists of money borrowed from private funders and money lent to individuals, sortable, opening `/admin/fundings/[id]`. They are kept on separate tabs and never added together. These have their own rules; see `.claude/rules/database-and-money.md` and (when written) a fundings page here.
+Lists of money borrowed from private funders and money lent to individuals, filtered and sorted from a Filters drawer, opening `/admin/fundings/[id]`. They are kept on separate tabs and never added together. These have their own rules; see `.claude/rules/database-and-money.md` and (when written) a fundings page here.
 
 ## Flows
 
@@ -100,7 +100,7 @@ The server refuses: an amount over what is still due on that installment (400, "
 - **Database:** `sql/31_add_loans.sql` (tables, `loan_balances`, `loan_installment_state`), `sql/41_fix_charge_installment_state.sql`, `sql/44_add_loan_attachments.sql`.
 - **Scheduled job:** `scripts/check-loan-emis.js`, run by `.github/workflows/check-loan-emis.yml`.
 - **Rules:** `.claude/rules/database-and-money.md`, `.claude/rules/platform-ops.md`, `.claude/rules/live-testing.md`.
-- **Tests:** `test/app/api/loans/` (list, utils, calendar, `[id]` with payments and reverse), `test/components/loansPage/loansPage.utils.test.ts`, `e2e/features/loans/loans.spec.ts`.
+- **Tests:** `test/app/api/loans/` (list, utils, calendar, `[id]` with payments and reverse), `test/components/loansPage/loansPage.utils.test.ts`, `e2e/features/loans/loans.spec.ts`, `loading.spec.ts`.
 - **Flutter:** `../mobile_sslogistics/lib/features/loans/` (list, detail, due-soon screens; filter, form and payment sheets). Its detail menu offers Prepayment and Foreclosure and "Mark Bounced".
 
 ## Why it works this way
@@ -119,6 +119,10 @@ Open product questions (from `.claude/rules/live-testing.md`) — not changed, a
 Gaps found while writing this page:
 - **A loan's status can't be changed from the web.** The edit form has no status field; Closed, Foreclosed and Defaulted are set only by calling the API. Yet deleting a loan that has payments is refused with "Mark it CLOSED, FORECLOSED, or DEFAULTED instead" — the page offers no way to do that.
 - **No Waive button on the web** (the API supports it; the Flutter app's menu was only checked for "Mark Bounced").
-- The status chips offer All, Active and Closed only; Foreclosed and Defaulted loans can't be filtered to.
+- The status filter offers All, Active and Closed only; Foreclosed and Defaulted loans can't be filtered to.
 - Staff cannot see loans at all; there is no read-only view for them.
 - Whether row actions (Documents, Edit, Delete) are reachable by touch on a phone was not checked here.
+
+## Live test, 29 Nov 2026
+
+The vehicle dropdown in the loan form searches by number, company and model, and says when the list could not be loaded. Saving shows a short message.

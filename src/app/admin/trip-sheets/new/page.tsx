@@ -1,9 +1,9 @@
 "use client";
 
+import { FormField } from "@ui/components/formField";
 import Link from "next/link";
 import { Card, CardHeader, CardTitle, CardDescription } from "@ui/components/card";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
 import { ChevronLeftIcon } from "@ui/icons";
 import { useState } from "react";
@@ -15,7 +15,7 @@ import {
   SelectValue,
 } from "@ui/components/select";
 import { Box } from "@ui/components/box";
-import { AppAdminTripSheetsNewButton1, AppAdminTripSheetsNewButton2, Box2, Box3, Grid, Grid2, Heading2, Paragraph2, Row, Stack, StyledCardContent, StyledSaveIcon } from "./page.styled";
+import { AppAdminTripSheetsNewButton1, AppAdminTripSheetsNewButton2, Box2, Grid, Grid2, Heading2, Paragraph2, Row, Stack, StyledCardContent, StyledSaveIcon } from "./page.styled";
 
 export default function NewTripSheetPage() {
   const [formData, setFormData] = useState({
@@ -56,87 +56,94 @@ export default function NewTripSheetPage() {
           </CardHeader>
           <StyledCardContent>
             <Grid2>
-              <Box3>
-                <Label htmlFor="date">Date</Label>
-                <Input data-testid="app-admin-trip-sheets-new-input-1" id="date" type="date" />
-              </Box3>
-              <Box3>
-                <Label htmlFor="time">Time</Label>
-                <Input data-testid="app-admin-trip-sheets-new-input-2" id="time" type="time" />
-              </Box3>
+              <FormField label="Date" htmlFor="date">
+                {(control) => (
+                  <Input {...control} data-testid="app-admin-trip-sheets-new-input-1" type="date" />
+                )}
+              </FormField>
+              <FormField label="Time" htmlFor="time">
+                {(control) => (
+                  <Input {...control} data-testid="app-admin-trip-sheets-new-input-2" type="time" />
+                )}
+              </FormField>
             </Grid2>
 
-            <Box3>
-              <Label htmlFor="vehicle">Vehicle</Label>
-              <Select data-testid="app-admin-trip-sheets-new-select-1"
-                value={formData.vehicle}
-                onValueChange={(value) => handleValueChange("vehicle", value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Vehicle" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="AP02AB1234">
-                    AP 02 AB 1234 (Bus)
-                  </SelectItem>
-                  <SelectItem value="AP02CD5678">
-                    AP 02 CD 5678 (Car)
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </Box3>
+            <FormField label="Vehicle" htmlFor="vehicle">
+              {(control) => (
+                <Select data-testid="app-admin-trip-sheets-new-select-1"
+                  value={formData.vehicle}
+                  onValueChange={(value) => handleValueChange("vehicle", value)}
+                >
+                  <SelectTrigger {...control}>
+                    <SelectValue placeholder="Select Vehicle" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="AP02AB1234">
+                      AP 02 AB 1234 (Bus)
+                    </SelectItem>
+                    <SelectItem value="AP02CD5678">
+                      AP 02 CD 5678 (Car)
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
 
-            <Box3>
-              <Label htmlFor="driver">Driver</Label>
-              <Select data-testid="app-admin-trip-sheets-new-select-2"
-                value={formData.driver}
-                onValueChange={(value) => handleValueChange("driver", value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Driver" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ramesh">Ramesh Kumar</SelectItem>
-                  <SelectItem value="suresh">Suresh Babu</SelectItem>
-                </SelectContent>
-              </Select>
-            </Box3>
+            <FormField label="Driver" htmlFor="driver">
+              {(control) => (
+                <Select data-testid="app-admin-trip-sheets-new-select-2"
+                  value={formData.driver}
+                  onValueChange={(value) => handleValueChange("driver", value)}
+                >
+                  <SelectTrigger {...control}>
+                    <SelectValue placeholder="Select Driver" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="ramesh">Ramesh Kumar</SelectItem>
+                    <SelectItem value="suresh">Suresh Babu</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
 
-            <Box3>
-              <Label htmlFor="client">Client / Company</Label>
-              <Select data-testid="app-admin-trip-sheets-new-select-3"
-                value={formData.client}
-                onValueChange={(value) => handleValueChange("client", value)}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Client" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="kia">KIA Motors (Main Plant)</SelectItem>
-                  <SelectItem value="mobis">Mobis India</SelectItem>
-                  <SelectItem value="sungwoo">Sungwoo Hitech</SelectItem>
-                </SelectContent>
-              </Select>
-            </Box3>
+            <FormField label="Client / Company" htmlFor="client">
+              {(control) => (
+                <Select data-testid="app-admin-trip-sheets-new-select-3"
+                  value={formData.client}
+                  onValueChange={(value) => handleValueChange("client", value)}
+                >
+                  <SelectTrigger {...control}>
+                    <SelectValue placeholder="Select Client" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="kia">KIA Motors (Main Plant)</SelectItem>
+                    <SelectItem value="mobis">Mobis India</SelectItem>
+                    <SelectItem value="sungwoo">Sungwoo Hitech</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
 
             <Grid2>
-              <Box3>
-                <Label htmlFor="start-loc">Start Location</Label>
-                <Input data-testid="app-admin-trip-sheets-new-input-3" id="start-loc" placeholder="e.g. Anantapur" />
-              </Box3>
-              <Box3>
-                <Label htmlFor="end-loc">End Location</Label>
-                <Input data-testid="app-admin-trip-sheets-new-input-4" id="end-loc" placeholder="e.g. KIA Plant" />
-              </Box3>
+              <FormField label="Start Location" htmlFor="start-loc">
+                {(control) => (
+                  <Input {...control} data-testid="app-admin-trip-sheets-new-input-3" placeholder="e.g. Anantapur" />
+                )}
+              </FormField>
+              <FormField label="End Location" htmlFor="end-loc">
+                {(control) => (
+                  <Input {...control} data-testid="app-admin-trip-sheets-new-input-4" placeholder="e.g. KIA Plant" />
+                )}
+              </FormField>
             </Grid2>
 
-            <Box3>
-              <Label htmlFor="notes">Notes / Instructions</Label>
-              <Textarea
-                id="notes"
-                placeholder="Any specific instructions for the driver..."
-              />
-            </Box3>
+            <FormField label="Notes / Instructions" htmlFor="notes">
+              {(control) => (
+                <Textarea {...control}
+                  placeholder="Any specific instructions for the driver..."
+                />
+              )}
+            </FormField>
 
             <Stack>
               <AppAdminTripSheetsNewButton2 data-testid="app-admin-trip-sheets-new-button-2" variant="outline" asChild>

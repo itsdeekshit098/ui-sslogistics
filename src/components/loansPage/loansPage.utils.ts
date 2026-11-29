@@ -137,3 +137,21 @@ export const LOAN_SORT_OPTIONS: { value: LoanSortKey; label: string }[] = [
   { value: "ending_soon", label: "Ending soonest" },
   { value: "newest", label: "Newest first" },
 ];
+
+/** The calendar request for the month that starts on `monthStart` (YYYY-MM-01). */
+export function calendarUrl(monthStart: string): string {
+  const [year, month] = monthStart.slice(0, 7).split("-").map(Number);
+  const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return `/api/loans/calendar?from=${monthStart}&to=${to}`;
+}
+
+/** The Private Fundings or Lent Out request. The API orders and filters every funding, not just the 50 returned. */
+export function fundingsUrl(
+  direction: "BORROWED" | "LENT",
+  { status, funder, sort }: { status: string; funder: string; sort: FundingSortKey },
+): string {
+  const params = new URLSearchParams({ page_size: "50", direction, sort });
+  if (status) params.set("status", status);
+  if (funder) params.set("funder_id", funder);
+  return `/api/fundings?${params}`;
+}

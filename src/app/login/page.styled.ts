@@ -6,7 +6,6 @@ import Link from "next/link";
 import { ArrowLeftIcon } from "@ui/icons";
 import { Paragraph } from "@ui/components/text";
 import { Form } from "@ui/components/form";
-import { Input } from "@ui/components/input";
 import { Button } from "@ui/components/button";
 import { Spinner } from "@ui/components/spinner";
 import Image from "next/image";
@@ -114,39 +113,6 @@ export const StyledForm = styled(Form)`
     --tw-space-y-reverse: 0;
     margin-block-start: calc(1.5rem * var(--tw-space-y-reverse));
     margin-block-end: calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));
-  }
-`;
-
-export const Box5 = styled(Box)`
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(0.5rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));
-  }
-`;
-
-export const Box6 = styled(Box)`
-  position: relative;
-`;
-
-export const StyledInput = styled(Input)`
-  padding-right: 2.5rem;
-`;
-
-export const StyledButton = styled(Button)`
-  position: absolute;
-  top: calc(1/2 * 100%);
-  right: 0.25rem;
-  height: 2rem;
-  width: 2rem;
-  --tw-translate-y: calc(calc(1/2 * 100%) * -1);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  border-radius: calc(var(--radius) - 2px);
-  color: var(--muted-foreground);
-  &:hover {
-    @media (hover: hover) {
-      color: var(--foreground);
-    }
   }
 `;
 

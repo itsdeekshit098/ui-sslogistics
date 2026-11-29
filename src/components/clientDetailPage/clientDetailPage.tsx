@@ -5,12 +5,13 @@ import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
+import { TruncatedText } from "@ui/components/truncatedText";
 import { PencilIcon, Trash2Icon, UndoIcon, ReceiptIcon, HandCoinsIcon, CheckCircleIcon, PhoneIcon, TruckIcon, PlusIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
-import { Tabs } from "@ui/components/tabs";
+import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
@@ -37,7 +38,7 @@ import { describeDeployment, describeFleetMix } from "@/components/clientsPage/c
 import { formatBankAccountLabel } from "@/components/bankAccountsPage/bankAccountsPage.types";
 import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
 import { Text } from "@ui/components/text";
-import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Grid2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, StyledAnchor, StyledAnchor2, StyledButton, StyledModalBody, StyledModalHeader, Text2, Text3, Text4, Text5, StyledModalContent, StyledFileTextIcon } from "./clientDetailPage.styled";
+import { Box10, Box11, Box2, Box3, Box4, Box5, Box7, Box8, Box9, Grid, Grid2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, StyledAnchor, StyledAnchor2, StyledButton, StyledModalBody, StyledModalHeader, Text2, Text3, Text4, Text5, StyledModalContent, StyledFileTextIcon, StyledError } from "./clientDetailPage.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -167,16 +168,21 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
       header: "Description",
       cell: (entry) => (
         <Stack>
-          <Text>{entry.description ?? "—"}</Text>
+          <Text>
+            <TruncatedText text={entry.description || "—"} maxWidth="20rem" />
+          </Text>
           <Text2>
-            {[
-              entry.invoice_no && `Inv ${entry.invoice_no}`,
-              entry.period_month && formatMonth(entry.period_month),
-              entry.reference,
-              entry.payment_method,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            <TruncatedText
+              text={[
+                entry.invoice_no && `Inv ${entry.invoice_no}`,
+                entry.period_month && formatMonth(entry.period_month),
+                entry.reference,
+                entry.payment_method,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              maxWidth="20rem"
+            />
           </Text2>
         </Stack>
       ),
@@ -225,6 +231,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
           variant="ghost"
           onClick={() => setAttachmentsEntry(entry)}
           aria-label="Payment proof"
+          title="Payment proof"
         >
           <StyledFileTextIcon size={14} $entryAttachmentCount={Boolean(entry.attachment_count > 0)} />
           {entry.attachment_count > 0 && entry.attachment_count}
@@ -246,6 +253,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                     variant="outline"
                     onClick={() => setConfirm({ kind: "reverse", entry })}
                     aria-label="Reverse entry"
+                    title="Reverse entry"
                   >
                     <UndoIcon size={14} />
                   </Button>
@@ -279,7 +287,11 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
   // An individual has no separate points of contact — they are their own
   // contact — so the Contacts tab only makes sense for a company.
   const isIndividual = client.party_kind === "INDIVIDUAL";
-  const tabs = isIndividual ? ALL_TABS.filter((t) => t.key !== "contacts") : ALL_TABS;
+  const counts: Record<string, number> = { contacts: contacts.length, vehicles: deployments.length };
+  const tabs = (isIndividual ? ALL_TABS.filter((t) => t.key !== "contacts") : ALL_TABS).map((tab) => ({
+    ...tab,
+    badge: counts[tab.key],
+  }));
   const effectiveTab = isIndividual && activeTab === "contacts" ? "statement" : activeTab;
 
   return (
@@ -346,6 +358,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         <Box4>
           <Tabs
             idPrefix="client-detail"
+            divider={false}
             items={tabs}
             value={effectiveTab}
             onValueChange={setActiveTab}
@@ -353,21 +366,19 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         </Box4>
 
         <Box5
-          role="tabpanel"
-          id={`client-detail-panel-${effectiveTab}`}
-          aria-labelledby={`client-detail-tab-${effectiveTab}`}
+          {...tabPanelProps(effectiveTab, "client-detail")}
         >
           {error && (
-            <Box6>
-              {error}
-            </Box6>
-          )}
+          <StyledError tone="danger" scrollIntoView>
+            {error}
+          </StyledError>
+        )}
 
           {effectiveTab === "statement" ? (
             <LoadingOverlay busy={entriesFetching}>
               {/* The empty state waits for the fetch to settle, so a freshly
                   added bill never flashes "nothing here yet" on its way in. */}
-              {!entriesFetching && entries.length === 0 ? (
+              {!entriesFetching && !entryList.error && entries.length === 0 ? (
               <EmptyState
                 title="Nothing on the statement yet"
                 description="Add a bill or record a payment to start this client's account."
@@ -380,6 +391,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                 <DataTable
                   columns={entryColumns}
                   data={entries}
+                  loading={entriesFetching && !entryList.data}
                   rowKey={(entry) => entry.id}
                   showActions={false}
                   rowCss={(entry) =>
@@ -454,6 +466,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                               variant="outline"
                               onClick={() => setContactModal({ contact })}
                               aria-label={`Edit ${contact.name}`}
+                              title={`Edit ${contact.name}`}
                             >
                               <PencilIcon size={14} />
                             </Button>
@@ -462,6 +475,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                               variant="outline"
                               onClick={() => setConfirm({ kind: "contact", contact })}
                               aria-label={`Remove ${contact.name}`}
+                              title={`Remove ${contact.name}`}
                             >
                               <Trash2Icon size={14} />
                             </StyledButton>
@@ -554,6 +568,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                               variant="outline"
                               onClick={() => setDeploymentModal({ deployment })}
                               aria-label="Edit deployment"
+                              title="Edit deployment"
                             >
                               <PencilIcon size={14} />
                             </Button>
@@ -562,6 +577,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                               variant="outline"
                               onClick={() => setConfirm({ kind: "deployment", deployment })}
                               aria-label="Remove deployment"
+                              title="Remove deployment"
                             >
                               <Trash2Icon size={14} />
                             </StyledButton>

@@ -1,9 +1,11 @@
+import { parseId } from "@/app/api/loans/loans.utils";
+import { partLimitsProblem, repairLimitsProblem } from "./repair.utils";
 import { logger } from "@/lib/logger";
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { computeWarrantyExpiry } from "@/utils/warrantyExpiry";
 import type {
   CreateRepairPayload,
@@ -56,6 +58,14 @@ function validateParts(
   for (let i = 0; i < parts.length; i++) {
     const p = parts[i];
     const idx = i + 1;
+
+    if (!p || typeof p !== "object") {
+      return { error: `Part #${idx}: invalid part` };
+    }
+    const limits = partLimitsProblem(p);
+    if (limits) {
+      return { error: `Part #${idx}: ${limits}` };
+    }
 
     const partName = typeof p.part_name === "string" ? p.part_name.trim() : "";
     if (!partName) {
@@ -383,7 +393,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body: CreateRepairPayload = await req.json();
+    const body: CreateRepairPayload = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const limits = repairLimitsProblem(body);
+    if (limits) return apiError(limits, 400);
 
     // ── Validate required fields ──
     if (body.vehicle_id === null || body.vehicle_id === undefined) {
@@ -539,7 +552,10 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const limits = repairLimitsProblem(body);
+    if (limits) return apiError(limits, 400);
     const { id, ...fields } = body;
 
     if (!id) {
@@ -684,7 +700,7 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
-    if (!id) {
+    if (!id || parseId(id) === null) {
       return apiError("Missing record ID", 400);
     }
 

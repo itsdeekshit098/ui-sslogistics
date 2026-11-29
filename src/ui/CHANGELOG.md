@@ -2,6 +2,30 @@
 
 Changes to `src/ui`, newest first. What a user sees is in [docs/CHANGELOG.md](../../docs/CHANGELOG.md); how to use the library is in [docs/ui/README.md](../../docs/ui/README.md).
 
+## 2026-11-29 — Row action tooltips
+
+- **Changed:** `DataTable`'s row action buttons show their label in `Tooltip`, in place of the browser's `title`. A disabled action with `disabledTooltip` still shows that reason instead.
+
+## 2026-11-29 — Calendar on short screens
+
+- **Fixed:** `DatePicker` opens above its field when the calendar does not fit below, in place of a squeezed, scrolled calendar. `Popover` takes `minRoom` for this.
+
+## 2026-11-29 — TruncatedText in tables
+
+- **Added:** `TruncatedText` takes a `maxWidth`, applied from `md` up, so it can cut off inside a table column.
+
+## 2026-11-29 — Fixes from the live test
+
+- **Fixed:** `ConfirmModal` ignores Escape and the backdrop while `isLoading`.
+- **Fixed:** `FormField` also links its error and required state to a child it finds by `htmlFor` (a `Combobox` or a hand-built field).
+- **Fixed:** on phones a toast sits above a `FloatingActionButton`.
+
+## 2026-11-29 — PasswordInput, FilterButton, PeriodStepper, footer actions
+
+- **Added:** `PasswordInput`; `FilterButton` (count badge, `showLabel`); `PeriodStepper` (previous, current period, next); `ModalFooter` `primaryAction`, `secondaryAction`, `busy` (holds the dialog open while saving); `ModalAction.icon`; `useOptionalToast` (does nothing without a provider).
+- **Fixed:** `Tooltip` now puts `aria-describedby` on the focusable control, not only on its wrapper.
+- **Changed:** the app now mounts `ToastProvider` in the admin layout.
+
 ## 2026-11-29 — MultiSelect, CheckboxGroup, and options on the pick-one controls
 
 - **Added:** `MultiSelect`; `CheckboxGroup`; `Checkbox` `hint`, `error`, `hiddenLabel`, `readOnly`, `size="lg"`; `Radio` / `RadioGroup` `size`, `hint`, `error`, `showLabel`.

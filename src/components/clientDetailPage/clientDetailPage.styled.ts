@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert } from "@ui/components/alert";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Text, Paragraph } from "@ui/components/text";
@@ -137,9 +138,10 @@ export const Box4 = styled(Box)`
   border-bottom-style: var(--tw-border-style);
   border-bottom-width: 1px;
   border-color: var(--border);
-  padding: 1rem;
+  /* Tab labels line up with the content below: its padding less the tab's own. */
+  padding: 0.25rem 0.25rem 0;
   @media (width >= 40rem) {
-    padding: 1.5rem;
+    padding: 0.25rem 0.75rem 0;
   }
 `;
 
@@ -148,25 +150,6 @@ export const Box5 = styled(Box)`
   @media (width >= 40rem) {
     padding: 1.5rem;
   }
-`;
-
-export const Box6 = styled(Box)`
-  margin-bottom: 1rem;
-  border-radius: var(--radius);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--destructive);
-  @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in oklab, var(--destructive) 20%, transparent);
-  }
-  background-color: var(--destructive);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
-  }
-  padding: 0.75rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  color: var(--destructive);
 `;
 
 export const Box7 = styled(Box)`
@@ -380,4 +363,8 @@ export const StyledFileTextIcon = styled(FileTextIcon)<{ $entryAttachmentCount?:
   ${(p) => (!p.$entryAttachmentCount) && css`
     margin-right: 0;
   `}
+`;
+
+export const StyledError = styled(Alert)`
+  margin-bottom: 1rem;
 `;

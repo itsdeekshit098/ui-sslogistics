@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callApi, downloadFile } from "@/lib/callApi";
 import dynamic from "next/dynamic";
-import { CalendarIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, UndoIcon, UsersIcon, DownloadIcon } from "@ui/icons";
+import { CalendarIcon, CheckIcon, SearchIcon, UndoIcon, UsersIcon, DownloadIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { addDays, todayInIndia } from "@/lib/dateOnly";
@@ -39,7 +39,7 @@ import {
   matchesFilter,
   sameMark,
 } from "./attendancePage.utils";
-import { AttendanceDateInput, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./attendancePage.styled";
+import { AttendanceDateInput, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledStepper } from "./attendancePage.styled";
 
 const ConfirmModal = dynamic(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal), {
   ssr: false,
@@ -376,57 +376,46 @@ export function AttendancePage() {
 
   const dateStepper = (
     <Row>
-      <StyledButton
-        variant="outline"
-        size="sm"
-        onClick={() => goToDate(addDays(day.date, -1))}
+      <StyledStepper
+        previousLabel="Previous day"
+        nextLabel="Next day"
+        onPrevious={() => goToDate(addDays(day.date, -1))}
+        onNext={() => goToDate(addDays(day.date, 1))}
+        nextDisabled={isToday}
         disabled={saving}
-        hiddenLabel
-        icon={<ChevronLeftIcon size={16} />}
       >
-        Previous day
-      </StyledButton>
-      {/* The label doubles as the date picker: a transparent native input
-          sits over it, so a tap opens the platform calendar. */}
-      <Box2 forwardedAs="label">
-        {isMobile ? (
-          // Two short lines instead of one long one, so the stepper, search
-          // and Day/Month switch all fit a 360px-wide phone.
-          <>
-            <Text2>
-              {formatDayLabel(day.date).split(", ")[1]}
-            </Text2>
-            <Text3>
-              {isToday ? "Today" : formatWeekday(day.date)}
-            </Text3>
-          </>
-        ) : (
-          <Text4>
-            {isToday
-              ? `Today, ${formatDayLabel(day.date).split(", ")[1]}`
-              : formatDayLabel(day.date)}
-          </Text4>
-        )}
-        <AttendanceDateInput
-          type="date"
-          data-testid="attendance-date-input"
-          aria-label="Choose date"
-          value={day.date}
-          max={today}
-          disabled={saving}
-          onChange={(e) => e.target.value && goToDate(e.target.value)}
-        />
-      </Box2>
-      <StyledButton
-        variant="outline"
-        size="sm"
-        onClick={() => goToDate(addDays(day.date, 1))}
-        disabled={isToday || saving}
-        hiddenLabel
-        icon={<ChevronRightIcon size={16} />}
-      >
-        Next day
-      </StyledButton>
+        {/* The label doubles as the date picker: a transparent native input
+            sits over it, so a tap opens the platform calendar. */}
+        <Box2 forwardedAs="label">
+          {isMobile ? (
+            // Two short lines instead of one long one, so the stepper, search
+            // and Day/Month switch all fit a 360px-wide phone.
+            <>
+              <Text2>
+                {formatDayLabel(day.date).split(", ")[1]}
+              </Text2>
+              <Text3>
+                {isToday ? "Today" : formatWeekday(day.date)}
+              </Text3>
+            </>
+          ) : (
+            <Text4>
+              {isToday
+                ? `Today, ${formatDayLabel(day.date).split(", ")[1]}`
+                : formatDayLabel(day.date)}
+            </Text4>
+          )}
+          <AttendanceDateInput
+            type="date"
+            data-testid="attendance-date-input"
+            aria-label="Choose date"
+            value={day.date}
+            max={today}
+            disabled={saving}
+            onChange={(e) => e.target.value && goToDate(e.target.value)}
+          />
+        </Box2>
+      </StyledStepper>
       {!isToday && (
         <StyledButton2
           variant="ghost"
@@ -441,31 +430,18 @@ export function AttendancePage() {
   );
 
   const monthStepper = (
-    <Row>
-      <StyledButton
-        variant="outline"
-        size="sm"
-        onClick={() => openMonth(addMonths(activeMonth, -1))}
-        disabled={saving}
-        hiddenLabel
-        icon={<ChevronLeftIcon size={16} />}
-      >
-        Previous month
-      </StyledButton>
+    <StyledStepper
+      previousLabel="Previous month"
+      nextLabel="Next month"
+      onPrevious={() => openMonth(addMonths(activeMonth, -1))}
+      onNext={() => openMonth(addMonths(activeMonth, 1))}
+      nextDisabled={activeMonth >= today.slice(0, 7)}
+      disabled={saving}
+    >
       <Text5>
         {isMobile ? formatMonthShort(activeMonth) : formatMonth(activeMonth)}
       </Text5>
-      <StyledButton
-        variant="outline"
-        size="sm"
-        onClick={() => openMonth(addMonths(activeMonth, 1))}
-        disabled={saving || activeMonth >= today.slice(0, 7)}
-        hiddenLabel
-        icon={<ChevronRightIcon size={16} />}
-      >
-        Next month
-      </StyledButton>
-    </Row>
+    </StyledStepper>
   );
 
   const bulkActions = day.editable && counts.unmarked > 0 && (
@@ -715,6 +691,7 @@ export function AttendancePage() {
             <Box10>
               <Tabs
                 idPrefix="attendance"
+                divider={false}
                 items={VIEW_TABS.map((tab) => ({ ...tab, disabled: saving }))}
                 value={view}
                 onValueChange={changeView}

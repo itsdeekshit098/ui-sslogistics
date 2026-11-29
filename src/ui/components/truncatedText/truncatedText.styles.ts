@@ -1,10 +1,14 @@
 import styled from "styled-components";
 
 /** Lets the text shrink inside a flex row as well as a table cell. */
-export const Wrap = styled.div`
+export const Wrap = styled.div<{ $maxWidth?: string }>`
   @layer ui {
     min-width: 0;
     max-width: 100%;
+
+    @media (min-width: 768px) {
+      ${(p) => p.$maxWidth && `max-width: ${p.$maxWidth};`}
+    }
   }
 `;
 

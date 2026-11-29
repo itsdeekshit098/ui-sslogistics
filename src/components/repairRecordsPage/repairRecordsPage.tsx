@@ -1,11 +1,16 @@
 "use client";
 
+import { specializationsList, techniciansList } from "@/store/lists";
+import { useStoredList } from "@/hooks/useStoredList";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useLatestOnly } from "@/hooks/useLatestOnly";
 import { callApi, downloadFile } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import { Trash2Icon, PencilIcon, SlidersHorizontalIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon } from "@ui/icons";
+import { Trash2Icon, PencilIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon } from "@ui/icons";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Card } from "@ui/components/card";
 import { ListTable } from "@ui/patterns/enterpriseTable";
@@ -21,11 +26,7 @@ import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { StatCard } from "@ui/patterns/statCard";
-import { useVehicles } from "@/hooks/useVehicles";
-import type {
-  Technician,
-  SpecializationOption,
-} from "@/components/techniciansPage";
+import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
 import type {
   RepairRecordWithVehicle,
   RepairSummary,
@@ -33,7 +34,8 @@ import type {
   RepairStatus,
 } from "./repairRecordsPage.types";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
-import { Box2, Box3, Box4, Box5, Box6, RepairRecordsExportBtn, Row, Row2, Stack, StyledBadge, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledInput, StyledSelectTrigger, Text2, Text3, Text4, Row3, Row4, Stack2, Stack3, StyledLabel, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledZapIcon, Grid, Row5 } from "./repairRecordsPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, RepairRecordsExportBtn, Row, Row2, Stack, StyledBadge, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledDatePicker, StyledSelectTrigger, Text3, Text4, Row4, Stack2, Stack3, StyledLabel, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledZapIcon, Grid, Row5 } from "./repairRecordsPage.styled";
+import { todayInIndia } from "@/lib/dateOnly";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -56,6 +58,8 @@ const fmtCurrency = (n: number) =>
 const NO_ISSUES: Record<string, string[]> = { electrical: [], mechanical: [] };
 
 export function RepairRecordsPage() {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const { userRole, loading: authLoading } = useAuth();
   const canEdit = canEditRole(userRole);
   // Edit/delete are admin-tier only (staff can add but not modify existing records).
@@ -64,15 +68,13 @@ export function RepairRecordsPage() {
   // ─── Data State ───
   const { vehicles, loading: vehicleListLoading } = useVehicles();
   // Reference lists for the repair form. A failed one just leaves its list empty.
-  const technicianList = useLoadData<{ data: Technician[] }>("/api/technicians?include_inactive=true&pageSize=1000");
-  const specializationList = useLoadData<SpecializationOption[]>("/api/specializations");
+  const technicianList = useStoredList(techniciansList);
+  const specializationList = useStoredList(specializationsList);
   const issueList = useLoadData<Record<string, string[]>>("/api/repair-issues");
-  const technicians = technicianList.data?.data ?? [];
-  const specializations = specializationList.data ?? [];
+  const technicians = technicianList.list;
+  const specializations = specializationList.list;
   const repairOptions = issueList.data ?? NO_ISSUES;
   const { updateData: updateIssues } = issueList;
-  const { updateData: updateTechnicians } = technicianList;
-  const { updateData: updateSpecializations } = specializationList;
   const [records, setRecords] = useState<RepairRecordWithVehicle[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -134,18 +136,9 @@ export function RepairRecordsPage() {
     [updateIssues],
   );
 
-  const handleTechnicianAdded = useCallback((newTech: Technician) => {
-    updateTechnicians((list) => ({ data: [...(list?.data ?? []), newTech] }));
-  }, [updateTechnicians]);
-
-  const handleSpecializationAdded = useCallback(
-    (newSpec: SpecializationOption) => {
-      updateSpecializations((list) => [...(list ?? []), newSpec]);
-    },
-    [updateSpecializations],
-  );
 
   // ─── Fetch records ───
+  const startRequest = useLatestOnly();
   const fetchRecords = useCallback(
     async (opts?: {
       overrideVehicleId?: string;
@@ -170,6 +163,7 @@ export function RepairRecordsPage() {
       // We no longer return early if !vid. An empty vid means "All Vehicles".
       setRecordsLoading(true);
       setError(null);
+      const isLatest = startRequest();
       const params = new URLSearchParams({
         page: p.toString(),
         pageSize: ps.toString(),
@@ -184,6 +178,7 @@ export function RepairRecordsPage() {
       const result = await callApi<{ data: RepairRecordWithVehicle[]; total: number; summary?: RepairSummary }>(
         `/api/repair-records?${params}`,
       );
+      if (!isLatest()) return;
       if (result.ok) {
         setRecords(result.data.data ?? []);
         setTotal(result.data.total ?? 0);
@@ -206,7 +201,7 @@ export function RepairRecordsPage() {
       }
       setRecordsLoading(false);
     },
-    [selectedVehicleId, page, pageSize, fromDate, toDate, category, status],
+    [selectedVehicleId, page, pageSize, fromDate, toDate, category, status, startRequest],
   );
 
   // Initial fetch
@@ -340,6 +335,7 @@ export function RepairRecordsPage() {
       fallbackError: "Failed to delete record",
     });
     if (!result.ok) return;
+    toast({ title: "Repair record deleted", tone: "success" });
     setDeleteTarget(null);
     fetchRecords();
   };
@@ -480,25 +476,18 @@ export function RepairRecordsPage() {
                     placeholder={
                       vehiclesLoading ? "Loading vehicles..." : "Search vehicle..."
                     }
-                    emptyMessage="No vehicles found."
+                    emptyMessage={vehicleEmptyMessage}
                     disabled={vehiclesLoading}
                   />
                 </Box5>
                 <StyledButton
-                  variant="outline"
-                  onClick={openDrawer}
-                  aria-label="Filters"
-                  icon={<SlidersHorizontalIcon size={16} />}
-                >
-                  <Text2>Filters</Text2>
-                  {activeFilterCount > 0 && (
-                    <Row3>
-                      {activeFilterCount}
-                    </Row3>
-                  )}
-                </StyledButton>
+                onClick={openDrawer}
+                showLabel="desktop"
+                count={activeFilterCount}
+              />
                 <RepairRecordsExportBtn
                   data-testid="repair-records-export-btn"
+                  aria-label="Export"
                   variant="outline"
                   onClick={handleDownload}
                   disabled={isDownloading || recordsLoading}
@@ -604,7 +593,7 @@ export function RepairRecordsPage() {
                 {
                   key: "description",
                   header: "Description",
-                  cell: (row) => row.description || "—",
+                  cell: (row) => <TruncatedText text={row.description || "—"} maxWidth="16rem" />,
                 },
                 {
                   key: "cost",
@@ -615,7 +604,7 @@ export function RepairRecordsPage() {
                 {
                   key: "technician",
                   header: "Technician",
-                  cell: (row) => row.technicians?.name || "—",
+                  cell: (row) => <TruncatedText text={row.technicians?.name || "—"} maxWidth="14rem" />,
                 },
                 {
                   key: "status",
@@ -632,6 +621,9 @@ export function RepairRecordsPage() {
               rowKey={(row) => row.id.toString()}
               loading={recordsLoading}
               emptyNode={
+                error ? (
+                  <ErrorState title="Couldn't load records" description={error} onRetry={() => void fetchRecords()} />
+                ) : (
                 <EmptyState
                   icon={InboxIcon}
                   title="No Repair Records"
@@ -639,6 +631,7 @@ export function RepairRecordsPage() {
                   actionLabel={canManage ? "Add Repair Record" : undefined}
                   onAction={canManage ? openCreate : undefined}
                 />
+                )
               }
               rowClickable={canManage}
               onRowClick={(row) => canManage && openEdit(row)}
@@ -646,7 +639,7 @@ export function RepairRecordsPage() {
               rowActions={[
                 {
                   key: "edit",
-                  label: "Edit",
+                  label: "Edit repair record",
                   icon: <PencilIcon size={14} />,
                   onClick: (row) => openEdit(row),
                   hidden: () => !canManage,
@@ -654,7 +647,7 @@ export function RepairRecordsPage() {
                 },
                 {
                   key: "delete",
-                  label: "Delete",
+                  label: "Delete repair record",
                   icon: <Trash2Icon size={14} />,
                   variant: "danger",
                   onClick: (row) => setDeleteTarget(row),
@@ -733,30 +726,24 @@ export function RepairRecordsPage() {
           </Stack3>
 
           <Stack3>
-            <StyledLabel>From Date</StyledLabel>
-            <StyledInput
-              type="date"
-              value={drawerFilters.fromDate}
-              onChange={(e) =>
-                setDrawerFilters((p) => ({
-                  ...p,
-                  fromDate: e.target.value,
-                }))
-              }
+            <StyledLabel htmlFor="repair-filter-from-date">From Date</StyledLabel>
+            <StyledDatePicker
+              id="repair-filter-from-date"
+              today={todayInIndia()}
+              clearable
+              value={drawerFilters.fromDate || null}
+              onValueChange={(v) => setDrawerFilters((p) => ({ ...p, fromDate: v ?? "" }))}
             />
           </Stack3>
 
           <Stack3>
-            <StyledLabel>To Date</StyledLabel>
-            <StyledInput
-              type="date"
-              value={drawerFilters.toDate}
-              onChange={(e) =>
-                setDrawerFilters((p) => ({
-                  ...p,
-                  toDate: e.target.value,
-                }))
-              }
+            <StyledLabel htmlFor="repair-filter-to-date">To Date</StyledLabel>
+            <StyledDatePicker
+              id="repair-filter-to-date"
+              today={todayInIndia()}
+              clearable
+              value={drawerFilters.toDate || null}
+              onValueChange={(v) => setDrawerFilters((p) => ({ ...p, toDate: v ?? "" }))}
             />
           </Stack3>
         </FilterDrawer>
@@ -772,8 +759,6 @@ export function RepairRecordsPage() {
           specializations={specializations}
           repairOptions={repairOptions}
           onIssueAdded={handleIssueAdded}
-          onTechnicianAdded={handleTechnicianAdded}
-          onSpecializationAdded={handleSpecializationAdded}
           mode="create"
           defaultVehicleId={selectedVehicleId}
         />
@@ -788,8 +773,6 @@ export function RepairRecordsPage() {
             specializations={specializations}
             repairOptions={repairOptions}
             onIssueAdded={handleIssueAdded}
-            onTechnicianAdded={handleTechnicianAdded}
-            onSpecializationAdded={handleSpecializationAdded}
             mode="edit"
             record={editRecord}
           />

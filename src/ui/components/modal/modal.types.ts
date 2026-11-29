@@ -12,6 +12,8 @@ export type ModalPlacement = "center" | "right" | "left";
 export interface ModalAction {
   label: ReactNode;
   onClick?: () => void;
+  /** An icon before the label. */
+  icon?: ReactNode;
   /** Default: `default` for the primary action (`destructive` when the modal's `tone` is danger), `outline` for the secondary. */
   variant?: ButtonVariant;
   loading?: boolean;
@@ -100,7 +102,14 @@ export interface ModalHeaderProps {
 }
 
 export interface ModalFooterProps {
-  children: ReactNode;
+  /** Your own buttons. Leave out when you give actions. */
+  children?: ReactNode;
+  /** The main button, on the right. While it is `loading`, the dialog is `busy`. */
+  primaryAction?: ModalAction;
+  /** The button before it, usually Cancel. Closes the dialog. */
+  secondaryAction?: ModalAction;
+  /** A save is in progress: nothing closes the dialog and both actions are disabled. */
+  busy?: boolean;
   style?: CSSProperties;
   className?: string;
 }

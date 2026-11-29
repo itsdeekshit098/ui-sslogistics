@@ -1,5 +1,7 @@
 "use client";
 
+import { FormField } from "@ui/components/formField";
+import { PasswordInput } from "@ui/components/passwordInput";
 import { Suspense, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -7,9 +9,8 @@ import { useAuth } from "@/context/AuthContext";
 import { EyeIcon, EyeOffIcon } from "@ui/icons";
 import { AnimatePresence } from "framer-motion";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { MotionBox } from "@ui/components/motion";
-import { AppLoginLink1, Box2, Box3, Box4, Box5, Box6, Paragraph2, Row, StyledArrowLeftIcon, StyledButton, StyledButton2, StyledForm, StyledInput, StyledSpinner, StyledImage } from "./page.styled";
+import { AppLoginLink1, Box2, Box3, Box4, Paragraph2, Row, StyledArrowLeftIcon, StyledButton2, StyledForm, StyledSpinner, StyledImage } from "./page.styled";
 
 function LoginForm() {
   const router = useRouter();
@@ -28,7 +29,6 @@ function LoginForm() {
     return null;
   });
   const [isLoading, setIsLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -80,56 +80,43 @@ function LoginForm() {
         )}
 
         <StyledForm onSubmit={handleLogin}>
-          <Box5>
-            <Label htmlFor="email">Email address</Label>
-            <Input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              disabled={isLoading}
-              placeholder="name@example.com"
-            />
-          </Box5>
+          <FormField label="Email address" htmlFor="email">
+            {(control) => (
+              <Input {...control}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                disabled={isLoading}
+                placeholder="name@example.com"
+              />
+            )}
+          </FormField>
 
-          <Box5>
-            <Label htmlFor="password">Password</Label>
-            <Box6>
-              <StyledInput
-                id="password"
-                type={showPassword ? "text" : "password"}
+          <FormField label="Password" htmlFor="password">
+            {(control) => (
+              <PasswordInput {...control}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 disabled={isLoading}
                 placeholder="••••••••"
+                renderToggleIcon={(shown) => (
+                  <AnimatePresence mode="wait" initial={false}>
+                    <MotionBox
+                      key={shown ? "hide" : "show"}
+                      initial={{ opacity: 0, scale: 0.5, rotate: -45 }}
+                      animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                      exit={{ opacity: 0, scale: 0.5, rotate: 45 }}
+                      transition={{ duration: 0.15, ease: "easeOut" }}
+                    >
+                      {shown ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                    </MotionBox>
+                  </AnimatePresence>
+                )}
               />
-              <StyledButton
-                type="button"
-                variant="ghost"
-                disabled={isLoading}
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  <MotionBox
-                    key={showPassword ? "hide" : "show"}
-                    initial={{ opacity: 0, scale: 0.5, rotate: -45 }}
-                    animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                    exit={{ opacity: 0, scale: 0.5, rotate: 45 }}
-                    transition={{ duration: 0.15, ease: "easeOut" }}
-                  >
-                    {showPassword ? (
-                      <EyeOffIcon size={16} />
-                    ) : (
-                      <EyeIcon size={16} />
-                    )}
-                  </MotionBox>
-                </AnimatePresence>
-              </StyledButton>
-            </Box6>
-          </Box5>
+            )}
+          </FormField>
 
           <StyledButton2
             type="submit"

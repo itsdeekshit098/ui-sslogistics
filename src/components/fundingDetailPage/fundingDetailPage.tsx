@@ -5,12 +5,13 @@ import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
+import { TruncatedText } from "@ui/components/truncatedText";
 import { HandCoinsIcon, ReceiptIcon, CheckCircleIcon, PencilIcon, PlusIcon, UndoIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
-import { Tabs } from "@ui/components/tabs";
+import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
@@ -178,9 +179,7 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
             {entry.is_reversal && <Badge variant="outline">Reversal</Badge>}
           </Row>
           {entry.description && (
-            <Text5>
-              {entry.description}
-            </Text5>
+            <Text5><TruncatedText text={entry.description} maxWidth="16rem" /></Text5>
           )}
         </Stack>
       ),
@@ -201,7 +200,7 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
       header: "Reference",
       cell: (entry) => (
         <Text6>
-          {entry.reference ?? entry.payment_method ?? "—"}
+          <TruncatedText text={entry.reference ?? entry.payment_method ?? "—"} maxWidth="14rem" />
         </Text6>
       ),
     },
@@ -247,7 +246,11 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
     {
       key: "note",
       header: "Note",
-      cell: (rate) => <Text3>{rate.note ?? "—"}</Text3>,
+      cell: (rate) => (
+        <Text3>
+          <TruncatedText text={rate.note || "—"} maxWidth="16rem" />
+        </Text3>
+      ),
     },
   ];
 
@@ -347,16 +350,17 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
         <Box4>
           <Tabs
             idPrefix="funding-detail"
-            items={TABS}
+            divider={false}
+            items={TABS.map((tab) =>
+              tab.key === "entries" ? { ...tab, badge: entries.length } : tab.key === "rates" ? { ...tab, badge: rates.length } : tab,
+            )}
             value={activeTab}
             onValueChange={setActiveTab}
           />
         </Box4>
 
         <Box5
-          role="tabpanel"
-          id={`funding-detail-panel-${activeTab}`}
-          aria-labelledby={`funding-detail-tab-${activeTab}`}
+          {...tabPanelProps(activeTab, "funding-detail")}
         >
           <LoadingOverlay busy={refreshing}>
             {activeTab === "interest" ? (

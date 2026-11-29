@@ -40,6 +40,7 @@ Screens repeat the same `fetch`, loading flag and error flag around each API cal
 | Call the API outside a screen, or keep your own state | `callApi(url, options)` | `{ ok, data }` or `{ ok, error, code, details }` |
 | Download a CSV export | `downloadFile(url, fileName)` | `{ ok }` or `{ ok, error }` |
 | Vehicles for a dropdown | `useVehicles()` | the shared list, see [0017](0017-vehicle-list-in-redux-store.md) |
+| Another shared dropdown list (drivers, firms and people, bank accounts, lenders, vendors, …) | `useStoredList(list)` | the stored list, see [0023](0023-dropdown-lists-in-the-store.md) |
 
 ```ts
 const list = useLoadData<{ data: Driver[] }>(`/api/drivers?${params}`);

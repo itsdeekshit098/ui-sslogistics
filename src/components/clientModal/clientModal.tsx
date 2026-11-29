@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import { bankAccountsList, entitiesList } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { useOptionalToast } from "@ui/components/toast";
+import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
-import { useLoadData } from "@/hooks/useLoadData";
 import { PlusIcon, SaveIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { FormField } from "@ui/components/formField";
@@ -35,6 +36,7 @@ const ClientForm: React.FC<{
   onClose: () => void;
   onSuccess: () => void;
 }> = ({ clientToEdit, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
   const isEdit = !!clientToEdit;
 
   const [partyKind, setPartyKind] = useState<PartyKind>(clientToEdit?.party_kind ?? "COMPANY");
@@ -47,9 +49,7 @@ const ClientForm: React.FC<{
     clientToEdit?.receiving_account_id ? String(clientToEdit.receiving_account_id) : "",
   );
   // Both party kinds can pay into one of our accounts, so this loads always.
-  const bankAccountList = useLoadData<{ data: BankAccount[] }>("/api/bank-accounts?is_active=true");
-  const bankAccounts = bankAccountList.data?.data ?? [];
-  const bankAccountsLoading = bankAccountList.loading;
+  const { list: bankAccounts, loading: bankAccountsLoading, error: bankAccountsFailed } = useStoredList(bankAccountsList);
   const [showAddBankAccount, setShowAddBankAccount] = useState(false);
   const [clientType, setClientType] = useState(clientToEdit?.client_type ?? "VENDOR");
   const [location, setLocation] = useState(clientToEdit?.location ?? "");
@@ -68,13 +68,7 @@ const ClientForm: React.FC<{
 
   const isIndividual = partyKind === "INDIVIDUAL";
   // Only an individual is linked to a person or firm, so that list loads only then.
-  const entityList = useLoadData<{ data: Entity[] }>(isIndividual ? "/api/entities?is_active=true" : null);
-  const entities = entityList.data?.data ?? [];
-  const entitiesLoading = entityList.loading;
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
+  const { list: entities, loading: entitiesLoading, error: entitiesFailed } = useStoredList(isIndividual ? entitiesList : null);
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
@@ -129,6 +123,7 @@ const ClientForm: React.FC<{
       fallbackError: "Failed to save client",
     });
     if (result.ok) {
+      toast({ title: isEdit ? "Client updated" : "Client added", tone: "success" });
       onSuccess();
       onClose();
     } else {
@@ -154,7 +149,7 @@ const ClientForm: React.FC<{
             <Stack>
               <Label>Who is this?</Label>
               <SegmentedControl
-                idPrefix="client-party-kind"
+                idPrefix="client-form-party-kind"
                 items={PARTY_KINDS.map((k) => ({ key: k.value, label: k.label }))}
                 value={partyKind}
                 onValueChange={(key) => setPartyKind(key as PartyKind)}
@@ -181,7 +176,7 @@ const ClientForm: React.FC<{
                 getOptionValue={(e) => String(e.id)}
                 getOptionDescription={(e) => (e.entity_kind === "FIRM" ? "Firm" : "Person")}
                 placeholder={entitiesLoading ? "Loading…" : "Search firms and people..."}
-                emptyMessage="No entities found."
+                emptyMessage={listEmptyMessage(entitiesFailed, "No entities found.")}
                 disabled={loading || entitiesLoading}
                 invalid={!!fieldErrors.entityId}
                 footer={
@@ -276,7 +271,7 @@ const ClientForm: React.FC<{
               getOptionValue={(a) => String(a.id)}
               getOptionDescription={(a) => [a.ifsc, a.branch].filter(Boolean).join(" · ")}
               placeholder={bankAccountsLoading ? "Loading…" : "Which account do they pay into?"}
-              emptyMessage="No bank accounts found."
+              emptyMessage={listEmptyMessage(bankAccountsFailed, "No bank accounts found.")}
               disabled={loading || bankAccountsLoading}
               clearable
               footer={
@@ -369,21 +364,16 @@ const ClientForm: React.FC<{
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : isEdit ? "Update Client" : "Save Client"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update Client" : "Save Client", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       <EntityModal
         nested
         isOpen={showAddEntity}
         onClose={() => setShowAddEntity(false)}
         onSuccess={(entity) => {
-          entityList.updateData((list) => ({ data: [...(list?.data ?? []), entity] }));
           setEntityId(String(entity.id));
           setFieldErrors((p) => ({ ...p, entityId: "" }));
         }}
@@ -394,7 +384,6 @@ const ClientForm: React.FC<{
         isOpen={showAddBankAccount}
         onClose={() => setShowAddBankAccount(false)}
         onSuccess={(account) => {
-          bankAccountList.updateData((list) => ({ data: [...(list?.data ?? []), account] }));
           setReceivingAccountId(String(account.id));
         }}
       />

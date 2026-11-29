@@ -37,3 +37,12 @@ export function useVehicles(): {
     reload,
   };
 }
+
+/**
+ * What a vehicle dropdown says when it has nothing to show. A list that failed
+ * to load must not read as "there are no vehicles".
+ */
+export function useVehicleEmptyMessage(none = "No vehicles found."): string {
+  const failed = useAppSelector((s) => s.vehicles.status === "failed" && s.vehicles.loadedAt === null);
+  return failed ? "Couldn't load vehicles. Reload the page to try again." : none;
+}

@@ -1,11 +1,11 @@
 "use client";
 
-import styled, { css } from "styled-components";
+import { SelectTrigger } from "@ui/components/select";
+import styled from "styled-components";
 import { Box } from "@ui/components/box";
 import { UserIcon, Building2Icon } from "@ui/icons";
 import { Text } from "@ui/components/text";
 import { Input } from "@ui/components/input";
-import { Button } from "@ui/components/button";
 
 export const Row = styled(Box)`
   display: flex;
@@ -176,27 +176,29 @@ export const ClientsSearchInput = styled(Input)`
   }
 `;
 
-export const StyledButton2 = styled(Button)<{ $hasDues?: boolean }>`
-  ${(p) => (p.$hasDues) && css`
-    border-color: var(--destructive);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--destructive) 40%, transparent);
-    }
-    background-color: var(--destructive-subtle);
-  `}
-  color: var(--destructive);
-  ${(p) => (p.$hasDues) && css`
-    &:hover {
-      @media (hover: hover) {
-        background-color: var(--destructive-subtle);
-      }
-    }
-  `}
-`;
-
 export const Box5 = styled(Box)`
   padding: 1rem;
   @media (width >= 40rem) {
     padding: 1.5rem;
   }
+`;
+
+/** What sits opposite the search box: "Clear all" and the Filters button. */
+export const ToolbarActions = styled(Box)`
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  /* Phone search fields are 46px tall; the button beside them matches. */
+  @media (width < 48rem) {
+    [data-ui-filter-button] {
+      height: 2.875rem;
+    }
+  }
+`;
+
+/** The drawer's pickers fill its width. */
+export const DrawerSelectTrigger = styled(SelectTrigger)`
+  width: 100%;
 `;

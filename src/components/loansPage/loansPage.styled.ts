@@ -8,7 +8,6 @@ import { Text, Paragraph } from "@ui/components/text";
 import { SelectTrigger } from "@ui/components/select";
 import { LookupSelect } from "@/components/lookupSelect";
 import { Input } from "@ui/components/input";
-import { Button } from "@ui/components/button";
 import { List, ListItem } from "@ui/components/list";
 
 export const Stack = styled(Box)`
@@ -113,27 +112,8 @@ export const Row = styled(Box)`
   }
 `;
 
-export const Box4 = styled(Box)`
-  flex-shrink: 0;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  color: var(--muted-foreground);
-`;
-
-export const StyledSelectTrigger = styled(SelectTrigger)`
+export const StyledLookupSelect = styled(LookupSelect)`
   width: 100%;
-  @media (width >= 40rem) {
-    width: 16rem;
-  }
-`;
-
-export const StyledLookupSelect = styled(LookupSelect)<{ $inSheet?: boolean }>`
-  width: 100%;
-  ${(p) => (!p.$inSheet) && css`
-    @media (width >= 40rem) {
-      width: 11rem;
-    }
-  `}
 `;
 
 export const Box5 = styled(Box)`
@@ -210,9 +190,10 @@ export const Box7 = styled(Box)`
   border-bottom-style: var(--tw-border-style);
   border-bottom-width: 1px;
   border-color: var(--border);
-  padding: 1rem;
+  /* Tab labels line up with the content below: its padding less the tab's own. */
+  padding: 0.25rem 0.25rem 0;
   @media (width >= 40rem) {
-    padding: 1.5rem;
+    padding: 0.25rem 0.75rem 0;
   }
 `;
 
@@ -271,86 +252,6 @@ export const LoansSearchInput = styled(Input)`
   background-color: var(--background);
   @media (width < 48rem) {
     background-color: var(--card);
-  }
-`;
-
-export const StyledButton2 = styled(Button)`
-  position: relative;
-  height: 2.75rem;
-  flex-shrink: 0;
-  gap: 0.375rem;
-  padding-inline: 0.75rem;
-  @media (width >= 40rem) {
-    display: none;
-  }
-`;
-
-export const Row3 = styled(Text)`
-  display: flex;
-  height: 1.25rem;
-  min-width: 1.25rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: calc(var(--radius) - 2px);
-  background-color: var(--primary);
-  padding-inline: 0.25rem;
-  font-size: 11px;
-  --tw-font-weight: 600;
-  font-weight: 600;
-  color: var(--primary-foreground);
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
-`;
-
-export const Box11 = styled(Box)`
-  display: contents;
-  @media (width < 40rem) {
-    display: none;
-  }
-`;
-
-export const Row4 = styled(Box)`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
-`;
-
-export const LoansOverdueToggle = styled(Button)<{ $overdueOnly?: boolean }>`
-  ${(p) => (p.$overdueOnly) && css`
-    border-color: var(--destructive);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, var(--destructive) 40%, transparent);
-    }
-    background-color: var(--destructive-subtle);
-  `}
-  color: var(--destructive);
-  ${(p) => (p.$overdueOnly) && css`
-    &:hover {
-      @media (hover: hover) {
-        background-color: var(--destructive-subtle);
-      }
-    }
-  `}
-`;
-
-export const Box12 = styled(Box)`
-  width: 100%;
-  @media (width >= 40rem) {
-    margin-left: auto;
-  }
-  @media (width >= 40rem) {
-    width: auto;
   }
 `;
 
@@ -553,16 +454,39 @@ export const Text10 = styled(Text)`
   font-weight: 500;
 `;
 
-/** A filter combobox: full width in the phone sheet, 13rem wide on a page. Generic like `Combobox<T>`. */
-export const FilterCombobox = styled(Combobox)<{ $inSheet?: boolean }>`
+/** A filter combobox in the drawer, full width. Generic like `Combobox<T>`. */
+export const FilterCombobox = styled(Combobox)`
   width: 100%;
-  ${(p) => !p.$inSheet && css`
-    @media (width >= 40rem) {
-      width: 13rem;
-    }
-  `}
-` as unknown as <T>(props: ComboboxProps<T> & { $inSheet?: boolean }) => ReactElement;
+` as unknown as <T>(props: ComboboxProps<T>) => ReactElement;
 
 export const StyledBox3 = styled(Box3).attrs<{ $width: string | number }>((p) => ({ style: { "--width": p.$width } }))<{ $width: string | number }>`
   width: var(--width);
+`;
+
+export const SkeletonInstallment = styled(Box)`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-block: 0.75rem;
+`;
+
+/** What sits opposite the search box: "Clear all" and the Filters button. */
+export const ToolbarActions = styled(Box)`
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+  /* Phone search fields are 46px tall; the button beside them matches. */
+  @media (width < 48rem) {
+    [data-ui-filter-button] {
+      height: 2.875rem;
+    }
+  }
+`;
+
+/** The drawer's pickers fill its width. */
+export const DrawerSelectTrigger = styled(SelectTrigger)`
+  width: 100%;
 `;

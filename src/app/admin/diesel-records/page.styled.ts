@@ -1,5 +1,6 @@
 "use client";
 
+import { ButtonBase } from "@ui/components/buttonBase";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
@@ -500,4 +501,23 @@ export const Box12 = styled(Box)`
   text-align: left;
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));
+`;
+
+/** A vehicle number that narrows the list to that vehicle. */
+export const VehicleLink = styled(ButtonBase)`
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--primary);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  &:hover {
+    @media (hover: hover) {
+      text-decoration: underline;
+    }
+  }
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+    border-radius: 0.25rem;
+  }
 `;

@@ -1,5 +1,6 @@
 "use client";
 
+import { useOptionalToast } from "@ui/components/toast";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
@@ -38,6 +39,7 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
   onClose,
   onSaved,
 }) => {
+  const { toast } = useOptionalToast();
   const [amount, setAmount] = useState<number | null>(null);
   // The business day in India: the UTC date is still "yesterday" until 05:30.
   const today = todayInIndia();
@@ -70,6 +72,7 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
       setSaving(false);
       return;
     }
+    toast({ title: "Entry added", tone: "success" });
     onSaved();
     onClose();
   };
@@ -132,7 +135,7 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
             )}
           </Box2>
         </ModalBody>
-        <ModalFooter>
+        <ModalFooter busy={saving}>
           <Button variant="ghost" size="sm" disabled={saving} onClick={onClose}>
             Cancel
           </Button>

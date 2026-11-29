@@ -1,5 +1,6 @@
 "use client";
 
+import { useOptionalToast } from "@ui/components/toast";
 import React, { useCallback, useEffect, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
@@ -16,7 +17,7 @@ import {
   type ShiftCountConflicts,
   type SetShiftCountPayload,
 } from "./attendancePage.types";
-import { Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Row, Row2, Row3, Stack, Stack2, Stack3, Stack4, Stack5, StyledList, Text2, Text3, Text4, Text5, Text6, StyledModalContent } from "./shiftCountModal.styled";
+import { Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Row, Row2, Row3, Stack, Stack2, Stack3, Stack4, Stack5, StyledList, Text2, Text3, Text4, Text5, Text6, StyledModalContent, FieldStack4 } from "./shiftCountModal.styled";
 
 export interface ShiftCountModalProps {
   /** Null closes the modal. */
@@ -38,9 +39,11 @@ const OPTIONS: ShiftCount[] = [1, 2, 3];
  * rewrites a register that has already been paid against.
  */
 export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountModalProps) {
+  const { toast } = useOptionalToast();
   const [count, setCount] = useState<ShiftCount>(driver?.shift_count ?? 3);
   const [fromMonth, setFromMonth] = useState(month);
   const [history, setHistory] = useState<DriverShiftCount[] | null>(null);
+  const [historyFailed, setHistoryFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Set after a save that left marks on shifts the driver no longer runs.
@@ -67,6 +70,7 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
     // eslint-disable-next-line react-hooks/set-state-in-effect -- see the reset above
     setConflicts(null);
     setHistory(null);
+    setHistoryFailed(false);
   }, [driverId]);
 
   const loadHistory = useCallback(
@@ -74,6 +78,7 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
       callApi<{ counts: DriverShiftCount[] }>(`/api/driver-attendance/shift-counts/${id}`, { signal }).then(
         (result) => {
           if (signal.aborted) return;
+          setHistoryFailed(!result.ok);
           setHistory(result.ok ? result.data.counts : []);
         },
       ),
@@ -106,6 +111,7 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
       setError(result.error);
       return;
     }
+    toast({ title: "Shifts per day saved", tone: "success" });
     onSaved();
     setHistoryVersion((v) => v + 1);
     const found = result.data?.conflicts;
@@ -158,20 +164,16 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
               </Grid>
             </Stack2>
 
-            <Stack4>
-              <Label htmlFor="shift-count-from">From month</Label>
-              <MonthPicker
-                id="shift-count-from"
-                value={fromMonth}
-                currentMonth={todayInIndia().slice(0, 7)}
-                disabled={saving}
-                onValueChange={(month) => month && setFromMonth(month)}
-              />
-              <Paragraph2>
-                Applies from that month onward. Earlier months keep the shifts they were marked
-                against.
-              </Paragraph2>
-            </Stack4>
+            <FieldStack4 label="From month" htmlFor="shift-count-from" hint="Applies from that month onward. Earlier months keep the shifts they were marked against.">
+              {(control) => (
+                <MonthPicker {...control}
+                  value={fromMonth}
+                  currentMonth={todayInIndia().slice(0, 7)}
+                  disabled={saving}
+                  onValueChange={(month) => month && setFromMonth(month)}
+                />
+              )}
+            </FieldStack4>
 
             {error && (
               <Paragraph3 role="alert">
@@ -183,6 +185,8 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
               <Row>
                 <Spinner />
               </Row>
+            ) : historyFailed ? (
+              <Paragraph2 role="alert">Couldn&apos;t load the history. Close this and open it again.</Paragraph2>
             ) : history.length > 0 ? (
               <Stack4>
                 <Text4>

@@ -1,15 +1,15 @@
 "use client";
 
+import { FormField } from "@ui/components/formField";
 import { useCallback, useEffect, useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { WrenchIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Textarea } from "@ui/components/textarea";
-import { Label } from "@ui/components/label";
 import { CardDescription, CardHeader } from "@ui/components/card";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { SettingsCardSkeleton } from "@/components/settingsCardSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
-import { Box2, MaintenanceSettingsCard, MaintenanceStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./maintenanceSettings.styled";
+import { MaintenanceSettingsCard, MaintenanceStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./maintenanceSettings.styled";
 
 interface MaintenanceStatus {
   maintenanceMode: boolean;
@@ -64,7 +64,7 @@ export function MaintenanceSettings() {
     setSaving(false);
   };
 
-  if (loading) return <PageSkeleton variant="admin" />;
+  if (loading) return <SettingsCardSkeleton label="Loading maintenance mode" />;
   if (error && !status) return <ErrorState description={error} onRetry={retry} />;
 
   const isOn = !!status?.maintenanceMode;
@@ -89,16 +89,16 @@ export function MaintenanceSettings() {
           {isOn ? "Maintenance mode is ON — the app is blocked for everyone but admins." : "Maintenance mode is OFF — the app is live."}
         </MaintenanceStatusBanner>
 
-        <Box2>
-          <Label htmlFor="maintenance-message">Message shown to users (optional)</Label>
-          <Textarea
-            id="maintenance-message"
-            placeholder="We're performing scheduled maintenance. Please check back shortly."
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            disabled={saving}
-          />
-        </Box2>
+        <FormField label="Message shown to users (optional)" htmlFor="maintenance-message">
+          {(control) => (
+            <Textarea {...control}
+              placeholder="We're performing scheduled maintenance. Please check back shortly."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              disabled={saving}
+            />
+          )}
+        </FormField>
 
         {error && <Paragraph2>{error}</Paragraph2>}
       </StyledCardContent>

@@ -47,3 +47,7 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0017](0017-vehicle-list-in-redux-store.md) | The vehicle list lives in a Redux store | Accepted | 2026-11-24 |
 | [0018](0018-small-api-hooks-for-screen-data.md) | Our own small API hooks for one screen's data | Accepted | 2026-11-29 |
 | [0019](0019-component-options-from-a-reference.md) | Library components take more options, referenced from elsewhere | Accepted | 2026-11-29 |
+| [0020](0020-completed-trips-and-service-dates.md) | Completed trips are editable; no future service dates; repair parts are kept | Accepted | 2026-11-29 |
+| [0021](0021-activity-log-rows-open.md) | Activity log rows open to show their details | Accepted | 2026-11-29 |
+| [0022](0022-tabs-underlined-filters-segmented.md) | Tabs are underlined; filters stay as buttons | Accepted | 2026-11-29 |
+| [0023](0023-dropdown-lists-in-the-store.md) | Dropdown lists live in the store, refreshed when they change | Accepted | 2026-11-29 |

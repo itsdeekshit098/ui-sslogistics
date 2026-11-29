@@ -1,17 +1,17 @@
 "use client";
 
+import { useOptionalToast } from "@ui/components/toast";
 import { SaveIcon } from "@ui/icons";
 import React, { useCallback, useState } from "react";
 import { EditVehicleModalProps } from "./editVehicleModal.types";
 import { Vehicle, VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
-import { Button } from "@ui/components/button";
 import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from "@ui/components/modal";
 import { VehicleFormFields } from "@/components/vehicleFormFields";
 import { AddVehicleOwnerModal } from "@/components/addVehicleOwnerModal";
 import { useVehicleForm } from "@/hooks/useVehicleForm";
 import { useVehicleOwners } from "@/hooks/useVehicleOwners";
 import { updateVehicle } from "@/services/vehiclesService";
-import { Box2, Box3, StyledModalContent, StyledModalDescription } from "./editVehicleModal.styled";
+import { Box2, StyledModalContent, StyledModalDescription, StyledError } from "./editVehicleModal.styled";
 
 /**
  * Inner form — mounts/unmounts with modal visibility so form state resets
@@ -22,17 +22,19 @@ const EditVehicleForm: React.FC<{
   onClose: () => void;
   onSuccess: () => void | Promise<void>;
 }> = ({ vehicle, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
   const { formData, errors, submitError, loading, handleChange, handleSelectChange, handleVehicleTypeChange, handleOwnerTypeChange, handleNumberChange, handleSubmit } =
     useVehicleForm({
       initialVehicle: vehicle,
       onSubmit: (payload) => updateVehicle(vehicle.id, payload),
       onSuccess: async () => {
+        toast({ title: "Vehicle updated", tone: "success" });
         await onSuccess();
         onClose();
       },
     });
 
-  const { owners, addOwner } = useVehicleOwners();
+  const { owners, loading: ownersLoading, failed: ownersFailed, addOwner } = useVehicleOwners();
   const [showAddOwner, setShowAddOwner] = useState(false);
 
   const handleOwnerAdded = useCallback((newOwner: VehicleOwner) => {
@@ -43,10 +45,6 @@ const EditVehicleForm: React.FC<{
     handleSelectChange("owner_name", newOwner.name);
     setShowAddOwner(false);
   }, [addOwner, handleSelectChange]);
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   return (
     <>
@@ -59,9 +57,9 @@ const EditVehicleForm: React.FC<{
       <ModalBody>
         <Box2>
         {submitError && (
-          <Box3>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </Box3>
+          </StyledError>
         )}
 
         <VehicleFormFields
@@ -69,6 +67,8 @@ const EditVehicleForm: React.FC<{
           errors={errors}
           disabled={loading}
           owners={owners}
+          ownersLoading={ownersLoading}
+          ownersFailed={ownersFailed}
           onChange={handleChange}
           onSelectChange={handleSelectChange}
           onVehicleTypeChange={handleVehicleTypeChange}
@@ -89,24 +89,10 @@ const EditVehicleForm: React.FC<{
       </ModalBody>
       {/* Pinned below the scrolling fields, like every other form — on a
           phone the buttons were at the very bottom of a long scroll. */}
-      <ModalFooter>
-        <Button
-          data-testid="components-editVehicleModal-editVehicleModal-button-1"
-          variant="outline"
-          onClick={handleClose}
-          disabled={loading}
-        >
-          Cancel
-        </Button>
-        <Button
-          data-testid="components-editVehicleModal-editVehicleModal-button-2"
-          onClick={handleSubmit}
-          loading={loading}
-          icon={<SaveIcon size={16} />}
-        >
-          {loading ? "Saving..." : "Save changes"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel", "data-testid": "components-editVehicleModal-editVehicleModal-button-1" }}
+        primaryAction={{ label: loading ? "Saving..." : "Save changes", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, "data-testid": "components-editVehicleModal-editVehicleModal-button-2" }}
+      />
     </>
   );
 };

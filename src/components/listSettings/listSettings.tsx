@@ -1,5 +1,8 @@
 "use client";
 
+import { Skeleton } from "@ui/components/skeleton";
+import { clearLookups } from "@/store/lookupsSlice";
+import { useAppDispatch } from "@/store/hooks";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
@@ -8,10 +11,10 @@ import { Trash2Icon, SlidersIcon, PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Badge } from "@ui/components/badge";
-import { Tabs } from "@ui/components/tabs";
+import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { Card, CardDescription, CardHeader } from "@ui/components/card";
 import type { LookupOption } from "@/components/lookupSelect";
-import { Box2, Box3, Box4, Row, Row2, Row3, Row4, Row5, StyledButton, StyledCardContent, StyledList, Text2 } from "./listSettings.styled";
+import { Box2, Box3, Box4, Row, Row2, Row3, Row4, Row5, StyledButton, StyledCardContent, StyledList, Text2, LoadingRows } from "./listSettings.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -26,6 +29,7 @@ const CATEGORIES = [
   { key: "client_type", label: "Client Types" },
   { key: "contact_role", label: "Contact Roles" },
   { key: "payment_method", label: "Payment Methods" },
+  { key: "bank_name", label: "Bank Names" },
 ];
 
 export function ListSettings() {
@@ -48,6 +52,7 @@ export function ListSettings() {
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
 
+  const dispatch = useAppDispatch();
   const [deleteTarget, setDeleteTarget] = useState<LookupOption | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
@@ -65,6 +70,8 @@ export function ListSettings() {
     });
     if (result.ok) {
       setOptions((prev) => [...prev, result.data.option]);
+      // Dropdowns using this list load it again.
+      dispatch(clearLookups(activeCategory));
       setNewLabel("");
     } else {
       setError(result.error);
@@ -83,6 +90,8 @@ export function ListSettings() {
     if (result.ok) {
       const updated = result.data.option;
       setOptions((prev) => prev.map((o) => (o.id === option.id ? updated : o)));
+      // Dropdowns using this list load it again.
+      dispatch(clearLookups(activeCategory));
     } else {
       setError(result.error);
     }
@@ -103,6 +112,8 @@ export function ListSettings() {
       return;
     }
     setOptions((prev) => prev.filter((o) => o.id !== deleteTarget.id));
+    // Dropdowns using this list load it again.
+    dispatch(clearLookups(activeCategory));
     setDeleteTarget(null);
   };
 
@@ -130,9 +141,7 @@ export function ListSettings() {
         />
 
         <Box2
-          role="tabpanel"
-          id={`lists-panel-${activeCategory}`}
-          aria-labelledby={`lists-tab-${activeCategory}`}
+          {...tabPanelProps(activeCategory, "lists")}
         >
           <Row2>
             <Input
@@ -159,9 +168,15 @@ export function ListSettings() {
           )}
 
           {loading ? (
-            <Box4>
-              Loading…
-            </Box4>
+            <LoadingRows aria-busy="true" aria-label="Loading options">
+              {[60, 45, 70, 50].map((width) => (
+                <Skeleton key={width} block width={`${width}%`} height="1.25rem" />
+              ))}
+            </LoadingRows>
+          ) : optionList.error ? (
+            <Button variant="outline" size="sm" onClick={optionList.reload}>
+              Try again
+            </Button>
           ) : options.length === 0 ? (
             <Box4>
               No options in this list yet.
@@ -196,6 +211,7 @@ export function ListSettings() {
                         size="sm"
                         onClick={() => setDeleteTarget(option)}
                         aria-label={`Delete ${option.label}`}
+                        title={`Delete ${option.label}`}
                       >
                         <Trash2Icon size={14} />
                       </StyledButton>

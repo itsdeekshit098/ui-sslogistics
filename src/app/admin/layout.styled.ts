@@ -7,6 +7,15 @@ import { MobileTopBar } from "@/components/layout/mobileTopBar";
 import { Button } from "@ui/components/button";
 import { Text } from "@ui/components/text";
 
+export const AdminBoot = styled(Box)`
+  display: flex;
+  height: 100dvh;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--background);
+`;
+
 export const Stack = styled(Box)`
   display: flex;
   height: 100dvh;

@@ -1,5 +1,6 @@
 "use client";
 
+import { PeriodStepper } from "@ui/patterns/periodStepper";
 import styled from "styled-components";
 import { Box } from "@ui/components/box";
 import { Text, Paragraph } from "@ui/components/text";
@@ -451,4 +452,9 @@ export const Box10 = styled(Box)`
   @media (width < 64rem) {
     display: none;
   }
+`;
+
+/* Sits inside the row with the month picker, which sets the spacing. */
+export const StyledStepper = styled(PeriodStepper)`
+  display: contents;
 `;

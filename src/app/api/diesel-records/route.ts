@@ -1,9 +1,11 @@
+import { parseId } from "@/app/api/loans/loans.utils";
+import { dieselInputProblem } from "./diesel.utils";
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { notifyRoles } from "@/lib/notifications";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import type { CreateDieselPayload } from "@/app/admin/diesel-records/dieselRecords.types";
 
 const isBlankString = (value: unknown): value is string =>
@@ -64,7 +66,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireUserAuth();
-    const body: CreateDieselPayload = await req.json();
+    const body: CreateDieselPayload = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const inputError = dieselInputProblem(body);
+    if (inputError) return inputError;
 
     // ── 1. Validate required fields ──
     if (
@@ -360,7 +365,10 @@ export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
 
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const inputError = dieselInputProblem(body);
+    if (inputError) return inputError;
     const {
       id,
       driver_name,
@@ -372,7 +380,7 @@ export async function PUT(req: Request) {
       notes,
     } = body;
 
-    if (!id) {
+    if (parseId(id) === null) {
       return apiError("Missing record ID", 400);
     }
 
@@ -394,6 +402,9 @@ export async function PUT(req: Request) {
     }
 
     const fuelLitres = Number(fuel_litres);
+    if (!Number.isFinite(fuelLitres) || fuelLitres <= 0) {
+      return apiError("Invalid fuel litres", 400);
+    }
 
     let pricePerL = 0;
     if (
@@ -472,91 +483,13 @@ export async function PUT(req: Request) {
       }
 
       if (closingRecordId) {
-        // Find the opening full fill (last full fill before the closing one)
-        const { data: openingFull, error: openingErr } = await supabaseAdmin
-          .from("diesel_records")
-          .select("id, current_odo, fill_date")
-          .eq("vehicle_id", existing.vehicle_id)
-          .eq("fill_type", "full")
-          .lt("id", closingRecordId!)
-          .order("fill_date", { ascending: false })
-          .order("id", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-
-        if (openingErr) {
-          return serverError(openingErr);
-        }
-
-        if (openingFull) {
-          const cycleDistance = closingOdo! - openingFull.current_odo;
-
-          // Intermediates between opening and closing (DB already has updated values)
-          const { data: intermediates, error: intermediatesErr } =
-            await supabaseAdmin
-              .from("diesel_records")
-              .select("fuel_litres, amount")
-              .eq("vehicle_id", existing.vehicle_id)
-              .gt("id", openingFull.id)
-              .lt("id", closingRecordId!)
-              .order("id", { ascending: true });
-
-          if (intermediatesErr) {
-            return serverError(intermediatesErr);
-          }
-
-          const intermediateLitres = intermediates
-            ? intermediates.reduce((sum, e) => sum + Number(e.fuel_litres), 0)
-            : 0;
-          const intermediateAmount = intermediates
-            ? intermediates.reduce((sum, e) => sum + Number(e.amount), 0)
-            : 0;
-
-          const cycleLitres = intermediateLitres + closingFuelLitres!;
-          const cycleAmount = intermediateAmount + closingAmount!;
-
-          // Fetch vehicle expected_kml
-          const { data: vehicle, error: vehicleErr } = await supabaseAdmin
-            .from("vehicles")
-            .select("expected_kml")
-            .eq("id", existing.vehicle_id)
-            .single();
-
-          if (vehicleErr) {
-            return serverError(vehicleErr);
-          }
-
-          const expectedKml = vehicle?.expected_kml ?? null;
-
-          let kml: number | null = null;
-          let devPct: number | null = null;
-          let costPerKm: number | null = null;
-
-          if (cycleDistance > 0 && cycleLitres > 0) {
-            kml = round2(cycleDistance / cycleLitres);
-            costPerKm = round2(cycleAmount / cycleDistance);
-            if (expectedKml && expectedKml > 0) {
-              devPct = round2(((kml - expectedKml) / expectedKml) * 100);
-            }
-          }
-
-          // Update the closing record with recalculated metrics
-          const { error: updateMetricsErr } = await supabaseAdmin
-            .from("diesel_records")
-            .update({
-              kml,
-              dev_pct: devPct,
-              cost_per_km: costPerKm,
-              expected_kml: expectedKml,
-              cycle_distance: round1(cycleDistance),
-              cycle_fuel: round2(cycleLitres),
-            })
-            .eq("id", closingRecordId);
-
-          if (updateMetricsErr) {
-            return serverError(updateMetricsErr);
-          }
-        }
+        const failed = await recalculateCycle(existing.vehicle_id, {
+          id: closingRecordId,
+          current_odo: closingOdo!,
+          fuel_litres: closingFuelLitres!,
+          amount: closingAmount!,
+        });
+        if (failed) return failed;
       }
     }
 
@@ -576,6 +509,84 @@ export async function PUT(req: Request) {
   } catch (err: unknown) {
     return handleApiError(err);
   }
+}
+
+/**
+ * Works out a closed full-to-full cycle again from the entries now stored, after
+ * one of them was edited or deleted. If no earlier full fill is left to open the
+ * cycle, the figures are cleared rather than left describing a deleted entry.
+ * Returns an error response, or null when done.
+ */
+async function recalculateCycle(
+  vehicleId: number,
+  closing: { id: number; current_odo: number; fuel_litres: number; amount: number },
+): Promise<Response | null> {
+  // The opening full fill: the last full fill before the closing one.
+  const { data: openingFull, error: openingErr } = await supabaseAdmin
+    .from("diesel_records")
+    .select("id, current_odo, fill_date")
+    .eq("vehicle_id", vehicleId)
+    .eq("fill_type", "full")
+    .lt("id", closing.id)
+    .order("fill_date", { ascending: false })
+    .order("id", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (openingErr) return serverError(openingErr);
+
+  let figures: Record<string, number | null> = {
+    kml: null,
+    dev_pct: null,
+    cost_per_km: null,
+    cycle_distance: null,
+    cycle_fuel: null,
+  };
+
+  if (openingFull) {
+    const cycleDistance = closing.current_odo - openingFull.current_odo;
+
+    // Entries between the opening and closing fills.
+    const { data: intermediates, error: intermediatesErr } = await supabaseAdmin
+      .from("diesel_records")
+      .select("fuel_litres, amount")
+      .eq("vehicle_id", vehicleId)
+      .gt("id", openingFull.id)
+      .lt("id", closing.id)
+      .order("id", { ascending: true });
+    if (intermediatesErr) return serverError(intermediatesErr);
+
+    const cycleLitres =
+      (intermediates ?? []).reduce((sum, e) => sum + Number(e.fuel_litres), 0) + closing.fuel_litres;
+    const cycleAmount = (intermediates ?? []).reduce((sum, e) => sum + Number(e.amount), 0) + closing.amount;
+
+    const { data: vehicle, error: vehicleErr } = await supabaseAdmin
+      .from("vehicles")
+      .select("expected_kml")
+      .eq("id", vehicleId)
+      .single();
+    if (vehicleErr) return serverError(vehicleErr);
+    const expectedKml = vehicle?.expected_kml ?? null;
+
+    let kml: number | null = null;
+    let devPct: number | null = null;
+    let costPerKm: number | null = null;
+    if (cycleDistance > 0 && cycleLitres > 0) {
+      kml = round2(cycleDistance / cycleLitres);
+      costPerKm = round2(cycleAmount / cycleDistance);
+      if (expectedKml && expectedKml > 0) devPct = round2(((kml - expectedKml) / expectedKml) * 100);
+    }
+    figures = {
+      kml,
+      dev_pct: devPct,
+      cost_per_km: costPerKm,
+      expected_kml: expectedKml,
+      cycle_distance: round1(cycleDistance),
+      cycle_fuel: round2(cycleLitres),
+    };
+  }
+
+  const { error } = await supabaseAdmin.from("diesel_records").update(figures).eq("id", closing.id);
+  return error ? serverError(error) : null;
 }
 
 // ── Helpers ──
@@ -611,7 +622,7 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
-    if (!id) {
+    if (!id || parseId(id) === null) {
       return apiError("Missing record ID", 400);
     }
 
@@ -636,6 +647,27 @@ export async function DELETE(req: Request) {
 
     if (error) {
       return serverError(error);
+    }
+
+    // The next cycle-closing fill after the removed one counted it, so work it out again.
+    const { data: nextClosed, error: nextClosedErr } = await supabaseAdmin
+      .from("diesel_records")
+      .select("id, current_odo, fuel_litres, amount")
+      .eq("vehicle_id", record.vehicle_id)
+      .eq("cycle_status", "closed")
+      .gt("id", record.id)
+      .order("id", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    if (nextClosedErr) return serverError(nextClosedErr);
+    if (nextClosed) {
+      const failed = await recalculateCycle(record.vehicle_id, {
+        id: nextClosed.id,
+        current_odo: nextClosed.current_odo,
+        fuel_litres: Number(nextClosed.fuel_litres),
+        amount: Number(nextClosed.amount),
+      });
+      if (failed) return failed;
     }
 
     after(() =>

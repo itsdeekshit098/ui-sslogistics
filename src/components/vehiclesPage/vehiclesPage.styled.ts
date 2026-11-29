@@ -1,5 +1,6 @@
 "use client";
 
+import { FilterButton } from "@ui/patterns/filterButton";
 import styled from "styled-components";
 import { Text, Heading, Paragraph } from "@ui/components/text";
 import { Box } from "@ui/components/box";
@@ -165,7 +166,7 @@ export const Box3 = styled(Box)`
   }
 `;
 
-export const StyledButton = styled(Button)`
+export const StyledButton = styled(FilterButton)`
   flex-shrink: 0;
   gap: 0.5rem;
   @media (width < 40rem) {
@@ -176,20 +177,6 @@ export const StyledButton = styled(Button)`
   }
   @media (width < 40rem) {
     padding-inline: 0.75rem;
-  }
-`;
-
-export const Text5 = styled(Text)`
-  @media (width < 40rem) {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-    border-width: 0;
   }
 `;
 
@@ -404,20 +391,6 @@ export const StyledSpinner = styled(Spinner)`
 
 export const StyledSelectTrigger = styled(SelectTrigger)`
   background-color: var(--background);
-`;
-
-export const Row6 = styled(Text)`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.25rem;
-  height: 1.25rem;
-  border-radius: var(--badge-radius);
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  font-size: 0.6875rem;
-  font-weight: 600;
-  margin-left: 0.375rem;
 `;
 
 export const Row7 = styled(Box)`

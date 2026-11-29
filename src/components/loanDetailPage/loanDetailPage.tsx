@@ -5,12 +5,13 @@ import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
+import { TruncatedText } from "@ui/components/truncatedText";
 import { CheckCircleIcon, ReceiptIcon, HandCoinsIcon, AlertTriangleIcon, BadgeCheckIcon, UndoIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
-import { Tabs } from "@ui/components/tabs";
+import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
@@ -251,7 +252,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
             {payment.is_reversal && <Badge variant="outline">Reversal</Badge>}
           </Row2>
           {payment.notes && (
-            <Text5>{payment.notes}</Text5>
+            <Text5><TruncatedText text={payment.notes} maxWidth="16rem" /></Text5>
           )}
         </Stack2>
       ),
@@ -272,7 +273,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
       header: "Reference",
       cell: (payment) => (
         <Text2>
-          {payment.reference ?? payment.payment_method ?? "—"}
+          <TruncatedText text={payment.reference ?? payment.payment_method ?? "—"} maxWidth="14rem" />
         </Text2>
       ),
     },
@@ -461,16 +462,15 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
         <Box6>
           <Tabs
             idPrefix="loan-detail"
-            items={TABS}
+            divider={false}
+            items={TABS.map((tab) => (tab.key === "payments" ? { ...tab, badge: payments.length } : tab))}
             value={activeTab}
             onValueChange={setActiveTab}
           />
         </Box6>
 
         <Box7
-          role="tabpanel"
-          id={`loan-detail-panel-${activeTab}`}
-          aria-labelledby={`loan-detail-tab-${activeTab}`}
+          {...tabPanelProps(activeTab, "loan-detail")}
         >
           {(error ?? statusChange.error) && (
             <Box8>

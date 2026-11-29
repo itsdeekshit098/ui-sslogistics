@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useSearchParams } from "next/navigation";
-import { PencilIcon, XIcon, CheckCircleIcon, ClockIcon, EyeIcon, EyeOffIcon, SlidersHorizontalIcon, SearchIcon } from "@ui/icons";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { PencilIcon, XIcon, CheckCircleIcon, ClockIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import {
@@ -20,7 +21,6 @@ import type {
 import { useVehicles } from "@/hooks/useVehicles";
 import dynamic from "next/dynamic";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
@@ -32,7 +32,8 @@ import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Input } from "@ui/components/input";
-import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledInput, StyledSelectTrigger, Text2, Text3, Text4, Text5, Text6, Text7, Row4, Row5, Row6, Stack2, Stack3, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
+import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledDatePicker, StyledSelectTrigger, Text2, Text3, Text4, Text5, Text7, Row4, Row5, Stack2, Stack3, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
+import { todayInIndia } from "@/lib/dateOnly";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -85,19 +86,28 @@ export function TripBookingsPage() {
     totalProfit: 0,
   });
   const [totalRecords, setTotalRecords] = useState(0);
+  // Until the server answers, the strip shows dashes rather than zeros.
+  const [summaryLoaded, setSummaryLoaded] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerFilters, setDrawerFilters] = useState<TripBookingFilters>(
     getDefaultTripBookingFilters,
   );
 
+  // What is in the search box; `filters.search` is what the list on screen was loaded with.
+  const [searchText, setSearchText] = useState("");
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The last filters asked for, which may still be loading, and their number: an
+  // older answer that arrives late is dropped.
+  const requested = useRef<TripBookingFilters>(getDefaultTripBookingFilters());
+  const requestNumber = useRef(0);
   const [showModal, setShowModal] = useState(false);
   const [editRecord, setEditRecord] = useState<TripBookingWithDetails | null>(null);
+  const [completedEdit, setCompletedEdit] = useState<TripBookingWithDetails | null>(null);
   const [completeTarget, setCompleteTarget] = useState<TripBookingWithDetails | null>(null);
   const [showDirectComplete, setShowDirectComplete] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<TripBookingWithDetails | null>(null);
   const cancel = useChangeData();
-  const [showFinancials, setShowFinancials] = useState(false);
 
   const buildApiUrl = useCallback(
     (f: TripBookingFilters, includeSummary = true) => {
@@ -124,14 +134,18 @@ export function TripBookingsPage() {
       opts: { includeSummary?: boolean } = {},
     ) => {
       const { includeSummary = true } = opts;
+      requested.current = f;
+      const number = ++requestNumber.current;
       setFetching(true);
       setError(null);
       const result = await callApi<{ data: TripBookingWithDetails[]; total: number; summary?: TripBookingSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trip bookings" });
+      if (number !== requestNumber.current) return;
       if (result.ok) {
         setBookings(result.data.data || []);
         setTotalRecords(result.data.total ?? 0);
         if (result.data.summary) {
           setSummary(result.data.summary);
+          setSummaryLoaded(true);
         }
         setFilters(f);
       } else {
@@ -161,12 +175,20 @@ export function TripBookingsPage() {
   };
 
   const applyDrawerFilters = () => {
-    const next: TripBookingFilters = { ...drawerFilters, page: 1 };
+    stopSearchTimer();
+    const next: TripBookingFilters = { ...drawerFilters, search: searchText, page: 1 };
     fetchBookings(next);
     setDrawerOpen(false);
   };
 
+  const stopSearchTimer = () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = null;
+  };
+
   const clearAllFilters = () => {
+    stopSearchTimer();
+    setSearchText("");
     const defaults = getDefaultTripBookingFilters();
     setDrawerFilters(defaults);
     fetchBookings(defaults);
@@ -182,14 +204,33 @@ export function TripBookingsPage() {
   };
 
   const runSearch = (search: string) => {
-    fetchBookings({ ...filters, search, page: 1 });
+    stopSearchTimer();
+    // The same words again are a retry after a failure, otherwise nothing to do.
+    if (search === requested.current.search && !error) return;
+    fetchBookings({ ...requested.current, search, page: 1 });
   };
+
+  // Searches once typing pauses.
+  const handleSearchChange = (search: string) => {
+    setSearchText(search);
+    stopSearchTimer();
+    searchTimer.current = setTimeout(() => runSearch(search), 300);
+  };
+
+  useEffect(() => () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+  }, []);
 
   const handleSuccess = async () => {
     await fetchBookings(filters);
   };
 
   const handleEdit = (b: TripBookingWithDetails) => {
+    // A completed trip has costs and a result, so it opens the completion form.
+    if (b.status === "completed") {
+      setCompletedEdit(b);
+      return;
+    }
     setEditRecord(b);
     setShowModal(true);
   };
@@ -224,8 +265,6 @@ export function TripBookingsPage() {
   const hasActiveFilters = activeFilterCount > 0;
 
   const fmtCurrency = (v: number) => `₹${Number(v).toLocaleString("en-IN")}`;
-  const financialValue = (value: number) =>
-    showFinancials ? fmtCurrency(value) : "•••••";
 
   const columns: ColumnDef<TripBookingWithDetails>[] = [
     {
@@ -233,7 +272,7 @@ export function TripBookingsPage() {
       header: "Customer",
       cell: (b) => (
         <Box>
-          <Box2>{b.customer_name}</Box2>
+          <Box2><TruncatedText text={b.customer_name} maxWidth="14rem" /></Box2>
           {b.customer_phone && (
             <Box3>{b.customer_phone}</Box3>
           )}
@@ -246,9 +285,7 @@ export function TripBookingsPage() {
       cell: (b) => {
         const route = [b.from_location, b.to_location].filter(Boolean).join(" → ");
         return (
-          <Text2 title={route}>
-            {route || "—"}
-          </Text2>
+          <Text2><TruncatedText text={route || "—"} maxWidth="16rem" /></Text2>
         );
       },
     },
@@ -277,7 +314,7 @@ export function TripBookingsPage() {
       key: "driver",
       header: "Driver",
       cell: (b) => (
-        <Text4>{b.drivers?.name || "—"}</Text4>
+        <Text4><TruncatedText text={b.drivers?.name || "—"} maxWidth="14rem" /></Text4>
       ),
     },
     {
@@ -289,15 +326,15 @@ export function TripBookingsPage() {
         b.amount_received != null &&
         b.total_cost != null ? (
           <Box4>
-            <Box5>Received {financialValue(b.amount_received)}</Box5>
+            <Box5>Received {fmtCurrency(b.amount_received)}</Box5>
             <Box6 $bTotalCost={Boolean(b.amount_received - b.total_cost >= 0)}>
-              Profit {financialValue(b.amount_received - b.total_cost)}
+              Profit {fmtCurrency(b.amount_received - b.total_cost)}
             </Box6>
           </Box4>
         ) : (
           <Text5>
-            {b.quoted_amount != null ? financialValue(b.quoted_amount) : "—"} /{" "}
-            {financialValue(b.advance_amount || 0)}
+            {b.quoted_amount != null ? fmtCurrency(b.quoted_amount) : "—"} /{" "}
+            {fmtCurrency(b.advance_amount || 0)}
           </Text5>
         ),
     },
@@ -314,7 +351,7 @@ export function TripBookingsPage() {
   const rowActions: RowAction<TripBookingWithDetails>[] = [
     {
       key: "complete",
-      label: "Complete",
+      label: "Complete trip",
       icon: <CheckCircleIcon size={14} />,
       hidden: (b) => !canEdit || b.status !== "confirmed",
       onClick: (b) => setCompleteTarget(b),
@@ -322,15 +359,15 @@ export function TripBookingsPage() {
     },
     {
       key: "edit",
-      label: "Edit",
+      label: "Edit trip",
       icon: <PencilIcon size={14} />,
-      hidden: (b) => !canManage || b.status !== "confirmed",
+      hidden: (b) => !canManage || b.status === "cancelled",
       onClick: handleEdit,
       testId: (b) => `trip-bookings-edit-btn-${b.id}`,
     },
     {
       key: "cancel",
-      label: "Cancel",
+      label: "Cancel booking",
       icon: <XIcon size={14} />,
       variant: "danger",
       hidden: (b) => !canManage || b.status !== "confirmed",
@@ -345,7 +382,7 @@ export function TripBookingsPage() {
       <ErrorState
         title="Error"
         description={error}
-        onRetry={() => fetchBookings(filters)}
+        onRetry={() => fetchBookings(requested.current)}
       />
     );
 
@@ -357,18 +394,6 @@ export function TripBookingsPage() {
         actions={
           canEdit ? (
             <>
-              {canManage && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setShowFinancials((visible) => !visible)}
-                  title={showFinancials ? "Hide financial values" : "Show financial values"}
-                  aria-label={showFinancials ? "Hide financial values" : "Show financial values"}
-                  icon={showFinancials ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
-                >
-                  </Button>
-              )}
               <StyledButton variant="outline" onClick={() => setShowDirectComplete(true)} icon={<CheckCircleIcon size={16} />}>
                 Record Completed Trip
               </StyledButton>
@@ -391,36 +416,32 @@ export function TripBookingsPage() {
           >
             <Stack2>
               <StyledText>Upcoming</StyledText>
-              <StyledText2>{summary.upcomingCount}</StyledText2>
+              <StyledText2>{summaryLoaded ? summary.upcomingCount : "—"}</StyledText2>
             </Stack2>
             <Stack2>
               <StyledText>Overdue</StyledText>
               <StyledText3>
-                {summary.overdueCount}
+                {summaryLoaded ? summary.overdueCount : "—"}
               </StyledText3>
             </Stack2>
             <Stack2>
               <StyledText>Completed</StyledText>
-              <StyledText2>{summary.completedCount}</StyledText2>
+              <StyledText2>{summaryLoaded ? summary.completedCount : "—"}</StyledText2>
             </Stack2>
             <Stack2>
               <StyledText>Cancelled</StyledText>
-              <StyledText2>{summary.cancelledCount}</StyledText2>
+              <StyledText2>{summaryLoaded ? summary.cancelledCount : "—"}</StyledText2>
             </Stack2>
-            {showFinancials && (
-              <>
-                <Stack2>
-                  <StyledText>Completed Revenue</StyledText>
-                  <StyledText2>{fmtCurrency(summary.totalReceived)}</StyledText2>
-                </Stack2>
-                <Stack2>
-                  <StyledText>Completed Profit</StyledText>
-                  <StyledText4 $summaryTotalProfit={Boolean(summary.totalProfit >= 0)}>
-                    {fmtCurrency(summary.totalProfit)}
-                  </StyledText4>
-                </Stack2>
-              </>
-            )}
+            <Stack2>
+              <StyledText>Completed Revenue</StyledText>
+              <StyledText2>{summaryLoaded ? fmtCurrency(summary.totalReceived) : "—"}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Completed Profit</StyledText>
+              <StyledText4 $summaryTotalProfit={Boolean(summary.totalProfit >= 0)}>
+                {summaryLoaded ? fmtCurrency(summary.totalProfit) : "—"}
+              </StyledText4>
+            </Stack2>
           </Grid>
         </Box8>
 
@@ -431,11 +452,14 @@ export function TripBookingsPage() {
               <Input
                 data-testid="trip-bookings-search-input"
                 placeholder="Search customer name or phone..."
-                defaultValue={filters.search}
+                value={searchText}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                clearable
+                clearLabel="Clear search"
+                onClear={() => runSearch("")}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") runSearch((e.target as HTMLInputElement).value);
                 }}
-                onBlur={(e) => runSearch(e.target.value)}
                 icon={<SearchIcon size={16} />}
               />
             </Box10>
@@ -446,16 +470,10 @@ export function TripBookingsPage() {
                 </StyledButton2>
               )}
               <StyledButton3
-                variant="outline"
                 onClick={openDrawer}
-                aria-label="Filters"
-                icon={<SlidersHorizontalIcon size={16} />}
-              >
-                <Text6>Filters</Text6>
-                {activeFilterCount > 0 && (
-                  <Row6>{activeFilterCount}</Row6>
-                )}
-              </StyledButton3>
+                showLabel="desktop"
+                count={activeFilterCount}
+              />
             </Row3>
           </Row2>
 
@@ -542,13 +560,13 @@ export function TripBookingsPage() {
         </Stack3>
 
         <Stack3>
-          <StyledLabel>On Date</StyledLabel>
-          <StyledInput
-            type="date"
-            value={drawerFilters.onDate}
-            onChange={(e) =>
-              setDrawerFilters((p) => ({ ...p, onDate: e.target.value }))
-            }
+          <StyledLabel htmlFor="booking-filter-on-date">On Date</StyledLabel>
+          <StyledDatePicker
+            id="booking-filter-on-date"
+            today={todayInIndia()}
+            clearable
+            value={drawerFilters.onDate || null}
+            onValueChange={(v) => setDrawerFilters((p) => ({ ...p, onDate: v ?? "" }))}
           />
           <Text7>
             Shows bookings starting exactly on this date — overrides the range below.
@@ -556,22 +574,26 @@ export function TripBookingsPage() {
         </Stack3>
 
         <Stack3>
-          <StyledLabel>From Date</StyledLabel>
-          <StyledInput
-            type="date"
-            value={drawerFilters.fromDate}
-            onChange={(e) => setDrawerFilters((p) => ({ ...p, fromDate: e.target.value }))}
+          <StyledLabel htmlFor="booking-filter-from-date">From Date</StyledLabel>
+          <StyledDatePicker
+            id="booking-filter-from-date"
+            today={todayInIndia()}
+            clearable
             disabled={!!drawerFilters.onDate}
+            value={drawerFilters.fromDate || null}
+            onValueChange={(v) => setDrawerFilters((p) => ({ ...p, fromDate: v ?? "" }))}
           />
         </Stack3>
 
         <Stack3>
-          <StyledLabel>To Date</StyledLabel>
-          <StyledInput
-            type="date"
-            value={drawerFilters.toDate}
-            onChange={(e) => setDrawerFilters((p) => ({ ...p, toDate: e.target.value }))}
+          <StyledLabel htmlFor="booking-filter-to-date">To Date</StyledLabel>
+          <StyledDatePicker
+            id="booking-filter-to-date"
+            today={todayInIndia()}
+            clearable
             disabled={!!drawerFilters.onDate}
+            value={drawerFilters.toDate || null}
+            onValueChange={(v) => setDrawerFilters((p) => ({ ...p, toDate: v ?? "" }))}
           />
         </Stack3>
       </FilterDrawer>
@@ -620,6 +642,18 @@ export function TripBookingsPage() {
             quotedAmount: completeTarget.quoted_amount,
             advanceAmount: completeTarget.advance_amount,
           }}
+        />
+      )}
+
+      {completedEdit && (
+        <ExternalTripsModal
+          mode="edit"
+          saveTo="booking"
+          record={completedEdit}
+          isOpen={!!completedEdit}
+          onClose={() => setCompletedEdit(null)}
+          onSuccess={handleSuccess}
+          vehicles={vehicles}
         />
       )}
 

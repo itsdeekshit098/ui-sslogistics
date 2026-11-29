@@ -20,24 +20,6 @@ export const Stack = styled(Box)`
   gap: 1rem;
 `;
 
-export const Box2 = styled(Box)`
-  border-radius: var(--radius);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--destructive);
-  @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in oklab, var(--destructive) 20%, transparent);
-  }
-  background-color: var(--destructive);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
-  }
-  padding: 0.75rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  color: var(--destructive);
-`;
-
 export const Row = styled(Box)`
   display: flex;
   flex-wrap: wrap;

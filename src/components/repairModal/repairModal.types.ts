@@ -11,8 +11,10 @@ export type RepairModalProps = {
   specializations: SpecializationOption[];
   repairOptions: Record<string, string[]>;
   onIssueAdded: (category: string, issueName: string) => void;
-  onTechnicianAdded: (newTech: Technician) => void;
-  onSpecializationAdded: (newSpec: SpecializationOption) => void;
+  /** Optional: AddTechnicianModal already puts the new technician in the stored list. */
+  onTechnicianAdded?: (newTech: Technician) => void;
+  /** Optional: the new specialisation is already in the stored list. */
+  onSpecializationAdded?: (newSpec: SpecializationOption) => void;
 } & (
   | { mode: "create"; record?: never; defaultVehicleId?: string }
   | { mode: "edit"; record: RepairRecord }

@@ -1,9 +1,9 @@
 "use client";
 
+import { useOptionalToast } from "@ui/components/toast";
 import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
@@ -35,6 +35,7 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
+  const { toast } = useOptionalToast();
   const [roi, setRoi] = useState<number | null>(null);
   const [roiBasis, setRoiBasis] = useState("MONTHLY");
   const [fixedAmount, setFixedAmount] = useState<number | null>(null);
@@ -72,6 +73,7 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
       fallbackError: "Failed to record rate change",
     });
     if (result.ok) {
+      toast({ title: "Rate changed", tone: "success" });
       onSuccess();
       onClose();
     } else {
@@ -177,14 +179,10 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : "Save Rate"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : "Save Rate", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

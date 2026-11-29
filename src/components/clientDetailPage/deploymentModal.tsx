@@ -1,5 +1,7 @@
 "use client";
 
+import { vehicleKeywords, vehicleLabel } from "@/lib/vehicleLabel";
+import { useOptionalToast } from "@ui/components/toast";
 import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
@@ -29,7 +31,7 @@ import {
 } from "@/components/vehiclesPage/vehiclesPage.types";
 import type { ClientDeployment } from "@/components/clientsPage/clientsPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
-import { useVehicles } from "@/hooks/useVehicles";
+import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
 import { Row, StyledAlert, StyledFormField, StyledModalContent } from "./deploymentModal.styled";
 
 export interface DeploymentModalProps {
@@ -56,6 +58,8 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const isEdit = !!deploymentToEdit;
 
   // Two ways to describe what runs for a client: pick one of our vehicles, or
@@ -156,6 +160,7 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
       fallbackError: "Failed to save",
     });
     if (result.ok) {
+      toast({ title: isEdit ? "Deployment updated" : "Deployment added", tone: "success" });
       onSuccess();
       onClose();
     } else {
@@ -212,13 +217,14 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
                   setVehicleId(val);
                   setError(null);
                 }}
-                getOptionLabel={(v) => v.vehicle_number}
+                getOptionLabel={(v) => vehicleLabel(v)}
+                getOptionKeywords={vehicleKeywords}
                 getOptionValue={(v) => String(v.id)}
                 getOptionDescription={(v) =>
                   [v.company, v.model].filter(Boolean).join(" ")
                 }
                 placeholder={vehiclesLoading ? "Loading…" : "Search vehicles..."}
-                emptyMessage="No vehicles found."
+                emptyMessage={vehicleEmptyMessage}
                 disabled={loading || vehiclesLoading}
                 clearable
               />
@@ -395,14 +401,10 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {loading ? "Saving..." : isEdit ? "Update" : "Add"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update" : "Add", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };

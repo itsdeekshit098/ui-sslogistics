@@ -8,6 +8,8 @@ import { vehicleCacheProbe } from "./probe";
 
 const auth = { user: { id: "u1" } as { id: string } | null, loading: false };
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => auth }));
+const invalidateOwners = vi.fn();
+vi.mock("@/hooks/useVehicleOwners", () => ({ invalidateVehicleOwnersCache: () => invalidateOwners() }));
 
 let storeRef: ReturnType<typeof useStore> | null = null;
 function Capture() {
@@ -22,6 +24,7 @@ beforeEach(() => {
   auth.user = { id: "u1" };
   auth.loading = false;
   storeRef = null;
+  invalidateOwners.mockClear();
 });
 
 describe("StoreProvider", () => {
@@ -42,6 +45,8 @@ describe("StoreProvider", () => {
     );
 
     await waitFor(() => expect(vehicleCacheProbe.count(storeRef!)).toBe(0));
+    // The vehicle forms' owner names are cached outside the store.
+    expect(invalidateOwners).toHaveBeenCalled();
   });
 
   it("keeps the stored vehicles while the same user stays signed in", async () => {

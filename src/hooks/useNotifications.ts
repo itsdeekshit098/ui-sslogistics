@@ -34,6 +34,7 @@ interface NotificationsResponse {
 export function useNotifications() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const eventSourceRef = useRef<EventSource | null>(null);
 
   // Best-effort: on failure the list stays as it is; the live stream keeps trying.
@@ -43,6 +44,10 @@ export function useNotifications() {
         if (result.ok && result.data) {
           setNotifications(result.data.data);
           setUnreadCount(result.data.unreadCount);
+          setStatus("ready");
+        } else {
+          // A list that already loaded stays; only a first load can "fail".
+          setStatus((current) => (current === "ready" ? current : "failed"));
         }
       }),
     [],
@@ -90,5 +95,5 @@ export function useNotifications() {
     await callApi("/api/notifications/mark-all-read", { method: "PUT" });
   }, []);
 
-  return { notifications, unreadCount, markRead, markAllRead };
+  return { notifications, unreadCount, status, refresh, markRead, markAllRead };
 }

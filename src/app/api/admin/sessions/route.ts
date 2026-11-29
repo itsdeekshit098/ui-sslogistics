@@ -1,7 +1,7 @@
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireSuperAdminAuth } from "@/lib/auth";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
 
 // ─── Helpers ───
@@ -122,7 +122,8 @@ export async function PUT(req: Request) {
   try {
     const authUser = await requireSuperAdminAuth();
 
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
     const { userId, action } = body;
 
     if (!userId || typeof userId !== "string") {
@@ -265,7 +266,8 @@ export async function PATCH(req: Request) {
   try {
     const authUser = await requireSuperAdminAuth();
 
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
     const { userId, newPassword } = body;
 
     if (!userId || typeof userId !== "string") {

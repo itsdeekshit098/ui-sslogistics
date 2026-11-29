@@ -1,5 +1,8 @@
 "use client";
 
+import { useLatestOnly } from "@/hooks/useLatestOnly";
+import { ErrorState } from "@ui/patterns/errorState";
+import { Alert } from "@ui/components/alert";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import JSZip from "jszip";
@@ -15,7 +18,7 @@ import {
   type AttachmentsPanelProps,
 } from "./attachmentsPanel.types";
 import { Paragraph } from "@ui/components/text";
-import { Box2, Box3, Box4, Box5, Grid, Paragraph2, Paragraph3, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAnchor, StyledButton, StyledEmptyState, StyledFileInput, StyledFileTextIcon, StyledImage, Text2, Text3, Text4, Text5, StyledModalContent, StyledFrame2, StyledImage22 } from "./attachmentsPanel.styled";
+import { Box3, Box4, Box5, Grid, Paragraph2, Paragraph3, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAnchor, StyledButton, StyledEmptyState, StyledFileInput, StyledFileTextIcon, StyledImage, Text2, Text3, Text4, Text5, StyledModalContent, StyledFrame2, StyledImage22 } from "./attachmentsPanel.styled";
 
 const VIEW_URL = (id: number, download = false) =>
   `/api/attachments/view?id=${id}${download ? "&download=true" : ""}`;
@@ -30,6 +33,7 @@ export function AttachmentsPanel({
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -42,17 +46,20 @@ export function AttachmentsPanel({
   const [zipping, setZipping] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const startRequest = useLatestOnly();
   const load = useCallback(async () => {
     setLoading(true);
-    setError(null);
+    setLoadError(null);
+    const isLatest = startRequest();
     const result = await callApi<{ data: Attachment[] }>(
       `/api/attachments?owner_type=${ownerType}&owner_id=${ownerId}`,
       { fallbackError: "Failed to load attachments" },
     );
+    if (!isLatest()) return;
     if (result.ok) setAttachments(result.data?.data ?? []);
-    else setError(result.error);
+    else setLoadError(result.error);
     setLoading(false);
-  }, [ownerType, ownerId]);
+  }, [ownerType, ownerId, startRequest]);
 
   useEffect(() => {
     load();
@@ -174,10 +181,10 @@ export function AttachmentsPanel({
   return (
     <Stack>
       {error && (
-        <Box2>
-          {error}
-        </Box2>
-      )}
+          <Alert tone="danger" scrollIntoView>
+            {error}
+          </Alert>
+        )}
 
       {(canManage || (layout === "grid" && attachments.length > 0)) && (
         <Row>
@@ -251,6 +258,8 @@ export function AttachmentsPanel({
         <Row3>
           <Spinner size="md" />
         </Row3>
+      ) : loadError ? (
+        <ErrorState title="Couldn't load files" description={loadError} onRetry={() => void load()} />
       ) : attachments.length === 0 ? (
         <StyledEmptyState
           icon={layout === "grid" ? UploadCloudIcon : FileTextIcon}
@@ -316,16 +325,16 @@ export function AttachmentsPanel({
                 <Row6
                   href={VIEW_URL(a.id, true)}
                   download={a.file_name}
-                  aria-label="Download"
-                  title="Download"
+                  aria-label="Download file"
+                  title="Download file"
                 >
                   <DownloadIcon size={16} />
                 </Row6>
                 {canManage && (
                   <Row7
                     type="button"
-                    aria-label="Delete"
-                    title="Delete"
+                    aria-label="Delete file"
+                    title="Delete file"
                     onClick={() => setDeleteTarget(a)}
                   >
                     <Trash2Icon size={16} />
@@ -349,16 +358,16 @@ export function AttachmentsPanel({
                 <Row10
                   type="button"
                   onClick={() => setPreview(a)}
-                  aria-label="View"
-                  title="View"
+                  aria-label="View file"
+                  title="View file"
                 >
                   <EyeIcon size={16} />
                 </Row10>
                 <Row6
                   href={VIEW_URL(a.id, true)}
                   download={a.file_name}
-                  aria-label="Download"
-                  title="Download"
+                  aria-label="Download file"
+                  title="Download file"
                 >
                   <DownloadIcon size={16} />
                 </Row6>
@@ -366,8 +375,8 @@ export function AttachmentsPanel({
                   <Row7
                     type="button"
                     onClick={() => setDeleteTarget(a)}
-                    aria-label="Delete"
-                    title="Delete"
+                    aria-label="Delete file"
+                    title="Delete file"
                   >
                     <Trash2Icon size={16} />
                   </Row7>

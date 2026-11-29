@@ -1,13 +1,16 @@
 "use client";
 
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
+import { FilterButton } from "@ui/patterns/filterButton";
 import React, { useState, useEffect, useCallback } from "react";
+import { useLatestOnly } from "@/hooks/useLatestOnly";
 import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
 import {
   PencilIcon,
   Trash2Icon,
   TruckIcon,
-  SlidersHorizontalIcon,
 } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
@@ -21,7 +24,7 @@ import type {
   ExternalTripFilters,
   ExternalTripSummary,
 } from "./externalTripsPage.types";
-import { useVehicles } from "@/hooks/useVehicles";
+import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
 import dynamic from "next/dynamic";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
@@ -34,7 +37,8 @@ import { Pagination } from "@ui/components/pagination";
 import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
-import { Box2, Box3, Box4, Box5, Row, Stack, StyledBadge, StyledButton, StyledButton2, StyledInput, StyledSelectTrigger, Text2, Text3, Text4, Row2, Stack2, Stack3, StyledLabel, StyledText, StyledText2, Grid, StyledText3, StyledText5 } from "./externalTripsPage.styled";
+import { Box2, Box3, Box4, Box5, Row, Stack, StyledBadge, StyledButton, StyledDatePicker, StyledSelectTrigger, Text2, Text3, Text4, Stack2, Stack3, StyledLabel, StyledText, StyledText2, Grid, StyledText3, StyledText5 } from "./externalTripsPage.styled";
+import { todayInIndia } from "@/lib/dateOnly";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -49,6 +53,8 @@ const ConfirmModal = dynamic(
 );
 
 export function ExternalTripsPage() {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const { userRole, loading: authLoading } = useAuth();
   const canEdit = canEditRole(userRole);
   // Edit/delete are admin-tier only (staff can add but not modify existing records).
@@ -101,6 +107,7 @@ export function ExternalTripsPage() {
   );
 
   // ─── Fetch trips ───
+  const startRequest = useLatestOnly();
   const fetchTrips = useCallback(
     async (
       f: ExternalTripFilters,
@@ -109,7 +116,9 @@ export function ExternalTripsPage() {
       const { includeSummary = true } = opts;
       setFetching(true);
       setError(null);
+      const isLatest = startRequest();
       const result = await callApi<{ data: ExternalTripWithDetails[]; total: number; summary?: ExternalTripSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trips" });
+      if (!isLatest()) return;
       if (result.ok) {
         setTrips(result.data.data || []);
         setTotalRecords(result.data.total ?? 0);
@@ -124,7 +133,7 @@ export function ExternalTripsPage() {
       }
       setFetching(false);
     },
-    [buildApiUrl]
+    [buildApiUrl, startRequest]
   );
 
   useEffect(() => {
@@ -182,6 +191,7 @@ export function ExternalTripsPage() {
     if (!deleteTarget) return;
     const result = await remove.send(`/api/external-trips?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
     if (!result.ok) return;
+    toast({ title: "Trip deleted", tone: "success" });
     await fetchTrips(filters);
     setDeleteTarget(null);
   };
@@ -230,9 +240,7 @@ export function ExternalTripsPage() {
           .filter(Boolean)
           .join(" → ");
         return (
-          <Text3 title={route}>
-            {route || "—"}
-          </Text3>
+          <Text3><TruncatedText text={route || "—"} maxWidth="16rem" /></Text3>
         );
       },
     },
@@ -241,7 +249,7 @@ export function ExternalTripsPage() {
       header: "Driver",
       cell: (trip) => (
         <Text4>
-          {trip.drivers?.name || "—"}
+          <TruncatedText text={trip.drivers?.name || "—"} maxWidth="14rem" />
         </Text4>
       ),
     },
@@ -293,7 +301,7 @@ export function ExternalTripsPage() {
   const rowActions: RowAction<ExternalTripWithDetails>[] = [
     {
       key: "edit",
-      label: "Edit",
+      label: "Edit trip",
       icon: <PencilIcon size={14} />,
       hidden: () => !canManage,
       onClick: handleEdit,
@@ -301,7 +309,7 @@ export function ExternalTripsPage() {
     },
     {
       key: "delete",
-      label: "Delete",
+      label: "Delete trip",
       icon: <Trash2Icon size={14} />,
       variant: "danger",
       hidden: () => !canManage,
@@ -384,14 +392,7 @@ export function ExternalTripsPage() {
                 Clear all
               </StyledButton>
             )}
-            <StyledButton2 variant="outline" onClick={openDrawer} icon={<SlidersHorizontalIcon size={16} />}>
-              Filters
-              {activeFilterCount > 0 && (
-                <Row2>
-                  {activeFilterCount}
-                </Row2>
-              )}
-            </StyledButton2>
+            <FilterButton onClick={openDrawer} count={activeFilterCount} />
           </Row>
 
           {error ? (
@@ -503,37 +504,31 @@ export function ExternalTripsPage() {
             }
             getOptionKeywords={vehicleKeywords}
             placeholder="Search vehicle..."
-            emptyMessage="No vehicles found."
+            emptyMessage={vehicleEmptyMessage}
           />
         </Stack3>
 
         {/* From Date */}
         <Stack3>
-          <StyledLabel>From Date</StyledLabel>
-          <StyledInput
-            type="date"
-            value={drawerFilters.fromDate}
-            onChange={(e) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                fromDate: e.target.value,
-              }))
-            }
+          <StyledLabel htmlFor="trip-filter-from-date">From Date</StyledLabel>
+          <StyledDatePicker
+            id="trip-filter-from-date"
+            today={todayInIndia()}
+            clearable
+            value={drawerFilters.fromDate || null}
+            onValueChange={(v) => setDrawerFilters((p) => ({ ...p, fromDate: v ?? "" }))}
           />
         </Stack3>
 
         {/* To Date */}
         <Stack3>
-          <StyledLabel>To Date</StyledLabel>
-          <StyledInput
-            type="date"
-            value={drawerFilters.toDate}
-            onChange={(e) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                toDate: e.target.value,
-              }))
-            }
+          <StyledLabel htmlFor="trip-filter-to-date">To Date</StyledLabel>
+          <StyledDatePicker
+            id="trip-filter-to-date"
+            today={todayInIndia()}
+            clearable
+            value={drawerFilters.toDate || null}
+            onValueChange={(v) => setDrawerFilters((p) => ({ ...p, toDate: v ?? "" }))}
           />
         </Stack3>
       </FilterDrawer>

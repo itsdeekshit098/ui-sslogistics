@@ -1,7 +1,11 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
-import { useLoadData } from "@/hooks/useLoadData";
+import { driversList as storedDrivers } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
+import React, { useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { XIcon, Building2Icon, UserIcon, ArrowUpDownIcon, PlusIcon, SaveIcon, UserPlusIcon } from "@ui/icons";
 import type { ExternalTripsModalProps, ExternalTripPrefill } from "./externalTripsModal.types";
@@ -16,12 +20,11 @@ import type {
   ExternalTripFormData,
   ExternalTripWithDetails,
 } from "../externalTripsPage/externalTripsPage.types";
+import type { TripBookingWithDetails } from "../tripBookingsPage/tripBookingsPage.types";
 import type { Driver } from "@/components/driversPage/driversPage.types";
 import type { VehicleSummary } from "@/store/vehiclesSlice";
 import { Combobox } from "@ui/components/combobox";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { AddDriverModal } from "@/components/addDriverModal";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
@@ -30,7 +33,7 @@ import { MoneyInput } from "@ui/components/moneyInput";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
-import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon } from "./externalTripsModal.styled";
+import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon, StyledError } from "./externalTripsModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -38,27 +41,32 @@ const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 const ExternalTripsForm: React.FC<{
   mode: "create" | "edit";
-  record?: ExternalTripWithDetails;
+  record?: ExternalTripWithDetails | TripBookingWithDetails;
+  /** The record is a completed booking rather than a legacy external trip. */
+  editsBooking?: boolean;
   onClose: () => void;
   onSuccess: () => Promise<void>;
   vehicles: VehicleSummary[];
   bookingId?: number;
   prefill?: ExternalTripPrefill;
   unifiedTrip?: boolean;
-}> = ({ mode, record, onClose, onSuccess, vehicles, bookingId, prefill, unifiedTrip }) => {
+}> = ({ mode, record, editsBooking, onClose, onSuccess, vehicles, bookingId, prefill, unifiedTrip }) => {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const isEdit = mode === "edit";
 
   // ─── Drivers state ───
   // Drivers for the picker. A failed load just leaves it empty.
-  const driverList = useLoadData<{ data: Driver[] }>("/api/drivers?include_inactive=true");
-  const driversList = driverList.data?.data ?? [];
+  // Every driver, inactive included, from the store; the picker filters what it offers.
+  const driverList = useStoredList(storedDrivers);
+  const driversList = driverList.list;
   const [showAddDriver, setShowAddDriver] = useState(false);
 
   // ─── Form state ───
   const [formData, setFormData] = useState<ExternalTripFormData>(() => {
     if (isEdit && record) {
       return {
-        vehicleId: String(record.vehicle_id),
+        vehicleId: record.vehicle_id ? String(record.vehicle_id) : "",
         tripType: record.trip_type,
         customerName: record.customer_name || "",
         customerPhone: record.customer_phone || "",
@@ -113,13 +121,8 @@ const ExternalTripsForm: React.FC<{
 
   // ─── Fetch drivers ───
   // ─── Close handler ───
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
-
   // ─── Driver add callback ───
   const handleDriverAdded = (newDriver: Driver) => {
-    driverList.updateData((list) => ({ data: [...(list?.data ?? []), newDriver] }));
     setFormData((prev) => ({ ...prev, driverId: String(newDriver.id) }));
     setShowAddDriver(false);
   };
@@ -231,6 +234,13 @@ const ExternalTripsForm: React.FC<{
       }
     });
 
+    if (editsBooking) {
+      if (!formData.customerName.trim()) errors.customerName = "Customer name is required";
+      if (!formData.fromLocation.trim()) errors.fromLocation = "From location is required";
+      if (!formData.toLocation.trim()) errors.toLocation = "To location is required";
+      if (!formData.startDate) errors.startDate = "Start date is required";
+    }
+
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -248,7 +258,28 @@ const ExternalTripsForm: React.FC<{
 
     let result: ApiResult<unknown>;
 
-    if (isEdit && record) {
+    if (editsBooking && record) {
+      // Every field is sent, so a cleared phone, driver or note is really cleared.
+      result = await callApi("/api/trip-bookings", {
+        method: "PUT",
+        body: {
+          id: record.id,
+          vehicle_id: parseInt(formData.vehicleId),
+          trip_type: formData.tripType,
+          customer_name: formData.customerName.trim(),
+          customer_phone: formData.customerPhone.trim(),
+          from_location: formData.fromLocation.trim(),
+          to_location: formData.toLocation.trim(),
+          start_date: formData.startDate,
+          end_date: formData.endDate || null,
+          driver_id: formData.driverId ? parseInt(formData.driverId) : null,
+          notes: formData.notes.trim(),
+          cost_items: costItems,
+          amount_received: Number(formData.amountReceived),
+        },
+        fallbackError: "Failed to save trip",
+      });
+    } else if (isEdit && record) {
       result = await callApi("/api/external-trips", {
         method: "PUT",
         body: {
@@ -294,6 +325,7 @@ const ExternalTripsForm: React.FC<{
     }
 
     if (result.ok) {
+      toast({ title: "Trip saved", tone: "success" });
       await onSuccess();
       setLoading(false);
       onClose();
@@ -319,7 +351,7 @@ const ExternalTripsForm: React.FC<{
     <>
       <ModalHeader>
         <ModalTitle>
-          {isEdit ? "Edit Trip" : bookingId ? "Complete Trip Booking" : unifiedTrip ? "Record Completed Trip" : "New External Trip"}
+          {editsBooking ? "Edit Completed Trip" : isEdit ? "Edit Trip" : bookingId ? "Complete Trip Booking" : unifiedTrip ? "Record Completed Trip" : "New External Trip"}
         </ModalTitle>
         <ModalDescription>
           {isEdit
@@ -346,39 +378,34 @@ const ExternalTripsForm: React.FC<{
         )}
         <Stack>
             {/* ── Vehicle ── */}
-            <Stack2>
-              <StyledLabel>
-                Vehicle
-                <StyledText>*</StyledText>
-              </StyledLabel>
-              {isEdit && selectedVehicle ? (
-                <Row>
-                  {selectedVehicle.vehicle_number} — {selectedVehicle.company}{" "}
-                  {selectedVehicle.model}
-                </Row>
-              ) : (
-                <Combobox disabled={loading}
-                  id="vehicleId"
-                  options={vehicles}
-                  value={formData.vehicleId}
-                  onValueChange={(val) => {
-                    setFormData((prev) => ({ ...prev, vehicleId: val }));
-                    setFieldErrors((prev) => ({ ...prev, vehicleId: "" }));
-                  }}
-                  getOptionValue={(v) => v.id.toString()}
-                  getOptionLabel={(v) =>
-                    vehicleLabel(v)
-                  }
-                  getOptionKeywords={vehicleKeywords}
-                  placeholder="Search vehicles..."
-                  emptyMessage="No vehicles found."
-                  invalid={Boolean(fieldErrors.vehicleId)}
-                />
-              )}
-              {fieldErrors.vehicleId && (
-                <StyledText2>{fieldErrors.vehicleId}</StyledText2>
-              )}
-            </Stack2>
+            <FormField label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId}>
+              <>
+                {isEdit && !editsBooking && selectedVehicle ? (
+                  <Row>
+                    {selectedVehicle.vehicle_number} — {selectedVehicle.company}{" "}
+                    {selectedVehicle.model}
+                  </Row>
+                ) : (
+                  <Combobox disabled={loading}
+                    id="vehicleId"
+                    options={vehicles}
+                    value={formData.vehicleId}
+                    onValueChange={(val) => {
+                      setFormData((prev) => ({ ...prev, vehicleId: val }));
+                      setFieldErrors((prev) => ({ ...prev, vehicleId: "" }));
+                    }}
+                    getOptionValue={(v) => v.id.toString()}
+                    getOptionLabel={(v) =>
+                      vehicleLabel(v)
+                    }
+                    getOptionKeywords={vehicleKeywords}
+                    placeholder="Search vehicles..."
+                    emptyMessage={vehicleEmptyMessage}
+                    invalid={Boolean(fieldErrors.vehicleId)}
+                  />
+                )}
+              </>
+            </FormField>
 
             {/* ── Trip Type ── */}
             <Stack2>
@@ -386,7 +413,7 @@ const ExternalTripsForm: React.FC<{
                 Trip Type
                 <StyledText>*</StyledText>
               </StyledLabel>
-              {isEdit ? (
+              {isEdit && !editsBooking ? (
                 <Row>
                   {formData.tripType
                     ? TRIP_TYPE_LABELS[formData.tripType]
@@ -424,69 +451,63 @@ const ExternalTripsForm: React.FC<{
                 </Grid>
               )}
               {fieldErrors.tripType && (
-                <StyledText2>{fieldErrors.tripType}</StyledText2>
+                <StyledText2 role="alert">{fieldErrors.tripType}</StyledText2>
               )}
             </Stack2>
 
             {/* ── Customer ── */}
             <Grid2>
-              <Stack2>
-                <Label htmlFor="customerName">Customer Name</Label>
-                <Input disabled={loading}
-                  id="customerName"
-                  placeholder="Company or person name"
-                  value={formData.customerName}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      customerName: e.target.value,
-                    }))
-                  }
-                />
-              </Stack2>
-              <Stack2>
-                <Label htmlFor="customerPhone">Customer Phone</Label>
-                <StyledInput disabled={loading}
-                  id="customerPhone"
-                  placeholder="10-digit mobile"
-                  value={formData.customerPhone}
-                  onChange={(e) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      customerPhone: e.target.value,
-                    }));
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      customerPhone: "",
-                    }));
-                  }}
-                  $fieldErrorsCustomerPhone={Boolean(fieldErrors[("customerPhone")])}
-                />
-                {fieldErrors.customerPhone && (
-                  <StyledText2>
-                    {fieldErrors.customerPhone}
-                  </StyledText2>
+              <FormField label="Customer Name" htmlFor="customerName" required={editsBooking} error={fieldErrors.customerName}>
+                {(control) => (
+                  <Input {...control} disabled={loading}
+                    placeholder="Company or person name"
+                    value={formData.customerName}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        customerName: e.target.value,
+                      }))
+                    }
+                  />
                 )}
-              </Stack2>
+              </FormField>
+              <FormField label="Customer Phone" htmlFor="customerPhone" error={fieldErrors.customerPhone}>
+                {(control) => (
+                  <StyledInput {...control} disabled={loading}
+                    placeholder="10-digit mobile"
+                    value={formData.customerPhone}
+                    onChange={(e) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        customerPhone: e.target.value,
+                      }));
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        customerPhone: "",
+                      }));
+                    }}
+                  />
+                )}
+              </FormField>
             </Grid2>
 
             {/* ── Route ── */}
             <Stack3>
-              <Stack2>
-                <Label htmlFor="fromLocation">From Location</Label>
-                <Input
-                  disabled={loading}
-                  id="fromLocation"
-                  placeholder="Origin"
-                  value={formData.fromLocation}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      fromLocation: e.target.value,
-                    }))
-                  }
-                />
-              </Stack2>
+              <FormField label="From Location" htmlFor="fromLocation" required={editsBooking} error={fieldErrors.fromLocation}>
+                {(control) => (
+                  <Input {...control}
+                    disabled={loading}
+                    placeholder="Origin"
+                    value={formData.fromLocation}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        fromLocation: e.target.value,
+                      }))
+                    }
+                  />
+                )}
+              </FormField>
               <Row3>
                 <Row4
                   type="button"
@@ -498,63 +519,59 @@ const ExternalTripsForm: React.FC<{
                   <ArrowUpDownIcon size={14} />
                 </Row4>
               </Row3>
-              <Stack2>
-                <Label htmlFor="toLocation">To Location</Label>
-                <Input
-                  disabled={loading}
-                  id="toLocation"
-                  placeholder="Destination"
-                  value={formData.toLocation}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      toLocation: e.target.value,
-                    }))
-                  }
-                />
-              </Stack2>
+              <FormField label="To Location" htmlFor="toLocation" required={editsBooking} error={fieldErrors.toLocation}>
+                {(control) => (
+                  <Input {...control}
+                    disabled={loading}
+                    placeholder="Destination"
+                    value={formData.toLocation}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        toLocation: e.target.value,
+                      }))
+                    }
+                  />
+                )}
+              </FormField>
             </Stack3>
 
             {/* ── Dates ── */}
             <Grid2>
-              <Stack2>
-                <Label htmlFor="startDate">Start Date</Label>
-                <DatePicker
- disabled={loading}
- id="startDate"
- today={todayInIndia()}
- value={formData.startDate || null}
- onValueChange={(value) => setFormData((prev) => ({
-                      ...prev,
-                      startDate: (value ?? ""),
-                    }))}
-/>
-              </Stack2>
-              <Stack2>
-                <Label htmlFor="endDate">End Date</Label>
-                <DatePicker
- disabled={loading}
- id="endDate"
- today={todayInIndia()}
- value={formData.endDate || null}
- onValueChange={(value) => {
+              <FormField label="Start Date" htmlFor="startDate" required={editsBooking} error={fieldErrors.startDate}>
+                {(control) => (
+                  <DatePicker {...control}
+                  disabled={loading}
+                  today={todayInIndia()}
+                  value={formData.startDate || null}
+                  onValueChange={(value) => setFormData((prev) => ({
+                    ...prev,
+                    startDate: (value ?? ""),
+                  }))}
+                  />
+                )}
+              </FormField>
+              <FormField label="End Date" htmlFor="endDate" error={fieldErrors.endDate}>
+                {(control) => (
+                  <DatePicker {...control}
+                  disabled={loading}
+                  today={todayInIndia()}
+                  value={formData.endDate || null}
+                  onValueChange={(value) => {
                     setFormData((prev) => ({
                       ...prev,
                       endDate: (value ?? ""),
                     }));
                     setFieldErrors((prev) => ({ ...prev, endDate: "" }));
                   }}
- invalid={!!fieldErrors.endDate}
-/>
-                {fieldErrors.endDate && (
-                  <StyledText2>{fieldErrors.endDate}</StyledText2>
+                  invalid={!!fieldErrors.endDate}
+                  />
                 )}
-              </Stack2>
+              </FormField>
             </Grid2>
 
             {/* ── Driver ── */}
-            <Stack2>
-              <StyledLabel>Driver</StyledLabel>
+            <FormField label="Driver" htmlFor="driverId">
               <Combobox disabled={loading}
                 id="driverId"
                 options={driversList}
@@ -579,7 +596,9 @@ const ExternalTripsForm: React.FC<{
                   d.place || "",
                 ]}
                 placeholder="Search drivers..."
-                emptyMessage="No drivers found."
+                loading={driverList.loading}
+              loadingMessage="Loading drivers…"
+              emptyMessage={listEmptyMessage(driverList.error, "No drivers found.")}
                 footer={
                   <StyledButton
                     type="button"
@@ -593,38 +612,36 @@ const ExternalTripsForm: React.FC<{
                   </StyledButton>
                 }
               />
-            </Stack2>
+            </FormField>
 
             {/* ── Notes ── */}
-            <Stack2>
-              <Label htmlFor="notes">Notes</Label>
-              <StyledTextarea disabled={loading}
-                id="notes"
-                placeholder="Any additional details..."
-                value={formData.notes}
-                onChange={(e) => {
-                  if (e.target.value.length <= NOTES_MAX_LENGTH) {
-                    setFormData((prev) => ({
-                      ...prev,
-                      notes: e.target.value,
-                    }));
-                  }
-                  setFieldErrors((prev) => ({ ...prev, notes: "" }));
-                }}
-                rows={2}
-                $fieldErrorsNotes={Boolean(fieldErrors[("notes")])}
-              />
-              <Row5>
-                {fieldErrors.notes && (
-                  <StyledText2>{fieldErrors.notes}</StyledText2>
-                )}
-                <StyledText4
-                  $notesNOTESMAXLENGTH={Boolean(formData.notes.length > NOTES_MAX_LENGTH * 0.9)}
-                >
-                  {formData.notes.length}/{NOTES_MAX_LENGTH}
-                </StyledText4>
-              </Row5>
-            </Stack2>
+            <FormField label="Notes" htmlFor="notes" error={fieldErrors.notes}>
+              <>
+                <StyledTextarea aria-invalid={Boolean(fieldErrors.notes) || undefined} disabled={loading}
+                  id="notes"
+                  placeholder="Any additional details..."
+                  value={formData.notes}
+                  onChange={(e) => {
+                    if (e.target.value.length <= NOTES_MAX_LENGTH) {
+                      setFormData((prev) => ({
+                        ...prev,
+                        notes: e.target.value,
+                      }));
+                    }
+                    setFieldErrors((prev) => ({ ...prev, notes: "" }));
+                  }}
+                  rows={2}
+                />
+                <Row5>
+                  <Text />
+                  <StyledText4
+                    $notesNOTESMAXLENGTH={Boolean(formData.notes.length > NOTES_MAX_LENGTH * 0.9)}
+                  >
+                    {formData.notes.length}/{NOTES_MAX_LENGTH}
+                  </StyledText4>
+                </Row5>
+              </>
+            </FormField>
 
             {bookingId && (
               <Stack2>
@@ -636,34 +653,25 @@ const ExternalTripsForm: React.FC<{
             )}
 
             {/* ── Receipt ── */}
-            <Stack2>
-              <StyledLabel>
-                {bookingId ? "Balance Received Now (₹)" : "Amount Received (₹)"}
-                <StyledText>*</StyledText>
-              </StyledLabel>
+            <FormField label={bookingId ? "Balance Received Now (₹)" : editsBooking ? "Total Amount Received (₹)" : "Amount Received (₹)"} required htmlFor="amountReceived" error={fieldErrors.amountReceived}>
               <MoneyInput
- disabled={loading}
- id="amountReceived"
- placeholder={bookingId ? "Balance collected now" : "Amount received from customer"}
- value={formData.amountReceived === "" || formData.amountReceived === undefined ? null : Number(formData.amountReceived)}
- onValueChange={(n) => {
-                  setFormData((prev) => ({
-                    ...prev,
-                    amountReceived: (n === null ? "" : String(n)),
-                  }));
-                  setFieldErrors((prev) => ({
-                    ...prev,
-                    amountReceived: "",
-                  }));
-                }}
- aria-invalid={!!fieldErrors.amountReceived || undefined}
-/>
-              {fieldErrors.amountReceived && (
-                <StyledText2>
-                  {fieldErrors.amountReceived}
-                </StyledText2>
-              )}
-            </Stack2>
+              disabled={loading}
+              id="amountReceived"
+              placeholder={bookingId ? "Balance collected now" : "Amount received from customer"}
+              value={formData.amountReceived === "" || formData.amountReceived === undefined ? null : Number(formData.amountReceived)}
+              onValueChange={(n) => {
+                setFormData((prev) => ({
+                  ...prev,
+                  amountReceived: (n === null ? "" : String(n)),
+                }));
+                setFieldErrors((prev) => ({
+                  ...prev,
+                  amountReceived: "",
+                }));
+              }}
+              aria-invalid={!!fieldErrors.amountReceived || undefined}
+              />
+            </FormField>
 
             {bookingId && (
               <Grid3>
@@ -693,6 +701,7 @@ const ExternalTripsForm: React.FC<{
                     </Row6>
                   ) : (
                     <StyledInput2 disabled={loading}
+                      aria-label="Cost label"
                       placeholder="Label (e.g. Toll)"
                       value={item.label}
                       onChange={(e) =>
@@ -704,6 +713,7 @@ const ExternalTripsForm: React.FC<{
                   <MoneyInput
  disabled={loading}
  placeholder="₹ Amount"
+aria-label={`${item.label || "Cost"} amount`}
  value={item.amount === "" || item.amount === undefined ? null : Number(item.amount)}
  onValueChange={(n) => updateCostItem(index, "amount", (n === null ? "" : String(n)))}
  aria-invalid={!!fieldErrors[`costItem_${index}`] || undefined}
@@ -747,21 +757,17 @@ const ExternalTripsForm: React.FC<{
 
         {/* ── Error Banner ── */}
         {submitError && (
-          <StyledBox5>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </StyledBox5>
+          </StyledError>
         )}
       </ModalBody>
 
       {/* ── Footer ── */}
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} loading={loading} icon={<SaveIcon size={16} />}>
-          {isEdit ? "Update Trip" : unifiedTrip ? "Record Completed Trip" : "Save Trip"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: isEdit ? "Update Trip" : unifiedTrip ? "Record Completed Trip" : "Save Trip", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       {/* ── Stacked Add Driver Modal ── */}
       <AddDriverModal
@@ -784,6 +790,7 @@ export const ExternalTripsModal: React.FC<ExternalTripsModalProps> = (
           <ExternalTripsForm
             mode={props.mode}
             record={props.record}
+            editsBooking={props.saveTo === "booking"}
             onClose={props.onClose}
             onSuccess={props.onSuccess}
             vehicles={props.vehicles}

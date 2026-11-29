@@ -105,14 +105,6 @@ export const Grid2 = styled(Box)`
   }
 `;
 
-export const Box3 = styled(Box)`
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(0.5rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));
-  }
-`;
-
 export const Stack = styled(Box)`
   display: flex;
   flex-direction: column-reverse;

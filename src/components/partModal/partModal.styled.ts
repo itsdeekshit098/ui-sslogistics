@@ -1,5 +1,7 @@
 "use client";
 
+import { Alert } from "@ui/components/alert";
+import { FormField } from "@ui/components/formField";
 import styled from "styled-components";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
@@ -14,12 +16,6 @@ export const Stack = styled(Box)`
   flex-direction: column;
   gap: 1rem;
   margin-top: 1rem;
-`;
-
-export const Stack2 = styled(Box)`
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
 `;
 
 export const StyledText = styled(Text)`
@@ -37,13 +33,6 @@ export const Row = styled(Box)`
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
-`;
-
-export const Stack3 = styled(Box)`
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  flex: 1 1 200px;
 `;
 
 export const Row2 = styled(Box)`
@@ -90,17 +79,15 @@ export const StyledTextarea = styled(Textarea)`
   resize: vertical;
 `;
 
-export const StyledBox = styled(Box)`
-  padding: 0.75rem;
-  border-radius: var(--input-radius, 0.5rem);
-  border: 1px solid color-mix(in srgb, var(--destructive) 20%, transparent);
-  background-color: color-mix(in srgb, var(--destructive) 8%, transparent);
-  font-size: 0.875rem;
-  color: var(--destructive);
-  margin-top: 1rem;
-`;
-
 export const StyledModalContent = styled(ModalContent)`
   max-width: 42rem;
   padding: 0;
+`;
+
+export const FieldStack3 = styled(FormField)`
+  flex: 1 1 200px;
+`;
+
+export const StyledError = styled(Alert)`
+  margin-top: 1rem;
 `;

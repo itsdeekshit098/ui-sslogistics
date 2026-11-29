@@ -1,5 +1,6 @@
 "use client";
 
+import { Alert } from "@ui/components/alert";
 import styled, { css } from "styled-components";
 import { ButtonBase } from "@ui/components/buttonBase";
 import { SelectTrigger } from "@ui/components/select";
@@ -103,16 +104,6 @@ export const Row3 = styled(Box)`
   margin-top: 0.125rem;
 `;
 
-export const StyledBox = styled(Box)`
-  padding: 0.75rem;
-  border-radius: var(--input-radius, 0.5rem);
-  border: 1px solid rgba(239, 68, 68, 0.2);
-  background-color: rgba(239, 68, 68, 0.05);
-  font-size: 0.875rem;
-  color: var(--destructive);
-  margin-top: 1rem;
-`;
-
 export const StyledModalContent = styled(ModalContent)`
   max-width: 48rem;
   padding: 0;
@@ -129,56 +120,48 @@ export const StyledText3 = styled(Text)<{ $notesNOTESMAXLENGTH?: boolean }>`
   `}
 `;
 
-export const StyledInput = styled(Input)<{ $fieldErrorsCustomerName?: boolean }>`
-  ${(p) => (p.$fieldErrorsCustomerName) && css`
-    border: 1px solid var(--destructive);
-  `}
-  ${(p) => (!p.$fieldErrorsCustomerName) && css`
-    border: 1px solid var(--border);
-  `}
+export const StyledInput = styled(Input)`
+  /* An error turns the border red (aria-invalid, set by FormField). */
+  &:not([aria-invalid="true"]) {
+    border-color: var(--border);
+  }
 `;
 
-export const StyledInput2 = styled(Input)<{ $fieldErrorsCustomerPhone?: boolean }>`
-  ${(p) => (p.$fieldErrorsCustomerPhone) && css`
-    border: 1px solid var(--destructive);
-  `}
-  ${(p) => (!p.$fieldErrorsCustomerPhone) && css`
-    border: 1px solid var(--border);
-  `}
+export const StyledInput2 = styled(Input)`
+  /* An error turns the border red (aria-invalid, set by FormField). */
+  &:not([aria-invalid="true"]) {
+    border-color: var(--border);
+  }
 `;
 
-export const StyledInput3 = styled(Input)<{ $fieldErrorsFromLocation?: boolean }>`
-  ${(p) => (p.$fieldErrorsFromLocation) && css`
-    border: 1px solid var(--destructive);
-  `}
-  ${(p) => (!p.$fieldErrorsFromLocation) && css`
-    border: 1px solid var(--border);
-  `}
+export const StyledInput3 = styled(Input)`
+  /* An error turns the border red (aria-invalid, set by FormField). */
+  &:not([aria-invalid="true"]) {
+    border-color: var(--border);
+  }
 `;
 
-export const StyledInput4 = styled(Input)<{ $fieldErrorsToLocation?: boolean }>`
-  ${(p) => (p.$fieldErrorsToLocation) && css`
-    border: 1px solid var(--destructive);
-  `}
-  ${(p) => (!p.$fieldErrorsToLocation) && css`
-    border: 1px solid var(--border);
-  `}
+export const StyledInput4 = styled(Input)`
+  /* An error turns the border red (aria-invalid, set by FormField). */
+  &:not([aria-invalid="true"]) {
+    border-color: var(--border);
+  }
 `;
 
-export const StyledSelectTrigger2 = styled(StyledSelectTrigger)<{ $fieldErrorsVehicleTypeInline?: boolean }>`
-  ${(p) => (p.$fieldErrorsVehicleTypeInline) && css`
-    border: 1px solid var(--destructive);
-  `}
-  ${(p) => (!p.$fieldErrorsVehicleTypeInline) && css`
-    border: 1px solid var(--border);
-  `}
+export const StyledSelectTrigger2 = styled(StyledSelectTrigger)`
+  /* An error turns the border red (aria-invalid, set by FormField). */
+  &:not([aria-invalid="true"]) {
+    border-color: var(--border);
+  }
 `;
 
-export const StyledTextarea = styled(Textarea)<{ $fieldErrorsNotes?: boolean }>`
-  ${(p) => (p.$fieldErrorsNotes) && css`
-    border: 1px solid var(--destructive);
-  `}
-  ${(p) => (!p.$fieldErrorsNotes) && css`
-    border: 1px solid var(--border);
-  `}
+export const StyledTextarea = styled(Textarea)`
+  /* An error turns the border red (aria-invalid, set by FormField). */
+  &:not([aria-invalid="true"]) {
+    border-color: var(--border);
+  }
+`;
+
+export const StyledError = styled(Alert)`
+  margin-top: 1rem;
 `;

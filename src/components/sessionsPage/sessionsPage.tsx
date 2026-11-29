@@ -1,22 +1,23 @@
 "use client";
 
+import { LoadingOverlay } from "@ui/components/loadingOverlay";
+import { PasswordInput } from "@ui/components/passwordInput";
 import React, { useState, useEffect } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
-import { ShieldOffIcon, ShieldCheckIcon, ChevronDownIcon, ChevronRightIcon, LogOutIcon, KeyRoundIcon, EyeIcon, EyeOffIcon } from "@ui/icons";
+import { ShieldOffIcon, ShieldCheckIcon, ChevronDownIcon, ChevronRightIcon, LogOutIcon, KeyRoundIcon } from "@ui/icons";
 import dynamic from "next/dynamic";
 import { useAuth } from "@/context/AuthContext";
 import { isSuperAdmin } from "@/lib/routePermissions";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { SessionsPageSkeleton } from "./sessionsPageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import type { SessionUser } from "./sessionsPage.types";
 import { Button } from "@ui/components/button";
-import { Label } from "@ui/components/label";
 import { Badge, type BadgeVariant } from "@ui/components/badge";
 import { StatusDot } from "@ui/components/statusDot";
 import { PlainTableBody, PlainTableHead } from "@ui/components/plainTable";
-import { Box2, Box3, Box4, Heading2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Stack, Stack2, Stack3, Stack4, Stack5, Stack6, Stack7, StyledButton, StyledButton2, StyledButton3, StyledButton4, StyledInput, StyledKeyRoundIcon, StyledLogOutIcon, StyledMonitorIcon, StyledPlainTable, StyledPlainTableCell, StyledPlainTableCell2, StyledPlainTableCell3, StyledPlainTableHeaderCell, StyledPlainTableHeaderCell2, StyledPlainTableRow, StyledPlainTableRow2, StyledPlainTableRow3, StyledShieldCheckIcon, StyledShieldIcon, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./sessionsPage.styled";
+import { Box2, Box3, Heading2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Stack, Stack2, Stack3, Stack4, Stack5, Stack6, Stack7, StyledButton, StyledButton2, StyledButton3, StyledKeyRoundIcon, StyledLogOutIcon, StyledMonitorIcon, StyledPlainTable, StyledPlainTableCell, StyledPlainTableCell2, StyledPlainTableCell3, StyledPlainTableHeaderCell, StyledPlainTableHeaderCell2, StyledPlainTableRow, StyledPlainTableRow2, StyledPlainTableRow3, StyledShieldCheckIcon, StyledShieldIcon, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./sessionsPage.styled";
 
 // Lazy-loaded: only needed once a user opens it, so it shouldn't bloat the
 // initial page chunk that has to load before anything (including the
@@ -85,7 +86,6 @@ export function SessionsPage() {
 
   // Password reset state
   const [newPassword, setNewPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -115,7 +115,6 @@ export function SessionsPage() {
     setActionTarget(null);
     setActionError(null);
     setNewPassword("");
-    setShowPassword(false);
   };
 
   const handleConfirmAction = async () => {
@@ -197,8 +196,10 @@ export function SessionsPage() {
   };
 
   // ── Loading / Error / Auth states ──
-  if (authLoading || loading) {
-    return <PageSkeleton variant="admin" />;
+  // The whole page is a skeleton only the first time; turning a page keeps the
+  // heading and rows on screen, dimmed.
+  if (authLoading || (loading && !list.data)) {
+    return <SessionsPageSkeleton />;
   }
 
   if (error) {
@@ -270,7 +271,8 @@ export function SessionsPage() {
         </Paragraph2>
       </Box2>
 
-      {users.length === 0 ? (
+      <LoadingOverlay busy={loading}>
+      {users.length === 0 && !loading ? (
         <EmptyState title="No users found" />
       ) : (
         <>
@@ -415,6 +417,7 @@ export function SessionsPage() {
           )}
         </>
       )}
+      </LoadingOverlay>
 
       {/* ── Confirm modal ── */}
       {modalConfig && (
@@ -430,13 +433,10 @@ export function SessionsPage() {
           icon={modalConfig.icon}
         >
           {actionType === "resetPassword" && (
-            <Stack7>
-              <Label htmlFor="reset-password-input">New password</Label>
-              <Box4>
-                <StyledInput
+            <Stack7 label="New password" htmlFor="reset-password-input" hint="Minimum 6 characters">
+              {(control) => (
+                <PasswordInput {...control}
                   disabled={loading}
-                  id="reset-password-input"
-                  type={showPassword ? "text" : "password"}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Enter new password"
@@ -448,17 +448,7 @@ export function SessionsPage() {
                     handleConfirmAction();
                   }}
                 />
-                <StyledButton4
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => setShowPassword((v) => !v)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  icon={showPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
-                >
-                  </StyledButton4>
-              </Box4>
-              <Text3>Minimum 6 characters</Text3>
+              )}
             </Stack7>
           )}
         </ConfirmModal>
