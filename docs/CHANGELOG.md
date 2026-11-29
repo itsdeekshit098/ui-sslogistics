@@ -4,6 +4,7 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/mobile-web-parity`, not yet pushed)
 
+- **Vehicles API:** a malformed body, or an id like `1.5` or `abc`, answers 400 instead of 500; editing a vehicle that does not exist answers 404; a vehicle number is required and limited to 20 characters, text fields must be text with limits, and seats (whole, up to 100), km/L (up to 100) and tank size (up to 2,000 L) must be real numbers (`12abc`, negatives and `1e20` are refused); an unknown FC or insurance filter answers 400 instead of returning every vehicle; a fractional page number is treated as page 1. FC and insurance "expired / expiring soon" now use the date in India, not UTC, so they no longer lag a day before 05:30, on the vehicles list and warranty alike. New `GET /api/vehicles/all` for pickers.
 - **Under the hood, no visible change:** the vehicles screen now lives in `src/components/vehiclesPage/` like the other list screens (`app/admin/vehicles/page.tsx` only renders it), and its search highlight is a shared `Highlight` component in the UI library. The highlight colour now follows the theme: a softer amber instead of yellow. See `src/ui/CHANGELOG.md`.
 - **Dialogs:** the page behind an open dialog no longer scrolls, and closing a dialog returns you to the button that opened it.
 - **UI library:** `Modal` can build its own header, footer buttons, error banner and busy state from props, in several sizes or as a side panel. See `src/ui/CHANGELOG.md`.

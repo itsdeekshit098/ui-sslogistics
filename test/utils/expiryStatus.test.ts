@@ -24,6 +24,17 @@ describe("getStatusDates", () => {
 
     expect(cutoff).toBe("2026-07-25");
   });
+
+  it("uses India's date, not UTC's, in the early hours of the morning", () => {
+    vi.useFakeTimers();
+    // 20:00 UTC on 14 June is 01:30 IST on 15 June.
+    vi.setSystemTime(new Date("2026-06-14T20:00:00Z"));
+
+    const { today, cutoff } = getStatusDates();
+
+    expect(today).toBe("2026-06-15");
+    expect(cutoff).toBe("2026-07-15");
+  });
 });
 
 describe("computeExpiryStatus", () => {
