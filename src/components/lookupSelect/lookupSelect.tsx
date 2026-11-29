@@ -3,20 +3,11 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Combobox, ComboboxFooterAction } from "@ui/components/combobox";
 import { Button } from "@ui/components/button";
-import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-import { Spinner } from "@ui/components/spinner";
 import { PlusIcon } from "@ui/icons";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { LookupOption, LookupSelectProps } from "./lookupSelect.types";
+import { Box2, Stack, StyledInput, StyledSpinner, Text2, StyledModalContent } from "./lookupSelect.styled";
 
 /**
  * Dropdown backed by the `lookup_options` registry, with an inline
@@ -175,7 +166,7 @@ const AddLookupOptionModal: React.FC<AddLookupOptionModalProps> = ({
 
   return (
     <Modal nested open onOpenChange={(open) => !open && !saving && onClose()}>
-      <ModalContent style={{ maxWidth: "24rem", padding: 0 }}>
+      <StyledModalContent>
         <ModalHeader>
           <ModalTitle>Add {addLabel}</ModalTitle>
           <ModalDescription>
@@ -185,11 +176,11 @@ const AddLookupOptionModal: React.FC<AddLookupOptionModalProps> = ({
         </ModalHeader>
 
         <ModalBody>
-          <div className="mt-2 flex flex-col gap-2">
+          <Stack>
             <Label htmlFor="lookup-option-label">
-              Name <span className="text-destructive">*</span>
+              Name <Text2>*</Text2>
             </Label>
-            <Input
+            <StyledInput
               id="lookup-option-label"
               autoFocus
               disabled={saving}
@@ -205,14 +196,14 @@ const AddLookupOptionModal: React.FC<AddLookupOptionModalProps> = ({
                   void handleSubmit();
                 }
               }}
-              className={error ? "border-destructive" : ""}
+              $error={Boolean(error)}
             />
-          </div>
+          </Stack>
 
           {error && (
-            <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+            <Box2>
               {error}
-            </div>
+            </Box2>
           )}
         </ModalBody>
 
@@ -221,11 +212,11 @@ const AddLookupOptionModal: React.FC<AddLookupOptionModalProps> = ({
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={saving}>
-            {saving && <Spinner size="sm" className="mr-2" />}
+            {saving && <StyledSpinner size="sm" />}
             {saving ? "Adding…" : "Add"}
           </Button>
         </ModalFooter>
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

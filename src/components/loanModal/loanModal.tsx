@@ -1,19 +1,16 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { SaveIcon, PlusIcon } from "@ui/icons";
+import { PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
-import { FormGrid } from "@ui/components/formGrid";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { Textarea } from "@ui/components/textarea";
 import { Combobox, ComboboxFooterAction } from "@ui/components/combobox";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
 import { EntityModal } from "@/components/entityModal";
 import { LenderModal } from "@/components/lenderModal";
 import { BankAccountModal } from "@/components/bankAccountModal";
@@ -24,15 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import {
   MANDATE_TYPES,
@@ -49,6 +38,7 @@ import {
 import { todayInIndia } from "@/lib/dateOnly";
 import { applyLoanField } from "./loanModal.utils";
 import type { LoanModalProps } from "./loanModal.types";
+import { StyledAlert, StyledFormField, StyledFormGrid, StyledSpinner, Text2, StyledModalContent, StyledSaveIcon } from "./loanModal.styled";
 
 interface FormState {
   loanType: string;
@@ -268,7 +258,7 @@ const LoanForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <FormGrid className="mt-2">
+        <StyledFormGrid>
           <FormField label="Loan Type" required htmlFor="loan-type" error={fieldErrors.loanType}>
             <LookupSelect
               id="loan-type"
@@ -541,8 +531,7 @@ const LoanForm: React.FC<{
             )}
           </FormField>
 
-          <FormField
-            className="sm:col-span-2"
+          <StyledFormField
             label="Outstanding Override (₹)"
             hint="Only for matching a figure the lender has quoted. Once set, it replaces the calculated outstanding everywhere."
           >
@@ -556,9 +545,9 @@ const LoanForm: React.FC<{
                 onValueChange={(v) => setField("outstandingOverride", v)}
               />
             )}
-          </FormField>
+          </StyledFormField>
 
-          <FormField className="sm:col-span-2" label="Notes">
+          <StyledFormField label="Notes">
             {(control) => (
               <>
                 <Textarea
@@ -569,18 +558,18 @@ const LoanForm: React.FC<{
                   value={form.notes}
                   onChange={(e) => setField("notes", e.target.value)}
                 />
-                <span className="self-end text-xs text-muted-foreground">
+                <Text2>
                   {form.notes.length}/{LOAN_NOTES_MAX_LENGTH}
-                </span>
+                </Text2>
               </>
             )}
-          </FormField>
-        </FormGrid>
+          </StyledFormField>
+        </StyledFormGrid>
 
         {submitError && (
-          <Alert tone="danger" className="mt-4">
+          <StyledAlert tone="danger">
             {submitError}
-          </Alert>
+          </StyledAlert>
         )}
       </ModalBody>
 
@@ -590,9 +579,9 @@ const LoanForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : isEdit ? "Update Loan" : "Save Loan"}
         </Button>
@@ -639,12 +628,12 @@ const LoanModal: React.FC<LoanModalProps> = ({
   onSuccess,
 }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-    <ModalContent style={{ maxWidth: "52rem", padding: 0 }}>
+    <StyledModalContent>
       {/* Mounted only while open so form state resets between records. */}
       {isOpen && (
         <LoanForm loanToEdit={loanToEdit} onClose={onClose} onSuccess={onSuccess} />
       )}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

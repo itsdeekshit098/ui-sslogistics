@@ -3,24 +3,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import {
-  PencilIcon,
-  Trash2Icon,
-  LandmarkIcon,
-  AlertTriangleIcon,
-  CalendarIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  FileTextIcon,
-  SearchIcon,
-  XIcon,
-  SlidersHorizontalIcon,
-} from "@ui/icons";
+import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, ChevronLeftIcon, ChevronRightIcon, FileTextIcon, XIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
-import { Input } from "@ui/components/input";
 import { MonthPicker } from "@ui/components/monthPicker";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Tabs } from "@ui/components/tabs";
@@ -28,24 +15,16 @@ import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
 import { SegmentedControl } from "@ui/components/segmentedControl";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Pagination } from "@ui/components/pagination";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
-import { Combobox } from "@ui/components/combobox";
 import { LoanMobileCard } from "./loanMobileCard";
-import { LookupSelect } from "@/components/lookupSelect";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import {
   getLoanStatusLabel,
@@ -75,6 +54,8 @@ import {
   formatMonth,
   todayString,
 } from "@/lib/format";
+import { Text } from "@ui/components/text";
+import { Box10, Box11, Box12, Box13, Box14, Box15, Box16, Box17, Box18, Box2, Box4, Box5, Box6, Box7, Box8, Box9, Grid, LoansOverdueToggle, LoansSearchInput, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledButton, StyledButton2, StyledList, StyledLookupSelect, StyledSearchIcon, StyledSelectTrigger, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, FilterCombobox, StyledBox3 } from "./loansPage.styled";
 
 const LoanModal = dynamic(
   () => import("@/components/loanModal").then((m) => m.LoanModal),
@@ -350,38 +331,38 @@ export function LoansPage() {
       key: "loan_type",
       header: "Type",
       cell: (loan) => (
-        <div className="flex flex-col">
-          <span className="font-medium text-foreground">{loan.loan_type}</span>
+        <Stack>
+          <Text2>{loan.loan_type}</Text2>
           {loan.loan_number && (
-            <span className="text-xs text-muted-foreground">{loan.loan_number}</span>
+            <Text3>{loan.loan_number}</Text3>
           )}
-        </div>
+        </Stack>
       ),
     },
     {
       key: "borrower",
       header: "In Whose Name",
       cell: (loan) => (
-        <div className="flex flex-col">
-          <span>{loan.entities?.name ?? "—"}</span>
+        <Stack>
+          <Text>{loan.entities?.name ?? "—"}</Text>
           {loan.entities && (
-            <span className="text-xs text-muted-foreground">
+            <Text3>
               {loan.entities.entity_kind === "FIRM" ? "Firm" : "Person"}
-            </span>
+            </Text3>
           )}
-        </div>
+        </Stack>
       ),
     },
     {
       key: "lender",
       header: "Lender / Collateral",
       cell: (loan) => (
-        <div className="flex flex-col">
-          <span>{loan.lenders?.name ?? "—"}</span>
-          <span className="text-xs text-muted-foreground">
+        <Stack>
+          <Text>{loan.lenders?.name ?? "—"}</Text>
+          <Text3>
             {loan.vehicles?.vehicle_number ?? loan.collateral_description ?? ""}
-          </span>
-        </div>
+          </Text3>
+        </Stack>
       ),
     },
     {
@@ -397,15 +378,15 @@ export function LoansPage() {
         const paid = loan.balance.installments_paid;
         const pct = progressPercent(paid, loan.total_installments);
         return (
-          <div className="flex min-w-[7rem] flex-col gap-1">
-            <span className="text-xs text-muted-foreground">
+          <Stack2>
+            <Text3>
               {paid} / {loan.total_installments}
               {loan.balance.installments_left > 0 && ` - ${loan.balance.installments_left} rem`}
-            </span>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-              <div className="h-full rounded-full bg-primary" style={{ width: `${pct}%` }} />
-            </div>
-          </div>
+            </Text3>
+            <Box2>
+              <StyledBox3 $width={`${pct}%`} />
+            </Box2>
+          </Stack2>
         );
       },
     },
@@ -414,9 +395,9 @@ export function LoansPage() {
       header: "Outstanding",
       align: "right",
       cell: (loan) => (
-        <span className="font-medium">
+        <Text4>
           <Money value={loan.balance.outstanding} />
-        </span>
+        </Text4>
       ),
     },
     {
@@ -424,24 +405,22 @@ export function LoansPage() {
       header: "Next EMI",
       cell: (loan) => {
         if (!loan.balance.next_due_date) {
-          return <span className="text-muted-foreground">—</span>;
+          return <Text5>—</Text5>;
         }
         const isOverdue = loan.balance.overdue_count > 0;
         return (
-          <div className="flex flex-col whitespace-nowrap">
-            <span className={isOverdue ? "font-medium text-destructive" : ""}>
+          <Stack3>
+            <Text6 $isOverdue={Boolean(isOverdue)}>
               {formatDateCompact(loan.balance.next_due_date)}
-            </span>
-            <span
-              className={
-                isOverdue ? "text-xs text-destructive" : "text-xs text-muted-foreground"
-              }
+            </Text6>
+            <Text7
+              $isOverdue={Boolean(isOverdue)}
             >
               {isOverdue
                 ? `${loan.balance.overdue_count} overdue`
                 : relativeDueLabel(loan.balance.next_due_date)}
-            </span>
-          </div>
+            </Text7>
+          </Stack3>
         );
       },
     },
@@ -450,14 +429,14 @@ export function LoansPage() {
       header: "Last EMI",
       cell: (loan) => {
         const last = loan.balance.final_due_date;
-        if (!last) return <span className="text-muted-foreground">—</span>;
+        if (!last) return <Text5>—</Text5>;
         return (
-          <div className="flex flex-col whitespace-nowrap">
-            <span title={formatDate(last)}>{formatDateCompact(last)}</span>
+          <Stack3>
+            <Text title={formatDate(last)}>{formatDateCompact(last)}</Text>
             {loan.status === "ACTIVE" && (
-              <span className="text-xs text-muted-foreground">{relativeEndLabel(last)}</span>
+              <Text3>{relativeEndLabel(last)}</Text3>
             )}
-          </div>
+          </Stack3>
         );
       },
     },
@@ -506,20 +485,20 @@ export function LoansPage() {
       header: direction === "LENT" ? "Borrower" : "Funder",
       cell: (funding) =>
         direction === "LENT" ? (
-          <span className="font-medium text-foreground">
+          <Text2>
             {funding.counterparty?.name ?? "—"}
-          </span>
+          </Text2>
         ) : (
-          <div className="flex flex-col">
-            <span className="font-medium text-foreground">
+          <Stack>
+            <Text2>
               {funding.lenders?.name ?? "—"}
-            </span>
+            </Text2>
             {funding.borrower && (
-              <span className="text-xs text-muted-foreground">
+              <Text3>
                 for {funding.borrower.name}
-              </span>
+              </Text3>
             )}
-          </div>
+          </Stack>
         ),
     },
     {
@@ -533,7 +512,7 @@ export function LoansPage() {
       header: "Rate",
       cell: (funding) => {
         const rate = funding.current_rate;
-        if (!rate) return <span className="text-muted-foreground">—</span>;
+        if (!rate) return <Text5>—</Text5>;
         if (funding.interest_mode === "FIXED") {
           return `${formatCurrency(rate.fixed_interest_amount)}/mo`;
         }
@@ -553,9 +532,9 @@ export function LoansPage() {
       cell: (funding) => {
         const due = funding.computed?.interest_due ?? 0;
         return (
-          <span className="font-medium">
+          <Text4>
             <Money value={due} precise tone={due > 0 ? "negative" : "neutral"} />
-          </span>
+          </Text4>
         );
       },
     },
@@ -584,14 +563,14 @@ export function LoansPage() {
     value: K,
     onChange: (key: K) => void,
   ) => (
-    <div className="flex items-center gap-2">
-      <label htmlFor={`${idPrefix}-sort`} className="shrink-0 text-sm text-muted-foreground">
+    <Row>
+      <Box4 forwardedAs="label" htmlFor={`${idPrefix}-sort`}>
         Sort by
-      </label>
+      </Box4>
       <Select value={value} onValueChange={(v) => onChange(v as K)}>
-        <SelectTrigger id={`${idPrefix}-sort`} className="w-full sm:w-64">
+        <StyledSelectTrigger id={`${idPrefix}-sort`}>
           <SelectValue />
-        </SelectTrigger>
+        </StyledSelectTrigger>
         <SelectContent>
           {options.map((option) => (
             <SelectItem key={option.value} value={option.value}>
@@ -600,7 +579,7 @@ export function LoansPage() {
           ))}
         </SelectContent>
       </Select>
-    </div>
+    </Row>
   );
 
   const renderFundingSort = (
@@ -611,7 +590,6 @@ export function LoansPage() {
 
   if (authLoading) return <PageSkeleton variant="admin" />;
 
-
   const loanFilterCount = [loanTypeFilter, borrowerFilter, lenderFilter].filter(Boolean).length;
 
   // Type / borrower / lender filters — inline on sm+, inside a bottom-sheet
@@ -619,7 +597,7 @@ export function LoansPage() {
   // loan list a whole screen down).
   const renderLoanFilters = (inSheet: boolean) => (
     <>
-      <LookupSelect
+      <StyledLookupSelect
         category="loan_type"
         value={loanTypeFilter}
         onValueChange={(val) => {
@@ -629,9 +607,9 @@ export function LoansPage() {
         placeholder="All types"
         allowAdd={false}
         clearable
-        className={inSheet ? "w-full" : "w-full sm:w-44"}
+        $inSheet={Boolean(inSheet)}
       />
-      <Combobox<Entity>
+      <FilterCombobox<Entity>
         options={filterEntities}
         value={borrowerFilter}
         onValueChange={(val) => {
@@ -644,9 +622,9 @@ export function LoansPage() {
         placeholder="All borrowers"
         emptyMessage="No entities found."
         clearable
-        className={inSheet ? "w-full" : "w-full sm:w-52"}
+        $inSheet={Boolean(inSheet)}
       />
-      <Combobox<Lender>
+      <FilterCombobox<Lender>
         options={filterLenders}
         value={lenderFilter}
         onValueChange={(val) => {
@@ -658,13 +636,13 @@ export function LoansPage() {
         placeholder="All lenders"
         emptyMessage="No lenders found."
         clearable
-        className={inSheet ? "w-full" : "w-full sm:w-52"}
+        $inSheet={Boolean(inSheet)}
       />
     </>
   );
 
   return (
-    <div className="container mx-auto animate-in space-y-6 fade-in duration-200 md:space-y-8">
+    <Box5>
       <PageHeader
         title="Loans"
         description="Bank and finance-company loans, private borrowings, and what falls due when."
@@ -693,7 +671,7 @@ export function LoansPage() {
       />
 
       {summary && (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5 max-xl:[&>*:last-child:nth-child(odd)]:col-span-2">
+        <Grid>
           <StatCard
             title="Total Outstanding"
             value={<Money value={summary.totalOutstanding} />}
@@ -732,21 +710,20 @@ export function LoansPage() {
             value={summary.activeLoans}
             icon={<LandmarkIcon size={18} />}
           />
-        </div>
+        </Grid>
       )}
 
-      <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="border-b border-border p-4 sm:p-6">
+      <Box6 className="ss-panel">
+        <Box7>
           <Tabs
             idPrefix="loans"
             items={TABS}
             value={activeTab}
             onValueChange={handleTabChange}
           />
-        </div>
+        </Box7>
 
-        <div
-          className="p-4 sm:p-6"
+        <Box8
           role="tabpanel"
           id={`loans-panel-${activeTab}`}
           aria-labelledby={`loans-tab-${activeTab}`}
@@ -763,7 +740,7 @@ export function LoansPage() {
               }}
             />
           ) : activeTab === "loans" ? (
-            <div className="space-y-4">
+            <Box9>
               <FilterDrawer
                 open={loanFiltersOpen}
                 onClose={() => setLoanFiltersOpen(false)}
@@ -771,49 +748,45 @@ export function LoansPage() {
               >
                 {renderLoanFilters(true)}
               </FilterDrawer>
-              <div className="flex flex-wrap items-center gap-3 max-sm:flex-nowrap max-sm:gap-2">
-                <div className="relative w-full min-w-0 max-sm:flex-1 sm:max-w-sm">
-                  <SearchIcon
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+              <Row2>
+                <Box10>
+                  <StyledSearchIcon
                     size={16}
                   />
-                  <Input
+                  <LoansSearchInput
                     data-testid="loans-search-input"
                     placeholder="Search by loan number or collateral..."
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    className="bg-background pl-9 pr-9 max-md:bg-card"
                   />
                   {searchQuery && (
-                    <Button
+                    <StyledButton
                       variant="ghost"
                       type="button"
                       onClick={() => setSearchQuery("")}
-                      className="absolute right-3 top-1/2 h-auto -translate-y-1/2 p-0 text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground"
                       aria-label="Clear search"
                     >
                       <XIcon size={16} />
-                    </Button>
+                    </StyledButton>
                   )}
-                </div>
-                <Button
+                </Box10>
+                <StyledButton2
                   variant="outline"
                   onClick={() => setLoanFiltersOpen(true)}
                   aria-label="Filters"
-                  className="relative h-11 shrink-0 gap-1.5 px-3 sm:hidden"
                 >
                   <SlidersHorizontalIcon size={18} />
                   {loanFilterCount > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-sm bg-primary px-1 text-[11px] font-bold text-primary-foreground">
+                    <Row3>
                       {loanFilterCount}
-                    </span>
+                    </Row3>
                   )}
-                </Button>
+                </StyledButton2>
                 {/* Tablet/desktop: inline. Phones: in the filter sheet below. */}
-                <div className="contents max-sm:hidden">{renderLoanFilters(false)}</div>
-              </div>
+                <Box11>{renderLoanFilters(false)}</Box11>
+              </Row2>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <Row4>
                 <SegmentedControl
                   idPrefix="loan-status"
                   items={[
@@ -830,30 +803,26 @@ export function LoansPage() {
                 {/* A filter chip, not a primary action — kept off the
                     solid-fill button style so it doesn't compete with
                     "New Loan" for attention. */}
-                <Button
+                <LoansOverdueToggle
                   data-testid="loans-overdue-toggle"
                   variant="outline"
                   size="sm"
                   aria-pressed={overdueOnly}
-                  className={
-                    overdueOnly
-                      ? "border-destructive/40 bg-destructive-subtle text-destructive hover:bg-destructive-subtle"
-                      : "text-destructive"
-                  }
+                  $overdueOnly={Boolean(overdueOnly)}
                   onClick={() => {
                     setOverdueOnly((prev) => !prev);
                     setPage(1);
                   }}
                 >
                   Overdue only
-                </Button>
-                <div className="w-full sm:ml-auto sm:w-auto">
+                </LoansOverdueToggle>
+                <Box12>
                   {renderSort("loans", LOAN_SORT_OPTIONS, loanSort, (key) => {
                     setLoanSort(key);
                     setPage(1);
                   })}
-                </div>
-              </div>
+                </Box12>
+              </Row4>
 
               {!fetching && loans.length === 0 ? (
                 <EmptyState
@@ -887,7 +856,7 @@ export function LoansPage() {
                 />
               ) : (
                 <>
-                  <DataTable
+                  <ListTable caption="Loans"
                     columns={loanColumns}
                     data={loans}
                     rowKey={(loan) => String(loan.id)}
@@ -911,14 +880,14 @@ export function LoansPage() {
                   />
                 </>
               )}
-            </div>
+            </Box9>
           ) : activeTab === "fundings" ? (
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
+            <Box9>
+              <Paragraph2>
                 Money borrowed from private funders. Interest is simple and never
                 compounds — it accrues day by day on whatever principal is still
                 outstanding.
-              </p>
+              </Paragraph2>
 
               {fundingsLoaded && !fundingsFetching && fundings.length === 0 ? (
                 <EmptyState
@@ -941,7 +910,7 @@ export function LoansPage() {
                     setFundingSort(key);
                     void fetchFundings(key);
                   })}
-                  <DataTable
+                  <ListTable caption="Borrowed fundings"
                     columns={buildFundingColumns("BORROWED")}
                     data={fundings}
                     rowKey={(funding) => String(funding.id)}
@@ -951,14 +920,14 @@ export function LoansPage() {
                   />
                 </>
               )}
-            </div>
+            </Box9>
           ) : activeTab === "lent" ? (
-            <div className="space-y-4">
-              <p className="text-sm text-muted-foreground">
+            <Box9>
+              <Paragraph2>
                 Money lent to individuals at an agreed rate. Interest is simple and
                 never compounds — it accrues day by day on whatever principal is
                 still out.
-              </p>
+              </Paragraph2>
 
               {lentLoaded && !lentFetching && lentFundings.length === 0 ? (
                 <EmptyState
@@ -981,7 +950,7 @@ export function LoansPage() {
                     setLentSort(key);
                     void fetchLentFundings(key);
                   })}
-                  <DataTable
+                  <ListTable caption="Lent fundings"
                     columns={buildFundingColumns("LENT")}
                     data={lentFundings}
                     rowKey={(funding) => String(funding.id)}
@@ -991,11 +960,11 @@ export function LoansPage() {
                   />
                 </>
               )}
-            </div>
+            </Box9>
           ) : (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
+            <Box9>
+              <Row5>
+                <Row>
                   <Button
                     variant="outline"
                     size="sm"
@@ -1004,9 +973,9 @@ export function LoansPage() {
                   >
                     <ChevronLeftIcon size={16} />
                   </Button>
-                  <span className="min-w-[9rem] text-center font-medium text-foreground">
+                  <Text8>
                     {formatMonth(calendarMonth)}
-                  </span>
+                  </Text8>
                   <Button
                     variant="outline"
                     size="sm"
@@ -1015,9 +984,9 @@ export function LoansPage() {
                   >
                     <ChevronRightIcon size={16} />
                   </Button>
-                </div>
+                </Row>
 
-                <div className="flex items-center gap-3">
+                <Row6>
                   <MonthPicker
                     data-testid="loans-calendar-month-input"
                     aria-label="Month"
@@ -1030,14 +999,14 @@ export function LoansPage() {
                       void fetchCalendar(next);
                     }}
                   />
-                  <div className="text-sm">
-                    <span className="text-muted-foreground">Due: </span>
-                    <span className="font-semibold text-foreground">
+                  <Box13>
+                    <Text5>Due: </Text5>
+                    <Text9>
                       <Money value={calendarTotal} />
-                    </span>
-                  </div>
-                </div>
-              </div>
+                    </Text9>
+                  </Box13>
+                </Row6>
+              </Row5>
 
               <LoadingOverlay busy={calendarFetching}>
                 {calendarLoaded && !calendarFetching && calendarDays.length === 0 ? (
@@ -1047,7 +1016,7 @@ export function LoansPage() {
                   icon={CalendarIcon}
                 />
               ) : (
-                <div className="space-y-3">
+                <Box14>
                   {/* Overdue days surface first regardless of date, so what
                       needs attention isn't buried mid-scroll in a long month. */}
                   {[...calendarDays]
@@ -1058,77 +1027,71 @@ export function LoansPage() {
                     .map((day) => {
                       const isToday = day.date.slice(0, 10) === todayString();
                       return (
-                    <div
+                    <Box15
                       key={day.date}
-                      className={
-                        day.is_overdue
-                          ? "rounded-xl border border-destructive/30 bg-destructive-subtle p-4"
-                          : isToday
-                            ? "rounded-xl border border-primary/40 bg-card p-4 ring-1 ring-primary/20"
-                            : "rounded-xl border border-border bg-card p-4"
-                      }
+                      $dayIsOverdue={Boolean(day.is_overdue)}
+                      $isToday={Boolean(!(day.is_overdue) && (isToday))}
                     >
-                      <div className="mb-3 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <span className="font-semibold text-foreground">
+                      <Row7>
+                        <Row>
+                          <Text9>
                             {formatDate(day.date)}
-                          </span>
+                          </Text9>
                           {day.is_overdue && <Badge variant="destructive-subtle">Overdue</Badge>}
                           {isToday && <Badge variant="info-subtle">Today</Badge>}
-                          <span className="text-xs text-muted-foreground">
+                          <Text3>
                             {relativeDueLabel(day.date)}
-                          </span>
-                        </div>
-                        <span className="font-semibold text-foreground">
+                          </Text3>
+                        </Row>
+                        <Text9>
                           <Money value={day.total} />
-                        </span>
-                      </div>
+                        </Text9>
+                      </Row7>
 
-                      <ul className="divide-y divide-border">
+                      <StyledList>
                         {day.installments.map((installment) => (
-                          <li
+                          <Row8
                             key={installment.id}
-                            className="flex cursor-pointer items-center justify-between gap-3 py-2 hover:bg-accent/40"
                             onClick={() =>
                               installment.loan &&
                               router.push(`/admin/loans/${installment.loan.id}`)
                             }
                           >
-                            <div className="min-w-0">
-                              <div className="truncate text-sm font-medium text-foreground">
+                            <Box16>
+                              <Box17>
                                 {installment.loan?.lenders?.name ??
                                   installment.loan?.loan_type ??
                                   "Loan"}
-                              </div>
-                              <div className="truncate text-xs text-muted-foreground">
+                              </Box17>
+                              <Box18>
                                 {installment.loan?.entities?.name}
                                 {installment.loan?.vehicles?.vehicle_number
                                   ? ` · ${installment.loan.vehicles.vehicle_number}`
                                   : ""}
                                 {` · EMI ${installment.installment_no}`}
-                              </div>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-3">
+                              </Box18>
+                            </Box16>
+                            <Row9>
                               <Badge variant={installmentStatusVariant(installment.status)} dot>
                                 {installment.status}
                               </Badge>
-                              <span className="text-sm font-medium">
+                              <Text10>
                                 <Money value={installment.amount_remaining} />
-                              </span>
-                            </div>
-                          </li>
+                              </Text10>
+                            </Row9>
+                          </Row8>
                         ))}
-                      </ul>
-                    </div>
+                      </StyledList>
+                    </Box15>
                       );
                     })}
-                </div>
+                </Box14>
               )}
               </LoadingOverlay>
-            </div>
+            </Box9>
           )}
-        </div>
-      </div>
+        </Box8>
+      </Box6>
 
       <LoanModal
         isOpen={showLoanModal}
@@ -1173,6 +1136,6 @@ export function LoansPage() {
           canManage={canManage}
         />
       )}
-    </div>
+    </Box5>
   );
 }

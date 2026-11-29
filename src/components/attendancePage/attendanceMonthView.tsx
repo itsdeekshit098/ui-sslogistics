@@ -2,7 +2,6 @@
 
 import React, { useState } from "react";
 import { ChevronDownIcon, ChevronRightIcon } from "@ui/icons";
-import { cn } from "@/lib/utils";
 import {
   shiftsFor,
   type AttendanceMark,
@@ -11,6 +10,9 @@ import {
 } from "./attendancePage.types";
 import { EMPTY_MARK, datesInMonth, isFullDay, markLabel, weekday } from "./attendancePage.utils";
 import type { ShiftCount } from "./attendancePage.types";
+import { Text } from "@ui/components/text";
+import { PlainTableBody, PlainTableHead, PlainTableRow } from "@ui/components/plainTable";
+import { LegendSwatch, type LegendTone, Box2, Box3, Box4, Grid2, Item, Row, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, StyledList, StyledPlainTable, StyledPlainTableCell, StyledPlainTableCell2, StyledPlainTableCell3, StyledPlainTableCell4, StyledPlainTableCell5, StyledPlainTableCell6, StyledPlainTableHeaderCell, StyledPlainTableHeaderCell2, StyledPlainTableHeaderCell3, StyledPlainTableRow, Text10, Text11, Text12, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, Text13, StyledGrid } from "./attendanceMonthView.styled";
 
 export interface AttendanceMonthViewProps {
   data: AttendanceMonth;
@@ -39,18 +41,14 @@ function MarkCell({
   shiftCount: ShiftCount;
 }) {
   return (
-    <button
+    <Row
       type="button"
       title={label}
       aria-label={label}
       onClick={onClick}
-      className={cn(
-        "inline-flex h-5 w-[1.625rem] items-center justify-center gap-0.5 rounded-xs text-[0.6875rem] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        mark.status === "ABSENT" && "bg-destructive-subtle text-destructive-subtle-foreground",
-        (mark.status === "LEAVE" || mark.status === "HOLIDAY") &&
-          "bg-warning-subtle text-warning-subtle-foreground",
-        mark.status === "PRESENT" && "bg-success-subtle text-success-subtle-foreground",
-      )}
+      $statusABSENT={Boolean(mark.status === "ABSENT")}
+      $statusHOLIDAY={Boolean((mark.status === "LEAVE" || mark.status === "HOLIDAY"))}
+      $statusPRESENT={Boolean(mark.status === "PRESENT")}
     >
       {mark.status === "ABSENT" && "A"}
       {mark.status === "LEAVE" && "L"}
@@ -59,54 +57,51 @@ function MarkCell({
       {mark.status === "PRESENT" && "P"}
       {!mark.status &&
         shiftsFor(shiftCount).map((shift) => (
-          <span
+          <Text2
             key={shift}
-            className={cn(
-              "h-3.5 w-1.5 rounded-[2px]",
-              mark.shifts.includes(shift) ? "bg-success-subtle-foreground" : "bg-border",
-            )}
+            $includesShift={Boolean(mark.shifts.includes(shift))}
           />
         ))}
-    </button>
+    </Row>
   );
 }
 
 function Legend() {
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-      <span className="inline-flex items-center gap-1.5">
-        <span className="inline-flex gap-0.5">
-          <span className="h-3.5 w-1.5 rounded-[2px] bg-success-subtle-foreground" />
-          <span className="h-3.5 w-1.5 rounded-[2px] bg-border" />
-          <span className="h-3.5 w-1.5 rounded-[2px] bg-border" />
-        </span>
+    <Row2>
+      <Row3>
+        <Row4>
+          <Text3 />
+          <Text4 />
+          <Text4 />
+        </Row4>
         Shifts A · B · C
-      </span>
-      <span className="inline-flex items-center gap-1.5">
-        <span className="inline-flex h-4 w-5 items-center justify-center rounded-xs bg-destructive-subtle text-[0.625rem] font-bold text-destructive-subtle-foreground">
+      </Row3>
+      <Row3>
+        <Row5>
           A
-        </span>
+        </Row5>
         Absent
-      </span>
-      <span className="inline-flex items-center gap-1.5">
-        <span className="inline-flex h-4 w-5 items-center justify-center rounded-xs bg-warning-subtle text-[0.625rem] font-bold text-warning-subtle-foreground">
+      </Row3>
+      <Row3>
+        <Row6>
           L
-        </span>
+        </Row6>
         Leave
-      </span>
-      <span className="inline-flex items-center gap-1.5">
-        <span className="inline-flex h-4 w-5 items-center justify-center rounded-xs bg-warning-subtle text-[0.625rem] font-bold text-warning-subtle-foreground">
+      </Row3>
+      <Row3>
+        <Row6>
           H
-        </span>
+        </Row6>
         Holiday (paid)
-      </span>
-      <span className="inline-flex items-center gap-1.5">
-        <span className="inline-flex h-4 w-5 items-center justify-center rounded-xs bg-success-subtle text-[0.625rem] font-bold text-success-subtle-foreground">
+      </Row3>
+      <Row3>
+        <Row7>
           P
-        </span>
+        </Row7>
         Present (per-trip driver)
-      </span>
-    </div>
+      </Row3>
+    </Row2>
   );
 }
 
@@ -128,63 +123,54 @@ interface MonthLayoutProps {
 // ─── Desktop: the muster roll — drivers down, days across ───
 
 function DesktopRegister({ data, dates, onOpenDay }: MonthLayoutProps) {
-  const cellTone = (date: string) =>
-    cn(weekday(date) === 0 && "bg-muted", date === data.today && "shadow-[inset_1px_0_0_var(--primary),inset_-1px_0_0_var(--primary)]");
 
   return (
-    <div className="space-y-4">
+    <Box2>
       <Legend />
       {/* Scrolls both ways inside its own box so, with 30–40 drivers, the day
           numbers stay on screen as well as the names. */}
-      <div className="max-h-[70vh] overflow-auto rounded-lg border border-border">
-        <table className="w-full border-separate border-spacing-0 text-xs tabular-nums">
-          <thead>
-            <tr>
-              <th className="sticky left-0 top-0 z-30 min-w-36 border-b border-r border-border bg-card px-4 py-2 text-left text-sm font-semibold text-muted-foreground">
+      <Box3>
+        <StyledPlainTable>
+          <PlainTableHead>
+            <PlainTableRow>
+              <StyledPlainTableHeaderCell>
                 Driver
-              </th>
+              </StyledPlainTableHeaderCell>
               {dates.map((date) => (
-                <th
+                <StyledPlainTableHeaderCell2
                   key={date}
-                  className={cn(
-                    "sticky top-0 z-20 border-b border-border bg-card px-0.5 py-1.5 text-center font-semibold text-muted-foreground",
-                    cellTone(date),
-                  )}
+                  $weekdayDate={Boolean(weekday((date)) === 0)}
+                  $dataToday={Boolean((date) === data.today)}
                 >
                   {Number(date.slice(8))}
-                  <span className="block text-[0.625rem] font-normal">
+                  <Text5>
                     {WEEKDAY_INITIALS[weekday(date)]}
-                  </span>
-                </th>
+                  </Text5>
+                </StyledPlainTableHeaderCell2>
               ))}
               {["Days", "Full", "Shifts", "Abs", "Lv", "Hol"].map((heading, i) => (
-                <th
+                <StyledPlainTableHeaderCell3
                   key={heading}
-                  className={cn(
-                    "sticky top-0 z-20 border-b border-border bg-card px-2.5 py-2 text-center font-semibold text-muted-foreground",
-                    i === 0 && "border-l",
-                  )}
+                  $i={Boolean(i === 0)}
                 >
                   {heading}
-                </th>
+                </StyledPlainTableHeaderCell3>
               ))}
-            </tr>
-          </thead>
-          <tbody>
+            </PlainTableRow>
+          </PlainTableHead>
+          <PlainTableBody>
             {data.drivers.map((driver) => (
-              <tr key={driver.driver_id} className="group [&:last-child>td]:border-b-0">
-                <td className="sticky left-0 z-10 whitespace-nowrap border-b border-r border-border bg-card px-4 py-1.5 text-sm font-semibold text-foreground group-hover:bg-muted">
+              <StyledPlainTableRow key={driver.driver_id} className="group">
+                <StyledPlainTableCell>
                   {driver.name}
-                </td>
+                </StyledPlainTableCell>
                 {dates.map((date) => {
                   const mark = driver.days[date] ?? EMPTY_MARK;
                   return (
-                    <td
+                    <StyledPlainTableCell2
                       key={date}
-                      className={cn(
-                        "border-b border-border px-0.5 py-1.5 text-center group-hover:bg-muted",
-                        cellTone(date),
-                      )}
+                      $weekdayDate={Boolean(weekday((date)) === 0)}
+                      $dataToday={Boolean((date) === data.today)}
                     >
                       {date <= data.today && (
                         <MarkCell
@@ -194,82 +180,63 @@ function DesktopRegister({ data, dates, onOpenDay }: MonthLayoutProps) {
                           onClick={() => onOpenDay(date)}
                         />
                       )}
-                    </td>
+                    </StyledPlainTableCell2>
                   );
                 })}
-                <td className="border-b border-l border-border bg-muted/40 px-2.5 text-center text-sm group-hover:bg-muted">
+                <StyledPlainTableCell3>
                   {driver.totals.days_present}
-                </td>
-                <td className="border-b border-border bg-muted/40 px-2.5 text-center text-sm group-hover:bg-muted">
+                </StyledPlainTableCell3>
+                <StyledPlainTableCell4>
                   {driver.totals.full_days}
-                </td>
-                <td className="border-b border-border bg-muted/40 px-2.5 text-center text-sm font-bold text-foreground group-hover:bg-muted">
+                </StyledPlainTableCell4>
+                <StyledPlainTableCell5>
                   {driver.totals.shifts}
-                </td>
-                <td
-                  className={cn(
-                    "border-b border-border bg-muted/40 px-2.5 text-center text-sm group-hover:bg-muted",
-                    driver.totals.absent >= 3 && "font-semibold text-destructive",
-                  )}
+                </StyledPlainTableCell5>
+                <StyledPlainTableCell6
+                  $totalsAbsent={Boolean(driver.totals.absent >= 3)}
                 >
                   {driver.totals.absent}
-                </td>
-                <td className="border-b border-border bg-muted/40 px-2.5 text-center text-sm group-hover:bg-muted">
+                </StyledPlainTableCell6>
+                <StyledPlainTableCell4>
                   {driver.totals.leave}
-                </td>
-                <td className="border-b border-border bg-muted/40 px-2.5 text-center text-sm group-hover:bg-muted">
+                </StyledPlainTableCell4>
+                <StyledPlainTableCell4>
                   {driver.totals.holiday}
-                </td>
-              </tr>
+                </StyledPlainTableCell4>
+              </StyledPlainTableRow>
             ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+          </PlainTableBody>
+        </StyledPlainTable>
+      </Box3>
+    </Box2>
   );
 }
 
 // ─── Phone: a card per driver with the month as one strip ───
 
-function stripTone(
-  mark: AttendanceMark | undefined,
-  future: boolean,
-  shiftCount: ShiftCount,
-): string {
-  if (future) return "bg-muted";
-  if (!mark) return "bg-card shadow-[inset_0_0_0_1px_var(--border)]";
-  if (mark.status === "ABSENT") return "bg-destructive";
-  if (mark.status === "LEAVE") return "bg-warning";
-  // Lighter than Leave: paid, not a gap in the roster.
-  if (mark.status === "HOLIDAY") return "bg-warning/50";
-  // Shift-less present (a PER_TRIP driver) is a full day by definition.
-  if (mark.status === "PRESENT") return "bg-success-subtle-foreground";
-  return isFullDay(mark, shiftCount)
-    ? "bg-success-subtle-foreground"
-    : "bg-success-subtle-foreground/45";
-}
+const LEGEND: [LegendTone, string][] = [
+  ["full", "Full day"],
+  ["part", "Part"],
+  ["absent", "Absent"],
+  ["leave", "Leave"],
+  ["holiday", "Holiday"],
+];
 
 function PhoneMonth({ data, dates, onOpenDay }: MonthLayoutProps) {
   const [openId, setOpenId] = useState<number | null>(null);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] text-muted-foreground">
-        {[
-          ["bg-success-subtle-foreground", "Full day"],
-          ["bg-success-subtle-foreground/45", "Part"],
-          ["bg-destructive", "Absent"],
-          ["bg-warning", "Leave"],
-          ["bg-warning/50", "Holiday"],
-        ].map(([tone, label]) => (
-          <span key={label} className="inline-flex items-center gap-1.5">
-            <span className={cn("h-2.5 w-2.5 rounded-[2px]", tone)} />
+    <Box4>
+      <Row8>
+        {LEGEND.map(([tone, label]) => (
+          <Row3 key={label}>
+            <LegendSwatch $tone={tone} />
             {label}
-          </span>
+          </Row3>
         ))}
-      </div>
+      </Row8>
 
-      <ul className="space-y-2">
+      <StyledList>
         {data.drivers.map((driver) => (
           <PhoneMonthCard
             key={driver.driver_id}
@@ -281,8 +248,8 @@ function PhoneMonth({ data, dates, onOpenDay }: MonthLayoutProps) {
             onOpenDay={onOpenDay}
           />
         ))}
-      </ul>
-    </div>
+      </StyledList>
+    </Box4>
   );
 }
 
@@ -302,67 +269,64 @@ function PhoneMonthCard({
   onOpenDay: (date: string) => void;
 }) {
   return (
-    <li className="rounded-xl border border-border bg-card shadow-card">
-      <button
+    <Item>
+      <Row9
         type="button"
         aria-expanded={open}
         onClick={onToggle}
-        className="flex w-full flex-wrap items-center gap-x-3 gap-y-2 p-3 text-left"
       >
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-semibold text-foreground">{driver.name}</span>
-          <span className="block text-xs text-muted-foreground">
+        <Text6>
+          <Text7>{driver.name}</Text7>
+          <Text8>
             {driver.totals.absent} absent · {driver.totals.leave} leave
             {driver.totals.holiday > 0 ? ` · ${driver.totals.holiday} holiday` : ""}
-          </span>
-        </span>
-        <span className="text-right text-[0.6875rem] leading-tight text-muted-foreground">
-          <span className="block text-lg font-bold tabular-nums text-foreground">
+          </Text8>
+        </Text6>
+        <Text9>
+          <Text10>
             {driver.totals.shifts}
-          </span>
+          </Text10>
           shifts
-        </span>
-        <span className="text-muted-foreground">
+        </Text9>
+        <Text11>
           {open ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
-        </span>
+        </Text11>
         {/* The whole month at a glance: one cell per day. */}
-        <span
-          className="grid w-full gap-0.5"
-          style={{ gridTemplateColumns: `repeat(${dates.length}, minmax(0, 1fr))` }}
+        <StyledGrid
+          $gridTemplateColumns={`repeat(${dates.length}, minmax(0, 1fr))`}
           aria-hidden="true"
         >
           {dates.map((date) => (
-            <span
+            <Text13
               key={date}
-              className={cn(
-                "h-3.5 rounded-[2px]",
-                stripTone(driver.days[date], date > today, driver.shift_count),
-              )}
+              $dateToday={Boolean((date > today))}
+              $notDaysDate={Boolean(!((date > today)) && (!(driver.days[date])))}
+              $statusABSENT={Boolean(!((date > today)) && !(!(driver.days[date])) && ((driver.days[date]).status === "ABSENT"))}
+              $statusLEAVE={Boolean(!((date > today)) && !(!(driver.days[date])) && !((driver.days[date]).status === "ABSENT") && ((driver.days[date]).status === "LEAVE"))}
+              $statusHOLIDAY={Boolean(!((date > today)) && !(!(driver.days[date])) && !((driver.days[date]).status === "ABSENT") && !((driver.days[date]).status === "LEAVE") && ((driver.days[date]).status === "HOLIDAY"))}
+              $driverShiftCount={Boolean(!((date > today)) && !(!(driver.days[date])) && !((driver.days[date]).status === "ABSENT") && !((driver.days[date]).status === "LEAVE") && !((driver.days[date]).status === "HOLIDAY") && ((driver.days[date]).status === "PRESENT" || isFullDay((driver.days[date]), (driver.shift_count))))}
             />
           ))}
-        </span>
-      </button>
+        </StyledGrid>
+      </Row9>
 
       {open && (
-        <div className="grid grid-cols-7 gap-1 px-3 pb-3">
+        <Grid2>
           {WEEKDAY_INITIALS.map((initial, i) => (
-            <span key={i} className="text-center text-[0.625rem] font-semibold text-muted-foreground">
+            <Text12 key={i}>
               {initial}
-            </span>
+            </Text12>
           ))}
           {Array.from({ length: weekday(dates[0]) }, (_, i) => (
-            <span key={`pad-${i}`} />
+            <Text key={`pad-${i}`} />
           ))}
           {dates.map((date) => {
             const mark = driver.days[date] ?? EMPTY_MARK;
             return (
-              <span
+              <Stack
                 key={date}
-                className={cn(
-                  "flex min-h-11 flex-col items-center gap-0.5 rounded-md py-1 text-[0.6875rem] tabular-nums text-muted-foreground",
-                  weekday(date) === 0 && "bg-muted",
-                  date === today && "ring-1 ring-primary",
-                )}
+                $weekdayDate={Boolean(weekday(date) === 0)}
+                $dateToday={Boolean(date === today)}
               >
                 {Number(date.slice(8))}
                 {date <= today && (
@@ -373,11 +337,11 @@ function PhoneMonthCard({
                     onClick={() => onOpenDay(date)}
                   />
                 )}
-              </span>
+              </Stack>
             );
           })}
-        </div>
+        </Grid2>
       )}
-    </li>
+    </Item>
   );
 }

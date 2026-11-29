@@ -1,5 +1,7 @@
 "use client";
 
+import type { RuleSet } from "styled-components";
+
 import React, { useState } from "react";
 import type { KeyboardEvent } from "react";
 import { ChevronRightIcon, InboxIcon, MoreHorizontalIcon } from "../../icons";
@@ -62,6 +64,7 @@ export function MobileCards<TData>({
   onRowClick,
   clickable,
   rowClassName,
+  rowCss,
   rowStyle,
   rowActions,
   className,
@@ -77,6 +80,7 @@ export function MobileCards<TData>({
   onRowClick?: (row: TData) => void;
   clickable: boolean;
   rowClassName?: (row: TData) => string;
+  rowCss?: (row: TData) => RuleSet<object> | undefined;
   rowStyle?: (row: TData) => React.CSSProperties;
   rowActions?: RowAction<TData>[];
   className?: string;
@@ -242,6 +246,7 @@ export function MobileCards<TData>({
           const callerProps = {
             className: rowClassName?.(row),
             style: rowStyle?.(row),
+            $css: rowCss?.(row),
           };
           const interactive = {
             onClick: () => clickable && onRowClick?.(row),

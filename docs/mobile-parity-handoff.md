@@ -43,7 +43,7 @@ Still impossible to verify without a device: real notch/home-bar rendering, and 
 
 ## How to check it in a browser (saves a lot of time)
 
-- Dev server: `npm run dev`. Port 3000 may be taken by another project (a Maersk app); Next then uses 3002. Check the port in the output before testing.
+- Dev server: `npm run dev`. Port 3000 may be taken by another project; Next then uses 3002. Check the port in the output before testing.
 - Chrome can't make a window narrower than about 500px. Use a **single** same-origin iframe instead: from any localhost page run `document.open(); document.write('<iframe name="f" src="/admin" style="width:390px;height:760px;border:0">'); document.close()`, then change `src` and `width` per page. The app allows same-origin framing (`X-Frame-Options: SAMEORIGIN`). Real media queries run inside the iframe.
 - Do **not** open several frames or tabs of the app at once: each page keeps two SSE streams open, Chrome allows six connections per host, and the tab freezes. One frame at a time.
 - Host the iframe on a page with no live connections: `/login` or `/privacy` (public). Hosting it on `/admin` freezes the tab for the same reason. If a tab freezes, close it, call `tabs_context_mcp` with `createIfEmpty`, and start a new one (a tab from `tabs_create_mcp` can land outside the group).

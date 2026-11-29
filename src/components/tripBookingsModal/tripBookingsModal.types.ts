@@ -1,5 +1,5 @@
 import type { TripBookingWithDetails } from "@/components/tripBookingsPage/tripBookingsPage.types";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 
 export type TripBookingsModalProps =
   | {

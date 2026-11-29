@@ -3,14 +3,12 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import Link from "next/link";
-import Image from "next/image";
-import { ArrowLeftIcon, EyeIcon, EyeOffIcon } from "@ui/icons";
-import { motion, AnimatePresence } from "framer-motion";
+import { EyeIcon, EyeOffIcon } from "@ui/icons";
+import { AnimatePresence } from "framer-motion";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-import { Button } from "@ui/components/button";
-import { Spinner } from "@ui/components/spinner";
+import { MotionBox } from "@ui/components/motion";
+import { AppLoginLink1, Box2, Box3, Box4, Box5, Box6, Paragraph2, Row, StyledArrowLeftIcon, StyledButton, StyledButton2, StyledForm, StyledInput, StyledSpinner, StyledImage } from "./page.styled";
 
 function LoginForm() {
   const router = useRouter();
@@ -64,37 +62,35 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-card sm:bg-muted/50 p-4 relative">
-      <Link
+    <Row>
+      <AppLoginLink1
         data-testid="app-login-link-1"
         href="/"
-        className="absolute top-6 left-6 md:top-8 md:left-8 flex items-center text-muted-foreground hover:text-foreground transition-colors text-sm font-medium"
       >
-        <ArrowLeftIcon size={16} className="mr-2" />
+        <StyledArrowLeftIcon size={16} />
         Back to Home
-      </Link>
+      </AppLoginLink1>
 
-      <div className="w-full max-w-md bg-card rounded-[var(--modal-radius)] sm:shadow-[var(--card-shadow)] sm:border border-border px-2 py-8 sm:p-8">
-        <div className="text-center mb-8">
-          <Image
+      <Box2>
+        <Box3>
+          <StyledImage
             src="/logo/sslogo.png"
             alt="Sri Srinivasa Logo"
             width={280}
             height={50}
-            style={{ margin: "0 auto 1rem", objectFit: "contain" }}
             priority
           />
-          <p className="text-muted-foreground text-sm">Operations Portal</p>
-        </div>
+          <Paragraph2>Operations Portal</Paragraph2>
+        </Box3>
 
         {error && (
-          <div className="mb-6 p-4 text-sm text-destructive bg-destructive/10 rounded-[var(--input-radius)] border border-destructive/20">
+          <Box4>
             {error}
-          </div>
+          </Box4>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-6">
-          <div className="space-y-2">
+        <StyledForm onSubmit={handleLogin}>
+          <Box5>
             <Label htmlFor="email">Email address</Label>
             <Input
               id="email"
@@ -105,12 +101,12 @@ function LoginForm() {
               disabled={isLoading}
               placeholder="name@example.com"
             />
-          </div>
+          </Box5>
 
-          <div className="space-y-2">
+          <Box5>
             <Label htmlFor="password">Password</Label>
-            <div className="relative">
-              <Input
+            <Box6>
+              <StyledInput
                 id="password"
                 type={showPassword ? "text" : "password"}
                 value={password}
@@ -118,18 +114,16 @@ function LoginForm() {
                 required
                 disabled={isLoading}
                 placeholder="••••••••"
-                className="pr-10"
               />
-              <Button
+              <StyledButton
                 type="button"
                 variant="ghost"
                 disabled={isLoading}
                 onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-foreground rounded-sm"
                 aria-label={showPassword ? "Hide password" : "Show password"}
               >
                 <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
+                  <MotionBox
                     key={showPassword ? "hide" : "show"}
                     initial={{ opacity: 0, scale: 0.5, rotate: -45 }}
                     animate={{ opacity: 1, scale: 1, rotate: 0 }}
@@ -141,23 +135,22 @@ function LoginForm() {
                     ) : (
                       <EyeIcon size={16} />
                     )}
-                  </motion.div>
+                  </MotionBox>
                 </AnimatePresence>
-              </Button>
-            </div>
-          </div>
+              </StyledButton>
+            </Box6>
+          </Box5>
 
-          <Button
+          <StyledButton2
             type="submit"
             disabled={isLoading}
-            className="w-full py-2.5 h-auto"
           >
-            {isLoading && <Spinner size="sm" className="mr-2" />}
+            {isLoading && <StyledSpinner size="sm" />}
             {isLoading ? "Signing in..." : "Sign in to Operations Portal"}
-          </Button>
-        </form>
-      </div>
-    </div>
+          </StyledButton2>
+        </StyledForm>
+      </Box2>
+    </Row>
   );
 }
 

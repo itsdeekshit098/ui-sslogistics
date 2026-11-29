@@ -1,15 +1,9 @@
 "use client";
 
-import {
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalDescription,
-  ModalHeader,
-  ModalTitle,
-} from "@ui/components/modal";
+import { Modal, ModalDescription, ModalTitle } from "@ui/components/modal";
 import { AttachmentsPanel } from "@/components/attachmentsPanel";
 import type { LoanAttachmentsModalProps } from "./loanAttachmentsModal.types";
+import { StyledModalBody, StyledModalHeader, StyledModalContent } from "./loanAttachmentsModal.styled";
 
 /** Documents for one loan — agreement PDFs, collateral photos, statements —
  * a many-files pile like client payment proofs, not a fixed set of slots. */
@@ -22,12 +16,12 @@ export function LoanAttachmentsModal({
 }: LoanAttachmentsModalProps) {
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent style={{ maxWidth: "44rem" }}>
-        <ModalHeader className="border-b border-border !px-5 !py-4 sm:!px-6">
+      <StyledModalContent>
+        <StyledModalHeader>
           <ModalTitle>Loan documents</ModalTitle>
           <ModalDescription>{loanLabel}</ModalDescription>
-        </ModalHeader>
-        <ModalBody className="!p-4 sm:!p-6">
+        </StyledModalHeader>
+        <StyledModalBody>
           {isOpen && (
             <AttachmentsPanel
               ownerType="loan"
@@ -37,8 +31,8 @@ export function LoanAttachmentsModal({
               layout="list"
             />
           )}
-        </ModalBody>
-      </ModalContent>
+        </StyledModalBody>
+      </StyledModalContent>
     </Modal>
   );
 }

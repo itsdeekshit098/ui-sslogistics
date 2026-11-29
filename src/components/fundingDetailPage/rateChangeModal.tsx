@@ -1,15 +1,12 @@
 "use client";
 
 import React, { useState } from "react";
-import { SaveIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
-import { Spinner } from "@ui/components/spinner";
 import {
   Select,
   SelectContent,
@@ -17,17 +14,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { ROI_BASES, type InterestMode } from "@/components/loansPage/loansPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
+import { Grid, Stack, StyledAlert, StyledSpinner, StyledModalContent, StyledSaveIcon } from "./rateChangeModal.styled";
 
 export interface RateChangeModalProps {
   isOpen: boolean;
@@ -107,9 +97,9 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
       </ModalHeader>
 
       <ModalBody>
-        <div className="flex flex-col gap-4">
+        <Stack>
           {isPercent ? (
-            <div className="grid grid-cols-2 gap-3">
+            <Grid>
               <FormField label="New Rate (%)" required>
                 {(control) => (
                   <NumberInput
@@ -141,7 +131,7 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
                   </SelectContent>
                 </Select>
               </FormField>
-            </div>
+            </Grid>
           ) : (
             <FormField label="New Monthly Interest (₹)" required>
               {(control) => (
@@ -183,12 +173,12 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
               />
             )}
           </FormField>
-        </div>
+        </Stack>
 
         {error && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert tone="danger" scrollIntoView>
             {error}
-          </Alert>
+          </StyledAlert>
         )}
       </ModalBody>
 
@@ -198,9 +188,9 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : "Save Rate"}
         </Button>
@@ -211,9 +201,9 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
 
 export const RateChangeModal: React.FC<RateChangeModalProps> = ({ isOpen, ...rest }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && rest.onClose()}>
-    <ModalContent style={{ maxWidth: "26rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && <RateChangeForm {...rest} />}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

@@ -1,31 +1,22 @@
 "use client";
 
 import React, { useState } from "react";
-import { SaveIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { Textarea } from "@ui/components/textarea";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type {
   LoanInstallment,
   PaymentType,
 } from "@/components/loansPage/loansPage.types";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
+import { Text } from "@ui/components/text";
+import { Box2, Row, Stack, StyledAlert, StyledSpinner, Text2, Text3, StyledModalContent, StyledSaveIcon } from "./loanPaymentModal.styled";
 
 export interface LoanPaymentModalProps {
   isOpen: boolean;
@@ -132,25 +123,25 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
 
       <ModalBody>
         {installment && (
-          <div className="mb-4 rounded-xl border bg-muted/40 p-3 text-sm">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Installment</span>
-              <span className="font-medium">#{installment.installment_no}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Due</span>
-              <span>{formatDate(installment.due_date)}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Still due</span>
-              <span className="font-medium">
+          <Box2>
+            <Row>
+              <Text2>Installment</Text2>
+              <Text3>#{installment.installment_no}</Text3>
+            </Row>
+            <Row>
+              <Text2>Due</Text2>
+              <Text>{formatDate(installment.due_date)}</Text>
+            </Row>
+            <Row>
+              <Text2>Still due</Text2>
+              <Text3>
                 {formatCurrency(installment.amount_remaining)}
-              </span>
-            </div>
-          </div>
+              </Text3>
+            </Row>
+          </Box2>
         )}
 
-        <div className="flex flex-col gap-4">
+        <Stack>
           <FormField label="Amount (₹)" required>
             {(control) => (
               <MoneyInput
@@ -217,12 +208,12 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
               />
             )}
           </FormField>
-        </div>
+        </Stack>
 
         {error && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert tone="danger" scrollIntoView>
             {error}
-          </Alert>
+          </StyledAlert>
         )}
       </ModalBody>
 
@@ -232,9 +223,9 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : "Record"}
         </Button>
@@ -248,9 +239,9 @@ export const LoanPaymentModal: React.FC<LoanPaymentModalProps> = ({
   ...rest
 }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && rest.onClose()}>
-    <ModalContent style={{ maxWidth: "28rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && <LoanPaymentForm {...rest} />}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

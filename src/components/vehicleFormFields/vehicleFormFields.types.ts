@@ -1,6 +1,6 @@
-import { VehicleFormData, VehicleFormErrors } from "@/app/admin/vehicles/vehicles.validation";
+import { VehicleFormData, VehicleFormErrors } from "@/components/vehiclesPage/vehiclesPage.utils";
 import { NumericVehicleField } from "@/hooks/useVehicleForm";
-import { VehicleOwner } from "@/app/admin/vehicles/vehicles.types";
+import { VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
 
 export interface VehicleFormFieldsProps {
   formData: VehicleFormData;

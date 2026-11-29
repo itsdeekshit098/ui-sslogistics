@@ -2,39 +2,20 @@
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
-import { Input } from "@ui/components/input";
 import { Button } from "@ui/components/button";
-import { Label } from "@ui/components/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
-import {
-  SearchIcon,
-  PackageIcon,
-  PlusIcon,
-  SlidersHorizontalIcon,
-  PencilIcon,
-  Trash2Icon,
-} from "@ui/icons";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { PackageIcon, SlidersHorizontalIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { Pagination } from "@ui/components/pagination";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef } from "@ui/patterns/dataTable";
-import {
-  FilterDrawer,
-  fieldGroup as filterFieldGroup,
-  fieldLabel as filterFieldLabel,
-} from "@ui/patterns/filterDrawer";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { Tooltip } from "@ui/components/tooltip";
 import { FloatingActionButton } from "@ui/components/floatingActionButton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import type { WarrantyItem, WarrantyStatusFilter } from "./warrantyPage.types";
 import type { VehicleOption, Vendor } from "@/components/partModal";
-import * as styles from "./warrantyPage.style";
+import { StyledButton, StyledSelectTrigger, Text2, Row, Row2, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledHeading2, StyledInput, StyledLabel, StyledPackageIcon, StyledPlusIcon, StyledSearchIcon, StyledSlidersHorizontalIcon, StyledText, StyledText2 } from "./warrantyPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -56,16 +37,10 @@ const STATUS_OPTIONS: { value: WarrantyStatusFilter; label: string }[] = [
 ];
 
 function StatusBadge({ status }: { status: WarrantyItem["warranty_status"] }) {
-  const badgeStyle =
-    status === "active"
-      ? styles.statusActive
-      : status === "expiring_soon"
-        ? styles.statusExpiringSoon
-        : styles.statusExpired;
 
   const label = status === "expiring_soon" ? "Expiring Soon" : status;
 
-  return <span style={{ ...styles.statusBadge, ...badgeStyle }}>{label}</span>;
+  return <Row $statusActive={Boolean(status === "active")} $statusExpiringSoon={Boolean(!(status === "active") && (status === "expiring_soon"))}>{label}</Row>;
 }
 
 const columns: ColumnDef<WarrantyItem>[] = [
@@ -123,7 +98,7 @@ const columns: ColumnDef<WarrantyItem>[] = [
     cell: (row) =>
       row.notes ? (
         <Tooltip content={row.notes}>
-          <span style={styles.notesCell}>{row.notes}</span>
+          <StyledText>{row.notes}</StyledText>
         </Tooltip>
       ) : (
         "—"
@@ -163,7 +138,6 @@ export function WarrantyPage() {
   const [deleteItem, setDeleteItem] = useState<WarrantyItem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-
 
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -312,37 +286,35 @@ export function WarrantyPage() {
   };
 
   const addPartBtn = (
-    <Button
+    <StyledButton2
       data-testid="warranty-add-btn"
       onClick={() => setShowAddPart(true)}
       disabled={refDataLoading || !!refDataError}
-      style={refDataError ? { pointerEvents: "none" } : undefined}
+      $refDataError={Boolean(refDataError)}
     >
-      <PlusIcon size={16} style={{ marginRight: "0.375rem" }} />
+      <StyledPlusIcon size={16} />
       Add Part
-    </Button>
+    </StyledButton2>
   );
 
   return (
-    <div style={styles.pageContainer} className="md:p-6">
+    <Stack>
       {/* Header */}
-      <div style={styles.headerRow} className="max-md:!hidden">
-        <h1 style={styles.title} className="max-md:hidden">
-          <PackageIcon
+      <Row2>
+        <StyledHeading2 level={1}>
+          <StyledPackageIcon
             size={24}
-            style={{ marginRight: "0.5rem", verticalAlign: "middle" }}
           />
           Warranty Tracking
-        </h1>
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
+        </StyledHeading2>
+        <Row3>
           <Button variant="outline" onClick={openDrawer}>
-            <SlidersHorizontalIcon
+            <StyledSlidersHorizontalIcon
               size={16}
-              style={{ marginRight: "0.375rem" }}
             />
             Filters
             {activeFilterCount > 0 && (
-              <span style={styles.activeFilterBadge}>{activeFilterCount}</span>
+              <Row4>{activeFilterCount}</Row4>
             )}
           </Button>
           {activeFilterCount > 0 && (
@@ -350,19 +322,19 @@ export function WarrantyPage() {
               Clear all
             </Button>
           )}
-          <span className="max-md:hidden">
+          <Text2>
             {refDataError ? (
               <Tooltip content={refDataError}>
-                <span style={{ cursor: "not-allowed", display: "inline-block" }}>
+                <StyledText2>
                   {addPartBtn}
-                </span>
+                </StyledText2>
               </Tooltip>
             ) : (
               addPartBtn
             )}
-          </span>
-        </div>
-      </div>
+          </Text2>
+        </Row3>
+      </Row2>
       <FloatingActionButton
         label="Add Part"
         testId="warranty-add-btn-fab"
@@ -372,45 +344,36 @@ export function WarrantyPage() {
       />
 
       {/* Search bar */}
-      <div style={styles.searchRow}>
-        <div style={{ position: "relative", flex: 1, maxWidth: "320px" }} className="max-md:!max-w-none">
-          <SearchIcon
+      <Row3>
+        <StyledBox4>
+          <StyledSearchIcon
             size={16}
-            style={{
-              position: "absolute",
-              left: "0.75rem",
-              top: "50%",
-              transform: "translateY(-50%)",
-              color: "var(--muted-foreground, #64748b)",
-            }}
           />
-          <Input
+          <StyledInput
             data-testid="warranty-search-input"
             placeholder="Search by part name..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ paddingLeft: "2.25rem", width: "100%" }}
           />
-        </div>
+        </StyledBox4>
         {/* Phones: the header row (with its Filters button) is hidden, so
             filters sit beside the search like every other list page. */}
-        <Button
+        <StyledButton
           variant="outline"
           onClick={openDrawer}
           aria-label="Filters"
-          className="h-11 shrink-0 gap-1.5 px-3 md:hidden"
         >
           <SlidersHorizontalIcon size={18} />
           {activeFilterCount > 0 && (
-            <span style={styles.activeFilterBadge}>{activeFilterCount}</span>
+            <Row4>{activeFilterCount}</Row4>
           )}
-        </Button>
-      </div>
+        </StyledButton>
+      </Row3>
 
       {/* Content — Table on desktop, Cards on mobile */}
-      {/* DataTable renders cards below md */}
-        <div style={styles.tableContainer}>
-          <DataTable
+      {/* ListTable renders cards below md */}
+        <StyledBox>
+          <ListTable caption="Warranty claims"
             columns={columns}
             data={items}
             rowKey={(r) => r.id}
@@ -451,7 +414,7 @@ export function WarrantyPage() {
               },
             ]}
           />
-        </div>
+        </StyledBox>
 
       {total > 0 && (
         <Pagination
@@ -473,8 +436,8 @@ export function WarrantyPage() {
         onClose={() => setDrawerOpen(false)}
         onApply={applyDrawerFilters}
       >
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>Status</Label>
+        <Stack2>
+          <StyledLabel>Status</StyledLabel>
           <Select
             value={drawerFilters.status}
             onValueChange={(v) =>
@@ -484,9 +447,9 @@ export function WarrantyPage() {
               })
             }
           >
-            <SelectTrigger className="bg-background">
+            <StyledSelectTrigger>
               <SelectValue placeholder="All Statuses" />
-            </SelectTrigger>
+            </StyledSelectTrigger>
             <SelectContent>
               {STATUS_OPTIONS.map((o) => (
                 <SelectItem key={o.value} value={o.value}>
@@ -495,7 +458,7 @@ export function WarrantyPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Stack2>
       </FilterDrawer>
 
       {/* Add Part Modal */}
@@ -547,6 +510,6 @@ export function WarrantyPage() {
         isLoading={isDeleting}
         error={deleteError}
       />
-    </div>
+    </Stack>
   );
 }

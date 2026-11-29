@@ -1,22 +1,13 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import { XIcon, SaveIcon, PlusIcon } from "@ui/icons";
+import { XIcon } from "@ui/icons";
 import type { AddTechnicianModalProps } from "./addTechnicianModal.types";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
-import * as styles from "./addTechnicianModal.style";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
+import { StyledSpinner, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledBox, StyledButton, StyledInput, StyledInput2, StyledInput3, StyledLabel, StyledModalContent, StyledPlusIcon, StyledSaveIcon, StyledText, StyledText2 } from "./addTechnicianModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -185,44 +176,40 @@ const AddTechnicianForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div style={styles.formSection}>
-        <div style={styles.fieldGroup}>
+        <Stack>
+        <Stack2>
           <Label htmlFor="name">
-            Name <span style={styles.requiredStar}>*</span>
+            Name <StyledText>*</StyledText>
           </Label>
-          <Input disabled={loading}
+          <StyledInput disabled={loading}
             id="name"
             placeholder="Technician name"
             value={formData.name}
             onChange={handleChange}
-            style={
-              fieldErrors.name ? { borderColor: "var(--destructive)" } : undefined
-            }
+            $fieldErrorsName={Boolean(fieldErrors.name)}
           />
           {fieldErrors.name && (
-            <span style={styles.fieldError}>{fieldErrors.name}</span>
+            <StyledText2>{fieldErrors.name}</StyledText2>
           )}
-        </div>
+        </Stack2>
 
-        <div style={styles.fieldGroup}>
+        <Stack2>
           <Label htmlFor="phone">Phone Number</Label>
-          <Input disabled={loading}
+          <StyledInput2 disabled={loading}
             id="phone"
             type="tel"
             autoComplete="tel"
             placeholder="10-digit mobile number"
             value={formData.phone}
             onChange={handleChange}
-            style={
-              fieldErrors.phone ? { borderColor: "var(--destructive)" } : undefined
-            }
+            $fieldErrorsPhone={Boolean(fieldErrors.phone)}
           />
           {fieldErrors.phone && (
-            <span style={styles.fieldError}>{fieldErrors.phone}</span>
+            <StyledText2>{fieldErrors.phone}</StyledText2>
           )}
-        </div>
+        </Stack2>
 
-        <div style={styles.fieldGroup}>
+        <Stack2>
           <Label htmlFor="location">Location / Address</Label>
           <Input disabled={loading}
             id="location"
@@ -230,24 +217,21 @@ const AddTechnicianForm: React.FC<{
             value={formData.location}
             onChange={handleChange}
           />
-        </div>
+        </Stack2>
 
-        <div style={styles.fieldGroup}>
-          <Label style={styles.fieldLabel}>Specializations</Label>
-          <div style={styles.issueGrid}>
+        <Stack2>
+          <StyledLabel>Specializations</StyledLabel>
+          <Row>
             {localSpecializations.map((spec) => {
               const selected = formData.specializations.includes(spec.name);
               return (
-                <div
+                <Row2
                   key={spec.id}
-                  style={{
-                    ...styles.issueChipBase,
-                    ...(selected ? styles.issueChipSelected : {}),
-                  }}
+                  $selected={Boolean(selected)}
                   onClick={() => toggleSpecialization(spec.name)}
                 >
                   {spec.name}
-                </div>
+                </Row2>
               );
             })}
             {/* Custom specializations not in the db options yet */}
@@ -256,23 +240,19 @@ const AddTechnicianForm: React.FC<{
                 (s) => !localSpecializations.find((opt) => opt.name === s),
               )
               .map((custom) => (
-                <div
+                <Row3
                   key={custom}
-                  style={{
-                    ...styles.issueChipBase,
-                    ...styles.issueChipSelected,
-                  }}
                   onClick={() => toggleSpecialization(custom)}
                 >
                   {custom}
-                  <span style={styles.customChipRemove}>
+                  <Row4>
                     <XIcon size={12} />
-                  </span>
-                </div>
+                  </Row4>
+                </Row3>
               ))}
-          </div>
-          <div style={styles.customIssueRow}>
-            <Input disabled={loading}
+          </Row>
+          <Row5>
+            <StyledInput3 disabled={loading}
               placeholder="Custom specialization..."
               value={customSpec}
               onChange={(e) => setCustomSpec(e.target.value)}
@@ -282,30 +262,27 @@ const AddTechnicianForm: React.FC<{
                   addCustomSpecialization();
                 }
               }}
-              style={{ flex: 1 }}
             />
-            <Button
+            <StyledButton
               type="button"
               variant="outline"
               onClick={addCustomSpecialization}
               disabled={!customSpec.trim()}
-              style={{ flexShrink: 0 }}
             >
-              <PlusIcon
+              <StyledPlusIcon
                 size={16}
-                style={{ marginRight: "0.25rem" }}
               />
               Add
-            </Button>
-          </div>
-        </div>
+            </StyledButton>
+          </Row5>
+        </Stack2>
 
         {submitError && (
-          <div style={{ ...styles.errorBanner, marginTop: "1rem" }}>
+          <StyledBox>
             {submitError}
-          </div>
+          </StyledBox>
         )}
-        </div>
+        </Stack>
       </ModalBody>
 
       <ModalFooter>
@@ -314,11 +291,10 @@ const AddTechnicianForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon
+            <StyledSaveIcon
               size={16}
-              style={{ marginRight: "0.5rem" }}
             />
           )}
           {isEdit ? "Update Technician" : "Save Technician"}
@@ -341,7 +317,7 @@ const AddTechnicianModal: React.FC<AddTechnicianModalProps> = (props) => {
 
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()} nested={mode === "nested"}>
-      <ModalContent style={{ maxWidth: "32rem", padding: 0 }}>
+      <StyledModalContent>
         {isOpen && (
           <AddTechnicianForm
             onClose={onClose}
@@ -351,7 +327,7 @@ const AddTechnicianModal: React.FC<AddTechnicianModalProps> = (props) => {
             technicianToEdit={technicianToEdit}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

@@ -1,27 +1,19 @@
 "use client";
 
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import {
-  SearchIcon,
-  PencilIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  Trash2Icon,
-  XIcon,
-} from "@ui/icons";
+import { SearchIcon, PencilIcon, Trash2Icon, XIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import dynamic from "next/dynamic";
 import type { Driver } from "./driversPage.types";
-import { Input } from "@ui/components/input";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
+import { Box2, Box3, Box4, Box5, Box6, Box7, DriversSearchInput, StyledButton, StyledCheckCircleIcon, StyledSearchIcon, StyledXCircleIcon, Text2 } from "./driversPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -198,7 +190,7 @@ export function DriversPage() {
     return <ErrorState title="Error" description={error} onRetry={fetchData} />;
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8">
+    <Box2>
       <PageHeader
         title="Drivers"
         description="Manage your fleet drivers and their details"
@@ -209,40 +201,37 @@ export function DriversPage() {
         }
       />
 
-      <div className="ss-panel bg-card rounded-xl border shadow-sm overflow-hidden">
+      <Box3 className="ss-panel">
         {/* Search */}
-        <div className="p-4 sm:p-6 border-b border-border space-y-4">
-          <div className="relative w-full max-w-sm">
-            <SearchIcon
+        <Box4>
+          <Box5>
+            <StyledSearchIcon
               size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
             />
-            <Input
+            <DriversSearchInput
               data-testid="drivers-search-input"
               placeholder="Search by name, phone, place or DL..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-9 bg-background max-md:bg-card"
             />
             {searchQuery && (
-              <Button
+              <StyledButton
                 variant="ghost"
                 type="button"
                 onClick={() => {
                   setSearchQuery("");
                   fetchData({ overrideSearch: "", overridePage: 1 });
                 }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-0 h-auto text-muted-foreground hover:bg-transparent hover:text-foreground transition-colors"
                 aria-label="Clear search"
               >
                 <XIcon size={16} />
-              </Button>
+              </StyledButton>
             )}
-          </div>
-        </div>
+          </Box5>
+        </Box4>
 
         {/* Content */}
-        <div className="p-4 pb-2 sm:p-6 sm:pb-4">
+        <Box6>
           {error ? (
             <ErrorState
               title="Couldn't load drivers"
@@ -270,16 +259,16 @@ export function DriversPage() {
             />
           ) : (
             <>
-              {/* Table — DataTable renders it as cards below md */}
-              <DataTable<Driver>
+              {/* Table — ListTable renders it as cards below md */}
+              <ListTable<Driver> caption="Drivers"
                 columns={[
                   {
                     key: "name",
                     header: "Name",
                     cell: (row) => (
-                      <span className="font-medium text-foreground">
+                      <Text2>
                         {row.name}
-                      </span>
+                      </Text2>
                     ),
                   },
                   {
@@ -344,11 +333,10 @@ export function DriversPage() {
                       row.is_active ? "Deactivate" : "Activate",
                     icon: (row) =>
                       row.is_active ? (
-                        <XCircleIcon size={14} className="text-amber-600" />
+                        <StyledXCircleIcon size={14} />
                       ) : (
-                        <CheckCircleIcon
+                        <StyledCheckCircleIcon
                           size={14}
-                          className="text-emerald-600"
                         />
                       ),
                     onClick: (row) => toggleStatus(row),
@@ -381,7 +369,7 @@ export function DriversPage() {
           )}
 
           {total > 0 && (
-            <div className="mt-4">
+            <Box7>
               <Pagination
                 page={page}
                 totalCount={total}
@@ -390,10 +378,10 @@ export function DriversPage() {
                 onPageChange={handlePageChange}
                 onPageSizeChange={handlePageSizeChange}
               />
-            </div>
+            </Box7>
           )}
-        </div>
-      </div>
+        </Box6>
+      </Box3>
 
       <AddDriverModal
         isOpen={showModal}
@@ -416,6 +404,6 @@ export function DriversPage() {
         isLoading={deleteLoading}
         error={deleteError}
       />
-    </div>
+    </Box2>
   );
 }

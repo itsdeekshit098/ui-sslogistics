@@ -5,6 +5,7 @@ import {
   color,
   control,
   fontWeight,
+  motion,
   radius,
   shadow,
   space,
@@ -33,8 +34,8 @@ export const Trigger = styled(SelectPrimitive.Trigger)`
     color: ${color.foreground};
     box-shadow: ${shadow.sm};
     transition-property: border-color, box-shadow;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 150ms;
+    transition-timing-function: ${motion.easing};
+    transition-duration: ${motion.duration};
 
     &[data-placeholder] {
       color: ${color.placeholderForeground};
@@ -124,7 +125,7 @@ export const Content = styled(SelectPrimitive.Content)<{
     border-color: ${color.border};
     background-color: ${color.background};
     color: ${color.foreground};
-    box-shadow: 0 24px 80px -48px rgba(15, 23, 42, 0.32);
+    box-shadow: ${shadow.md};
 
     &[data-state="open"][data-side="bottom"] {
       ${playOnce(enter.bottom)}
@@ -229,8 +230,8 @@ export const Item = styled(SelectPrimitive.Item)<{ $hideIndicator: boolean; $com
     color: ${color.foreground};
     outline-style: none;
     transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 150ms;
+    transition-timing-function: ${motion.easing};
+    transition-duration: ${motion.duration};
 
     &:focus,
     &[data-highlighted] {

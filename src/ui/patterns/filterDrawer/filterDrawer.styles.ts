@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import { enterFrom } from "../../tokens/keyframes";
-import { color, fontWeight, layer, radius, space } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, layer, radius, shadow, space } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
 import { colorTransition, customScrollbar, onDesktop, playOnce } from "../../styles/mixins";
 import { Button } from "../../components/button";
@@ -14,7 +14,7 @@ export const Backdrop = styled.div`
     position: fixed;
     inset: 0;
     z-index: ${layer.sheetBackdrop};
-    background-color: rgba(0, 0, 0, 0.4);
+    background-color: ${color.overlay};
     backdrop-filter: blur(2px);
     ${playOnce(fadeIn)}
   }
@@ -40,7 +40,7 @@ export const Panel = styled.div`
       border-left: 1px solid ${color.border};
       border-top-left-radius: 1rem;
       border-bottom-left-radius: 1rem;
-      box-shadow: -8px 0 30px rgba(0, 0, 0, 0.12);
+      box-shadow: ${shadow.xl};
       overflow: hidden;
       ${playOnce(fromRight)}
 
@@ -78,8 +78,8 @@ export const Header = styled.div`
 export const Title = styled.span`
   @layer utilities {
     && {
-      font-size: 1.125rem;
-      font-weight: ${fontWeight.bold};
+      font-size: ${fontSize.xl};
+      font-weight: ${fontWeight.semibold};
       letter-spacing: -0.01em;
     }
   }

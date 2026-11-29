@@ -39,7 +39,7 @@ export const MonthButton = styled.button<{ $selected: boolean; $current: boolean
     ${(p) =>
       p.$current &&
       css`
-        font-weight: ${fontWeight.bold};
+        font-weight: ${fontWeight.semibold};
         box-shadow: inset 0 0 0 1px ${color.border};
       `}
 

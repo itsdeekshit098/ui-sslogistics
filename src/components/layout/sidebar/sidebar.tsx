@@ -1,22 +1,15 @@
 "use client";
 
 import { Fragment } from "react";
-import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { cn } from "@/lib/utils";
-import {
-  LockIcon,
-  ChevronsLeftIcon,
-  ChevronsRightIcon,
-} from "@ui/icons";
+import { ChevronsLeftIcon, ChevronsRightIcon } from "@ui/icons";
 import { SignOutButton } from "@/components/signOutButton";
 import { ThemeToggle } from "@/components/themeToggle";
-import { Button } from "@ui/components/button";
 import { Tooltip } from "@ui/components/tooltip";
 import { useAuth } from "@/context/AuthContext";
 import type { UserRole } from "@/lib/routePermissions";
 import { filterNavSections, matchNavItem } from "../navConfig";
+import { Box3, Box4, Box5, Box6, Box7, Row, Row2, Row3, Row4, Row5, Row6, SidebarLogoLink, SidebarToggleBtn, Stack, Stack2, Stack3, StyledLockIcon, Text2, Text3, Text4, Text5, SidebarIcon, StyledBox2, StyledImage } from "./sidebar.styled";
 
 interface SidebarProps {
   className?: string;
@@ -41,78 +34,54 @@ export function Sidebar({
   const activeHref = matchNavItem(pathname)?.item.href;
 
   return (
-    <div
-      className={cn(
-        "bg-[var(--sidebar-background)] text-slate-300 shrink-0 relative border-r border-[var(--sidebar-border)]/50",
-        collapsed && !isMobile ? "w-[68px]" : "w-72 md:w-64",
-        className,
-      )}
-      style={{
-        transition: "width 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
-      }}
+    <StyledBox2
+      className={className}
+      $collapsedIsMobile={Boolean(collapsed && !isMobile)}
     >
-      <div className="flex w-full h-full max-h-screen flex-col">
+      <Stack>
         {/* Brand Header */}
-        <div
-          className={cn(
-            "flex py-3 items-center",
-            collapsed && !isMobile ? "px-0 justify-center" : "px-5",
-          )}
+        <Row
+          $collapsedIsMobile={Boolean(collapsed && !isMobile)}
         >
-          <Link
+          <SidebarLogoLink
             data-testid="sidebar-logo-link"
             href="/"
-            className="flex items-center justify-center gap-3 group w-full"
+            className="group"
             onClick={onClose}
           >
-            <Image
+            <StyledImage
               src={collapsed && !isMobile ? "/favicon.png" : "/logo/sslogo.png"}
               alt="Sri Srinivasa Logo"
               width={collapsed && !isMobile ? 44 : 180}
               height={collapsed && !isMobile ? 44 : 33}
-              style={{
-                display: "block",
-                width: collapsed && !isMobile ? "44px" : "180px",
-                height: collapsed && !isMobile ? "44px" : "33px",
-                objectFit: "contain",
-                flexShrink: 0,
-              }}
+              $collapsedIsMobile={Boolean(collapsed && !isMobile)}
               priority
             />
-          </Link>
-        </div>
+          </SidebarLogoLink>
+        </Row>
 
         {/* Navigation */}
-        <div className="flex-1 overflow-y-auto pb-3 pt-2 w-full scrollbar-custom">
-          <nav
-            className={cn(
-              "flex flex-col gap-1 w-full",
-              collapsed && !isMobile ? "px-2" : "px-3",
-            )}
+        <Box3 className="scrollbar-custom">
+          <Stack2 forwardedAs="nav"
+            $collapsedIsMobile={Boolean(collapsed && !isMobile)}
           >
             {authLoading
               ? Array.from({ length: 7 }).map((_, i) => (
-                  <div
+                  <Box4
                     key={i}
-                    className={cn(
-                      "rounded-lg animate-pulse bg-white/10",
-                      collapsed && !isMobile ? "h-9 w-9 mx-auto" : "h-9 w-full",
-                    )}
+                    $collapsedIsMobile={Boolean(collapsed && !isMobile)}
                   />
                 ))
               : filteredSections.map((section, sectionIndex) => (
                   <Fragment key={section.label}>
                     {collapsed && !isMobile ? (
-                      sectionIndex > 0 && <div className="my-2 h-px bg-white/10" />
+                      sectionIndex > 0 && <Box5 />
                     ) : (
-                      <div
-                        className={cn(
-                          "px-3 pb-1 text-[0.6875rem] font-semibold uppercase tracking-wider text-white/40",
-                          sectionIndex > 0 && "mt-4",
-                        )}
+                      <Box6
+                        $sectionIndex={Boolean(sectionIndex > 0)}
                       >
                         {section.label}
-                      </div>
+                      </Box6>
                     )}
 
                     {section.items.map((item) => {
@@ -120,31 +89,24 @@ export function Sidebar({
                       const isEnabled = item.enabled;
 
                       const iconEl = (
-                        <item.icon size={18} className="shrink-0 text-white" />
+                        <SidebarIcon as={item.icon} size={18} />
                       );
 
                       if (isEnabled) {
                         const link = (
-                          <Link
+                          <Row2
                             data-testid={`sidebar-nav-${item.name.toLowerCase().replace(/\s+/g, "-")}`}
                             key={item.href}
                             href={item.href}
                             onClick={onClose}
-                            className={cn(
-                              "flex items-center rounded-lg text-sm text-white transition-all w-full",
-                              collapsed && !isMobile
-                                ? "justify-center px-2 py-2"
-                                : "gap-3 px-3 py-2",
-                              isActive
-                                ? "bg-[var(--sidebar-active)] font-semibold shadow-md"
-                                : "font-medium hover:bg-[var(--sidebar-border)]",
-                            )}
+                            $collapsedIsMobile={Boolean(collapsed && !isMobile)}
+                            $isActive={Boolean(isActive)}
                           >
                             {iconEl}
                             {(!collapsed || isMobile) && (
-                              <span className="truncate">{item.name}</span>
+                              <Text2>{item.name}</Text2>
                             )}
-                          </Link>
+                          </Row2>
                         );
 
                         if (collapsed && !isMobile) {
@@ -163,26 +125,20 @@ export function Sidebar({
                       }
 
                       const disabledItem = (
-                        <div
+                        <Row3
                           key={item.href}
-                          className={cn(
-                            "flex items-center rounded-lg text-sm font-medium text-white/40 cursor-not-allowed w-full",
-                            collapsed && !isMobile
-                              ? "justify-center px-2 py-2"
-                              : "gap-3 px-3 py-2",
-                          )}
+                          $collapsedIsMobile={Boolean(collapsed && !isMobile)}
                         >
                           {iconEl}
                           {(!collapsed || isMobile) && (
                             <>
-                              <span className="truncate">{item.name}</span>
-                              <LockIcon
+                              <Text2>{item.name}</Text2>
+                              <StyledLockIcon
                                 size={12}
-                                className="ml-auto shrink-0 opacity-50"
                               />
                             </>
                           )}
-                        </div>
+                        </Row3>
                       );
 
                       if (collapsed && !isMobile) {
@@ -190,9 +146,9 @@ export function Sidebar({
                           <Tooltip
                             key={item.href}
                             content={
-                              <span className="text-muted-foreground">
+                              <Text3>
                                 {item.name} (coming soon)
-                              </span>
+                              </Text3>
                             }
                             position="right"
                           >
@@ -205,40 +161,39 @@ export function Sidebar({
                     })}
                   </Fragment>
                 ))}
-          </nav>
-        </div>
+          </Stack2>
+        </Box3>
 
         {/* Footer — Pinned to bottom (Mobile only) */}
         {isMobile && (
-          <div className="border-t border-[var(--sidebar-border)]/50 p-3 space-y-2">
-            <div className="flex items-center justify-between rounded-lg px-3 py-2 bg-[var(--sidebar-border)]/50 mb-2">
-              <span className="text-xs font-medium text-slate-400">
+          <Box7>
+            <Row4>
+              <Text4>
                 Appearance
-              </span>
+              </Text4>
               <ThemeToggle />
-            </div>
-            <div className="flex items-center gap-3 rounded-lg p-2 bg-[var(--sidebar-border)]/30">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-sm font-semibold text-slate-600 dark:text-slate-400">
+            </Row4>
+            <Row5>
+              <Row6>
                 {(user?.displayName || user?.email)?.charAt(0).toUpperCase() ||
                   "U"}
-              </div>
-              <div className="flex flex-1 flex-col overflow-hidden">
-                <span className="truncate text-[13px] font-medium text-slate-200">
+              </Row6>
+              <Stack3>
+                <Text5>
                   {user?.displayName || user?.email || "User"}
-                </span>
-              </div>
+                </Text5>
+              </Stack3>
               <SignOutButton variant="icon" />
-            </div>
-          </div>
+            </Row5>
+          </Box7>
         )}
 
         {/* Collapse Toggle — desktop only */}
         {!isMobile && onToggleCollapse && (
-          <Button
+          <SidebarToggleBtn
             variant="ghost"
             data-testid="sidebar-toggle-btn"
             onClick={onToggleCollapse}
-            className="absolute right-0 translate-x-1/2 top-14 -translate-y-1/2 flex h-7 w-7 p-0 cursor-pointer items-center justify-center rounded-full ring-2 ring-background border border-[var(--sidebar-border)] bg-[var(--sidebar-background)] shadow-sm hover:bg-[var(--sidebar-border)] transition-all z-50 text-slate-400 hover:text-white"
             title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
           >
             {collapsed ? (
@@ -246,9 +201,9 @@ export function Sidebar({
             ) : (
               <ChevronsLeftIcon size={16} />
             )}
-          </Button>
+          </SidebarToggleBtn>
         )}
-      </div>
-    </div>
+      </Stack>
+    </StyledBox2>
   );
 }

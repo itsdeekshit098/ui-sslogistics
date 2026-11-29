@@ -1,14 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { SaveIcon, PlusIcon } from "@ui/icons";
+import { PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
 import { Combobox, ComboboxFooterAction } from "@ui/components/combobox";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
 import { EntityModal } from "@/components/entityModal";
 import {
   Select,
@@ -17,15 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import {
   ACCOUNT_TYPES,
@@ -34,6 +25,7 @@ import {
   type BankAccount,
 } from "@/components/bankAccountsPage/bankAccountsPage.types";
 import type { BankAccountModalProps } from "./bankAccountModal.types";
+import { Box2, Grid, Stack, Stack2, StyledInput, StyledInput2, StyledSpinner, Text2, Text3, Text4, StyledModalContent, StyledSaveIcon } from "./bankAccountModal.styled";
 
 interface FormState {
   holderEntityId: string;
@@ -152,11 +144,9 @@ const BankAccountForm: React.FC<{
       setLoading(false);
     }
   };
-
-  const errorClass = (key: string) => (fieldErrors[key] ? "border-destructive" : "");
   const FieldError = ({ name }: { name: string }) =>
     fieldErrors[name] ? (
-      <span className="text-xs text-destructive">{fieldErrors[name]}</span>
+      <Text2>{fieldErrors[name]}</Text2>
     ) : null;
 
   return (
@@ -170,10 +160,10 @@ const BankAccountForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-2 sm:col-span-2">
+        <Grid>
+          <Stack>
             <Label htmlFor="bank-account-holder">
-              Held By <span className="text-destructive">*</span>
+              Held By <Text3>*</Text3>
             </Label>
             <Combobox<Entity>
               id="bank-account-holder"
@@ -198,11 +188,11 @@ const BankAccountForm: React.FC<{
               }
             />
             <FieldError name="holderEntityId" />
-          </div>
+          </Stack>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="bank-account-bank">
-              Bank <span className="text-destructive">*</span>
+              Bank <Text3>*</Text3>
             </Label>
             <LookupSelect
               id="bank-account-bank"
@@ -215,9 +205,9 @@ const BankAccountForm: React.FC<{
               invalid={!!fieldErrors.bankName}
             />
             <FieldError name="bankName" />
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="bank-account-type">Account Type</Label>
             <Select
               disabled={loading}
@@ -235,37 +225,37 @@ const BankAccountForm: React.FC<{
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="bank-account-number">
-              Account Number <span className="text-destructive">*</span>
+              Account Number <Text3>*</Text3>
             </Label>
-            <Input
+            <StyledInput
               id="bank-account-number"
               inputMode="numeric"
               disabled={loading}
               value={form.accountNumber}
               onChange={(e) => setField("accountNumber", e.target.value)}
-              className={errorClass("accountNumber")}
+              $fieldErrorsAccountNumber={Boolean(fieldErrors[("accountNumber")])}
             />
             <FieldError name="accountNumber" />
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="bank-account-ifsc">IFSC</Label>
-            <Input
+            <StyledInput2
               id="bank-account-ifsc"
               disabled={loading}
               placeholder="e.g. UTIB0001234"
               value={form.ifsc}
               onChange={(e) => setField("ifsc", e.target.value.toUpperCase())}
-              className={errorClass("ifsc")}
+              $fieldErrorsIfsc={Boolean(fieldErrors[("ifsc")])}
             />
             <FieldError name="ifsc" />
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="bank-account-branch">Branch</Label>
             <Input
               id="bank-account-branch"
@@ -273,9 +263,9 @@ const BankAccountForm: React.FC<{
               value={form.branch}
               onChange={(e) => setField("branch", e.target.value)}
             />
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2 sm:col-span-2">
+          <Stack>
             <Label htmlFor="bank-account-nickname">Nickname</Label>
             <Input
               id="bank-account-nickname"
@@ -284,9 +274,9 @@ const BankAccountForm: React.FC<{
               value={form.nickname}
               onChange={(e) => setField("nickname", e.target.value)}
             />
-          </div>
+          </Stack>
 
-          <div className="flex flex-col gap-2 sm:col-span-2">
+          <Stack>
             <Label htmlFor="bank-account-notes">Notes</Label>
             <Textarea
               id="bank-account-notes"
@@ -296,16 +286,16 @@ const BankAccountForm: React.FC<{
               value={form.notes}
               onChange={(e) => setField("notes", e.target.value)}
             />
-            <span className="self-end text-xs text-muted-foreground">
+            <Text4>
               {form.notes.length}/{BANK_ACCOUNT_NOTES_MAX_LENGTH}
-            </span>
-          </div>
-        </div>
+            </Text4>
+          </Stack>
+        </Grid>
 
         {submitError && (
-          <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+          <Box2>
             {submitError}
-          </div>
+          </Box2>
         )}
       </ModalBody>
 
@@ -315,9 +305,9 @@ const BankAccountForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : isEdit ? "Update" : "Add"}
         </Button>
@@ -344,7 +334,7 @@ const BankAccountModal: React.FC<BankAccountModalProps> = ({
   nested = false,
 }) => (
   <Modal nested={nested} open={isOpen} onOpenChange={(open) => !open && onClose()}>
-    <ModalContent style={{ maxWidth: "40rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && (
         <BankAccountForm
           accountToEdit={accountToEdit}
@@ -352,7 +342,7 @@ const BankAccountModal: React.FC<BankAccountModalProps> = ({
           onSuccess={onSuccess}
         />
       )}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

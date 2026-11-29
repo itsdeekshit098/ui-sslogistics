@@ -10,20 +10,19 @@ import {
 } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
-import { Input } from "@ui/components/input";
-import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import {
   formatBankAccountLabel,
   getAccountTypeLabel,
   type BankAccount,
 } from "./bankAccountsPage.types";
+import { BankAccountsSearchInput, Box2, Box3, Box4, Box5, Box6, Stack, StyledButton, StyledSearchIcon, Text2, Text3, Text4, Text5 } from "./bankAccountsPage.styled";
 
 const BankAccountModal = dynamic(
   () => import("@/components/bankAccountModal").then((m) => m.BankAccountModal),
@@ -140,16 +139,16 @@ export function BankAccountsPage() {
       key: "account",
       header: "Account",
       cell: (account) => (
-        <div className="flex flex-col">
-          <span className="font-medium text-foreground">
+        <Stack>
+          <Text2>
             {formatBankAccountLabel(account)}
-          </span>
+          </Text2>
           {(account.ifsc || account.branch) && (
-            <span className="text-xs text-muted-foreground">
+            <Text3>
               {[account.ifsc, account.branch].filter(Boolean).join(" · ")}
-            </span>
+            </Text3>
           )}
-        </div>
+        </Stack>
       ),
     },
     {
@@ -169,9 +168,9 @@ export function BankAccountsPage() {
       align: "right",
       cell: (account) =>
         account.loan_count ? (
-          <span className="font-medium">{account.loan_count}</span>
+          <Text4>{account.loan_count}</Text4>
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <Text5>—</Text5>
         ),
     },
     {
@@ -216,7 +215,7 @@ export function BankAccountsPage() {
   };
 
   return (
-    <div className="container mx-auto animate-in space-y-6 fade-in duration-200 md:space-y-8">
+    <Box2>
       <PageHeader
         title="Bank Accounts"
         description="Our own accounts, so a loan can record which one its EMI mandate debits from."
@@ -227,35 +226,32 @@ export function BankAccountsPage() {
         }
       />
 
-      <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="space-y-4 border-b border-border p-4 sm:p-6">
-          <div className="relative w-full max-w-sm">
-            <SearchIcon
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+      <Box3 className="ss-panel">
+        <Box4>
+          <Box5>
+            <StyledSearchIcon
               size={16}
             />
-            <Input
+            <BankAccountsSearchInput
               data-testid="bank-accounts-search-input"
               placeholder="Search by bank, nickname or number..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-background pl-9 pr-9 max-md:bg-card"
             />
             {searchQuery && (
-              <Button
+              <StyledButton
                 variant="ghost"
                 type="button"
                 onClick={clearSearch}
-                className="absolute right-3 top-1/2 h-auto -translate-y-1/2 p-0 text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground"
                 aria-label="Clear search"
               >
                 <XIcon size={16} />
-              </Button>
+              </StyledButton>
             )}
-          </div>
-        </div>
+          </Box5>
+        </Box4>
 
-        <div className="p-4 pb-2 sm:p-6 sm:pb-4">
+        <Box6>
           {error ? (
             <ErrorState
               title="Couldn't load"
@@ -276,7 +272,7 @@ export function BankAccountsPage() {
             />
           ) : (
             <>
-              <DataTable
+              <ListTable caption="Bank accounts"
                 columns={columns}
                 data={accounts}
                 rowKey={(a) => String(a.id)}
@@ -288,8 +284,8 @@ export function BankAccountsPage() {
 
             </>
           )}
-        </div>
-      </div>
+        </Box6>
+      </Box3>
 
       <BankAccountModal
         isOpen={showModal}
@@ -311,6 +307,6 @@ export function BankAccountsPage() {
         isLoading={deleteLoading}
         error={deleteError}
       />
-    </div>
+    </Box2>
   );
 }

@@ -5,8 +5,8 @@ import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib
 import { logActivity } from "@/lib/activityLog";
 import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
 import { likeOrPattern } from "@/lib/escapeLike";
-import { VEHICLE_TYPES, SEATING_CAPACITY_TYPES } from "@/app/admin/vehicles/vehicles.types";
-import type { VehicleType } from "@/app/admin/vehicles/vehicles.types";
+import { VEHICLE_TYPES, SEATING_CAPACITY_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
+import type { VehicleType } from "@/components/vehiclesPage/vehiclesPage.types";
 import type {
   CreateTripBookingPayload,
   TripBookingStatus,

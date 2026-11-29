@@ -1,29 +1,13 @@
 "use client";
 
 import React, { useState, useCallback } from "react";
-import { SaveIcon } from "@ui/icons";
 import type { AddVehicleOwnerModalProps } from "./addVehicleOwnerModal.types";
 import { Button } from "@ui/components/button";
-import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
-import { OWNER_TYPES } from "@/app/admin/vehicles/vehicles.types";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
+import { OWNER_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
+import { Box2, Stack, Stack2, StyledInput, StyledSelectTrigger, StyledSpinner, Text2, Text3, StyledModalContent, StyledSaveIcon } from "./addVehicleOwnerModal.styled";
 
 const AddVehicleOwnerForm: React.FC<{
   defaultOwnerType?: AddVehicleOwnerModalProps["defaultOwnerType"];
@@ -100,10 +84,10 @@ const AddVehicleOwnerForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div className="flex flex-col gap-4 mt-2">
-          <div className="flex flex-col gap-2">
+        <Stack>
+          <Stack2>
             <Label htmlFor="owner_type">
-              Owner Type <span className="text-destructive">*</span>
+              Owner Type <Text2>*</Text2>
             </Label>
             <Select
               disabled={loading}
@@ -113,11 +97,11 @@ const AddVehicleOwnerForm: React.FC<{
                 setFieldErrors((prev) => ({ ...prev, owner_type: "" }));
               }}
             >
-              <SelectTrigger
-                className={fieldErrors.owner_type ? "border-destructive" : ""}
+              <StyledSelectTrigger
+                $fieldErrorsOwnerType={Boolean(fieldErrors.owner_type)}
               >
                 <SelectValue placeholder="Select Owner Type" />
-              </SelectTrigger>
+              </StyledSelectTrigger>
               <SelectContent>
                 {OWNER_TYPES.map((t) => (
                   <SelectItem key={t.value} value={t.value}>
@@ -127,17 +111,17 @@ const AddVehicleOwnerForm: React.FC<{
               </SelectContent>
             </Select>
             {fieldErrors.owner_type && (
-              <span className="text-xs text-destructive">
+              <Text3>
                 {fieldErrors.owner_type}
-              </span>
+              </Text3>
             )}
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="name">
-              Owner Name <span className="text-destructive">*</span>
+              Owner Name <Text2>*</Text2>
             </Label>
-            <Input
+            <StyledInput
               disabled={loading}
               id="name"
               placeholder="e.g. My Proprietorship / Dad's Proprietorship / ABC Logistics"
@@ -146,18 +130,18 @@ const AddVehicleOwnerForm: React.FC<{
                 setName(e.target.value);
                 setFieldErrors((prev) => ({ ...prev, name: "" }));
               }}
-              className={fieldErrors.name ? "border-destructive" : ""}
+              $fieldErrorsName={Boolean(fieldErrors.name)}
             />
             {fieldErrors.name && (
-              <span className="text-xs text-destructive">{fieldErrors.name}</span>
+              <Text3>{fieldErrors.name}</Text3>
             )}
-          </div>
-        </div>
+          </Stack2>
+        </Stack>
 
         {submitError && (
-          <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm mt-4 border border-destructive/20">
+          <Box2>
             {submitError}
-          </div>
+          </Box2>
         )}
       </ModalBody>
 
@@ -167,9 +151,9 @@ const AddVehicleOwnerForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : isEdit ? "Update Owner" : "Add Owner"}
         </Button>
@@ -187,7 +171,7 @@ const AddVehicleOwnerModal: React.FC<AddVehicleOwnerModalProps> = ({
 }) => {
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent style={{ maxWidth: "28rem", padding: 0 }}>
+      <StyledModalContent>
         {isOpen && (
           <AddVehicleOwnerForm
             defaultOwnerType={defaultOwnerType}
@@ -196,7 +180,7 @@ const AddVehicleOwnerModal: React.FC<AddVehicleOwnerModalProps> = ({
             onSuccess={onSuccess}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

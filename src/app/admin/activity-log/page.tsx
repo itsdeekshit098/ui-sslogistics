@@ -2,31 +2,10 @@
 
 import { useState, useEffect, useCallback } from "react";
 import dynamic from "next/dynamic";
-import { Button } from "@ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@ui/components/card";
-import { Badge } from "@ui/components/badge";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
-import {
-  ArrowLeftIcon,
-  RefreshCwIcon,
-  TruckIcon,
-  PencilIcon,
-  Trash2Icon,
-  UploadCloudIcon,
-  FileXIcon,
-  ActivityIcon,
-  UserIcon,
-  ClockIcon,
-  AlertTriangleIcon,
-} from "@ui/icons";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { TruckIcon, PencilIcon, Trash2Icon, UploadCloudIcon, FileXIcon, ActivityIcon, UserIcon, ClockIcon } from "@ui/icons";
 import { useRouter } from "next/navigation";
 import { FeedSkeleton } from "@ui/patterns/feedSkeleton";
 import { Pagination } from "@ui/components/pagination";
@@ -39,19 +18,15 @@ import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { useAuth } from "@/context/AuthContext";
-import {
-  AL_CONTAINER,
-  AL_HEADER_TITLE,
-  AL_HEADER_DESC,
-  ACTION_STYLES,
-  ACTION_LABELS,
-} from "./activityLog.styles";
+import { ACTION_STYLES, ACTION_LABELS, FALLBACK_ACTION_STYLE } from "./activityLog.styles";
 import {
   DEFAULT_RETENTION_MONTHS,
   PURGE_CONFIRM_PHRASE,
   RETENTION_OPTIONS,
   retentionCutoff,
 } from "./activityLog.constants";
+import { Text } from "@ui/components/text";
+import { AppAdminActivityLogButton1, AppAdminActivityLogButton2, AppAdminActivityLogButton3, AppAdminActivityLogCard1, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Heading2, Paragraph2, Paragraph3, Row, Row2, Row3, Row4, Row5, Row6, Stack, Stack2, Stack3, Stack4, Stack5, StyledActivityIcon, StyledBadge, StyledCardHeader, StyledCardTitle, StyledRefreshCwIcon, StyledSelectTrigger, StyledTrash2Icon, Text2, Text3, Text4, Text5, Text6, Text7, ActionTile, ToneIcon, ActionLabel, StyledAlertTriangleIcon, StyledArrowLeftIcon } from "./page.styled";
 
 // Lazy-loaded: superadmin-only, and opened rarely even by them — it has no
 // business in the chunk that has to land before the feed can paint.
@@ -250,72 +225,68 @@ export default function ActivityLogPage() {
   if (authLoading) return <PageSkeleton variant="admin" />;
 
   return (
-    <div className={AL_CONTAINER}>
-      <Button
+    <Box2>
+      <AppAdminActivityLogButton1
         data-testid="app-admin-activity-log-button-1"
         variant="ghost"
         onClick={() => router.back()}
-        className="mb-2 w-fit -ml-2 text-muted-foreground hover:text-foreground max-md:hidden"
       >
-        <ArrowLeftIcon size={16} style={{ marginRight: "0.5rem" }} />
+        <StyledArrowLeftIcon size={16} />
         Back
-      </Button>
+      </AppAdminActivityLogButton1>
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="max-md:hidden">
-          <h1 className={AL_HEADER_TITLE}>Activity Log</h1>
-          <p className={AL_HEADER_DESC}>
+      <Stack>
+        <Box3>
+          <Heading2 level={1}>Activity Log</Heading2>
+          <Paragraph2>
             Track all actions performed across the system.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 md:flex-wrap md:gap-3">
-          <Badge variant="secondary" className="whitespace-nowrap text-sm font-medium px-3 py-1 max-md:mr-auto max-md:px-[9px] max-md:py-1 max-md:text-[11px]">
-            <ActivityIcon size={14} className="mr-1.5" />
+          </Paragraph2>
+        </Box3>
+        <Row>
+          <StyledBadge variant="secondary">
+            <StyledActivityIcon size={14} />
             {loading ? "..." : `${total} entries`}
-          </Badge>
-          <Button
+          </StyledBadge>
+          <AppAdminActivityLogButton2
             data-testid="app-admin-activity-log-button-2"
             variant="outline"
             size="sm"
             onClick={handleRefresh}
             disabled={refreshing}
             aria-label="Refresh"
-            className="max-md:h-10 max-md:w-10 max-md:px-0"
           >
-            <RefreshCwIcon
+            <StyledRefreshCwIcon
               size={16}
-              className={`mr-2 max-md:mr-0 ${refreshing ? "animate-spin" : ""}`}
+              $refreshing={Boolean(refreshing)}
             />
-            <span className="max-md:sr-only">Refresh</span>
-          </Button>
+            <Text2>Refresh</Text2>
+          </AppAdminActivityLogButton2>
           {isSuperAdmin && (
-            <Button
+            <AppAdminActivityLogButton3
               data-testid="app-admin-activity-log-button-3"
               variant="outline"
               size="sm"
               onClick={openPurge}
               aria-label="Clear Old Logs"
-              className="text-destructive hover:text-destructive max-md:h-10 max-md:w-10 max-md:px-0"
             >
-              <Trash2Icon size={16} className="mr-2 max-md:mr-0" />
-              <span className="max-md:sr-only">Clear Old Logs</span>
-            </Button>
+              <StyledTrash2Icon size={16} />
+              <Text2>Clear Old Logs</Text2>
+            </AppAdminActivityLogButton3>
           )}
-        </div>
-      </div>
+        </Row>
+      </Stack>
 
       {/* Activity Feed */}
-      <Card
+      <AppAdminActivityLogCard1
         data-testid="app-admin-activity-log-card-1"
-        className="flex flex-col overflow-hidden shadow-sm max-md:shadow-[var(--m-card-shadow)]"
       >
-        <CardHeader className="p-4 md:p-6 pb-2 md:pb-3 shrink-0 sm:p-6">
-          <CardTitle className="text-lg md:text-xl">Recent Activity</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col p-0 sm:p-6 sm:pt-0">
+        <StyledCardHeader>
+          <StyledCardTitle>Recent Activity</StyledCardTitle>
+        </StyledCardHeader>
+        <Stack2>
           {/* Phones: no inner scroll box — the page itself scrolls, so the
               auto-load trigger below is only reached at the real end. */}
-          <div className="overflow-y-auto max-h-[calc(100vh-300px)] min-h-[300px] p-4 md:p-6 pt-0 md:pt-0 animate-in fade-in duration-200 max-md:max-h-none max-md:min-h-0 max-md:overflow-visible">
+          <Box4>
             {loading && entries.length === 0 ? (
               <FeedSkeleton count={8} />
             ) : fetchError ? (
@@ -331,16 +302,12 @@ export default function ActivityLogPage() {
                 description="Actions will appear here as you use the system. Try adding a vehicle or creating a diesel record."
               />
             ) : (
-              <div className="space-y-1">
+              <Box5>
                 {entries.map((entry) => {
                   // Theme tokens, not slate-50/700: unmapped actions (the loan,
                   // funding and attachment ones) rendered as a white tile with
                   // near-invisible text in dark mode.
-                  const style = ACTION_STYLES[entry.action] || {
-                    bg: "bg-muted",
-                    text: "text-foreground",
-                    icon: "text-muted-foreground",
-                  };
+                  const style = ACTION_STYLES[entry.action] || FALLBACK_ACTION_STYLE;
                   // "CREATE_LOAN" → "Create loan" when there's no curated label.
                   const label =
                     ACTION_LABELS[entry.action] ||
@@ -354,51 +321,46 @@ export default function ActivityLogPage() {
                     null;
 
                   return (
-                    <div
+                    <Row2
                       key={entry.id}
-                      className="group flex gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors"
+                      className="group"
                     >
                       {/* Icon */}
-                      <div
-                        className={`shrink-0 flex items-center justify-center w-10 h-10 rounded-xl ${style.bg}`}
-                      >
-                        <Icon size={18} className={style.icon} />
-                      </div>
+                      <ActionTile $tone={style.bg}>
+                        <ToneIcon as={Icon} size={18} $tone={style.icon} />
+                      </ActionTile>
 
                       {/* Content */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                          <span
-                            className={`text-sm font-semibold ${style.text}`}
-                          >
+                      <Box6>
+                        <Stack3>
+                          <ActionLabel $tone={style.text}>
                             {label}
-                          </span>
+                          </ActionLabel>
                           {vehicleNumber && (
-                            <span className="text-sm text-foreground font-medium">
+                            <Text3>
                               · {vehicleNumber}
-                            </span>
+                            </Text3>
                           )}
-                        </div>
+                        </Stack3>
 
                         {/* Details */}
-                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground w-full">
+                        <Row3>
                           {Object.entries(details)
                             .filter(
                               ([key]) =>
                                 key !== "vehicle_number" && key !== "changes",
                             )
                             .map(([key, value]) => (
-                              <span
+                              <Row4
                                 key={key}
-                                className="inline-flex max-w-full truncate items-baseline pr-1"
                               >
-                                <span className="shrink-0">
+                                <Text4>
                                   {formatDetailKey(key)}:
-                                </span>{" "}
-                                <span className="text-foreground/70 truncate ml-1">
+                                </Text4>{" "}
+                                <Text5>
                                   {formatDetailValue(value)}
-                                </span>
-                              </span>
+                                </Text5>
+                              </Row4>
                             ))}
                           {!!details.changes &&
                             typeof details.changes === "object" &&
@@ -408,42 +370,41 @@ export default function ActivityLogPage() {
                               .filter(([key]) => key !== "updated_by")
                               .slice(0, 4)
                               .map(([key, value]) => (
-                                <span
+                                <Row4
                                   key={key}
-                                  className="inline-flex max-w-full truncate items-baseline pr-1"
                                 >
-                                  <span className="shrink-0">
+                                  <Text4>
                                     {formatDetailKey(key)}:
-                                  </span>{" "}
-                                  <span className="text-foreground/70 truncate ml-1">
+                                  </Text4>{" "}
+                                  <Text5>
                                     {formatDetailValue(value)}
-                                  </span>
-                                </span>
+                                  </Text5>
+                                </Row4>
                               ))}
-                        </div>
+                        </Row3>
 
                         {/* User + Time */}
-                        <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground/70">
-                          <span className="flex items-center gap-1">
+                        <Row5>
+                          <Row6>
                             <UserIcon size={12} />
                             {entry.user_display_name || entry.user_email || "System"}
-                          </span>
-                          <span className="flex items-center gap-1">
+                          </Row6>
+                          <Row6>
                             <ClockIcon size={12} />
                             {formatRelativeTime(entry.created_at)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                          </Row6>
+                        </Row5>
+                      </Box6>
+                    </Row2>
                   );
                 })}
-              </div>
+              </Box5>
             )}
-          </div>
+          </Box4>
 
           {/* Pagination */}
           {total > 0 && (
-            <div className="relative z-20 shrink-0 border-t border-border bg-background px-4 py-2 shadow-[0_-4px_6px_-4px_rgba(0,0,0,0.05)]">
+            <Box7>
               <Pagination
                 page={page}
                 totalCount={total}
@@ -457,10 +418,10 @@ export default function ActivityLogPage() {
                   setPage(1); // Reset to page 1
                 }}
               />
-            </div>
+            </Box7>
           )}
-        </CardContent>
-      </Card>
+        </Stack2>
+      </AppAdminActivityLogCard1>
 
       {isSuperAdmin && purgeOpen && (
         <ConfirmModal
@@ -482,19 +443,19 @@ export default function ActivityLogPage() {
             confirmPhrase !== PURGE_CONFIRM_PHRASE
           }
           error={purgeError}
-          icon={<AlertTriangleIcon size={24} style={{ color: "#dc2626" }} />}
+          icon={<StyledAlertTriangleIcon size={24} />}
         >
-          <div className="flex w-full flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
+          <Stack4>
+            <Stack5>
               <Label htmlFor="purge-window">Delete entries</Label>
               <Select
                 data-testid="app-admin-activity-log-select-1"
                 value={String(purgeMonths)}
                 onValueChange={(v) => setPurgeMonths(Number(v))}
               >
-                <SelectTrigger id="purge-window" className="w-full">
+                <StyledSelectTrigger id="purge-window">
                   <SelectValue />
-                </SelectTrigger>
+                </StyledSelectTrigger>
                 <SelectContent>
                   {RETENTION_OPTIONS.map((opt) => (
                     <SelectItem key={opt.months} value={String(opt.months)}>
@@ -503,33 +464,33 @@ export default function ActivityLogPage() {
                   ))}
                 </SelectContent>
               </Select>
-              <p className="text-xs text-muted-foreground">
+              <Paragraph3>
                 Nothing from the last 60 days can be deleted.
-              </p>
-            </div>
+              </Paragraph3>
+            </Stack5>
 
-            <div className="rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm">
+            <Box8>
               {previewLoading ? (
-                <span className="text-muted-foreground">Checking…</span>
+                <Text6>Checking…</Text6>
               ) : purgePreview === null ? (
-                <span className="text-muted-foreground">—</span>
+                <Text6>—</Text6>
               ) : purgePreview === 0 ? (
-                <span className="text-muted-foreground">
+                <Text6>
                   No entries are older than this. Nothing to delete.
-                </span>
+                </Text6>
               ) : (
-                <span>
-                  <span className="font-semibold text-destructive">
+                <Text>
+                  <Text7>
                     {purgePreview}
-                  </span>{" "}
+                  </Text7>{" "}
                   of {total} entries will be permanently deleted, leaving{" "}
                   {total - purgePreview}.
-                </span>
+                </Text>
               )}
-            </div>
+            </Box8>
 
             {purgePreview !== null && purgePreview > 0 && (
-              <div className="flex flex-col gap-1.5">
+              <Stack5>
                 <Label htmlFor="purge-confirm">
                   Type {PURGE_CONFIRM_PHRASE} to confirm
                 </Label>
@@ -541,11 +502,11 @@ export default function ActivityLogPage() {
                   onChange={(e) => setConfirmPhrase(e.target.value)}
                   placeholder={PURGE_CONFIRM_PHRASE}
                 />
-              </div>
+              </Stack5>
             )}
-          </div>
+          </Stack4>
         </ConfirmModal>
       )}
-    </div>
+    </Box2>
   );
 }

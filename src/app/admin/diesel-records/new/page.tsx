@@ -1,19 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { Button } from "@ui/components/button";
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-} from "@ui/components/card";
+import { Card, CardHeader, CardTitle, CardDescription } from "@ui/components/card";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
-import { ChevronLeftIcon, SaveIcon, AlertTriangleIcon } from "@ui/icons";
-import { Spinner } from "@ui/components/spinner";
+import { ChevronLeftIcon } from "@ui/icons";
 import { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -24,6 +16,8 @@ import {
   SelectValue,
 } from "@ui/components/select";
 import type { FillType, PaymentMethod } from "../dieselRecords.types";
+import { Box } from "@ui/components/box";
+import { Box2, Box3, Box4, Box5, Box6, Grid, Grid2, Heading2, Paragraph2, Paragraph3, Row, Row2, Row3, Stack, StyledAlertTriangleIcon, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledSpinner, Text2, StyledSaveIcon } from "./page.styled";
 
 interface VehicleOption {
   id: number;
@@ -170,44 +164,43 @@ export default function NewDieselRecordPage() {
   };
 
   return (
-    <div className="container mx-auto px-4 py-4 md:p-6 space-y-6 md:space-y-8">
-      <div className="flex items-center gap-3 md:gap-4">
-        <Button variant="ghost" size="icon" asChild className="max-md:hidden">
+    <Box2>
+      <Row>
+        <StyledButton variant="ghost" size="icon" asChild>
           <Link href="/admin/diesel-records" aria-label="Back to diesel records">
             <ChevronLeftIcon size={16} />
           </Link>
-        </Button>
-        <div>
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight">
+        </StyledButton>
+        <Box>
+          <Heading2 level={1}>
             New Diesel Entry
-          </h1>
-          <p className="text-sm md:text-base text-muted-foreground">
+          </Heading2>
+          <Paragraph2>
             Record fuel consumption for a vehicle.
-          </p>
-        </div>
-      </div>
+          </Paragraph2>
+        </Box>
+      </Row>
 
-      <div className="grid gap-6 max-w-2xl">
+      <Grid>
         {/* Error Banner */}
         {error && (
-          <div className="bg-destructive/10 text-destructive px-4 py-3 rounded-md text-sm border border-destructive/20">
+          <Box3>
             {error}
-          </div>
+          </Box3>
         )}
 
         {/* Warnings */}
         {warnings.length > 0 && (
-          <div className="bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 px-4 py-3 rounded-md space-y-1">
+          <Box4>
             {warnings.map((w, i) => (
-              <div
+              <Row2
                 key={i}
-                className="flex items-center gap-2 text-sm text-yellow-800 dark:text-yellow-200"
               >
-                <AlertTriangleIcon size={16} className="shrink-0" />
+                <StyledAlertTriangleIcon size={16} />
                 {w}
-              </div>
+              </Row2>
             ))}
-          </div>
+          </Box4>
         )}
 
         <Card>
@@ -215,10 +208,10 @@ export default function NewDieselRecordPage() {
             <CardTitle>Fuel Details</CardTitle>
             <CardDescription>Enter the fuel filling details.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <StyledCardContent>
             {/* Date & Time */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <Grid2>
+              <Box5>
                 <Label htmlFor="date">Date *</Label>
                 <Input disabled={loading}
                   id="date"
@@ -226,8 +219,8 @@ export default function NewDieselRecordPage() {
                   value={formData.date}
                   onChange={handleChange}
                 />
-              </div>
-              <div className="space-y-2">
+              </Box5>
+              <Box5>
                 <Label htmlFor="time">Time *</Label>
                 <Input disabled={loading}
                   id="time"
@@ -235,11 +228,11 @@ export default function NewDieselRecordPage() {
                   value={formData.time}
                   onChange={handleChange}
                 />
-              </div>
-            </div>
+              </Box5>
+            </Grid2>
 
             {/* Vehicle */}
-            <div className="space-y-2">
+            <Box5>
               <Label htmlFor="vehicleId">Vehicle *</Label>
               <Select disabled={loading || loadingVehicles}
                 value={formData.vehicleId}
@@ -264,15 +257,15 @@ export default function NewDieselRecordPage() {
                 </SelectContent>
               </Select>
               {selectedVehicle && (
-                <p className="text-xs text-muted-foreground">
+                <Paragraph3>
                   Tank: {selectedVehicle.tank_capacity ?? "—"}L · Exp Km/L:{" "}
                   {selectedVehicle.expected_kml ?? "—"}
-                </p>
+                </Paragraph3>
               )}
-            </div>
+            </Box5>
 
             {/* Driver */}
-            <div className="space-y-2">
+            <Box5>
               <Label htmlFor="driverName">Driver Name *</Label>
               <Input disabled={loading}
                 id="driverName"
@@ -280,42 +273,40 @@ export default function NewDieselRecordPage() {
                 value={formData.driverName}
                 onChange={handleChange}
               />
-            </div>
+            </Box5>
 
             {/* Fill Type */}
-            <div className="space-y-2">
+            <Box5>
               <Label>Fill Type *</Label>
-              <div className="flex gap-2">
-                <Button
+              <Row3>
+                <StyledButton2
                   type="button"
                   disabled={loading}
                   variant={formData.fillType === "full" ? "default" : "outline"}
-                  className="flex-1"
                   onClick={() =>
                     setFormData((prev) => ({ ...prev, fillType: "full" }))
                   }
                 >
                   Full Fill
-                </Button>
-                <Button
+                </StyledButton2>
+                <StyledButton2
                   type="button"
                   disabled={loading}
                   variant={
                     formData.fillType === "partial" ? "default" : "outline"
                   }
-                  className="flex-1"
                   onClick={() =>
                     setFormData((prev) => ({ ...prev, fillType: "partial" }))
                   }
                 >
                   Partial Fill
-                </Button>
-              </div>
-            </div>
+                </StyledButton2>
+              </Row3>
+            </Box5>
 
             {/* Fuel & Price */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <Grid2>
+              <Box5>
                 <Label htmlFor="fuelLitres">Fuel Added (Litres) *</Label>
                 <Input disabled={loading}
                   id="fuelLitres"
@@ -326,8 +317,8 @@ export default function NewDieselRecordPage() {
                   value={formData.fuelLitres}
                   onChange={handleChange}
                 />
-              </div>
-              <div className="space-y-2">
+              </Box5>
+              <Box5>
                 <Label htmlFor="pricePerL">Price per L (₹) *</Label>
                 <Input disabled={loading}
                   id="pricePerL"
@@ -338,26 +329,26 @@ export default function NewDieselRecordPage() {
                   value={formData.pricePerL}
                   onChange={handleChange}
                 />
-              </div>
-            </div>
+              </Box5>
+            </Grid2>
 
             {/* Computed Amount */}
             {formData.fuelLitres && formData.pricePerL && (
-              <div className="bg-muted/50 p-3 rounded-md text-sm">
+              <Box6>
                 Amount:{" "}
-                <span className="font-semibold">
+                <Text2>
                   ₹
                   {(
                     parseFloat(formData.fuelLitres) *
                     parseFloat(formData.pricePerL)
                   ).toFixed(2)}
-                </span>
-              </div>
+                </Text2>
+              </Box6>
             )}
 
             {/* Odometer & Station */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <Grid2>
+              <Box5>
                 <Label htmlFor="currentOdo">Current Odometer (km) *</Label>
                 <Input disabled={loading}
                   id="currentOdo"
@@ -367,8 +358,8 @@ export default function NewDieselRecordPage() {
                   value={formData.currentOdo}
                   onChange={handleChange}
                 />
-              </div>
-              <div className="space-y-2">
+              </Box5>
+              <Box5>
                 <Label htmlFor="station">Fuel Station</Label>
                 <Input disabled={loading}
                   id="station"
@@ -376,12 +367,12 @@ export default function NewDieselRecordPage() {
                   value={formData.station}
                   onChange={handleChange}
                 />
-              </div>
-            </div>
+              </Box5>
+            </Grid2>
 
             {/* Payment & Receipt */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div className="space-y-2">
+            <Grid2>
+              <Box5>
                 <Label>Payment Method</Label>
                 <Select disabled={loading}
                   value={formData.paymentMethod}
@@ -402,8 +393,8 @@ export default function NewDieselRecordPage() {
                     <SelectItem value="Fleet">Fleet Card</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-2">
+              </Box5>
+              <Box5>
                 <Label htmlFor="receiptNumber">Receipt Number</Label>
                 <Input disabled={loading}
                   id="receiptNumber"
@@ -411,11 +402,11 @@ export default function NewDieselRecordPage() {
                   value={formData.receiptNumber}
                   onChange={handleChange}
                 />
-              </div>
-            </div>
+              </Box5>
+            </Grid2>
 
             {/* Notes */}
-            <div className="space-y-2">
+            <Box5>
               <Label htmlFor="notes">Notes</Label>
               <Textarea disabled={loading}
                 id="notes"
@@ -424,28 +415,27 @@ export default function NewDieselRecordPage() {
                 onChange={handleChange}
                 rows={2}
               />
-            </div>
+            </Box5>
 
-            <div className="pt-4 flex flex-col-reverse sm:flex-row justify-end gap-3 sm:gap-4">
-              <Button variant="outline" className="w-full sm:w-auto" asChild>
+            <Stack>
+              <StyledButton3 variant="outline" asChild>
                 <Link href="/admin/diesel-records">Cancel</Link>
-              </Button>
-              <Button
+              </StyledButton3>
+              <StyledButton3
                 onClick={handleSubmit}
                 disabled={loading}
-                className="w-full sm:w-auto"
               >
                 {loading ? (
-                  <Spinner size="sm" className="mr-2" />
+                  <StyledSpinner size="sm" />
                 ) : (
-                  <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+                  <StyledSaveIcon size={16} />
                 )}
                 {loading ? "Saving..." : "Save Record"}
-              </Button>
-            </div>
-          </CardContent>
+              </StyledButton3>
+            </Stack>
+          </StyledCardContent>
         </Card>
-      </div>
-    </div>
+      </Grid>
+    </Box2>
   );
 }

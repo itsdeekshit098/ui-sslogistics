@@ -2,20 +2,14 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { PlusIcon, Trash2Icon, SlidersIcon } from "@ui/icons";
+import { Trash2Icon, SlidersIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Badge } from "@ui/components/badge";
 import { Tabs } from "@ui/components/tabs";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@ui/components/card";
+import { Card, CardDescription, CardHeader } from "@ui/components/card";
 import type { LookupOption } from "@/components/lookupSelect";
+import { Box2, Box3, Box4, Row, Row2, Row3, Row4, Row5, StyledButton, StyledCardContent, StyledList, StyledSpinner, Text2, StyledPlusIcon } from "./listSettings.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -144,10 +138,10 @@ export function ListSettings() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg sm:text-2xl">
+        <Row>
           <SlidersIcon size={18} />
           Dropdown Lists
-        </CardTitle>
+        </Row>
         <CardDescription>
           Options behind the app&rsquo;s configurable dropdowns. New options can
           also be added directly from any dropdown that uses them. Built-in
@@ -156,7 +150,7 @@ export function ListSettings() {
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-4">
+      <StyledCardContent>
         <Tabs
           idPrefix="lists"
           items={CATEGORIES}
@@ -164,13 +158,12 @@ export function ListSettings() {
           onValueChange={setActiveCategory}
         />
 
-        <div
+        <Box2
           role="tabpanel"
           id={`lists-panel-${activeCategory}`}
           aria-labelledby={`lists-tab-${activeCategory}`}
-          className="space-y-4"
         >
-          <div className="flex gap-2">
+          <Row2>
             <Input
               value={newLabel}
               disabled={adding}
@@ -185,49 +178,44 @@ export function ListSettings() {
             />
             <Button onClick={handleAdd} disabled={adding || !newLabel.trim()}>
               {adding ? (
-                <Spinner size="sm" className="mr-2" />
+                <StyledSpinner size="sm" />
               ) : (
-                <PlusIcon size={16} style={{ marginRight: "0.5rem" }} />
+                <StyledPlusIcon size={16} />
               )}
               Add
             </Button>
-          </div>
+          </Row2>
 
           {error && (
-            <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+            <Box3>
               {error}
-            </div>
+            </Box3>
           )}
 
           {loading ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
+            <Box4>
               Loading…
-            </div>
+            </Box4>
           ) : options.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
+            <Box4>
               No options in this list yet.
-            </div>
+            </Box4>
           ) : (
-            <ul className="divide-y divide-border rounded-xl border">
+            <StyledList>
               {options.map((option) => (
-                <li
+                <Row3
                   key={option.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3"
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={
-                        option.is_active
-                          ? "truncate font-medium text-foreground"
-                          : "truncate text-muted-foreground line-through"
-                      }
+                  <Row4>
+                    <Text2
+                      $optionIsActive={Boolean(option.is_active)}
                     >
                       {option.label}
-                    </span>
+                    </Text2>
                     {option.is_system && <Badge variant="outline">Built-in</Badge>}
-                  </div>
+                  </Row4>
 
-                  <div className="flex shrink-0 items-center gap-2">
+                  <Row5>
                     <Button
                       variant="outline"
                       size="sm"
@@ -237,23 +225,22 @@ export function ListSettings() {
                       {option.is_active ? "Turn off" : "Turn on"}
                     </Button>
                     {!option.is_system && (
-                      <Button
+                      <StyledButton
                         variant="outline"
                         size="sm"
-                        className="text-destructive hover:bg-destructive/10"
                         onClick={() => setDeleteTarget(option)}
                         aria-label={`Delete ${option.label}`}
                       >
                         <Trash2Icon size={14} />
-                      </Button>
+                      </StyledButton>
                     )}
-                  </div>
-                </li>
+                  </Row5>
+                </Row3>
               ))}
-            </ul>
+            </StyledList>
           )}
-        </div>
-      </CardContent>
+        </Box2>
+      </StyledCardContent>
 
       <ConfirmModal
         isOpen={!!deleteTarget}

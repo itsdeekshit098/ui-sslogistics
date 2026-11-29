@@ -6,21 +6,14 @@ import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
-import {
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalDescription,
-  ModalFooter,
-  ModalHeader,
-  ModalTitle,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "@ui/components/modal";
 import { formatMonth } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
 import {
   SALARY_DESCRIPTION_MAX_LENGTH,
   type CreateSalaryEntryPayload,
 } from "./salariesPage.types";
+import { Box2, Grid, Paragraph2, StyledModalContent } from "./addAdvanceModal.styled";
 
 export interface AddAdvanceModalProps {
   driverId: number;
@@ -89,14 +82,14 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
 
   return (
     <Modal open onOpenChange={(open) => !open && !saving && onClose()}>
-      <ModalContent style={{ maxWidth: "24rem" }}>
+      <StyledModalContent>
         <ModalHeader>
           <ModalTitle>Add advance — {driverName}</ModalTitle>
           <ModalDescription>Against {formatMonth(month)}&apos;s salary</ModalDescription>
         </ModalHeader>
         <ModalBody>
-          <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-3">
+          <Box2>
+            <Grid>
               <FormField label="Amount (₹)">
                 {(control) => (
                   <MoneyInput
@@ -125,7 +118,7 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
                   />
                 )}
               </FormField>
-            </div>
+            </Grid>
             <FormField label="Note (optional)">
               {(control) => (
                 <Input
@@ -139,11 +132,11 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
               )}
             </FormField>
             {error && (
-              <p role="alert" className="text-sm text-destructive">
+              <Paragraph2 role="alert">
                 {error}
-              </p>
+              </Paragraph2>
             )}
-          </div>
+          </Box2>
         </ModalBody>
         <ModalFooter>
           <Button variant="ghost" size="sm" disabled={saving} onClick={onClose}>
@@ -153,7 +146,7 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
             {saving ? "Saving…" : "Record advance"}
           </Button>
         </ModalFooter>
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

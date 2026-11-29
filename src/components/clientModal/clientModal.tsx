@@ -1,34 +1,23 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { SaveIcon, PlusIcon } from "@ui/icons";
+import { PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { FormField } from "@ui/components/formField";
-import { FormGrid } from "@ui/components/formGrid";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { Textarea } from "@ui/components/textarea";
 import { Switch } from "@ui/components/switch";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { Combobox, ComboboxFooterAction } from "@ui/components/combobox";
 import { EntityModal } from "@/components/entityModal";
 import { BankAccountModal } from "@/components/bankAccountModal";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import { formatBankAccountLabel, type BankAccount } from "@/components/bankAccountsPage/bankAccountsPage.types";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import {
   CLIENT_NOTES_MAX_LENGTH,
   PARTY_KINDS,
@@ -37,6 +26,7 @@ import {
 } from "@/components/clientsPage/clientsPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
 import type { ClientModalProps } from "./clientModal.types";
+import { Stack, StyledAlert, StyledFormField, StyledFormGrid, StyledSpinner, Text2, StyledModalContent, StyledSaveIcon } from "./clientModal.styled";
 
 const ClientForm: React.FC<{
   clientToEdit?: Client | null;
@@ -180,9 +170,9 @@ const ClientForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <FormGrid className="mt-2">
+        <StyledFormGrid>
           {!isEdit && (
-            <div className="flex flex-col gap-2 sm:col-span-2">
+            <Stack>
               <Label>Who is this?</Label>
               <SegmentedControl
                 idPrefix="client-party-kind"
@@ -190,12 +180,11 @@ const ClientForm: React.FC<{
                 value={partyKind}
                 onValueChange={(key) => setPartyKind(key as PartyKind)}
               />
-            </div>
+            </Stack>
           )}
 
           {isIndividual ? (
-            <FormField
-              className="sm:col-span-2"
+            <StyledFormField
               label="Person"
               required
               htmlFor="client-entity"
@@ -226,10 +215,9 @@ const ClientForm: React.FC<{
                   </ComboboxFooterAction>
                 }
               />
-            </FormField>
+            </StyledFormField>
           ) : (
-            <FormField
-              className="sm:col-span-2"
+            <StyledFormField
               label="Company Name"
               required
               error={fieldErrors.name}
@@ -246,7 +234,7 @@ const ClientForm: React.FC<{
                   }}
                 />
               )}
-            </FormField>
+            </StyledFormField>
           )}
 
           <FormField label="Type" htmlFor="client-type">
@@ -273,7 +261,7 @@ const ClientForm: React.FC<{
             )}
           </FormField>
 
-          <FormField className="sm:col-span-2" label="Address">
+          <StyledFormField label="Address">
             {(control) => (
               <Input
                 {...control}
@@ -283,7 +271,7 @@ const ClientForm: React.FC<{
                 onChange={(e) => setAddress(e.target.value)}
               />
             )}
-          </FormField>
+          </StyledFormField>
 
           {!isIndividual && (
             <FormField label="GST Number">
@@ -299,7 +287,7 @@ const ClientForm: React.FC<{
             </FormField>
           )}
 
-          <FormField className="sm:col-span-2" label="Pays into" htmlFor="client-receiving-account">
+          <StyledFormField label="Pays into" htmlFor="client-receiving-account">
             <Combobox<BankAccount>
               id="client-receiving-account"
               options={bankAccounts}
@@ -322,11 +310,10 @@ const ClientForm: React.FC<{
                 </ComboboxFooterAction>
               }
             />
-          </FormField>
+          </StyledFormField>
 
           {isEdit && (
-            <FormField
-              className="sm:col-span-2"
+            <StyledFormField
               label="Active"
               hint="An inactive client keeps its statement but no bills or payments can be added until it is made active again."
             >
@@ -340,7 +327,7 @@ const ClientForm: React.FC<{
                   onCheckedChange={setIsActive}
                 />
               )}
-            </FormField>
+            </StyledFormField>
           )}
 
           {!isEdit && (
@@ -377,7 +364,7 @@ const ClientForm: React.FC<{
             </>
           )}
 
-          <FormField className="sm:col-span-2" label="Notes" error={fieldErrors.notes}>
+          <StyledFormField label="Notes" error={fieldErrors.notes}>
             {(control) => (
               <>
                 <Textarea
@@ -388,18 +375,18 @@ const ClientForm: React.FC<{
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
-                <span className="self-end text-xs text-muted-foreground">
+                <Text2>
                   {notes.length}/{CLIENT_NOTES_MAX_LENGTH}
-                </span>
+                </Text2>
               </>
             )}
-          </FormField>
-        </FormGrid>
+          </StyledFormField>
+        </StyledFormGrid>
 
         {submitError && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert tone="danger" scrollIntoView>
             {submitError}
-          </Alert>
+          </StyledAlert>
         )}
       </ModalBody>
 
@@ -409,9 +396,9 @@ const ClientForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : isEdit ? "Update Client" : "Save Client"}
         </Button>
@@ -453,7 +440,7 @@ const ClientModal: React.FC<ClientModalProps> = ({
     onOpenChange={(open) => !open && onClose()}
     nested={mode === "nested"}
   >
-    <ModalContent style={{ maxWidth: "42rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && (
         <ClientForm
           clientToEdit={clientToEdit}
@@ -461,7 +448,7 @@ const ClientModal: React.FC<ClientModalProps> = ({
           onSuccess={onSuccess}
         />
       )}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

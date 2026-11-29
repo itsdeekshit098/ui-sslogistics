@@ -2,24 +2,16 @@
 
 import React, { useCallback, useState } from "react";
 import { CreateVehicleModalProps } from "./createVehicleModal.types";
-import { SaveIcon } from "@ui/icons";
-import { Spinner } from "@ui/components/spinner";
 import { Button } from "@ui/components/button";
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalBody,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from "@ui/components/modal";
 import { VehicleFormFields } from "@/components/vehicleFormFields";
 import { AddVehicleOwnerModal } from "@/components/addVehicleOwnerModal";
 import { useVehicleForm } from "@/hooks/useVehicleForm";
 import { useVehicleOwners } from "@/hooks/useVehicleOwners";
 import { createVehicle } from "@/services/vehiclesService";
-import { VehicleOwner } from "@/app/admin/vehicles/vehicles.types";
+import { VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
+import { Text } from "@ui/components/text";
+import { Box2, Box3, Box4, StyledModalContent, StyledModalDescription, StyledSpinner, StyledSaveIcon } from "./createVehicleModal.styled";
 
 /**
  * Inner form component that mounts/unmounts with modal visibility.
@@ -58,16 +50,16 @@ const CreateVehicleForm: React.FC<{
     <>
       <ModalHeader>
         <ModalTitle>Add New Vehicle</ModalTitle>
-        <ModalDescription className="hidden sm:block">
+        <StyledModalDescription>
           Register a new vehicle to the fleet.
-        </ModalDescription>
+        </StyledModalDescription>
       </ModalHeader>
       <ModalBody>
-        <div className="space-y-6">
+        <Box2>
         {submitError && (
-          <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm mb-2 border border-destructive/20">
+          <Box3>
             {submitError}
-          </div>
+          </Box3>
         )}
 
         <VehicleFormFields
@@ -91,13 +83,13 @@ const CreateVehicleForm: React.FC<{
           onSuccess={handleOwnerAdded}
         />
 
-        <div className="bg-muted/50 p-4 rounded-md text-sm text-muted-foreground mt-2">
-          <strong>Note:</strong> You will be able to securely upload PDF and
+        <Box4>
+          <Text as="strong">Note:</Text> You will be able to securely upload PDF and
           Image documents (RC, FC, Insurance, etc.) to Supabase Storage by
           clicking &quot;Manage Docs&quot; on the main vehicle table after
           successfully creating this vehicle entry.
-        </div>
-      </div>
+        </Box4>
+      </Box2>
       </ModalBody>
       {/* Pinned below the scrolling fields, like every other form — on a
           phone the buttons were at the very bottom of a long scroll. */}
@@ -116,9 +108,9 @@ const CreateVehicleForm: React.FC<{
           disabled={loading}
         >
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : "Save Vehicle"}
         </Button>
@@ -138,9 +130,9 @@ const CreateVehicleModal: React.FC<CreateVehicleModalProps> = ({
 }) => {
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent className="w-[95vw] sm:max-w-2xl rounded-xl sm:rounded-2xl scrollbar-custom">
+      <StyledModalContent className="scrollbar-custom">
         <CreateVehicleForm onClose={onClose} onSuccess={onSuccess} />
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

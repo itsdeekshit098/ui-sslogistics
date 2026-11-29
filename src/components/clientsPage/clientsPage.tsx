@@ -3,22 +3,10 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
-import {
-  SearchIcon,
-  XIcon,
-  PencilIcon,
-  Trash2Icon,
-  Building2Icon,
-  UserIcon,
-  AlertTriangleIcon,
-  HandCoinsIcon,
-  CheckCircleIcon,
-} from "@ui/icons";
+import { XIcon, PencilIcon, Trash2Icon, Building2Icon, AlertTriangleIcon, HandCoinsIcon, CheckCircleIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
-import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
-import { Input } from "@ui/components/input";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
@@ -27,11 +15,12 @@ import { SegmentedControl } from "@ui/components/segmentedControl";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { formatDate } from "@/lib/format";
 import type { Client, ClientSummary } from "./clientsPage.types";
 import { getVehicleTypeLabel } from "./clientsPage.utils";
+import { Box2, Box3, Box4, Box5, ClientsSearchInput, Grid, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledButton, StyledButton2, StyledSearchIcon, StyledUserIcon, Text2, Text3, Text4, Text5 } from "./clientsPage.styled";
 
 const ClientModal = dynamic(
   () => import("@/components/clientModal").then((m) => m.ClientModal),
@@ -152,19 +141,19 @@ export function ClientsPage() {
       key: "name",
       header: "Client",
       cell: (client) => (
-        <div className="flex items-center gap-2">
+        <Row>
           {client.party_kind === "INDIVIDUAL" ? (
-            <UserIcon size={14} className="shrink-0 text-muted-foreground" />
+            <StyledUserIcon size={14} />
           ) : (
-            <Building2Icon size={14} className="shrink-0 text-muted-foreground" />
+            <StyledBuilding2Icon size={14} />
           )}
-          <div className="flex flex-col">
-            <span className="font-medium text-foreground">{client.name}</span>
+          <Stack>
+            <Text2>{client.name}</Text2>
             {client.location && (
-              <span className="text-xs text-muted-foreground">{client.location}</span>
+              <Text3>{client.location}</Text3>
             )}
-          </div>
-        </div>
+          </Stack>
+        </Row>
       ),
     },
     {
@@ -180,10 +169,10 @@ export function ClientsPage() {
           ([, count]) => count > 0,
         );
         if (entries.length === 0) {
-          return <span className="text-muted-foreground">—</span>;
+          return <Text4>—</Text4>;
         }
         return (
-          <div className="flex flex-wrap gap-1">
+          <Row2>
             {entries
               .sort(([, a], [, b]) => b - a)
               .map(([type, count]) => (
@@ -191,7 +180,7 @@ export function ClientsPage() {
                   {count} × {getVehicleTypeLabel(type)}
                 </Badge>
               ))}
-          </div>
+          </Row2>
         );
       },
     },
@@ -204,19 +193,19 @@ export function ClientsPage() {
         // An overpayment reads as money held on account, never as a minus sign.
         if (advance > 0) {
           return (
-            <span className="font-medium">
+            <Text5>
               <Money value={advance} tone="positive" /> advance
-            </span>
+            </Text5>
           );
         }
         if (outstanding > 0) {
           return (
-            <span className="font-medium">
+            <Text5>
               <Money value={outstanding} tone="negative" />
-            </span>
+            </Text5>
           );
         }
-        return <span className="text-muted-foreground">Settled</span>;
+        return <Text4>Settled</Text4>;
       },
     },
     {
@@ -226,7 +215,7 @@ export function ClientsPage() {
         client.balance.last_payment_date ? (
           formatDate(client.balance.last_payment_date)
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <Text4>—</Text4>
         ),
     },
   ];
@@ -261,7 +250,7 @@ export function ClientsPage() {
   }
 
   return (
-    <div className="container mx-auto animate-in space-y-6 fade-in duration-200 md:space-y-8">
+    <Box2>
       <PageHeader
         title="Clients"
         description="Companies our vehicles run for, and what they owe us."
@@ -280,7 +269,7 @@ export function ClientsPage() {
       />
 
       {summary && (
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <Grid>
           <StatCard
             title="Total Clients"
             value={summary.totalClients}
@@ -311,35 +300,32 @@ export function ClientsPage() {
             icon={<CheckCircleIcon size={18} />}
             tone="positive"
           />
-        </div>
+        </Grid>
       )}
 
-      <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="flex flex-wrap items-center gap-3 border-b border-border p-4 sm:p-6">
-          <div className="relative w-full max-w-sm">
-            <SearchIcon
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+      <Box3 className="ss-panel">
+        <Row3>
+          <Box4>
+            <StyledSearchIcon
               size={16}
             />
-            <Input
+            <ClientsSearchInput
               data-testid="clients-search-input"
               placeholder="Search by name, location or GST..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-background pl-9 pr-9 max-md:bg-card"
             />
             {searchQuery && (
-              <Button
+              <StyledButton
                 variant="ghost"
                 type="button"
                 onClick={clearSearch}
-                className="absolute right-3 top-1/2 h-auto -translate-y-1/2 p-0 text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground"
                 aria-label="Clear search"
               >
                 <XIcon size={16} />
-              </Button>
+              </StyledButton>
             )}
-          </div>
+          </Box4>
 
           <SegmentedControl
             idPrefix="client-party-kind"
@@ -355,24 +341,20 @@ export function ClientsPage() {
             }}
           />
 
-          <Button
+          <StyledButton2
             variant="outline"
             size="sm"
-            className={
-              hasDues
-                ? "border-destructive/40 bg-destructive-subtle text-destructive hover:bg-destructive-subtle"
-                : "text-destructive"
-            }
+            $hasDues={Boolean(hasDues)}
             onClick={() => {
               setHasDues((prev) => !prev);
               setPage(1);
             }}
           >
             Owes money
-          </Button>
-        </div>
+          </StyledButton2>
+        </Row3>
 
-        <div className="p-4 sm:p-6">
+        <Box5>
           {!fetching && clients.length === 0 ? (
             <EmptyState
               title="No clients found"
@@ -405,7 +387,7 @@ export function ClientsPage() {
             />
           ) : (
             <>
-              <DataTable
+              <ListTable caption="Clients"
                 columns={columns}
                 data={clients}
                 rowKey={(client) => String(client.id)}
@@ -428,8 +410,8 @@ export function ClientsPage() {
               />
             </>
           )}
-        </div>
-      </div>
+        </Box5>
+      </Box3>
 
       <ClientModal
         isOpen={showModal}
@@ -451,6 +433,6 @@ export function ClientsPage() {
         isLoading={deleteLoading}
         error={deleteError}
       />
-    </div>
+    </Box2>
   );
 }

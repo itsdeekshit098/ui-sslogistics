@@ -19,4 +19,6 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
    * giving it this button's look and props.
    */
   asChild?: boolean;
+  /** Shows a spinner, disables the button and sets `aria-busy`. The label stays, so the width does not jump. */
+  loading?: boolean;
 }

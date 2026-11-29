@@ -9,52 +9,52 @@
 
 :root {
   /* ─── Core Palette ─── */
-  --background: hsl(210 40% 98%); /* light gray canvas */
-  --foreground: hsl(222 47% 11%); /* deep slate */
+  --background: hsl(218 22% 96%); /* light gray canvas */
+  --foreground: hsl(218 45% 10%); /* deep slate */
 
-  --primary: hsl(221.2 83.2% 53.3%);
+  --primary: hsl(221 83% 47%);
   --primary-foreground: hsl(0 0% 100%);
 
-  --secondary: hsl(214 32% 91%);
-  --secondary-foreground: hsl(222 47% 11%);
+  --secondary: hsl(218 20% 92.5%);
+  --secondary-foreground: hsl(218 45% 10%);
 
-  --muted: hsl(210 40% 96%);
-  --muted-foreground: hsl(215 16% 47%);
-  --placeholder-foreground: hsl(215 16% 60%);
+  --muted: hsl(218 20% 92.5%);
+  --muted-foreground: hsl(218 16% 36%);
+  --placeholder-foreground: hsl(218 12% 42%);
 
-  --accent: hsl(210 40% 96%);
-  --accent-foreground: hsl(222 47% 11%);
+  --accent: hsl(218 20% 92.5%);
+  --accent-foreground: hsl(218 45% 10%);
 
-  --destructive: hsl(0 84.2% 60.2%);
-  --destructive-foreground: hsl(0 0% 98%);
+  --destructive: hsl(0 72% 45%);
+  --destructive-foreground: hsl(0 0% 100%);
 
   /* success/warning text on their solid fills must clear 4.5:1 (WCAG AA) —
      the previous pairs measured 3.0:1 and 1.9:1 respectively. */
-  --success: hsl(142 71% 29%);
+  --success: hsl(152 70% 26%);
   --success-foreground: hsl(0 0% 100%);
 
-  --warning: hsl(38 92% 50%);
-  --warning-foreground: hsl(26 60% 14%);
+  --warning: hsl(38 95% 50%);
+  --warning-foreground: hsl(28 70% 12%);
 
-  --info: hsl(221.2 83.2% 53.3%);
-  --info-foreground: hsl(210 40% 98%);
+  --info: hsl(197 90% 30%);
+  --info-foreground: hsl(0 0% 100%);
 
   /* Soft tint pairs for badges/banners — tone conveyed by a tinted surface
      instead of a solid fill, foreground is the saturated color itself. */
-  --success-subtle: hsl(142 60% 94%);
-  --success-subtle-foreground: hsl(142 71% 24%);
-  --warning-subtle: hsl(38 92% 94%);
-  --warning-subtle-foreground: hsl(26 70% 30%);
-  --destructive-subtle: hsl(0 84% 95%);
-  --destructive-subtle-foreground: hsl(0 70% 40%);
-  --info-subtle: hsl(221 83% 95%);
-  --info-subtle-foreground: hsl(221 83% 42%);
+  --success-subtle: hsl(152 55% 94%);
+  --success-subtle-foreground: hsl(152 70% 22%);
+  --warning-subtle: hsl(40 90% 94%);
+  --warning-subtle-foreground: hsl(28 80% 28%);
+  --destructive-subtle: hsl(0 80% 96%);
+  --destructive-subtle-foreground: hsl(0 70% 36%);
+  --info-subtle: hsl(197 75% 94%);
+  --info-subtle-foreground: hsl(197 90% 22%);
 
   --card: hsl(0 0% 100%); /* pure white */
-  --card-foreground: hsl(222 47% 11%);
+  --card-foreground: hsl(218 45% 10%);
 
   --popover: hsl(0 0% 100%);
-  --popover-foreground: hsl(222 47% 11%);
+  --popover-foreground: hsl(218 45% 10%);
 
   --brand: hsl(0 72% 46%);
   --brand-foreground: hsl(0 0% 100%);
@@ -63,9 +63,14 @@
   --sidebar-background: #12203d;
   --sidebar-border: #263762;
   --sidebar-active: #2563eb;
+  /* Text on the navy chrome: white for names, a soft blue-grey for secondary lines,
+     a quieter one for hints. All clear 4.5:1 on --sidebar-background. */
+  --sidebar-foreground: hsl(0 0% 100%);
+  --sidebar-text: hsl(214 32% 84%);
+  --sidebar-muted: hsl(215 20% 65%);
 
-  --border: hsl(214 32% 91%);
-  --input: hsl(214 32% 91%);
+  --border: hsl(218 18% 87%);
+  --input: hsl(218 14% 57%);
   /* Ring tracks the brand primary rather than a near-black neutral, so a
      focus outline reads as "this app's blue," not an unrelated dark ring. */
   --ring: var(--primary);
@@ -74,31 +79,28 @@
   --radius: 0.5rem;
 
   /* ─── Component-Specific Radius ─── */
-  /* Cards, dialogs, inputs and buttons all share the one 8px base radius. */
+  /* Two corners: 8px for surfaces (cards, panels, dialogs), 6px for controls
+     (buttons, fields, menu items). Pills are for avatars and switches only. */
   --card-radius: var(--radius);
   --modal-radius: var(--radius);
-  --input-radius: var(--radius);
+  --input-radius: 0.375rem;
   /* Badges share the app's one corner shape, a step tighter than a card —
      not a pill. */
-  --badge-radius: calc(var(--radius) - 2px);
+  --badge-radius: 0.25rem;
 
   /* ─── Shadow Scale ─── */
-  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.03);
-  --shadow-sm:
-    0 1px 3px 0 rgba(0, 0, 0, 0.06), 0 1px 2px -1px rgba(0, 0, 0, 0.06);
-  --shadow-md:
-    0 4px 6px -1px rgba(0, 0, 0, 0.07), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
-  --shadow-lg:
-    0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.04);
-  --shadow-xl:
-    0 20px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 4px 12px -2px rgb(16 24 40 / 0.12);
+  --shadow-lg: 0 4px 12px -2px rgb(16 24 40 / 0.12);
+  --shadow-xl: 0 16px 40px -8px rgb(16 24 40 / 0.22);
 
   /* ─── Component Shadows ─── */
   --card-shadow: var(--shadow-sm);
   --modal-shadow: var(--shadow-xl);
-  --overlay-background: rgba(0, 0, 0, 0.6);
-  --skeleton: color-mix(in oklab, oklch(86.9% 0.022 252.894) 60%, transparent);
-  --popup-border: oklch(92.9% 0.013 255.508); /* slate-200 */
+  --overlay-background: rgb(8 14 28 / 0.55);
+  --skeleton: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --popup-border: var(--border); /* slate-200 */
 
   /* ─── Spacing Scale (4px base) ─── */
   --space-0: 0;
@@ -143,6 +145,14 @@
   --m-drawer-text-muted: #64748b;
   --m-appbar: var(--card);
 
+  /* ─── Motion ───
+     120ms for feedback (hover, focus, press), 180ms for things that open or
+     close, one ease-out curve. globals.css collapses them under
+     prefers-reduced-motion. */
+  --motion-fast: 120ms;
+  --motion-base: 180ms;
+  --motion-ease: cubic-bezier(0.2, 0.6, 0.2, 1);
+
   /* ─── Input Heights ─── */
   --input-height-sm: 2.25rem;
   --input-height: 2.5rem;
@@ -171,70 +181,66 @@
     blending into the canvas (the old scheme had border/muted both at 17%,
     the same lightness as each other, which erased every card edge).
   */
-  --background: hsl(222 47% 8%); /* darkest layer: the page canvas */
-  --foreground: hsl(210 40% 98%);
+  --background: hsl(218 32% 8.5%); /* darkest layer: the page canvas */
+  --foreground: hsl(218 30% 94%);
 
-  --primary: hsl(217 91% 60%);
-  --primary-foreground: hsl(222 47% 11%);
+  --primary: hsl(217 91% 66%);
+  --primary-foreground: hsl(218 45% 8%);
 
-  --secondary: hsl(222 28% 18%);
-  --secondary-foreground: hsl(210 40% 98%);
+  --secondary: hsl(218 22% 17%);
+  --secondary-foreground: hsl(218 30% 94%);
 
-  --muted: hsl(222 28% 18%);
-  --muted-foreground: hsl(215 20% 65%);
-  --placeholder-foreground: hsl(215 15% 42%);
+  --muted: hsl(218 22% 17%);
+  --muted-foreground: hsl(218 14% 68%);
+  --placeholder-foreground: hsl(218 12% 58%);
 
-  --accent: hsl(222 28% 18%);
-  --accent-foreground: hsl(210 40% 98%);
+  --accent: hsl(218 22% 17%);
+  --accent-foreground: hsl(218 30% 94%);
 
   /* Used as text (overdue figures, Delete, errors) as well as a button fill,
      so it has to read on the dark canvas — 31% lightness was near-invisible. */
-  --destructive: hsl(0 72% 58%);
-  --destructive-foreground: hsl(210 40% 98%);
+  --destructive: hsl(0 78% 62%);
+  --destructive-foreground: hsl(218 45% 8%);
 
-  --success: hsl(149 60% 32%);
-  --success-foreground: hsl(0 0% 98%);
+  --success: hsl(150 55% 40%);
+  --success-foreground: hsl(218 45% 8%);
 
   /* --warning-foreground darkened from near-white — the previous pair
      measured 2.25:1 against the amber fill, well under the 4.5:1 AA floor. */
-  --warning: hsl(42 94% 44%);
-  --warning-foreground: hsl(26 60% 12%);
+  --warning: hsl(40 92% 52%);
+  --warning-foreground: hsl(28 70% 10%);
 
-  --info: hsl(217.2 91.2% 59.8%);
-  --info-foreground: hsl(0 0% 98%);
+  --info: hsl(192 78% 52%);
+  --info-foreground: hsl(218 45% 8%);
 
-  --success-subtle: hsl(149 40% 16%);
-  --success-subtle-foreground: hsl(149 60% 65%);
-  --warning-subtle: hsl(42 60% 16%);
-  --warning-subtle-foreground: hsl(42 80% 65%);
-  --destructive-subtle: hsl(0 45% 18%);
-  --destructive-subtle-foreground: hsl(0 70% 72%);
-  --info-subtle: hsl(217 45% 18%);
-  --info-subtle-foreground: hsl(217 80% 72%);
+  --success-subtle: hsl(150 35% 15%);
+  --success-subtle-foreground: hsl(150 60% 68%);
+  --warning-subtle: hsl(40 45% 15%);
+  --warning-subtle-foreground: hsl(40 85% 68%);
+  --destructive-subtle: hsl(0 40% 17%);
+  --destructive-subtle-foreground: hsl(0 85% 76%);
+  --info-subtle: hsl(195 40% 15%);
+  --info-subtle-foreground: hsl(192 80% 70%);
 
-  --card: hsl(222 35% 13%); /* one step above background */
-  --card-foreground: hsl(210 40% 98%);
+  --card: hsl(218 28% 12%); /* one step above background */
+  --card-foreground: hsl(218 30% 94%);
 
-  --popover: hsl(222 32% 16%); /* one step above card, floats above it */
-  --popover-foreground: hsl(210 40% 98%);
+  --popover: hsl(218 26% 15%); /* one step above card, floats above it */
+  --popover-foreground: hsl(218 30% 94%);
 
-  --border: hsl(222 18% 30%);
-  --input: hsl(222 18% 30%);
+  --border: hsl(218 18% 24%);
+  --input: hsl(218 14% 44%);
   --ring: var(--primary);
 
   --brand: hsl(0 72% 56%);
   --brand-foreground: hsl(0 0% 100%);
 
   /* ─── Shadows (Dark) ─── */
-  --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.15);
-  --shadow-sm:
-    0 1px 3px 0 rgba(0, 0, 0, 0.2), 0 1px 2px -1px rgba(0, 0, 0, 0.15);
-  --shadow-md:
-    0 4px 6px -1px rgba(0, 0, 0, 0.25), 0 2px 4px -2px rgba(0, 0, 0, 0.15);
-  --shadow-lg:
-    0 10px 15px -3px rgba(0, 0, 0, 0.3), 0 4px 6px -4px rgba(0, 0, 0, 0.15);
-  --shadow-xl:
-    0 20px 25px -5px rgba(0, 0, 0, 0.35), 0 8px 10px -6px rgba(0, 0, 0, 0.15);
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 8px 24px -4px rgb(0 0 0 / 0.5);
+  --shadow-lg: 0 8px 24px -4px rgb(0 0 0 / 0.5);
+  --shadow-xl: 0 24px 56px -12px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
 
   /* A black shadow reads as elevation against a light page; against a
      blurred, already-dark overlay it's nearly invisible, which is why a
@@ -242,11 +248,10 @@
      background. The 1px white-alpha ring is what actually separates the
      dialog's edge from the backdrop; the black shadow underneath still
      helps at the edges where blurred page content shows through. */
-  --modal-shadow:
-    0 25px 50px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
-  --overlay-background: rgba(0, 0, 0, 0.75);
-  --skeleton: color-mix(in oklab, #fff 10%, transparent);
-  --popup-border: oklch(37.2% 0.044 257.287); /* slate-700 */
+  --modal-shadow: 0 24px 56px -12px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
+  --overlay-background: rgb(0 0 0 / 0.7);
+  --skeleton: color-mix(in oklab, var(--foreground) 10%, transparent);
+  --popup-border: var(--border);
 }
 
 /* Pre-hydration fallback: mirrors .dark so the very first paint (before the
@@ -255,61 +260,60 @@
    "light" (script always sets that class, never leaves it absent). */
 @media (prefers-color-scheme: dark) {
   :root:not(.light) {
-    --background: hsl(222 47% 8%);
-    --foreground: hsl(210 40% 98%);
+    --background: hsl(218 32% 8.5%);
+    --foreground: hsl(218 30% 94%);
 
-    --primary: hsl(217 91% 60%);
-    --primary-foreground: hsl(222 47% 11%);
+    --primary: hsl(217 91% 66%);
+    --primary-foreground: hsl(218 45% 8%);
 
-    --secondary: hsl(222 28% 18%);
-    --secondary-foreground: hsl(210 40% 98%);
+    --secondary: hsl(218 22% 17%);
+    --secondary-foreground: hsl(218 30% 94%);
 
-    --muted: hsl(222 28% 18%);
-    --muted-foreground: hsl(215 20% 65%);
-    --placeholder-foreground: hsl(215 15% 42%);
+    --muted: hsl(218 22% 17%);
+    --muted-foreground: hsl(218 14% 68%);
+    --placeholder-foreground: hsl(218 12% 58%);
 
-    --accent: hsl(222 28% 18%);
-    --accent-foreground: hsl(210 40% 98%);
+    --accent: hsl(218 22% 17%);
+    --accent-foreground: hsl(218 30% 94%);
 
-    --destructive: hsl(0 72% 58%);
-    --destructive-foreground: hsl(210 40% 98%);
+    --destructive: hsl(0 78% 62%);
+    --destructive-foreground: hsl(218 45% 8%);
 
-    --success: hsl(149 60% 32%);
-    --success-foreground: hsl(0 0% 98%);
+    --success: hsl(150 55% 40%);
+    --success-foreground: hsl(218 45% 8%);
 
-    --warning: hsl(42 94% 44%);
-    --warning-foreground: hsl(26 60% 12%);
+    --warning: hsl(40 92% 52%);
+    --warning-foreground: hsl(28 70% 10%);
 
-    --info: hsl(217.2 91.2% 59.8%);
-    --info-foreground: hsl(0 0% 98%);
+    --info: hsl(192 78% 52%);
+    --info-foreground: hsl(218 45% 8%);
 
-    --success-subtle: hsl(149 40% 16%);
-    --success-subtle-foreground: hsl(149 60% 65%);
-    --warning-subtle: hsl(42 60% 16%);
-    --warning-subtle-foreground: hsl(42 80% 65%);
-    --destructive-subtle: hsl(0 45% 18%);
-    --destructive-subtle-foreground: hsl(0 70% 72%);
-    --info-subtle: hsl(217 45% 18%);
-    --info-subtle-foreground: hsl(217 80% 72%);
+    --success-subtle: hsl(150 35% 15%);
+    --success-subtle-foreground: hsl(150 60% 68%);
+    --warning-subtle: hsl(40 45% 15%);
+    --warning-subtle-foreground: hsl(40 85% 68%);
+    --destructive-subtle: hsl(0 40% 17%);
+    --destructive-subtle-foreground: hsl(0 85% 76%);
+    --info-subtle: hsl(195 40% 15%);
+    --info-subtle-foreground: hsl(192 80% 70%);
 
-    --card: hsl(222 35% 13%);
-    --card-foreground: hsl(210 40% 98%);
+    --card: hsl(218 28% 12%);
+    --card-foreground: hsl(218 30% 94%);
 
-    --popover: hsl(222 32% 16%);
-    --popover-foreground: hsl(210 40% 98%);
+    --popover: hsl(218 26% 15%);
+    --popover-foreground: hsl(218 30% 94%);
 
-    --border: hsl(222 18% 30%);
-    --input: hsl(222 18% 30%);
+    --border: hsl(218 18% 24%);
+    --input: hsl(218 14% 44%);
     --ring: var(--primary);
 
     --brand: hsl(0 72% 56%);
     --brand-foreground: hsl(0 0% 100%);
 
-    --modal-shadow:
-      0 25px 50px -12px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(255, 255, 255, 0.08);
-    --overlay-background: rgba(0, 0, 0, 0.75);
-    --skeleton: color-mix(in oklab, #fff 10%, transparent);
-    --popup-border: oklch(37.2% 0.044 257.287); /* slate-700 */
+    --modal-shadow: 0 24px 56px -12px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.08);
+    --overlay-background: rgb(0 0 0 / 0.7);
+    --skeleton: color-mix(in oklab, var(--foreground) 10%, transparent);
+    --popup-border: var(--border);
   }
 }
 

@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import type { CSSProperties } from "react";
-import { color, fontSize, fontWeight, zIndex } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, motion, shadow, zIndex } from "../../tokens/tokens";
 
 type Side = "top" | "bottom" | "left" | "right";
 
@@ -48,12 +48,10 @@ export const Bubble = styled.div.attrs<BubbleProps>((p) => ({
     white-space: normal;
     word-wrap: break-word;
     pointer-events: none;
-    box-shadow:
-      0 4px 6px -1px rgba(0, 0, 0, 0.1),
-      0 2px 4px -1px rgba(0, 0, 0, 0.06);
+    box-shadow: ${shadow.md};
     transition:
-      opacity 0.2s ease-in-out,
-      transform 0.2s ease-in-out;
+      opacity ${motion.durationBase} ${motion.easing},
+      transform ${motion.durationBase} ${motion.easing};
     opacity: ${(p) => (p.$positioned ? 1 : 0)};
     visibility: ${(p) => (p.$positioned ? "visible" : "hidden")};
     transform: translateY(${(p) => (p.$positioned ? "0" : "4px")});

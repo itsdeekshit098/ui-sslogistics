@@ -86,7 +86,19 @@ const buttonStyles = css<StyleProps>`
     ${text("sm")}
     font-weight: ${fontWeight.medium};
     ${colorTransition}
+    transition-property: color, background-color, border-color, box-shadow, transform;
     cursor: pointer;
+
+    /* A press: a small step down, never on a text link. */
+    &:active:not(:disabled) {
+      ${(p) => p.$variant !== "link" && "transform: scale(0.98);"}
+    }
+
+    /* Loading: a spinner joins the label. */
+    &[aria-busy="true"] {
+      gap: ${space[2]};
+      cursor: progress;
+    }
 
     &:focus-visible {
       ${focusRing}
@@ -95,6 +107,12 @@ const buttonStyles = css<StyleProps>`
     &:disabled {
       opacity: 50%;
       cursor: not-allowed;
+    }
+
+    /* Busy is disabled too, but it should read as working, not as unavailable. */
+    &[aria-busy="true"]:disabled {
+      opacity: 100%;
+      cursor: progress;
     }
 
     ${(p) => sizes[p.$size]}

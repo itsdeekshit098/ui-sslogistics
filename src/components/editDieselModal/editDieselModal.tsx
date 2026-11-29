@@ -2,10 +2,8 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { EditDieselModalProps } from "./editDieselModal.types";
-import { SaveIcon, UserPlusIcon } from "@ui/icons";
-import { Spinner } from "@ui/components/spinner";
+import { UserPlusIcon } from "@ui/icons";
 import { Combobox } from "@ui/components/combobox";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
@@ -16,20 +14,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalBody,
-} from "@ui/components/modal";
+import { Modal, ModalHeader, ModalTitle, ModalBody } from "@ui/components/modal";
 import { AddDriverModal } from "@/components/addDriverModal";
 import type { Driver } from "@/components/driversPage/driversPage.types";
 import type { PaymentMethod } from "@/app/admin/diesel-records/dieselRecords.types";
-
-const MODAL_GRID = "grid grid-cols-1 sm:grid-cols-2 gap-4";
-const MODAL_LABEL_SPACE = "space-y-2";
+import { Paragraph } from "@ui/components/text";
+import { Box2, Box3, Box4, Box5, Box6, Box7, ComponentsEditDieselModalEditDieselModalButton1, ComponentsEditDieselModalEditDieselModalInput2, ComponentsEditDieselModalEditDieselModalInput3, Grid, Paragraph2, Row, Stack, StyledModalContent, StyledModalDescription, StyledSpinner, Text2, Text3, Text4, StyledSaveIcon } from "./editDieselModal.styled";
 
 const EditDieselForm: React.FC<{
   record: NonNullable<EditDieselModalProps["record"]>;
@@ -161,43 +151,43 @@ const EditDieselForm: React.FC<{
     <>
       <ModalHeader>
         <ModalTitle>Edit Diesel Entry</ModalTitle>
-        <ModalDescription className="hidden sm:block">
+        <StyledModalDescription>
           Update editable fields for this record.
-        </ModalDescription>
+        </StyledModalDescription>
       </ModalHeader>
       <ModalBody>
-        <div className="space-y-6">
+        <Box2>
         {/* Read-only info */}
-        <div className="bg-muted/50 p-3 rounded-md text-sm space-y-1">
-          <p>
-            <span className="text-muted-foreground">Vehicle:</span>{" "}
+        <Box3>
+          <Paragraph>
+            <Text2>Vehicle:</Text2>{" "}
             {record.vehicles?.vehicle_number || `#${record.vehicle_id}`}
-          </p>
-          <p>
-            <span className="text-muted-foreground">Date:</span>{" "}
+          </Paragraph>
+          <Paragraph>
+            <Text2>Date:</Text2>{" "}
             {formatDate(record.fill_date)}
             {" · "}
-            <span className="text-muted-foreground">Fill:</span>{" "}
+            <Text2>Fill:</Text2>{" "}
             {record.fill_type === "full" ? "Full" : "Partial"}
             {" · "}
-            <span className="text-muted-foreground">Odo:</span>{" "}
+            <Text2>Odo:</Text2>{" "}
             {record.current_odo} km
-          </p>
-        </div>
+          </Paragraph>
+        </Box3>
 
         {/* Error */}
         {submitError && (
-          <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm border border-destructive/20">
+          <Box4>
             {submitError}
-          </div>
+          </Box4>
         )}
 
         {/* Editable Fields */}
-        <div className="space-y-4">
+        <Box5>
           {/* Driver */}
-          <div className={MODAL_LABEL_SPACE}>
+          <Box6>
             <Label htmlFor="driverName">
-              Driver Name <span className="text-destructive">*</span>
+              Driver Name <Text3>*</Text3>
             </Label>
             <Combobox disabled={loading}
               id="driverName"
@@ -227,10 +217,9 @@ const EditDieselForm: React.FC<{
               emptyMessage="No drivers found."
               invalid={Boolean(fieldErrors.driverName)}
               footer={
-                <Button
+                <Row
                   variant="ghost"
                   type="button"
-                  className="flex items-center justify-start gap-2 w-full px-3 py-2 text-sm text-primary hover:bg-muted transition-colors rounded-none h-auto"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                   }}
@@ -238,21 +227,21 @@ const EditDieselForm: React.FC<{
                 >
                   <UserPlusIcon size={14} />
                   Add New Driver
-                </Button>
+                </Row>
               }
             />
             {fieldErrors.driverName && (
-              <p className="text-xs text-destructive">{fieldErrors.driverName}</p>
+              <Paragraph2>{fieldErrors.driverName}</Paragraph2>
             )}
-          </div>
+          </Box6>
 
           {/* Fuel & Price */}
-          <div className={MODAL_GRID}>
-            <div className={MODAL_LABEL_SPACE}>
+          <Grid>
+            <Box6>
               <Label htmlFor="fuelLitres">
-                Fuel Added (Litres) <span className="text-destructive">*</span>
+                Fuel Added (Litres) <Text3>*</Text3>
               </Label>
-              <Input disabled={loading}
+              <ComponentsEditDieselModalEditDieselModalInput2 disabled={loading}
                 data-testid="components-editDieselModal-editDieselModal-input-2"
                 id="fuelLitres"
                 type="number"
@@ -262,19 +251,15 @@ const EditDieselForm: React.FC<{
                 value={formData.fuelLitres}
                 onChange={handleChange}
                 onWheel={(e) => e.currentTarget.blur()}
-                className={
-                  fieldErrors.fuelLitres
-                    ? "border-destructive focus-visible:ring-destructive"
-                    : ""
-                }
+                $fieldErrorsFuelLitres={Boolean(fieldErrors.fuelLitres)}
               />
               {fieldErrors.fuelLitres && (
-                <p className="text-xs text-destructive">{fieldErrors.fuelLitres}</p>
+                <Paragraph2>{fieldErrors.fuelLitres}</Paragraph2>
               )}
-            </div>
-            <div className={MODAL_LABEL_SPACE}>
+            </Box6>
+            <Box6>
               <Label htmlFor="pricePerL">Price per L (₹)</Label>
-              <Input disabled={loading}
+              <ComponentsEditDieselModalEditDieselModalInput3 disabled={loading}
                 data-testid="components-editDieselModal-editDieselModal-input-3"
                 id="pricePerL"
                 type="number"
@@ -284,27 +269,23 @@ const EditDieselForm: React.FC<{
                 value={formData.pricePerL}
                 onChange={handleChange}
                 onWheel={(e) => e.currentTarget.blur()}
-                className={
-                  fieldErrors.pricePerL
-                    ? "border-destructive focus-visible:ring-destructive"
-                    : ""
-                }
+                $fieldErrorsPricePerL={Boolean(fieldErrors.pricePerL)}
               />
               {fieldErrors.pricePerL && (
-                <p className="text-xs text-destructive">{fieldErrors.pricePerL}</p>
+                <Paragraph2>{fieldErrors.pricePerL}</Paragraph2>
               )}
-            </div>
-          </div>
+            </Box6>
+          </Grid>
 
           {/* Computed Amount */}
           {computedAmount && (
-            <div className="bg-muted/50 p-3 rounded-md text-sm">
-              Amount: <span className="font-semibold">₹{computedAmount}</span>
-            </div>
+            <Box7>
+              Amount: <Text4>₹{computedAmount}</Text4>
+            </Box7>
           )}
 
           {/* Station */}
-          <div className={MODAL_LABEL_SPACE}>
+          <Box6>
             <Label htmlFor="station">Fuel Station</Label>
             <Input disabled={loading}
               data-testid="components-editDieselModal-editDieselModal-input-4"
@@ -313,11 +294,11 @@ const EditDieselForm: React.FC<{
               value={formData.station}
               onChange={handleChange}
             />
-          </div>
+          </Box6>
 
           {/* Payment & Receipt */}
-          <div className={MODAL_GRID}>
-            <div className={MODAL_LABEL_SPACE}>
+          <Grid>
+            <Box6>
               <Label>Payment Method</Label>
               <Select disabled={loading}
                 data-testid="components-editDieselModal-editDieselModal-select-1"
@@ -339,8 +320,8 @@ const EditDieselForm: React.FC<{
                   <SelectItem value="Fleet">Fleet Card</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
-            <div className={MODAL_LABEL_SPACE}>
+            </Box6>
+            <Box6>
               <Label htmlFor="receiptNumber">Receipt Number</Label>
               <Input disabled={loading}
                 data-testid="components-editDieselModal-editDieselModal-input-5"
@@ -349,11 +330,11 @@ const EditDieselForm: React.FC<{
                 value={formData.receiptNumber}
                 onChange={handleChange}
               />
-            </div>
-          </div>
+            </Box6>
+          </Grid>
 
           {/* Notes */}
-          <div className={MODAL_LABEL_SPACE}>
+          <Box6>
             <Label htmlFor="notes">Notes</Label>
             <Textarea disabled={loading}
               id="notes"
@@ -362,35 +343,33 @@ const EditDieselForm: React.FC<{
               onChange={handleChange}
               rows={2}
             />
-          </div>
-        </div>
+          </Box6>
+        </Box5>
 
         {/* Footer */}
-        <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 sm:gap-4 pt-4 pb-2 border-t mt-4">
-          <Button
+        <Stack>
+          <ComponentsEditDieselModalEditDieselModalButton1
             data-testid="components-editDieselModal-editDieselModal-button-1"
             variant="outline"
             onClick={handleClose}
             disabled={loading}
-            className="w-full sm:w-auto"
           >
             Cancel
-          </Button>
-          <Button
+          </ComponentsEditDieselModalEditDieselModalButton1>
+          <ComponentsEditDieselModalEditDieselModalButton1
             data-testid="components-editDieselModal-editDieselModal-button-2"
             onClick={handleSubmit}
             disabled={loading}
-            className="w-full sm:w-auto"
           >
             {loading ? (
-              <Spinner size="sm" className="mr-2" />
+              <StyledSpinner size="sm" />
             ) : (
-              <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+              <StyledSaveIcon size={16} />
             )}
             {loading ? "Updating..." : "Update Record"}
-          </Button>
-        </div>
-        </div>
+          </ComponentsEditDieselModalEditDieselModalButton1>
+        </Stack>
+        </Box2>
       </ModalBody>
 
       {/* ── Stacked Add Driver Modal ── */}
@@ -411,7 +390,7 @@ const EditDieselModal: React.FC<EditDieselModalProps> = ({
 }) => {
   return (
     <Modal open={!!record} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent className="w-[95vw] sm:max-w-2xl rounded-xl sm:rounded-2xl scrollbar-custom">
+      <StyledModalContent className="scrollbar-custom">
         {record && (
           <EditDieselForm
             record={record}
@@ -419,7 +398,7 @@ const EditDieselModal: React.FC<EditDieselModalProps> = ({
             onSuccess={onSuccess}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

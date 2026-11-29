@@ -1,5 +1,5 @@
 import styled, { css } from "styled-components";
-import { color, fontWeight, mix, radius, space } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, mix, radius, space } from "../../tokens/tokens";
 import { colorTransition, focusRing, onHover, onPhone, text } from "../../styles/mixins";
 import type { BadgeVariant } from "./badge.types";
 
@@ -70,7 +70,7 @@ export const StyledBadge = styled.div<StyleProps>`
     border-radius: 9999px;
     padding-inline: 9px;
     padding-block: ${space[1]};
-    font-size: 11px;
+    font-size: ${fontSize.xs};
   `)}
 `;
 

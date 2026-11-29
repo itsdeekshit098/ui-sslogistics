@@ -2,16 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  PencilIcon,
-  XIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  EyeIcon,
-  EyeOffIcon,
-  SlidersHorizontalIcon,
-  SearchIcon,
-} from "@ui/icons";
+import { PencilIcon, XIcon, CheckCircleIcon, ClockIcon, EyeIcon, EyeOffIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import {
@@ -24,27 +15,21 @@ import type {
   TripBookingFilters,
   TripBookingSummary,
 } from "./tripBookingsPage.types";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import dynamic from "next/dynamic";
-import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Button } from "@ui/components/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
-import { FilterDrawer, fieldGroup as filterFieldGroup, fieldLabel as filterFieldLabel } from "@ui/patterns/filterDrawer";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
-import * as styles from "./tripBookingsPage.style";
+import { css } from "styled-components";
+import { Box } from "@ui/components/box";
+import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledInput, StyledSearchIcon, StyledSelectTrigger, Text2, Text3, Text4, Text5, Text6, Text7, TripBookingsSearchInput, Row4, Row5, Row6, Stack2, Stack3, StyledCheckCircleIcon, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -72,17 +57,6 @@ function isOverdue(booking: TripBookingWithDetails): boolean {
 
 function isToday(booking: TripBookingWithDetails): boolean {
   return booking.status === "confirmed" && booking.start_date === todayStr();
-}
-
-function statusBadgeStyle(status: TripBookingStatus): React.CSSProperties {
-  switch (status) {
-    case "confirmed":
-      return { ...styles.statusBadgeBase, ...styles.statusConfirmed };
-    case "completed":
-      return { ...styles.statusBadgeBase, ...styles.statusCompleted };
-    case "cancelled":
-      return { ...styles.statusBadgeBase, ...styles.statusCancelled };
-  }
 }
 
 export function TripBookingsPage() {
@@ -296,12 +270,12 @@ export function TripBookingsPage() {
       key: "customer",
       header: "Customer",
       cell: (b) => (
-        <div>
-          <div className="font-medium text-foreground whitespace-nowrap">{b.customer_name}</div>
+        <Box>
+          <Box2>{b.customer_name}</Box2>
           {b.customer_phone && (
-            <div className="text-xs text-muted-foreground">{b.customer_phone}</div>
+            <Box3>{b.customer_phone}</Box3>
           )}
-        </div>
+        </Box>
       ),
     },
     {
@@ -310,9 +284,9 @@ export function TripBookingsPage() {
       cell: (b) => {
         const route = [b.from_location, b.to_location].filter(Boolean).join(" → ");
         return (
-          <span className="text-muted-foreground max-w-[180px] truncate block" title={route}>
+          <Text2 title={route}>
             {route || "—"}
-          </span>
+          </Text2>
         );
       },
     },
@@ -320,28 +294,28 @@ export function TripBookingsPage() {
       key: "start_date",
       header: "Start Date",
       cell: (b) => (
-        <div className="flex items-center gap-2 whitespace-nowrap">
-          <span className="text-muted-foreground">{b.start_date}</span>
-          {isOverdue(b) && <span style={styles.overdueBadge}>Overdue</span>}
-          {isToday(b) && <span style={styles.todayBadge}>Today</span>}
-        </div>
+        <Row>
+          <Text3>{b.start_date}</Text3>
+          {isOverdue(b) && <Row4>Overdue</Row4>}
+          {isToday(b) && <Row5>Today</Row5>}
+        </Row>
       ),
     },
     {
       key: "vehicle",
       header: "Vehicle",
       cell: (b) => (
-        <span className="text-muted-foreground whitespace-nowrap">
+        <Text4>
           {b.vehicles?.vehicle_number ||
             `${b.vehicle_type}${b.seating_capacity ? ` · ${b.seating_capacity} seats` : ""} — not assigned yet`}
-        </span>
+        </Text4>
       ),
     },
     {
       key: "driver",
       header: "Driver",
       cell: (b) => (
-        <span className="text-muted-foreground whitespace-nowrap">{b.drivers?.name || "—"}</span>
+        <Text4>{b.drivers?.name || "—"}</Text4>
       ),
     },
     {
@@ -352,17 +326,17 @@ export function TripBookingsPage() {
         b.status === "completed" &&
         b.amount_received != null &&
         b.total_cost != null ? (
-          <div className="text-right whitespace-nowrap">
-            <div className="text-foreground">Received {financialValue(b.amount_received)}</div>
-            <div className={b.amount_received - b.total_cost >= 0 ? "text-xs text-emerald-600" : "text-xs text-destructive"}>
+          <Box4>
+            <Box5>Received {financialValue(b.amount_received)}</Box5>
+            <Box6 $bTotalCost={Boolean(b.amount_received - b.total_cost >= 0)}>
               Profit {financialValue(b.amount_received - b.total_cost)}
-            </div>
-          </div>
+            </Box6>
+          </Box4>
         ) : (
-          <span className="text-foreground whitespace-nowrap">
+          <Text5>
             {b.quoted_amount != null ? financialValue(b.quoted_amount) : "—"} /{" "}
             {financialValue(b.advance_amount || 0)}
-          </span>
+          </Text5>
         ),
     },
     {
@@ -370,7 +344,7 @@ export function TripBookingsPage() {
       header: "Status",
       mobile: "trailing",
       cell: (b) => (
-        <span style={statusBadgeStyle(b.status)}>{TRIP_BOOKING_STATUS_LABELS[b.status]}</span>
+        <Row7 $statusConfirmed={Boolean((b.status) === "confirmed")} $statusCompleted={Boolean(!((b.status) === "confirmed") && ((b.status) === "completed"))}>{TRIP_BOOKING_STATUS_LABELS[b.status]}</Row7>
       ),
     },
   ];
@@ -414,7 +388,7 @@ export function TripBookingsPage() {
     );
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8 animate-in fade-in duration-200">
+    <Box7>
       <PageHeader
         title="Trips"
         description="Plan trips, complete them, and review final costs and profit in one place."
@@ -433,9 +407,9 @@ export function TripBookingsPage() {
                   {showFinancials ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
                 </Button>
               )}
-              <Button variant="outline" onClick={() => setShowDirectComplete(true)} className="flex-1 sm:flex-none">
-                <CheckCircleIcon size={16} style={{ marginRight: "0.5rem" }} /> Record Completed Trip
-              </Button>
+              <StyledButton variant="outline" onClick={() => setShowDirectComplete(true)}>
+                <StyledCheckCircleIcon size={16} /> Record Completed Trip
+              </StyledButton>
             </>
           ) : undefined
         }
@@ -446,64 +420,56 @@ export function TripBookingsPage() {
         }
       />
 
-      <div className="ss-panel bg-card rounded-xl border shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+      <Stack className="ss-panel">
         {/* ── Summary Strip ── */}
-        <div className="px-4 sm:px-6 pt-4">
-          <div
+        <Box8>
+          <Grid
             className="ss-stat-strip"
-            style={{
-              ...styles.summaryStrip,
-              opacity: fetching ? 0.5 : 1,
-              transition: "opacity 0.2s ease",
-            }}
+            $fetching={Boolean(fetching)}
           >
-            <div style={styles.summaryCard}>
-              <span style={styles.summaryLabel}>Upcoming</span>
-              <span style={styles.summaryValue}>{summary.upcomingCount}</span>
-            </div>
-            <div style={styles.summaryCard}>
-              <span style={styles.summaryLabel}>Overdue</span>
-              <span style={{ ...styles.summaryValue, ...styles.overdueValue }}>
+            <Stack2>
+              <StyledText>Upcoming</StyledText>
+              <StyledText2>{summary.upcomingCount}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Overdue</StyledText>
+              <StyledText3>
                 {summary.overdueCount}
-              </span>
-            </div>
-            <div style={styles.summaryCard}>
-              <span style={styles.summaryLabel}>Completed</span>
-              <span style={styles.summaryValue}>{summary.completedCount}</span>
-            </div>
-            <div style={styles.summaryCard}>
-              <span style={styles.summaryLabel}>Cancelled</span>
-              <span style={styles.summaryValue}>{summary.cancelledCount}</span>
-            </div>
+              </StyledText3>
+            </Stack2>
+            <Stack2>
+              <StyledText>Completed</StyledText>
+              <StyledText2>{summary.completedCount}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Cancelled</StyledText>
+              <StyledText2>{summary.cancelledCount}</StyledText2>
+            </Stack2>
             {showFinancials && (
               <>
-                <div style={styles.summaryCard}>
-                  <span style={styles.summaryLabel}>Completed Revenue</span>
-                  <span style={styles.summaryValue}>{fmtCurrency(summary.totalReceived)}</span>
-                </div>
-                <div style={styles.summaryCard}>
-                  <span style={styles.summaryLabel}>Completed Profit</span>
-                  <span style={{
-                    ...styles.summaryValue,
-                    color: summary.totalProfit >= 0 ? "#16a34a" : "#dc2626",
-                  }}>
+                <Stack2>
+                  <StyledText>Completed Revenue</StyledText>
+                  <StyledText2>{fmtCurrency(summary.totalReceived)}</StyledText2>
+                </Stack2>
+                <Stack2>
+                  <StyledText>Completed Profit</StyledText>
+                  <StyledText4 $summaryTotalProfit={Boolean(summary.totalProfit >= 0)}>
                     {fmtCurrency(summary.totalProfit)}
-                  </span>
-                </div>
+                  </StyledText4>
+                </Stack2>
               </>
             )}
-          </div>
-        </div>
+          </Grid>
+        </Box8>
 
         {/* ── Content ── */}
-        <div className="flex-1 p-4 sm:p-6">
-          <div className="flex flex-row items-center justify-between gap-2 mb-4">
-            <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
-              <SearchIcon
+        <Box9>
+          <Row2>
+            <Box10>
+              <StyledSearchIcon
                 size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
               />
-              <Input
+              <TripBookingsSearchInput
                 data-testid="trip-bookings-search-input"
                 placeholder="Search customer name or phone..."
                 defaultValue={filters.search}
@@ -511,29 +477,27 @@ export function TripBookingsPage() {
                   if (e.key === "Enter") runSearch((e.target as HTMLInputElement).value);
                 }}
                 onBlur={(e) => runSearch(e.target.value)}
-                className="pl-9"
               />
-            </div>
-            <div className="flex items-center justify-end gap-2">
+            </Box10>
+            <Row3>
               {hasActiveFilters && (
-                <Button variant="ghost" size="sm" onClick={clearAllFilters} className="text-primary">
+                <StyledButton2 variant="ghost" size="sm" onClick={clearAllFilters}>
                   Clear all
-                </Button>
+                </StyledButton2>
               )}
-              <Button
+              <StyledButton3
                 variant="outline"
                 onClick={openDrawer}
                 aria-label="Filters"
-                className="gap-2 max-sm:h-11 max-sm:gap-1.5 max-sm:px-3"
               >
                 <SlidersHorizontalIcon size={16} />
-                <span className="max-sm:sr-only">Filters</span>
+                <Text6>Filters</Text6>
                 {activeFilterCount > 0 && (
-                  <span style={styles.activeFilterBadge}>{activeFilterCount}</span>
+                  <Row6>{activeFilterCount}</Row6>
                 )}
-              </Button>
-            </div>
-          </div>
+              </StyledButton3>
+            </Row3>
+          </Row2>
 
           {error ? (
             <ErrorState
@@ -555,20 +519,20 @@ export function TripBookingsPage() {
             />
           ) : (
             <>
-              {/* Table — DataTable renders it as cards below md */}
-              <DataTable
+              {/* Table — ListTable renders it as cards below md */}
+              <ListTable caption="Trip bookings"
                 columns={columns}
                 data={displayData}
                 rowKey={(b) => String(b.id)}
                 loading={fetching}
                 showActions={canEdit}
                 rowActions={rowActions}
-                rowStyle={(b) =>
+                rowCss={(b) =>
                   isOverdue(b)
-                    ? styles.rowHighlightOverdue
+                    ? css`background-color: rgba(220, 38, 38, 0.04);`
                     : isToday(b)
-                      ? styles.rowHighlightToday
-                      : {}
+                      ? css`background-color: rgba(217, 119, 6, 0.05);`
+                      : undefined
                 }
               />
             
@@ -577,7 +541,7 @@ export function TripBookingsPage() {
           )}
 
           {totalRecords > 0 && (
-            <div className="mt-4">
+            <Box11>
               <Pagination
                 page={filters.page}
                 totalCount={totalRecords}
@@ -586,24 +550,24 @@ export function TripBookingsPage() {
                 onPageChange={handlePageChange}
                 onPageSizeChange={handlePageSizeChange}
               />
-            </div>
+            </Box11>
           )}
-        </div>
-      </div>
+        </Box9>
+      </Stack>
 
       {/* ── Filter Drawer ── */}
       <FilterDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} onApply={applyDrawerFilters}>
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>Status</Label>
+        <Stack3>
+          <StyledLabel>Status</StyledLabel>
           <Select
             value={drawerFilters.status}
             onValueChange={(v) =>
               setDrawerFilters((p) => ({ ...p, status: v as TripBookingStatus | "all" }))
             }
           >
-            <SelectTrigger className="bg-background">
+            <StyledSelectTrigger>
               <SelectValue placeholder="All Statuses" />
-            </SelectTrigger>
+            </StyledSelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Statuses</SelectItem>
               {(Object.entries(TRIP_BOOKING_STATUS_LABELS) as [TripBookingStatus, string][]).map(
@@ -615,44 +579,41 @@ export function TripBookingsPage() {
               )}
             </SelectContent>
           </Select>
-        </div>
+        </Stack3>
 
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>On Date</Label>
-          <Input
+        <Stack3>
+          <StyledLabel>On Date</StyledLabel>
+          <StyledInput
             type="date"
             value={drawerFilters.onDate}
             onChange={(e) =>
               setDrawerFilters((p) => ({ ...p, onDate: e.target.value }))
             }
-            className="bg-background max-md:bg-card"
           />
-          <span className="text-xs text-muted-foreground">
+          <Text7>
             Shows bookings starting exactly on this date — overrides the range below.
-          </span>
-        </div>
+          </Text7>
+        </Stack3>
 
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>From Date</Label>
-          <Input
+        <Stack3>
+          <StyledLabel>From Date</StyledLabel>
+          <StyledInput
             type="date"
             value={drawerFilters.fromDate}
             onChange={(e) => setDrawerFilters((p) => ({ ...p, fromDate: e.target.value }))}
-            className="bg-background max-md:bg-card"
             disabled={!!drawerFilters.onDate}
           />
-        </div>
+        </Stack3>
 
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>To Date</Label>
-          <Input
+        <Stack3>
+          <StyledLabel>To Date</StyledLabel>
+          <StyledInput
             type="date"
             value={drawerFilters.toDate}
             onChange={(e) => setDrawerFilters((p) => ({ ...p, toDate: e.target.value }))}
-            className="bg-background max-md:bg-card"
             disabled={!!drawerFilters.onDate}
           />
-        </div>
+        </Stack3>
       </FilterDrawer>
 
       {/* ── Modals ── */}
@@ -726,6 +687,6 @@ export function TripBookingsPage() {
         isLoading={cancelLoading}
         error={cancelError}
       />
-    </div>
+    </Box7>
   );
 }

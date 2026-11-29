@@ -98,11 +98,8 @@ test.describe("Client lifecycle", () => {
     });
     expect(createRes.ok).toBe(true);
     await humanFill(page.getByTestId("clients-search-input"), CLIENT_NAME);
-    // Clients-list rows are click-to-navigate, so DataTable renders them with
-    // role="button" rather than role="row" (unlike e.g. the entities list,
-    // which isn't row-clickable).
     await page
-      .getByRole("button", { name: new RegExp(CLIENT_NAME) })
+      .getByRole("row", { name: new RegExp(CLIENT_NAME) })
       .getByRole("button", { name: "Delete" })
       .click();
     await expect(page.getByRole("heading", { name: "Delete Client" })).toBeVisible();

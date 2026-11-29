@@ -1,5 +1,5 @@
 import styled, { css } from "styled-components";
-import { color, fontWeight, radius, shadow, space } from "../../tokens/tokens";
+import { color, fontWeight, motion, radius, shadow, space } from "../../tokens/tokens";
 import { text } from "../../styles/mixins";
 
 export const Root = styled.div`
@@ -11,8 +11,8 @@ export const Root = styled.div`
 export const Content = styled.div<{ $busy: boolean }>`
   @layer ui {
     transition-property: opacity;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 200ms;
+    transition-timing-function: ${motion.easing};
+    transition-duration: ${motion.durationBase};
 
     ${(p) =>
       p.$busy &&

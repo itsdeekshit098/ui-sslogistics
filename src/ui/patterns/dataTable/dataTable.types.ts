@@ -1,3 +1,4 @@
+import type { RuleSet } from "styled-components";
 import type { CSSProperties, ReactNode } from "react";
 
 // ─── Column Definition ───────────────────────────────────────────────────────
@@ -27,6 +28,8 @@ export interface ColumnDef<TData> {
   className?: string;
   /** Additional inline style for the column's cells */
   style?: CSSProperties;
+  /** Additional CSS for the column's cells, as a `css` fragment. */
+  css?: RuleSet<object>;
   /**
    * Where this column goes in the phone-width card layout. Defaults: the
    * first column is the card "title", every other column a labelled "field".
@@ -101,6 +104,8 @@ export interface DataTableProps<TData> {
   rowClickable?: boolean;
   /** Per-row additional class name */
   rowClassName?: (row: TData) => string;
+  /** Per-row additional CSS, as a `css` fragment (a reversed entry struck through, an inactive row dimmed). */
+  rowCss?: (row: TData) => RuleSet<object> | undefined;
   /** Per-row additional style */
   rowStyle?: (row: TData) => CSSProperties;
   /** Inline row actions (rendered in last column) */

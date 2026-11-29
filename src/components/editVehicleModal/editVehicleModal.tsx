@@ -2,24 +2,15 @@
 
 import React, { useCallback, useState } from "react";
 import { EditVehicleModalProps } from "./editVehicleModal.types";
-import { Vehicle, VehicleOwner } from "@/app/admin/vehicles/vehicles.types";
-import { SaveIcon } from "@ui/icons";
-import { Spinner } from "@ui/components/spinner";
+import { Vehicle, VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
 import { Button } from "@ui/components/button";
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalBody,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from "@ui/components/modal";
 import { VehicleFormFields } from "@/components/vehicleFormFields";
 import { AddVehicleOwnerModal } from "@/components/addVehicleOwnerModal";
 import { useVehicleForm } from "@/hooks/useVehicleForm";
 import { useVehicleOwners } from "@/hooks/useVehicleOwners";
 import { updateVehicle } from "@/services/vehiclesService";
+import { Box2, Box3, StyledModalContent, StyledModalDescription, StyledSpinner, StyledSaveIcon } from "./editVehicleModal.styled";
 
 /**
  * Inner form — mounts/unmounts with modal visibility so form state resets
@@ -60,16 +51,16 @@ const EditVehicleForm: React.FC<{
     <>
       <ModalHeader>
         <ModalTitle>Edit Vehicle</ModalTitle>
-        <ModalDescription className="hidden sm:block">
+        <StyledModalDescription>
           Make changes to the vehicle details here.
-        </ModalDescription>
+        </StyledModalDescription>
       </ModalHeader>
       <ModalBody>
-        <div className="space-y-6">
+        <Box2>
         {submitError && (
-          <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm mb-2 border border-destructive/20">
+          <Box3>
             {submitError}
-          </div>
+          </Box3>
         )}
 
         <VehicleFormFields
@@ -93,7 +84,7 @@ const EditVehicleForm: React.FC<{
           onSuccess={handleOwnerAdded}
         />
 
-        </div>
+        </Box2>
       </ModalBody>
       {/* Pinned below the scrolling fields, like every other form — on a
           phone the buttons were at the very bottom of a long scroll. */}
@@ -112,9 +103,9 @@ const EditVehicleForm: React.FC<{
           disabled={loading}
         >
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : "Save changes"}
         </Button>
@@ -137,7 +128,7 @@ const EditVehicleModal: React.FC<EditVehicleModalProps> = ({
 }) => {
   return (
     <Modal open={isOpen && !!vehicle} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent className="w-[95vw] sm:max-w-2xl rounded-xl sm:rounded-2xl scrollbar-custom">
+      <StyledModalContent className="scrollbar-custom">
         {vehicle && (
           <EditVehicleForm
             vehicle={vehicle}
@@ -145,7 +136,7 @@ const EditVehicleModal: React.FC<EditVehicleModalProps> = ({
             onSuccess={onSuccess}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

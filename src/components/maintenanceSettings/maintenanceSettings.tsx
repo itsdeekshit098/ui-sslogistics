@@ -5,16 +5,10 @@ import { WrenchIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Textarea } from "@ui/components/textarea";
 import { Label } from "@ui/components/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@ui/components/card";
+import { CardDescription, CardHeader } from "@ui/components/card";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
+import { Box2, MaintenanceSettingsCard, MaintenanceStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./maintenanceSettings.styled";
 
 interface MaintenanceStatus {
   maintenanceMode: boolean;
@@ -77,30 +71,26 @@ export function MaintenanceSettings() {
   const isOn = !!status?.maintenanceMode;
 
   return (
-    <Card className="max-w-2xl" data-testid="maintenance-settings-card">
+    <MaintenanceSettingsCard data-testid="maintenance-settings-card">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg sm:text-2xl">
+        <Row>
           <WrenchIcon size={20} />
           Maintenance Mode
-        </CardTitle>
+        </Row>
         <CardDescription>
           Blocks all non-admin access on web and mobile immediately — use this before making
           risky changes so no one can act on stale data mid-change.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div
-          className={
-            isOn
-              ? "rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
-              : "rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-          }
+      <StyledCardContent>
+        <MaintenanceStatusBanner
+          $isOn={Boolean(isOn)}
           data-testid="maintenance-status-banner"
         >
           {isOn ? "Maintenance mode is ON — the app is blocked for everyone but admins." : "Maintenance mode is OFF — the app is live."}
-        </div>
+        </MaintenanceStatusBanner>
 
-        <div className="space-y-2">
+        <Box2>
           <Label htmlFor="maintenance-message">Message shown to users (optional)</Label>
           <Textarea
             id="maintenance-message"
@@ -109,11 +99,11 @@ export function MaintenanceSettings() {
             onChange={(e) => setMessage(e.target.value)}
             disabled={saving}
           />
-        </div>
+        </Box2>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
-      </CardContent>
-      <CardFooter className="gap-3">
+        {error && <Paragraph2>{error}</Paragraph2>}
+      </StyledCardContent>
+      <StyledCardFooter>
         {isOn ? (
           <Button
             variant="default"
@@ -133,7 +123,7 @@ export function MaintenanceSettings() {
             Turn maintenance mode on
           </Button>
         )}
-      </CardFooter>
-    </Card>
+      </StyledCardFooter>
+    </MaintenanceSettingsCard>
   );
 }

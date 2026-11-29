@@ -19,30 +19,20 @@ import type {
   ExternalTripFilters,
   ExternalTripSummary,
 } from "./externalTripsPage.types";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import dynamic from "next/dynamic";
-import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
-import { Badge } from "@ui/components/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Combobox } from "@ui/components/combobox";
-import { FilterDrawer, fieldGroup as filterFieldGroup, fieldLabel as filterFieldLabel } from "@ui/patterns/filterDrawer";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
-import * as styles from "./externalTripsPage.style";
 import { vehicleLabel } from "@/lib/vehicleLabel";
+import { Box2, Box3, Box4, Box5, Row, Stack, StyledBadge, StyledButton, StyledButton2, StyledInput, StyledSelectTrigger, Text2, Text3, Text4, Row2, Stack2, Stack3, StyledLabel, StyledText, StyledText2, Grid, StyledText3, StyledText5 } from "./externalTripsPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -238,12 +228,6 @@ export function ExternalTripsPage() {
   const hasActiveFilters = activeFilterCount > 0;
 
   const fmtCurrency = (v: number) => `₹${Number(v).toLocaleString("en-IN")}`;
-  const profitStyle = (p: number) =>
-    p > 0
-      ? styles.profitPositive
-      : p < 0
-        ? styles.profitNegative
-        : styles.profitNeutral;
 
   // DataTable columns definition
   const columns: ColumnDef<ExternalTripWithDetails>[] = [
@@ -251,9 +235,9 @@ export function ExternalTripsPage() {
       key: "vehicle",
       header: "Vehicle",
       cell: (trip) => (
-        <span className="font-medium text-foreground whitespace-nowrap">
+        <Text2>
           {trip.vehicles?.vehicle_number || "—"}
-        </span>
+        </Text2>
       ),
     },
     {
@@ -261,12 +245,11 @@ export function ExternalTripsPage() {
       header: "Trip Type",
       mobile: "trailing",
       cell: (trip) => (
-        <Badge
+        <StyledBadge
           variant={trip.trip_type === "company_oncall" ? "info-subtle" : "secondary"}
-          className="whitespace-nowrap"
         >
           {TRIP_TYPE_LABELS[trip.trip_type]}
-        </Badge>
+        </StyledBadge>
       ),
     },
     {
@@ -277,9 +260,9 @@ export function ExternalTripsPage() {
           .filter(Boolean)
           .join(" → ");
         return (
-          <span className="text-muted-foreground max-w-[180px] truncate block" title={route}>
+          <Text3 title={route}>
             {route || "—"}
-          </span>
+          </Text3>
         );
       },
     },
@@ -287,18 +270,18 @@ export function ExternalTripsPage() {
       key: "driver",
       header: "Driver",
       cell: (trip) => (
-        <span className="text-muted-foreground whitespace-nowrap">
+        <Text4>
           {trip.drivers?.name || "—"}
-        </span>
+        </Text4>
       ),
     },
     {
       key: "start_date",
       header: "Start Date",
       cell: (trip) => (
-        <span className="text-muted-foreground whitespace-nowrap">
+        <Text4>
           {trip.start_date || "—"}
-        </span>
+        </Text4>
       ),
     },
     {
@@ -306,9 +289,9 @@ export function ExternalTripsPage() {
       header: "Cost",
       align: "right",
       cell: (trip) => (
-        <span className="font-medium text-foreground whitespace-nowrap">
+        <Text2>
           {fmtCurrency(trip.total_cost)}
-        </span>
+        </Text2>
       ),
     },
     {
@@ -316,9 +299,9 @@ export function ExternalTripsPage() {
       header: "Received",
       align: "right",
       cell: (trip) => (
-        <span className="font-medium text-foreground whitespace-nowrap">
+        <Text2>
           {fmtCurrency(trip.amount_received || 0)}
-        </span>
+        </Text2>
       ),
     },
     {
@@ -328,10 +311,10 @@ export function ExternalTripsPage() {
       cell: (trip) => {
         const profit = (trip.amount_received || 0) - (trip.total_cost || 0);
         return (
-          <span className="font-semibold whitespace-nowrap" style={profitStyle(profit)}>
+          <StyledText5 $profitInline={Boolean((profit) > 0)} $profitInline2={Boolean(!((profit) > 0) && ((profit) < 0))}>
             {profit >= 0 ? "+" : ""}
             {fmtCurrency(profit)}
-          </span>
+          </StyledText5>
         );
       },
     },
@@ -368,7 +351,7 @@ export function ExternalTripsPage() {
     );
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8 animate-in fade-in duration-200">
+    <Box2>
       <PageHeader
         title="External Trips"
         description="Track every vehicle trip, expenses, and revenue"
@@ -379,75 +362,68 @@ export function ExternalTripsPage() {
         }
       />
 
-      <div className="ss-panel bg-card rounded-xl border shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+      <Stack className="ss-panel">
 
         {/* ── Summary Strip ── */}
         {summary.count > 0 && (
-          <div className="px-4 sm:px-6 pt-4">
-            <div
+          <Box3>
+            <Grid
               className="ss-stat-strip"
-              style={{
-                ...styles.summaryStrip,
-                opacity: fetching ? 0.5 : 1,
-                transition: "opacity 0.2s ease",
-              }}
+              $fetching={Boolean(fetching)}
             >
-              <div style={styles.summaryCard}>
-                <span style={styles.summaryLabel}>Trips</span>
-                <span style={styles.summaryValue}>{summary.count}</span>
-              </div>
-              <div style={styles.summaryCard}>
-                <span style={styles.summaryLabel}>Total Cost</span>
-                <span style={styles.summaryValue}>
+              <Stack2>
+                <StyledText>Trips</StyledText>
+                <StyledText2>{summary.count}</StyledText2>
+              </Stack2>
+              <Stack2>
+                <StyledText>Total Cost</StyledText>
+                <StyledText2>
                   {fmtCurrency(summary.totalCost)}
-                </span>
-              </div>
-              <div style={styles.summaryCard}>
-                <span style={styles.summaryLabel}>Total Received</span>
-                <span style={styles.summaryValue}>
+                </StyledText2>
+              </Stack2>
+              <Stack2>
+                <StyledText>Total Received</StyledText>
+                <StyledText2>
                   {fmtCurrency(summary.totalReceived)}
-                </span>
-              </div>
-              <div style={styles.summaryCard}>
-                <span style={styles.summaryLabel}>Profit</span>
-                <span
-                  style={{
-                    ...styles.summaryValue,
-                    ...profitStyle(summary.totalProfit),
-                  }}
+                </StyledText2>
+              </Stack2>
+              <Stack2>
+                <StyledText>Profit</StyledText>
+                <StyledText3
+                  $summaryTotalProfit={Boolean((summary.totalProfit) > 0)}
+                  $summaryTotalProfit2={Boolean(!((summary.totalProfit) > 0) && ((summary.totalProfit) < 0))}
                 >
                   {summary.totalProfit >= 0 ? "+" : ""}
                   {fmtCurrency(summary.totalProfit)}
-                </span>
-              </div>
-            </div>
-          </div>
+                </StyledText3>
+              </Stack2>
+            </Grid>
+          </Box3>
         )}
 
         {/* ── Content ── */}
-        <div className="flex-1 p-4 sm:p-6">
+        <Box4>
           {/* Filter Button — right-aligned above table */}
-          <div className="flex items-center justify-end gap-2 mb-4">
+          <Row>
             {hasActiveFilters && (
-              <Button
+              <StyledButton
                 variant="ghost"
                 size="sm"
                 onClick={clearAllFilters}
-                className="text-primary"
               >
                 Clear all
-              </Button>
+              </StyledButton>
             )}
-            <Button variant="outline" onClick={openDrawer} className="gap-2">
+            <StyledButton2 variant="outline" onClick={openDrawer}>
               <SlidersHorizontalIcon size={16} />
               Filters
               {activeFilterCount > 0 && (
-                <span style={styles.activeFilterBadge}>
+                <Row2>
                   {activeFilterCount}
-                </span>
+                </Row2>
               )}
-            </Button>
-          </div>
+            </StyledButton2>
+          </Row>
 
           {error ? (
             <ErrorState
@@ -477,8 +453,8 @@ export function ExternalTripsPage() {
             />
           ) : (
             <>
-              {/* Table — DataTable renders it as cards below md */}
-              <DataTable
+              {/* Table — ListTable renders it as cards below md */}
+              <ListTable caption="External trips"
                 columns={columns}
                 data={displayData}
                 rowKey={(t) => String(t.id)}
@@ -492,7 +468,7 @@ export function ExternalTripsPage() {
           )}
 
           {totalRecords > 0 && (
-            <div className="mt-4">
+            <Box5>
               <Pagination
                 page={filters.page}
                 totalCount={totalRecords}
@@ -501,10 +477,10 @@ export function ExternalTripsPage() {
                 onPageChange={handlePageChange}
                 onPageSizeChange={handlePageSizeChange}
               />
-            </div>
+            </Box5>
           )}
-        </div>
-      </div>
+        </Box4>
+      </Stack>
 
       {/* ── Filter Drawer ── */}
       <FilterDrawer
@@ -513,8 +489,8 @@ export function ExternalTripsPage() {
         onApply={applyDrawerFilters}
       >
         {/* Trip Type — Radix Select */}
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>Trip Type</Label>
+        <Stack3>
+          <StyledLabel>Trip Type</StyledLabel>
           <Select
             value={drawerFilters.tripType}
             onValueChange={(v) =>
@@ -524,9 +500,9 @@ export function ExternalTripsPage() {
               }))
             }
           >
-            <SelectTrigger className="bg-background">
+            <StyledSelectTrigger>
               <SelectValue placeholder="All Trip Types" />
-            </SelectTrigger>
+            </StyledSelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Trip Types</SelectItem>
               {(
@@ -538,11 +514,11 @@ export function ExternalTripsPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Stack3>
 
         {/* Vehicle — Combobox */}
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>Vehicle</Label>
+        <Stack3>
+          <StyledLabel>Vehicle</StyledLabel>
           <Combobox
             options={vehicles}
             value={drawerFilters.vehicleId}
@@ -564,12 +540,12 @@ export function ExternalTripsPage() {
             placeholder="Search vehicle..."
             emptyMessage="No vehicles found."
           />
-        </div>
+        </Stack3>
 
         {/* From Date */}
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>From Date</Label>
-          <Input
+        <Stack3>
+          <StyledLabel>From Date</StyledLabel>
+          <StyledInput
             type="date"
             value={drawerFilters.fromDate}
             onChange={(e) =>
@@ -578,14 +554,13 @@ export function ExternalTripsPage() {
                 fromDate: e.target.value,
               }))
             }
-            className="bg-background max-md:bg-card"
           />
-        </div>
+        </Stack3>
 
         {/* To Date */}
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>To Date</Label>
-          <Input
+        <Stack3>
+          <StyledLabel>To Date</StyledLabel>
+          <StyledInput
             type="date"
             value={drawerFilters.toDate}
             onChange={(e) =>
@@ -594,9 +569,8 @@ export function ExternalTripsPage() {
                 toDate: e.target.value,
               }))
             }
-            className="bg-background max-md:bg-card"
           />
-        </div>
+        </Stack3>
       </FilterDrawer>
 
       {/* ── Modals ── */}
@@ -635,6 +609,6 @@ export function ExternalTripsPage() {
         isLoading={deleteLoading}
         error={deleteError}
       />
-    </div>
+    </Box2>
   );
 }

@@ -11,8 +11,8 @@ import {
   VanIcon,
 } from "@ui/icons";
 import type { ComponentIcon } from "@ui/icons";
-import { cn } from "@/lib/utils";
 import type { VehicleTypeIconProps } from "./vehicleTypeIcon.types";
+import { Row } from "./vehicleTypeIcon.styled";
 
 const TYPE_ICONS: Record<string, ComponentIcon> = {
   CAR: CarIcon,
@@ -53,13 +53,10 @@ export function VehicleTypeIcon({
   className,
 }: VehicleTypeIconProps) {
   return (
-    <span
-      className={cn(
-        "inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-foreground",
-        className,
-      )}
+    <Row
+      className={className}
     >
       {createElement(vehicleTypeIcon(vehicleType, truckType), { size })}
-    </span>
+    </Row>
   );
 }

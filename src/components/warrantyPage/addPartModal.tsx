@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback } from "react";
-import { SaveIcon, PlusIcon } from "@ui/icons";
+import { PlusIcon } from "@ui/icons";
 import type {
   AddPartModalProps,
   VehicleOption,
@@ -10,90 +10,19 @@ import type {
 } from "./addPartModal.types";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Textarea } from "@ui/components/textarea";
 import { Label } from "@ui/components/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Spinner } from "@ui/components/spinner";
 import { Combobox } from "@ui/components/combobox";
 import { AddVendorModal } from "@/components/addVendorModal";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
-import { CSSProperties } from "react";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { computeExpiryDateFromStrings as computeExpiryDate } from "@/utils/warrantyExpiry";
 import { vehicleLabel } from "@/lib/vehicleLabel";
-
-const formSection: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "1.25rem",
-  marginTop: "0.5rem",
-};
-
-const formRow: CSSProperties = {
-  display: "flex",
-  flexWrap: "wrap",
-  gap: "1rem",
-};
-
-const fieldGroup: CSSProperties = {
-  display: "flex",
-  flexDirection: "column",
-  gap: "0.375rem",
-};
-
-const formCol: CSSProperties = {
-  ...fieldGroup,
-  flex: "1 1 200px",
-};
-
-const requiredStar: CSSProperties = {
-  color: "var(--destructive)",
-  marginLeft: "0.125rem",
-};
-
-const fieldError: CSSProperties = {
-  fontSize: "0.75rem",
-  color: "var(--destructive)",
-  marginTop: "0.125rem",
-};
-
-const errorBanner: CSSProperties = {
-  padding: "0.75rem",
-  borderRadius: "var(--input-radius, 0.5rem)",
-  border: "1px solid rgba(239, 68, 68, 0.2)",
-  backgroundColor: "rgba(239, 68, 68, 0.05)",
-  fontSize: "0.875rem",
-  color: "#dc2626",
-};
-
-const addVendorFooterBtn: CSSProperties = {
-  width: "100%",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  gap: "0.5rem",
-  padding: "0.5rem",
-  borderTop: "1px solid var(--border)",
-  backgroundColor: "var(--background)",
-  color: "var(--primary)",
-  fontSize: "0.875rem",
-  fontWeight: 500,
-  cursor: "pointer",
-  border: "none",
-};
+import { DatePicker } from "@ui/components/datePicker";
+import { MoneyInput } from "@ui/components/moneyInput";
+import { NumberInput } from "@ui/components/numberInput";
+import { todayInIndia } from "@/lib/dateOnly";
+import { StyledSpinner, Row, Row2, Row3, Row4, Stack, Stack2, Stack3, StyledBox, StyledInput, StyledModalContent, StyledSaveIcon, StyledSelectTrigger, StyledText, StyledText2, StyledTextarea } from "./addPartModal.styled";
 
 // computeExpiryDate imported from @/utils/warrantyExpiry
 
@@ -216,11 +145,11 @@ const AddPartForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div style={formSection}>
+        <Stack>
           {/* Vehicle */}
-          <div style={fieldGroup}>
+          <Stack2>
             <Label>
-              Vehicle <span style={requiredStar}>*</span>
+              Vehicle <StyledText>*</StyledText>
             </Label>
             <Combobox disabled={loading}
               options={vehicles}
@@ -239,15 +168,15 @@ const AddPartForm: React.FC<{
               invalid={Boolean(fieldErrors.vehicleId)}
             />
             {fieldErrors.vehicleId && (
-              <span style={fieldError}>{fieldErrors.vehicleId}</span>
+              <StyledText2>{fieldErrors.vehicleId}</StyledText2>
             )}
-          </div>
+          </Stack2>
 
-          <div style={formRow}>
+          <Row>
             {/* Part Name */}
-            <div style={formCol}>
+            <Stack3>
               <Label>
-                Part Name <span style={requiredStar}>*</span>
+                Part Name <StyledText>*</StyledText>
               </Label>
               <Combobox
                 disabled={loading}
@@ -266,12 +195,7 @@ const AddPartForm: React.FC<{
                 emptyMessage="No match found."
                 invalid={Boolean(fieldErrors.partName)}
                 footer={
-                  <div
-                    style={{
-                      padding: "0.25rem",
-                      display: "flex",
-                      gap: "0.5rem",
-                    }}
+                  <Row2
                   >
                     <Input
                       disabled={isSavingPart}
@@ -387,18 +311,18 @@ const AddPartForm: React.FC<{
                         <PlusIcon size={16} />
                       )}
                     </Button>
-                  </div>
+                  </Row2>
                 }
               />
               {fieldErrors.partName && (
-                <span style={fieldError}>{fieldErrors.partName}</span>
+                <StyledText2>{fieldErrors.partName}</StyledText2>
               )}
-            </div>
+            </Stack3>
 
             {/* Vendor */}
-            <div style={formCol}>
+            <Stack3>
               <Label>
-                Vendor <span style={requiredStar}>*</span>
+                Vendor <StyledText>*</StyledText>
               </Label>
               <Combobox disabled={loading}
                 options={vendors}
@@ -414,60 +338,55 @@ const AddPartForm: React.FC<{
                 emptyMessage="No vendors found."
                 invalid={Boolean(fieldErrors.vendorId)}
                 footer={
-                  <Button
+                  <Row3
                     variant="ghost"
                     type="button"
-                    style={addVendorFooterBtn}
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setShowAddVendor(true)}
                   >
                     <PlusIcon size={14} />
                     Add New Vendor
-                  </Button>
+                  </Row3>
                 }
               />
               {fieldErrors.vendorId && (
-                <span style={fieldError}>{fieldErrors.vendorId}</span>
+                <StyledText2>{fieldErrors.vendorId}</StyledText2>
               )}
-            </div>
-          </div>
+            </Stack3>
+          </Row>
 
-          <div style={formRow}>
+          <Row>
             {/* Cost */}
-            <div style={formCol}>
+            <Stack3>
               <Label>
-                Cost (₹) <span style={requiredStar}>*</span>
+                Cost (₹) <StyledText>*</StyledText>
               </Label>
-              <Input disabled={loading}
-                type="number"
+              <MoneyInput
+                disabled={loading}
                 placeholder="0.00"
-                min="0"
-                step="0.01"
-                value={formData.cost}
-                onChange={(e) => {
-                  setFormData((p) => ({ ...p, cost: e.target.value }));
+                value={formData.cost === "" || formData.cost === undefined ? null : Number(formData.cost)}
+                onValueChange={(n) => {
+                  setFormData((p) => ({ ...p, cost: n === null ? "" : String(n) }));
                   setFieldErrors((p) => ({ ...p, cost: "" }));
                 }}
-                onWheel={(e) => e.currentTarget.blur()}
-                style={
-                  fieldErrors.cost ? { borderColor: "var(--destructive)" } : undefined
-                }
+                aria-invalid={!!fieldErrors.cost || undefined}
               />
               {fieldErrors.cost && (
-                <span style={fieldError}>{fieldErrors.cost}</span>
+                <StyledText2>{fieldErrors.cost}</StyledText2>
               )}
-            </div>
+            </Stack3>
 
             {/* Purchase Date */}
-            <div style={formCol}>
+            <Stack3>
               <Label>
-                Purchase Date <span style={requiredStar}>*</span>
+                Purchase Date <StyledText>*</StyledText>
               </Label>
-              <Input disabled={loading}
-                type="date"
-                value={formData.purchaseDate}
-                onChange={(e) => {
-                  const val = e.target.value;
+              <DatePicker
+                disabled={loading}
+                today={todayInIndia()}
+                value={formData.purchaseDate || null}
+                onValueChange={(value) => {
+                  const val = value ?? "";
                   setFormData((p) => ({
                     ...p,
                     purchaseDate: val,
@@ -479,33 +398,31 @@ const AddPartForm: React.FC<{
                   }));
                   setFieldErrors((p) => ({ ...p, purchaseDate: "" }));
                 }}
-                style={
-                  fieldErrors.purchaseDate
-                    ? { borderColor: "var(--destructive)" }
-                    : undefined
-                }
+                invalid={!!fieldErrors.purchaseDate}
               />
               {fieldErrors.purchaseDate && (
-                <span style={fieldError}>{fieldErrors.purchaseDate}</span>
+                <StyledText2>{fieldErrors.purchaseDate}</StyledText2>
               )}
-            </div>
-          </div>
+            </Stack3>
+          </Row>
 
-          <div style={formRow}>
+          <Row>
             {/* Warranty Duration */}
-            <div style={formCol}>
+            <Stack3>
               <Label>
-                Warranty <span style={requiredStar}>*</span>
+                Warranty <StyledText>*</StyledText>
               </Label>
-              <div style={{ display: "flex", gap: "0.5rem" }}>
-                <Input disabled={loading}
-                  type="number"
-                  min="1"
-                  step="1"
+              <Row4>
+                <NumberInput
+                  disabled={loading}
                   placeholder="12"
-                  value={formData.warrantyDuration}
-                  onChange={(e) => {
-                    const val = e.target.value;
+                  value={
+                    formData.warrantyDuration === "" || formData.warrantyDuration === undefined
+                      ? null
+                      : Number(formData.warrantyDuration)
+                  }
+                  onValueChange={(n) => {
+                    const val = n === null ? "" : String(n);
                     setFormData((p) => ({
                       ...p,
                       warrantyDuration: val,
@@ -517,13 +434,8 @@ const AddPartForm: React.FC<{
                     }));
                     setFieldErrors((p) => ({ ...p, warrantyDuration: "" }));
                   }}
-                  onWheel={(e) => e.currentTarget.blur()}
-                  style={{
-                    flex: 1,
-                    ...(fieldErrors.warrantyDuration
-                      ? { borderColor: "var(--destructive)" }
-                      : {}),
-                  }}
+                  min={1}
+                  aria-invalid={!!fieldErrors.warrantyDuration || undefined}
                 />
                 <Select disabled={loading}
                   value={formData.warrantyDurationUnit}
@@ -539,53 +451,48 @@ const AddPartForm: React.FC<{
                     }));
                   }}
                 >
-                  <SelectTrigger
-                    style={{
-                      flex: 1,
-                      minWidth: "120px",
-                    }}
+                  <StyledSelectTrigger
                   >
                     <SelectValue placeholder="Unit" />
-                  </SelectTrigger>
+                  </StyledSelectTrigger>
                   <SelectContent>
                     <SelectItem value="months">Months</SelectItem>
                     <SelectItem value="years">Years</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
+              </Row4>
               {fieldErrors.warrantyDuration && (
-                <span style={fieldError}>{fieldErrors.warrantyDuration}</span>
+                <StyledText2>{fieldErrors.warrantyDuration}</StyledText2>
               )}
-            </div>
+            </Stack3>
 
             {/* Notes */}
-            <div style={formCol}>
+            <Stack3>
               <Label>Expiry Date (auto)</Label>
-              <Input disabled={loading}
-                type="date"
+              <StyledInput
+                disabled={loading}
+                type="text"
                 value={formData.warrantyExpiry}
                 readOnly
-                style={{ opacity: 0.7, cursor: "default" }}
               />
-            </div>
-          </div>
+            </Stack3>
+          </Row>
 
           {/* Notes (Full Width) */}
-          <div style={fieldGroup}>
+          <Stack2>
             <Label>Notes</Label>
-            <Textarea disabled={loading}
+            <StyledTextarea disabled={loading}
               placeholder="Optional"
               value={formData.notes}
               onChange={(e) =>
                 setFormData((p) => ({ ...p, notes: e.target.value }))
               }
-              style={{ minHeight: "80px", resize: "vertical" }}
             />
-          </div>
-        </div>
+          </Stack2>
+        </Stack>
 
         {submitError && (
-          <div style={{ ...errorBanner, marginTop: "1rem" }}>{submitError}</div>
+          <StyledBox>{submitError}</StyledBox>
         )}
       </ModalBody>
 
@@ -595,9 +502,9 @@ const AddPartForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Adding..." : "Add Part"}
         </Button>
@@ -624,7 +531,7 @@ export function AddPartModal({
 }: AddPartModalProps) {
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent style={{ maxWidth: "42rem", padding: 0 }}>
+      <StyledModalContent>
         {isOpen && (
           <AddPartForm
             onClose={onClose}
@@ -636,7 +543,7 @@ export function AddPartModal({
             onPartAdded={onPartAdded}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 }

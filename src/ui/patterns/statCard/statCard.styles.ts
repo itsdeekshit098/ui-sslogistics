@@ -1,6 +1,7 @@
 import styled, { css } from "styled-components";
 import {
   color,
+  fontSize,
   fontWeight,
   leading,
   mix,
@@ -126,7 +127,7 @@ export const Root = styled.div<RootProps>`
   /* Phones: the Flutter app's summary-strip tile — value over a small label,
      no icon (globals.css lays the cards out in one row). */
   ${onPhone(css`
-    --stat-shadow: 0 0 #0000;
+    --stat-shadow: ${shadow.xs};
     align-items: center;
     gap: ${space[0.5]};
     border-radius: ${radius.phoneControl};
@@ -196,21 +197,15 @@ export const Title = styled.span`
   @layer ui {
     ${clamp2}
     min-width: 0;
-    font-size: 0.6875rem;
-    font-weight: ${fontWeight.semibold};
-    text-transform: uppercase;
+    font-size: ${fontSize.caption};
+    font-weight: ${fontWeight.medium};
     ${setLeading(leading.tight)}
-    letter-spacing: ${tracking.wide};
     color: ${color.mutedForeground};
   }
 
-  ${onSm(css`
-    letter-spacing: ${tracking.wider};
-  `)}
-
   ${onPhone(css`
     ${clamp2}
-    font-size: 10.5px;
+    font-size: ${fontSize.xs};
     ${setLeading(leading.tight)}
     font-weight: ${fontWeight.normal};
     text-transform: none;
@@ -222,7 +217,7 @@ export const Value = styled.span<{ $tone: Tone }>`
   @layer ui {
     overflow-wrap: break-word;
     ${text("lg")}
-    font-weight: ${fontWeight.bold};
+    font-weight: ${fontWeight.semibold};
     ${setLeading(leading.tight)}
     letter-spacing: ${tracking.tight};
     font-variant-numeric: tabular-nums;
@@ -230,14 +225,14 @@ export const Value = styled.span<{ $tone: Tone }>`
   }
 
   ${onSm(css`
-    font-size: 1.625rem;
+    font-size: ${fontSize["2xl"]};
   `)}
 
   ${onPhone(css<{ $tone: Tone }>`
     order: 1;
     white-space: nowrap;
     ${text("sm")}
-    font-weight: ${fontWeight.extrabold};
+    font-weight: ${fontWeight.semibold};
     ${(p) => (p.$tone.phoneValue ? `color: ${p.$tone.phoneValue};` : "")}
   `)}
 `;
@@ -250,7 +245,7 @@ export const Subtext = styled.span`
 
   ${onPhone(css`
     order: 3;
-    font-size: 10px;
+    font-size: ${fontSize.xs};
     ${setLeading(leading.tight)}
   `)}
 `;

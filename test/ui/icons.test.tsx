@@ -11,8 +11,8 @@ const all = Object.entries(icons).filter(([name]) => name.endsWith("Icon")) as [
 ][];
 
 describe("icons", () => {
-  it("exports all 87 icons", () => {
-    expect(all.length).toBe(87);
+  it("exports all 89 icons", () => {
+    expect(all.length).toBe(89);
   });
 
   it.each(all)("%s is a decorative 24×24 stroke drawing in the current colour", (_name, Icon) => {

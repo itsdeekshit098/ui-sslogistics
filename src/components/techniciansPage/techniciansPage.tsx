@@ -1,28 +1,21 @@
 "use client";
 
+import { css } from "styled-components";
 import React, { useState, useEffect, useCallback, useRef } from "react";
-import {
-  SearchIcon,
-  PencilIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  Trash2Icon,
-  XIcon,
-} from "@ui/icons";
+import { SearchIcon, PencilIcon, Trash2Icon, XIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import dynamic from "next/dynamic";
 import type { Technician, SpecializationOption } from "./techniciansPage.types";
-import { Input } from "@ui/components/input";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
+import { Box2, Box3, Box4, Box5, Box6, Box7, Row, Row2, StyledButton, StyledCheckCircleIcon, StyledSearchIcon, StyledXCircleIcon, TechniciansSearchInput, Text2, Text3 } from "./techniciansPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -229,32 +222,31 @@ export function TechniciansPage() {
     {
       key: "name",
       header: "Name",
-      cell: (tech) => <span className="font-medium text-foreground">{tech.name}</span>,
+      cell: (tech) => <Text2>{tech.name}</Text2>,
     },
     {
       key: "phone",
       header: "Phone",
-      cell: (tech) => <span className="text-muted-foreground">{tech.phone || "—"}</span>,
+      cell: (tech) => <Text3>{tech.phone || "—"}</Text3>,
     },
     {
       key: "location",
       header: "Location",
-      cell: (tech) => <span className="text-muted-foreground">{tech.location || "—"}</span>,
+      cell: (tech) => <Text3>{tech.location || "—"}</Text3>,
     },
     {
       key: "specializations",
       header: "Specializations",
       cell: (tech) => (
-        <div className="flex flex-wrap gap-1">
+        <Row>
           {tech.specializations.map((spec) => (
-            <span
+            <Row2
               key={spec}
-              className="inline-flex items-center rounded-[var(--badge-radius)] border px-2 py-0.5 text-xs font-semibold bg-background text-foreground"
             >
               {spec}
-            </span>
+            </Row2>
           ))}
-        </div>
+        </Row>
       ),
     },
     {
@@ -306,9 +298,9 @@ export function TechniciansPage() {
         label: (tech: Technician) => (tech.is_active ? "Deactivate" : "Activate"),
         icon: (tech: Technician) =>
           tech.is_active ? (
-            <XCircleIcon size={14} className="text-muted-foreground hover:text-amber-600" />
+            <StyledXCircleIcon size={14} />
           ) : (
-            <CheckCircleIcon size={14} className="text-muted-foreground hover:text-emerald-600" />
+            <StyledCheckCircleIcon size={14} />
           ),
       };
     }
@@ -329,7 +321,7 @@ export function TechniciansPage() {
   }
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8 animate-in fade-in duration-200">
+    <Box2>
       <PageHeader
         title="Technicians"
         description="Manage your workshop technicians and their specializations"
@@ -340,37 +332,35 @@ export function TechniciansPage() {
         }
       />
 
-      <div className="ss-panel bg-card rounded-xl border shadow-sm overflow-hidden">
+      <Box3 className="ss-panel">
         {/* Search */}
-        <div className="p-4 sm:p-6 border-b border-border space-y-4">
-          <div className="relative w-full max-w-sm">
-            <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
-            <Input
+        <Box4>
+          <Box5>
+            <StyledSearchIcon size={16} />
+            <TechniciansSearchInput
               data-testid="technicians-search-input"
               placeholder="Search by name, phone or location..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-9 bg-background max-md:bg-card"
             />
             {searchQuery && (
-              <Button
+              <StyledButton
                 variant="ghost"
                 type="button"
                 onClick={() => {
                   setSearchQuery("");
                   fetchTechnicians({ overrideSearch: "", overridePage: 1 });
                 }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-0 h-auto text-muted-foreground hover:bg-transparent hover:text-foreground transition-colors"
                 aria-label="Clear search"
               >
                 <XIcon size={16} />
-              </Button>
+              </StyledButton>
             )}
-          </div>
-        </div>
+          </Box5>
+        </Box4>
 
         {/* Content */}
-        <div className="p-4 pb-2 sm:p-6 sm:pb-4">
+        <Box6>
           {error ? (
             <ErrorState
               title="Couldn't load technicians"
@@ -399,14 +389,24 @@ export function TechniciansPage() {
           ) : (
             <>
               {/* Desktop Table - standard UI component is DataTable */}
-              <DataTable
+              <ListTable caption="Technicians"
                 columns={columns}
                 data={technicians}
                 rowKey={(t) => String(t.id)}
                 loading={fetching}
                 showActions={canManage}
                 rowActions={formattedRowActions}
-                rowClassName={(tech) => (!tech.is_active ? "opacity-60 bg-muted/10" : "")}
+                rowCss={(tech) =>
+                  !tech.is_active
+                    ? css`
+                        background-color: var(--muted);
+                        @supports (color: color-mix(in lab, red, red)) {
+                          background-color: color-mix(in oklab, var(--muted) 10%, transparent);
+                        }
+                        opacity: 60%;
+                      `
+                    : undefined
+                }
               />
             
 
@@ -415,7 +415,7 @@ export function TechniciansPage() {
           )}
 
           {total > 0 && (
-            <div className="mt-4">
+            <Box7>
               <Pagination
                 page={page}
                 totalCount={total}
@@ -424,10 +424,10 @@ export function TechniciansPage() {
                 onPageChange={handlePageChange}
                 onPageSizeChange={handlePageSizeChange}
               />
-            </div>
+            </Box7>
           )}
-        </div>
-      </div>
+        </Box6>
+      </Box3>
 
       <AddTechnicianModal
         isOpen={showModal}
@@ -452,6 +452,6 @@ export function TechniciansPage() {
         isLoading={deleteLoading}
         error={deleteError}
       />
-    </div>
+    </Box2>
   );
 }

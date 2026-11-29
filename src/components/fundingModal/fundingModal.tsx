@@ -1,17 +1,14 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { SaveIcon, PlusIcon } from "@ui/icons";
+import { PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { FormField } from "@ui/components/formField";
-import { FormGrid } from "@ui/components/formGrid";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { Textarea } from "@ui/components/textarea";
 import { Combobox, ComboboxFooterAction } from "@ui/components/combobox";
-import { Spinner } from "@ui/components/spinner";
 import { LenderModal } from "@/components/lenderModal";
 import { EntityModal } from "@/components/entityModal";
 import {
@@ -21,15 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import {
   INTEREST_MODES,
@@ -40,6 +29,7 @@ import {
 import { formatCurrency } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
 import type { FundingDirection, FundingModalProps } from "./fundingModal.types";
+import { StyledAlert, StyledAlert2, StyledFormField, StyledFormGrid, StyledSpinner, Text2, StyledModalContent, StyledSaveIcon } from "./fundingModal.styled";
 
 /** Copy that changes with direction; the arithmetic (fundings.utils.ts)
  * doesn't care which way the money moved. */
@@ -222,7 +212,7 @@ const FundingForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <FormGrid className="mt-2">
+        <StyledFormGrid>
           <FormField
             label={copy.counterpartyLabel}
             required
@@ -330,7 +320,7 @@ const FundingForm: React.FC<{
             )}
           </FormField>
 
-          <FormField className="sm:col-span-2" label="How is interest agreed?" htmlFor="funding-mode">
+          <StyledFormField label="How is interest agreed?" htmlFor="funding-mode">
             <Select disabled={loading} value={interestMode} onValueChange={setInterestMode}>
               <SelectTrigger id="funding-mode">
                 <SelectValue />
@@ -343,7 +333,7 @@ const FundingForm: React.FC<{
                 ))}
               </SelectContent>
             </Select>
-          </FormField>
+          </StyledFormField>
 
           {isPercent ? (
             <>
@@ -413,16 +403,16 @@ const FundingForm: React.FC<{
           </FormField>
 
           {monthlyPreview != null && (
-            <Alert tone="info" icon={null} className="sm:col-span-2">
+            <StyledAlert tone="info" icon={null}>
               At this rate, a full month costs{" "}
-              <span className="font-semibold text-foreground">
+              <Text2>
                 {formatCurrency(monthlyPreview)}
-              </span>
+              </Text2>
               . A part month is charged proportionally.
-            </Alert>
+            </StyledAlert>
           )}
 
-          <FormField className="sm:col-span-2" label="Notes">
+          <StyledFormField label="Notes">
             {(control) => (
               <Textarea
                 {...control}
@@ -433,13 +423,13 @@ const FundingForm: React.FC<{
                 onChange={(e) => setNotes(e.target.value)}
               />
             )}
-          </FormField>
-        </FormGrid>
+          </StyledFormField>
+        </StyledFormGrid>
 
         {submitError && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert2 tone="danger" scrollIntoView>
             {submitError}
-          </Alert>
+          </StyledAlert2>
         )}
       </ModalBody>
 
@@ -449,9 +439,9 @@ const FundingForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : copy.submitLabel}
         </Button>
@@ -488,11 +478,11 @@ const FundingModal: React.FC<FundingModalProps> = ({
   onSuccess,
 }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-    <ModalContent style={{ maxWidth: "44rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && (
         <FundingForm direction={direction} onClose={onClose} onSuccess={onSuccess} />
       )}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import { color, motion, palette, space } from "../../tokens/tokens";
+import { color, mix, motion, palette, space } from "../../tokens/tokens";
 
 const SIZE = {
   sm: { width: "2rem", height: "1.125rem", thumb: "0.875rem" },
@@ -47,7 +47,7 @@ export const Thumb = styled.span<{ $on: boolean; $size: "sm" | "md" }>`
     margin-left: ${space[0.5]};
     border-radius: 9999px;
     background-color: ${palette.white};
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.2);
+    box-shadow: 0 0 0 1px ${mix(color.foreground, 14)};
     transition-property: translate;
     transition-timing-function: ${motion.easing};
     transition-duration: ${motion.duration};

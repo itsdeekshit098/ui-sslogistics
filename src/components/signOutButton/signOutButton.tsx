@@ -1,22 +1,13 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { LogOutIcon } from "@ui/icons";
 import { Spinner } from "@ui/components/spinner";
-import { cn } from "@/lib/utils";
-import { Button } from "@ui/components/button";
 
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 
 import type { SignOutButtonProps } from "./signOutButton.types";
-import * as styles from "./signOutButton.style";
+import { Text } from "@ui/components/text";
+import { StyledLogOutIcon, Text2, Row, StyledBox, StyledModalContent, Row2, StyledButton } from "./signOutButton.styled";
 
 const SignOutButton: React.FC<SignOutButtonProps> = ({
   variant = "desktop",
@@ -60,39 +51,28 @@ const SignOutButton: React.FC<SignOutButtonProps> = ({
 
   return (
     <>
-      <Button
+      <Row
         variant="ghost"
         data-testid="sign-out-trigger-btn"
         onClick={() => setIsOpen(true)}
-        style={{
-          ...styles.triggerButton,
-          ...(isIcon
-            ? styles.iconTrigger
-            : isDesktop
-              ? styles.desktopTrigger
-              : variant === "drawer"
-                ? styles.drawerTrigger
-                : styles.mobileTrigger),
-        }}
-        className={cn(
-          "focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
-          isIcon && "hover:bg-red-50",
-          variant === "drawer" && "hover:bg-transparent focus:ring-offset-0",
-        )}
+        $isIconInline={Boolean(isIcon)}
+        $isDesktopInline={Boolean(!(isIcon) && (isDesktop))}
+        $variantDrawerInline={Boolean(!(isIcon) && !(isDesktop) && (variant === "drawer"))}
+        $isIcon={Boolean(isIcon)}
+        $variantDrawer={Boolean(variant === "drawer")}
       >
-        <LogOutIcon
+        <StyledLogOutIcon
           size={isIcon ? 18 : 16}
-          className="shrink-0"
         />
         {!isIcon && (
-          <span className={cn("ml-2", isDesktop && "hidden sm:inline-block")}>
+          <Text2 $isDesktop={Boolean(isDesktop)}>
             Sign Out
-          </span>
+          </Text2>
         )}
-      </Button>
+      </Row>
 
       <Modal open={isOpen} onOpenChange={setIsOpen} nested disableBackdropClose disableEscapeClose>
-        <ModalContent style={{ maxWidth: "28rem" }}>
+        <StyledModalContent>
           <ModalHeader>
             <ModalTitle>Sign Out</ModalTitle>
             <ModalDescription>
@@ -101,42 +81,36 @@ const SignOutButton: React.FC<SignOutButtonProps> = ({
             </ModalDescription>
           </ModalHeader>
 
-          {error && <div style={styles.errorBanner}>{error}</div>}
+          {error && <StyledBox>{error}</StyledBox>}
 
           <ModalFooter>
-            <Button
+            <StyledButton
               variant="outline"
               data-testid="sign-out-cancel-btn"
               onClick={() => setIsOpen(false)}
               disabled={isSigningOut}
-              style={{
-                ...styles.cancelBtn,
-                opacity: isSigningOut ? 0.5 : 1,
-              }}
+              $isSigningOut={Boolean(isSigningOut)}
             >
               Cancel
-            </Button>
-            <Button
+            </StyledButton>
+            <Row2
               variant="destructive"
               data-testid="sign-out-confirm-btn"
               onClick={handleSignOut}
               disabled={isSigningOut}
-              style={{
-                ...styles.confirmBtn,
-                opacity: isSigningOut ? 0.7 : 1,
-              }}
+              $isSigningOut={Boolean(isSigningOut)}
             >
               {isSigningOut ? (
                 <>
                   <Spinner size="sm" />
-                  <span>Signing out</span>
+                  <Text>Signing out</Text>
                 </>
               ) : (
                 "Sign Out"
               )}
-            </Button>
+            </Row2>
           </ModalFooter>
-        </ModalContent>
+        </StyledModalContent>
       </Modal>
     </>
   );

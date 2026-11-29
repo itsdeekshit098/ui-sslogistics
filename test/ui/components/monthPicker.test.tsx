@@ -54,7 +54,7 @@ describe("MonthPicker", () => {
     const panel = within(document.querySelector('[data-ui="month-panel"]') as HTMLElement);
     expect(panel.getByRole("button", { name: "Mar 2026" })).toHaveAttribute("aria-pressed", "true");
     expect(styleOf(panel.getByRole("button", { name: "Mar 2026" }))["background-color"]).toBe("var(--primary)");
-    expect(styleOf(panel.getByRole("button", { name: "Jun 2026" }))["font-weight"]).toBe("700");
+    expect(styleOf(panel.getByRole("button", { name: "Jun 2026" }))["font-weight"]).toBe("600");
   });
 
   it("disables months outside min and max", () => {

@@ -1,22 +1,12 @@
 "use client";
 
 import React, { useState, useCallback } from "react";
-import { SaveIcon } from "@ui/icons";
 import type { AddVendorModalProps } from "./addVendorModal.types";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
-import * as styles from "./addVendorModal.style";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
+import { StyledSpinner, Stack, Stack2, StyledBox, StyledInput, StyledInput2, StyledModalContent, StyledSaveIcon, StyledText, StyledText2 } from "./addVendorModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -100,26 +90,26 @@ const AddVendorForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div style={styles.formSection}>
-          <div style={styles.fieldGroup}>
+        <Stack>
+          <Stack2>
             <Label htmlFor="name">
-              Vendor Name <span style={styles.requiredStar}>*</span>
+              Vendor Name <StyledText>*</StyledText>
             </Label>
-            <Input disabled={loading}
+            <StyledInput disabled={loading}
               id="name"
               placeholder="e.g. AutoParts India"
               value={formData.name}
               onChange={handleChange}
-              style={fieldErrors.name ? { borderColor: "var(--destructive)" } : undefined}
+              $fieldErrorsName={Boolean(fieldErrors.name)}
             />
             {fieldErrors.name && (
-              <span style={styles.fieldError}>{fieldErrors.name}</span>
+              <StyledText2>{fieldErrors.name}</StyledText2>
             )}
-          </div>
+          </Stack2>
 
-          <div style={styles.fieldGroup}>
+          <Stack2>
             <Label htmlFor="phone">Phone</Label>
-            <Input disabled={loading}
+            <StyledInput2 disabled={loading}
               id="phone"
               type="tel"
               autoComplete="tel"
@@ -127,14 +117,14 @@ const AddVendorForm: React.FC<{
               value={formData.phone}
               onChange={handleChange}
               maxLength={10}
-              style={fieldErrors.phone ? { borderColor: "var(--destructive)" } : undefined}
+              $fieldErrorsPhone={Boolean(fieldErrors.phone)}
             />
             {fieldErrors.phone && (
-              <span style={styles.fieldError}>{fieldErrors.phone}</span>
+              <StyledText2>{fieldErrors.phone}</StyledText2>
             )}
-          </div>
+          </Stack2>
 
-          <div style={styles.fieldGroup}>
+          <Stack2>
             <Label htmlFor="location">Location</Label>
             <Input disabled={loading}
               id="location"
@@ -142,13 +132,13 @@ const AddVendorForm: React.FC<{
               value={formData.location}
               onChange={handleChange}
             />
-          </div>
-        </div>
+          </Stack2>
+        </Stack>
 
         {submitError && (
-          <div style={{ ...styles.errorBanner, marginTop: "1rem" }}>
+          <StyledBox>
             {submitError}
-          </div>
+          </StyledBox>
         )}
       </ModalBody>
 
@@ -158,9 +148,9 @@ const AddVendorForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Adding..." : "Add Vendor"}
         </Button>
@@ -176,9 +166,9 @@ const AddVendorModal: React.FC<AddVendorModalProps> = ({
 }) => {
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent style={{ maxWidth: "28rem", padding: 0 }}>
+      <StyledModalContent>
         {isOpen && <AddVendorForm onClose={onClose} onSuccess={onSuccess} />}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

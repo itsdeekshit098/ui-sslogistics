@@ -2,6 +2,63 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 
+// A bare element, and the library component that replaces it.
+const HTML_ELEMENT_REPLACEMENTS = {
+  div: "Box",
+  section: "Box as=\"section\"",
+  header: "Box as=\"header\"",
+  footer: "Box as=\"footer\"",
+  nav: "Box as=\"nav\"",
+  main: "Box as=\"main\"",
+  aside: "Box as=\"aside\"",
+  article: "Box as=\"article\"",
+  fieldset: "Box as=\"fieldset\"",
+  figure: "Box as=\"figure\"",
+  label: "Label (or Box as=\"label\" around a control)",
+  span: "Text",
+  strong: "Text as=\"strong\"",
+  em: "Text as=\"em\"",
+  mark: "Text as=\"mark\"",
+  small: "Text as=\"small\"",
+  code: "Text as=\"code\"",
+  b: "Text as=\"b\"",
+  i: "Text as=\"i\"",
+  p: "Paragraph",
+  h1: "Heading level={1}",
+  h2: "Heading level={2}",
+  h3: "Heading level={3}",
+  h4: "Heading level={4}",
+  h5: "Heading level={5}",
+  h6: "Heading level={6}",
+  br: "LineBreak",
+  pre: "Preformatted",
+  ul: "List",
+  ol: "List as=\"ol\"",
+  li: "ListItem",
+  dl: "DescriptionList",
+  dt: "DescriptionTerm",
+  dd: "DescriptionDetails",
+  a: "Anchor (or next/link for in-app links)",
+  img: "Image",
+  form: "Form",
+  button: "Button (or ButtonBase when it has no button look)",
+  input: "Input, Checkbox, Switch, FileInput or DatePicker",
+  textarea: "Textarea",
+  select: "Select",
+  iframe: "Frame",
+  details: "Disclosure",
+  summary: "DisclosureSummary",
+  table: "Table (or PlainTable)",
+  thead: "TableHeader (or PlainTableHead)",
+  tbody: "TableBody (or PlainTableBody)",
+  tr: "TableRow (or PlainTableRow)",
+  th: "TableHead (or PlainTableHeaderCell)",
+  td: "TableCell (or PlainTableCell)",
+  svg: "an icon from @ui/icons (or Svg)",
+  path: "SvgPath",
+  style: "a styled-component in a *.styles.ts file",
+};
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -33,6 +90,41 @@ const eslintConfig = defineConfig([
                 "Import a component from its folder entry (e.g. @ui/components/button), not a file inside it.",
             },
           ],
+        },
+      ],
+    },
+  },
+  {
+    // App code never writes a bare HTML element: every tag has a component in
+    // the UI library (`src/ui`), which is the only place elements are written.
+    // `html` and `body` are not listed: the root layout and `global-error`
+    // must render them.
+    files: ["src/**/*.tsx"],
+    ignores: ["src/ui/**"],
+    rules: {
+      "react/forbid-elements": [
+        "error",
+        {
+          forbid: Object.entries(HTML_ELEMENT_REPLACEMENTS).map(([element, use]) => ({
+            element,
+            message: `Use ${use} from @ui/components instead of a bare <${element}>. If none fits, add a component to src/ui (see docs/ui/README.md).`,
+          })),
+        },
+      ],
+    },
+  },
+  {
+    // App code has no inline styles either: a look is a styled-component in
+    // `componentName.styled.ts`; a value that changes at run time is a `$prop`.
+    files: ["src/**/*.tsx"],
+    ignores: ["src/ui/**"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "JSXAttribute[name.name='style']",
+          message:
+            "No inline style in app code. Use a styled-component in componentName.styled.ts (a changing value goes through a $prop and a CSS variable set with .attrs).",
         },
       ],
     },

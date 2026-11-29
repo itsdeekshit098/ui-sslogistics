@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -21,8 +22,18 @@ const DANGER_MS = 8000;
 
 const ToastContext = createContext<ToastApi | null>(null);
 
+const noopSubscribe = () => () => {};
+/** False while rendering on the server and during hydration, true once on the client, so the portal never mismatches. */
+const useIsClient = () =>
+  useSyncExternalStore(
+    noopSubscribe,
+    () => true,
+    () => false,
+  );
+
 /** Shows short messages ("Saved", "Couldn't save") that fade on their own. Mount once, high in the tree. */
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const isClient = useIsClient();
   const [toasts, setToasts] = useState<ToastRecord[]>([]);
   const counter = useRef(0);
 
@@ -43,7 +54,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={api}>
       {children}
-      {typeof document !== "undefined" &&
+      {isClient &&
         createPortal(
           <Viewport data-ui="toast-viewport" role="region" aria-label="Notifications" aria-live="polite">
             {toasts.map((t) => (

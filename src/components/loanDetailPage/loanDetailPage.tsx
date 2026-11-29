@@ -1,15 +1,9 @@
 "use client";
 
+import { css } from "styled-components";
 import React, { useCallback, useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import {
-  CheckCircleIcon,
-  UndoIcon,
-  ReceiptIcon,
-  HandCoinsIcon,
-  AlertTriangleIcon,
-  BadgeCheckIcon,
-} from "@ui/icons";
+import { CheckCircleIcon, ReceiptIcon, HandCoinsIcon, AlertTriangleIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
@@ -45,6 +39,9 @@ import {
   relativeDueLabel,
 } from "@/components/loansPage/loansPage.utils";
 import { formatCurrency, formatDate } from "@/lib/format";
+import { Text } from "@ui/components/text";
+import { Box } from "@ui/components/box";
+import { Box2, Box3, Box5, Box6, Box7, Box8, Grid, Grid2, Grid3, Paragraph2, Row, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledBadgeCheckIcon, StyledHandCoinsIcon, StyledReceiptIcon, StyledUndoIcon, StyledBox4 } from "./loanDetailPage.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -170,12 +167,6 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
   // silently on the pre-payment numbers.
   const refreshing = fetching;
 
-  // Hover/focus-revealed, like DataTable's built-in row actions — a fresh
-  // 60-installment schedule would otherwise show a "Mark Paid" button on
-  // every single row at once.
-  const rowActionsClass =
-    "flex items-center justify-end gap-2 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100";
-
   const scheduleColumns: ColumnDef<LoanInstallment>[] = [
     {
       key: "no",
@@ -184,7 +175,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
       // Shown inside the card title on phones instead (see due_date).
       mobile: "hidden",
       cell: (installment) => (
-        <span className="text-muted-foreground">{installment.installment_no}</span>
+        <Text2>{installment.installment_no}</Text2>
       ),
     },
     {
@@ -195,25 +186,21 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
         const settled =
           installment.status === "PAID" || installment.status === "WAIVED";
         return (
-          <div className="flex flex-col">
-            <span>
-              <span className="font-normal text-muted-foreground md:hidden">
+          <Stack>
+            <Text>
+              <Text3>
                 #{installment.installment_no} ·{" "}
-              </span>
+              </Text3>
               {formatDate(installment.due_date)}
-            </span>
+            </Text>
             {!settled && (
-              <span
-                className={
-                  installment.status === "OVERDUE" || installment.status === "BOUNCED"
-                    ? "text-xs text-destructive"
-                    : "text-xs text-muted-foreground"
-                }
+              <Text4
+                $statusBOUNCED={Boolean(installment.status === "OVERDUE" || installment.status === "BOUNCED")}
               >
                 {relativeDueLabel(installment.due_date)}
-              </span>
+              </Text4>
             )}
-          </div>
+          </Stack>
         );
       },
     },
@@ -232,7 +219,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
         installment.amount_paid > 0 ? (
           <Money value={installment.amount_paid} />
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <Text2>—</Text2>
         ),
     },
     {
@@ -255,7 +242,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
               const settled =
                 installment.status === "PAID" || installment.status === "WAIVED";
               return (
-                <div className={rowActionsClass}>
+                <Row>
                   {!settled && (
                     <Button
                       size="sm"
@@ -277,18 +264,17 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
                     </Button>
                   ) : (
                     !settled && (
-                      <Button
+                      <StyledButton
                         size="sm"
                         variant="outline"
-                        className="text-destructive hover:bg-destructive/10"
                         disabled={statusBusyId === installment.id}
                         onClick={() => setManualStatus(installment, "BOUNCED")}
                       >
                         Bounced
-                      </Button>
+                      </StyledButton>
                     )
                   )}
-                </div>
+                </Row>
               );
             },
           },
@@ -303,15 +289,15 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
       header: "Type",
       mobile: "subtitle",
       cell: (payment) => (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span>{getPaymentTypeLabel(payment.payment_type)}</span>
+        <Stack2>
+          <Row2>
+            <Text>{getPaymentTypeLabel(payment.payment_type)}</Text>
             {payment.is_reversal && <Badge variant="outline">Reversal</Badge>}
-          </div>
+          </Row2>
           {payment.notes && (
-            <span className="text-xs text-muted-foreground">{payment.notes}</span>
+            <Text5>{payment.notes}</Text5>
           )}
-        </div>
+        </Stack2>
       ),
     },
     {
@@ -320,18 +306,18 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
       mobile: "trailing",
       align: "right",
       cell: (payment) => (
-        <span className="font-medium">
+        <Text6>
           <Money value={payment.amount} />
-        </span>
+        </Text6>
       ),
     },
     {
       key: "reference",
       header: "Reference",
       cell: (payment) => (
-        <span className="text-muted-foreground">
+        <Text2>
           {payment.reference ?? payment.payment_method ?? "—"}
-        </span>
+        </Text2>
       ),
     },
     ...(canManage
@@ -344,12 +330,12 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
             // something already undone.
             cell: (payment: LoanPayment) =>
               !payment.is_reversed && !payment.is_reversal ? (
-                <div className={rowActionsClass}>
+                <Row>
                   <Button size="sm" variant="outline" onClick={() => setReverseTarget(payment)}>
-                    <UndoIcon size={14} style={{ marginRight: "0.35rem" }} />
+                    <StyledUndoIcon size={14} />
                     Reverse
                   </Button>
-                </div>
+                </Row>
               ) : null,
           },
         ]
@@ -357,7 +343,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
   ];
 
   return (
-    <div className="container mx-auto animate-in space-y-6 fade-in duration-200">
+    <Box2>
       <PageHeader
         backHref="/admin/loans"
         backLabel="Back to loans"
@@ -390,14 +376,14 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
                 variant="outline"
                 onClick={() => setPaymentModal({ type: "PREPAYMENT", installment: null })}
               >
-                <HandCoinsIcon size={16} style={{ marginRight: "0.5rem" }} />
+                <StyledHandCoinsIcon size={16} />
                 Prepayment
               </Button>
               <Button
                 variant="outline"
                 onClick={() => setPaymentModal({ type: "CHARGE", installment: null })}
               >
-                <ReceiptIcon size={16} style={{ marginRight: "0.5rem" }} />
+                <StyledReceiptIcon size={16} />
                 Charge
               </Button>
               <Button
@@ -406,7 +392,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
                   setPaymentModal({ type: "FORECLOSURE", installment: null })
                 }
               >
-                <BadgeCheckIcon size={16} style={{ marginRight: "0.5rem" }} />
+                <StyledBadgeCheckIcon size={16} />
                 Foreclose
               </Button>
             </>
@@ -414,49 +400,45 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
         }
       />
 
-      <div
-        className={
-          refreshing
-            ? "grid grid-cols-1 gap-4 opacity-60 transition-opacity duration-200 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
-            : "grid grid-cols-1 gap-4 transition-opacity duration-200 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
-        }
+      <Grid
+        $refreshing={Boolean(refreshing)}
       >
         {/* Outstanding is the one number this page exists to communicate —
             it gets a hero treatment with the progress bar folded directly
             in, instead of sitting in a same-size card as "EMI." */}
-        <div className="flex flex-col justify-between gap-4 rounded-xl border border-border bg-card p-4 shadow-card sm:gap-5 sm:p-6">
-          <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+        <Stack3>
+          <Row3>
+            <Row4>
               <HandCoinsIcon size={18} />
-            </span>
-            <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+            </Row4>
+            <Text7>
               Outstanding
-            </span>
+            </Text7>
             {loan.outstanding_override != null && (
               <Badge variant="outline">Overridden</Badge>
             )}
-          </div>
+          </Row3>
 
-          <span className="text-3xl font-bold leading-tight tracking-tight tabular-nums text-foreground sm:text-4xl">
+          <Text8>
             <Money value={balance.outstanding} />
-          </span>
+          </Text8>
 
-          <div className="grid grid-cols-2 gap-3 border-t border-border pt-4 sm:grid-cols-3 sm:gap-4">
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">Principal</span>
-              <span className="text-sm font-semibold text-foreground">
+          <Grid2>
+            <Stack2>
+              <Text5>Principal</Text5>
+              <Text9>
                 <Money value={loan.principal_amount} />
-              </span>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">Total Payable</span>
-              <span className="text-sm font-semibold text-foreground">
+              </Text9>
+            </Stack2>
+            <Stack2>
+              <Text5>Total Payable</Text5>
+              <Text9>
                 <Money value={balance.total_payable} />
-              </span>
-            </div>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-muted-foreground">Flat ROI</span>
-              <span className="text-sm font-semibold text-foreground">
+              </Text9>
+            </Stack2>
+            <Stack2>
+              <Text5>Flat ROI</Text5>
+              <Text9>
                 {(() => {
                   const roi = flatRoiFromSchedule(
                     loan.principal_amount,
@@ -465,40 +447,37 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
                   );
                   return roi != null ? `${roi.toFixed(2)}% p.a.` : "—";
                 })()}
-              </span>
-            </div>
-          </div>
+              </Text9>
+            </Stack2>
+          </Grid2>
 
-          <div>
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 text-xs sm:text-sm">
-              <span className="text-muted-foreground">
+          <Box>
+            <Row5>
+              <Text2>
                 {balance.installments_paid} of {loan.total_installments} installments paid
-              </span>
-              <span className="text-muted-foreground">
+              </Text2>
+              <Text2>
                 {balance.next_due_date
                   ? `Next ${formatDate(balance.next_due_date)} (${relativeDueLabel(balance.next_due_date)})`
                   : "Nothing outstanding"}
-              </span>
-            </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full rounded-full bg-primary transition-all"
-                style={{
-                  width: `${progressPercent(balance.installments_paid, loan.total_installments)}%`,
-                }}
+              </Text2>
+            </Row5>
+            <Box3>
+              <StyledBox4
+                $width={`${progressPercent(balance.installments_paid, loan.total_installments)}%`}
               />
-            </div>
+            </Box3>
             {loan.outstanding_override != null && (
-              <p className="mt-3 text-xs text-muted-foreground">
+              <Paragraph2>
                 Overridden to match the lender&rsquo;s statement — the calculated
                 figure from the schedule is{" "}
                 <Money value={balance.total_payable - balance.total_paid} />.
-              </p>
+              </Paragraph2>
             )}
-          </div>
-        </div>
+          </Box>
+        </Stack3>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-1 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2">
+        <Grid3>
           <StatCard
             title="Total Paid"
             value={<Money value={balance.total_paid} />}
@@ -520,29 +499,28 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
             icon={<AlertTriangleIcon size={18} />}
             tone={balance.overdue_count > 0 ? "critical" : "neutral"}
           />
-        </div>
-      </div>
+        </Grid3>
+      </Grid>
 
-      <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="border-b border-border p-4 sm:p-6">
+      <Box5 className="ss-panel">
+        <Box6>
           <Tabs
             idPrefix="loan-detail"
             items={TABS}
             value={activeTab}
             onValueChange={setActiveTab}
           />
-        </div>
+        </Box6>
 
-        <div
-          className="p-4 sm:p-6"
+        <Box7
           role="tabpanel"
           id={`loan-detail-panel-${activeTab}`}
           aria-labelledby={`loan-detail-tab-${activeTab}`}
         >
           {error && (
-            <div className="mb-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+            <Box8>
               {error}
-            </div>
+            </Box8>
           )}
 
           <LoadingOverlay busy={refreshing}>
@@ -561,14 +539,19 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
                 showActions={false}
                 emptyMessage="No payments recorded yet."
                 mobileLayout="timeline"
-                rowClassName={(payment) =>
-                  payment.is_reversed ? "text-muted-foreground line-through" : ""
+                rowCss={(payment) =>
+                  payment.is_reversed
+                    ? css`
+                        color: var(--muted-foreground);
+                        text-decoration-line: line-through;
+                      `
+                    : undefined
                 }
               />
             )}
           </LoadingOverlay>
-        </div>
-      </div>
+        </Box7>
+      </Box5>
 
       {paymentModal && (
         <LoanPaymentModal
@@ -594,6 +577,6 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
         isLoading={reverseLoading}
         error={reverseError}
       />
-    </div>
+    </Box2>
   );
 }

@@ -13,6 +13,8 @@ export type UserRole = "admin" | "staff" | "driver" | "superadmin";
 export const PAGE_ROLE_MAP: Record<string, UserRole[]> = {
   "/admin/sessions": ["superadmin"],
   "/admin/settings": ["superadmin"],
+  // A developer reference for the shared components; no business data.
+  "/admin/ui-library": ["admin", "superadmin"],
   "/admin/warranty": ["admin", "superadmin"],
   "/admin/vehicles": ["admin", "staff", "superadmin"],
   "/admin/activity-log": ["admin", "staff", "superadmin"],

@@ -111,5 +111,7 @@ export {
   HandCoinsIcon,
   ReceiptIcon,
   UndoIcon,
+  GripVerticalIcon,
+  FilterIcon,
 } from "./icons";
 export type { IconProps, ComponentIcon } from "./icons.types";

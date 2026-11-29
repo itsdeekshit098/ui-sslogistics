@@ -343,11 +343,12 @@ describe("DataTable styles (desktop)", () => {
     expect(css["overflow-y"]).toBe("auto");
   });
 
-  it("styles header cells as small uppercase labels, aligned and sized per column", () => {
+  it("styles header cells as quiet sentence-case labels, aligned and sized per column", () => {
     render(<DataTable columns={cols()} data={rows} rowKey={(r) => r.id} />);
     const th = screen.getByRole("columnheader", { name: /name/i });
     const css = styleOf(th);
-    expect(css["text-transform"]).toBe("uppercase");
+    expect(css["text-transform"]).toBeUndefined();
+    expect(css["font-weight"]).toBe("500");
     expect(css["text-align"]).toBe("right");
     expect(css.width).toBe("120px");
     expect(css.cursor).toBe("pointer");

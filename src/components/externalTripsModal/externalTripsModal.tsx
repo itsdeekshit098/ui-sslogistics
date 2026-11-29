@@ -1,15 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useCallback } from "react";
-import {
-  XIcon,
-  SaveIcon,
-  PlusIcon,
-  UserPlusIcon,
-  Building2Icon,
-  UserIcon,
-  ArrowUpDownIcon,
-} from "@ui/icons";
+import { XIcon, Building2Icon, UserIcon, ArrowUpDownIcon } from "@ui/icons";
 import type { ExternalTripsModalProps, ExternalTripPrefill } from "./externalTripsModal.types";
 import {
   getDefaultExternalTripFormData,
@@ -23,25 +15,20 @@ import type {
   ExternalTripWithDetails,
 } from "../externalTripsPage/externalTripsPage.types";
 import type { Driver } from "@/components/driversPage/driversPage.types";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import { Combobox } from "@ui/components/combobox";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-import { Textarea } from "@ui/components/textarea";
-import { Spinner } from "@ui/components/spinner";
 import { AddDriverModal } from "@/components/addDriverModal";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
-import * as styles from "./externalTripsModal.style";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { vehicleLabel } from "@/lib/vehicleLabel";
+import { DatePicker } from "@ui/components/datePicker";
+import { MoneyInput } from "@ui/components/moneyInput";
+import { todayInIndia } from "@/lib/dateOnly";
+import { Box } from "@ui/components/box";
+import { Text } from "@ui/components/text";
+import { StyledButton, StyledButton2, StyledButton3, StyledPlusIcon, StyledSpinner, StyledUserPlusIcon, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledLabel, StyledModalContent, StyledSaveIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon } from "./externalTripsModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -348,16 +335,6 @@ const ExternalTripsForm: React.FC<{
   );
   const profit = totalReceived - totalCost;
 
-  // Helper to apply error styling consistently and avoid React shorthand conflicts
-  const getErrorStyle = (errorKey: string, extra?: React.CSSProperties) => {
-    const hasError = !!fieldErrors[errorKey];
-    return {
-      ...(extra || {}),
-      // Use shorthand to avoid mixing with class shorthand
-      border: hasError ? "1px solid var(--destructive)" : "1px solid var(--border)",
-    };
-  };
-
   return (
     <>
       <ModalHeader>
@@ -377,7 +354,7 @@ const ExternalTripsForm: React.FC<{
 
       <ModalBody>
         {bookingId && (prefill?.quotedAmount != null || prefill?.advanceAmount) && (
-          <div style={styles.readOnlyBadge}>
+          <Row>
             {prefill?.quotedAmount != null && (
               <>Quoted: ₹{Number(prefill.quotedAmount).toLocaleString("en-IN")}</>
             )}
@@ -385,20 +362,20 @@ const ExternalTripsForm: React.FC<{
             {!!prefill?.advanceAmount && (
               <>Advance received: ₹{Number(prefill.advanceAmount).toLocaleString("en-IN")}</>
             )}
-          </div>
+          </Row>
         )}
-        <div style={styles.formSection}>
+        <Stack>
             {/* ── Vehicle ── */}
-            <div style={styles.fieldGroup}>
-              <Label style={styles.fieldLabel}>
+            <Stack2>
+              <StyledLabel>
                 Vehicle
-                <span style={styles.requiredStar}>*</span>
-              </Label>
+                <StyledText>*</StyledText>
+              </StyledLabel>
               {isEdit && selectedVehicle ? (
-                <div style={styles.readOnlyBadge}>
+                <Row>
                   {selectedVehicle.vehicle_number} — {selectedVehicle.company}{" "}
                   {selectedVehicle.model}
-                </div>
+                </Row>
               ) : (
                 <Combobox disabled={loading}
                   id="vehicleId"
@@ -423,36 +400,33 @@ const ExternalTripsForm: React.FC<{
                 />
               )}
               {fieldErrors.vehicleId && (
-                <span style={styles.fieldError}>{fieldErrors.vehicleId}</span>
+                <StyledText2>{fieldErrors.vehicleId}</StyledText2>
               )}
-            </div>
+            </Stack2>
 
             {/* ── Trip Type ── */}
-            <div style={styles.fieldGroup}>
-              <Label style={styles.fieldLabel}>
+            <Stack2>
+              <StyledLabel>
                 Trip Type
-                <span style={styles.requiredStar}>*</span>
-              </Label>
+                <StyledText>*</StyledText>
+              </StyledLabel>
               {isEdit ? (
-                <div style={styles.readOnlyBadge}>
+                <Row>
                   {formData.tripType
                     ? TRIP_TYPE_LABELS[formData.tripType]
                     : "—"}
-                </div>
+                </Row>
               ) : (
-                <div style={styles.categoryGrid}>
+                <Grid>
                   {(
                     Object.entries(TRIP_TYPE_LABELS) as [TripType, string][]
                   ).map(([key, label]) => {
                     const selected = formData.tripType === key;
                     const Icon = key === "company_oncall" ? Building2Icon : UserIcon;
                     return (
-                      <div
+                      <Row2
                         key={key}
-                        style={{
-                          ...styles.categoryCardBase,
-                          ...(selected ? styles.categoryCardSelected : {}),
-                        }}
+                        $selected={Boolean(selected)}
                         onClick={() => {
                           setFormData((prev) => ({
                             ...prev,
@@ -464,29 +438,23 @@ const ExternalTripsForm: React.FC<{
                           }));
                         }}
                       >
-                        <div>
-                          <Icon
-                            size={20}
-                            style={{
-                              marginBottom: "0.25rem",
-                              margin: "0 auto 0.25rem",
-                            }}
-                          />
-                          <span style={styles.categoryLabel}>{label}</span>
-                        </div>
-                      </div>
+                        <Box>
+                          <TripTypeIcon as={Icon} size={20} />
+                          <StyledText3>{label}</StyledText3>
+                        </Box>
+                      </Row2>
                     );
                   })}
-                </div>
+                </Grid>
               )}
               {fieldErrors.tripType && (
-                <span style={styles.fieldError}>{fieldErrors.tripType}</span>
+                <StyledText2>{fieldErrors.tripType}</StyledText2>
               )}
-            </div>
+            </Stack2>
 
             {/* ── Customer ── */}
-            <div style={styles.formGrid}>
-              <div style={styles.fieldGroup}>
+            <Grid2>
+              <Stack2>
                 <Label htmlFor="customerName">Customer Name</Label>
                 <Input disabled={loading}
                   id="customerName"
@@ -499,10 +467,10 @@ const ExternalTripsForm: React.FC<{
                     }))
                   }
                 />
-              </div>
-              <div style={styles.fieldGroup}>
+              </Stack2>
+              <Stack2>
                 <Label htmlFor="customerPhone">Customer Phone</Label>
-                <Input disabled={loading}
+                <StyledInput disabled={loading}
                   id="customerPhone"
                   placeholder="10-digit mobile"
                   value={formData.customerPhone}
@@ -516,19 +484,19 @@ const ExternalTripsForm: React.FC<{
                       customerPhone: "",
                     }));
                   }}
-                  style={getErrorStyle("customerPhone")}
+                  $fieldErrorsCustomerPhone={Boolean(fieldErrors[("customerPhone")])}
                 />
                 {fieldErrors.customerPhone && (
-                  <span style={styles.fieldError}>
+                  <StyledText2>
                     {fieldErrors.customerPhone}
-                  </span>
+                  </StyledText2>
                 )}
-              </div>
-            </div>
+              </Stack2>
+            </Grid2>
 
             {/* ── Route ── */}
-            <div style={styles.routeSection}>
-              <div style={styles.fieldGroup}>
+            <Stack3>
+              <Stack2>
                 <Label htmlFor="fromLocation">From Location</Label>
                 <Input
                   disabled={loading}
@@ -542,21 +510,19 @@ const ExternalTripsForm: React.FC<{
                     }))
                   }
                 />
-              </div>
-              <div style={styles.routeSwapRow}>
-                <button
+              </Stack2>
+              <Row3>
+                <Row4
                   type="button"
                   onClick={swapLocations}
                   disabled={loading}
-                  style={styles.routeSwapButton}
-                  className="max-md:!h-9 max-md:!w-9"
                   title="Swap From/To"
                   aria-label="Swap From and To locations"
                 >
                   <ArrowUpDownIcon size={14} />
-                </button>
-              </div>
-              <div style={styles.fieldGroup}>
+                </Row4>
+              </Row3>
+              <Stack2>
                 <Label htmlFor="toLocation">To Location</Label>
                 <Input
                   disabled={loading}
@@ -570,49 +536,49 @@ const ExternalTripsForm: React.FC<{
                     }))
                   }
                 />
-              </div>
-            </div>
+              </Stack2>
+            </Stack3>
 
             {/* ── Dates ── */}
-            <div style={styles.formGrid}>
-              <div style={styles.fieldGroup}>
+            <Grid2>
+              <Stack2>
                 <Label htmlFor="startDate">Start Date</Label>
-                <Input disabled={loading}
-                  id="startDate"
-                  type="date"
-                  value={formData.startDate}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
+                <DatePicker
+ disabled={loading}
+ id="startDate"
+ today={todayInIndia()}
+ value={formData.startDate || null}
+ onValueChange={(value) => setFormData((prev) => ({
                       ...prev,
-                      startDate: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-              <div style={styles.fieldGroup}>
+                      startDate: (value ?? ""),
+                    }))}
+/>
+              </Stack2>
+              <Stack2>
                 <Label htmlFor="endDate">End Date</Label>
-                <Input disabled={loading}
-                  id="endDate"
-                  type="date"
-                  value={formData.endDate}
-                  onChange={(e) => {
+                <DatePicker
+ disabled={loading}
+ id="endDate"
+ today={todayInIndia()}
+ value={formData.endDate || null}
+ onValueChange={(value) => {
                     setFormData((prev) => ({
                       ...prev,
-                      endDate: e.target.value,
+                      endDate: (value ?? ""),
                     }));
                     setFieldErrors((prev) => ({ ...prev, endDate: "" }));
                   }}
-                  style={getErrorStyle("endDate")}
-                />
+ invalid={!!fieldErrors.endDate}
+/>
                 {fieldErrors.endDate && (
-                  <span style={styles.fieldError}>{fieldErrors.endDate}</span>
+                  <StyledText2>{fieldErrors.endDate}</StyledText2>
                 )}
-              </div>
-            </div>
+              </Stack2>
+            </Grid2>
 
             {/* ── Driver ── */}
-            <div style={styles.fieldGroup}>
-              <Label style={styles.fieldLabel}>Driver</Label>
+            <Stack2>
+              <StyledLabel>Driver</StyledLabel>
               <Combobox disabled={loading}
                 id="driverId"
                 options={driversList}
@@ -639,25 +605,24 @@ const ExternalTripsForm: React.FC<{
                 placeholder="Search drivers..."
                 emptyMessage="No drivers found."
                 footer={
-                  <Button
+                  <StyledButton
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="w-full justify-start text-muted-foreground mt-1"
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setShowAddDriver(true)}
                   >
-                    <UserPlusIcon size={14} className="mr-2" />
+                    <StyledUserPlusIcon size={14} />
                     Add New Driver
-                  </Button>
+                  </StyledButton>
                 }
               />
-            </div>
+            </Stack2>
 
             {/* ── Notes ── */}
-            <div style={styles.fieldGroup}>
+            <Stack2>
               <Label htmlFor="notes">Notes</Label>
-              <Textarea disabled={loading}
+              <StyledTextarea disabled={loading}
                 id="notes"
                 placeholder="Any additional details..."
                 value={formData.notes}
@@ -671,162 +636,144 @@ const ExternalTripsForm: React.FC<{
                   setFieldErrors((prev) => ({ ...prev, notes: "" }));
                 }}
                 rows={2}
-                style={getErrorStyle("notes")}
+                $fieldErrorsNotes={Boolean(fieldErrors[("notes")])}
               />
-              <div style={styles.charCounter}>
+              <Row5>
                 {fieldErrors.notes && (
-                  <span style={styles.fieldError}>{fieldErrors.notes}</span>
+                  <StyledText2>{fieldErrors.notes}</StyledText2>
                 )}
-                <span
-                  style={{
-                    marginLeft: "auto",
-                    fontSize: "0.75rem",
-                    color:
-                      formData.notes.length > NOTES_MAX_LENGTH * 0.9
-                        ? "var(--destructive)"
-                        : "var(--muted-foreground)",
-                  }}
+                <StyledText4
+                  $notesNOTESMAXLENGTH={Boolean(formData.notes.length > NOTES_MAX_LENGTH * 0.9)}
                 >
                   {formData.notes.length}/{NOTES_MAX_LENGTH}
-                </span>
-              </div>
-            </div>
+                </StyledText4>
+              </Row5>
+            </Stack2>
 
             {bookingId && (
-              <div style={styles.fieldGroup}>
-                <Label style={styles.fieldLabel}>Advance Received (₹)</Label>
-                <div style={styles.readOnlyBadge}>
+              <Stack2>
+                <StyledLabel>Advance Received (₹)</StyledLabel>
+                <Row>
                   ₹{advanceReceived.toLocaleString("en-IN")}
-                </div>
-              </div>
+                </Row>
+              </Stack2>
             )}
 
             {/* ── Receipt ── */}
-            <div style={styles.fieldGroup}>
-              <Label style={styles.fieldLabel}>
+            <Stack2>
+              <StyledLabel>
                 {bookingId ? "Balance Received Now (₹)" : "Amount Received (₹)"}
-                <span style={styles.requiredStar}>*</span>
-              </Label>
-              <Input disabled={loading}
-                id="amountReceived"
-                placeholder={bookingId ? "Balance collected now" : "Amount received from customer"}
-                type="number"
-                min="0"
-                value={formData.amountReceived}
-                onChange={(e) => {
+                <StyledText>*</StyledText>
+              </StyledLabel>
+              <MoneyInput
+ disabled={loading}
+ id="amountReceived"
+ placeholder={bookingId ? "Balance collected now" : "Amount received from customer"}
+ value={formData.amountReceived === "" || formData.amountReceived === undefined ? null : Number(formData.amountReceived)}
+ onValueChange={(n) => {
                   setFormData((prev) => ({
                     ...prev,
-                    amountReceived: e.target.value,
+                    amountReceived: (n === null ? "" : String(n)),
                   }));
                   setFieldErrors((prev) => ({
                     ...prev,
                     amountReceived: "",
                   }));
                 }}
-                style={getErrorStyle("amountReceived")}
-              />
+ aria-invalid={!!fieldErrors.amountReceived || undefined}
+/>
               {fieldErrors.amountReceived && (
-                <span style={styles.fieldError}>
+                <StyledText2>
                   {fieldErrors.amountReceived}
-                </span>
+                </StyledText2>
               )}
-            </div>
+            </Stack2>
 
             {bookingId && (
-              <div style={styles.receiptSummary}>
-                <div>
-                  <span>Total Received for Trip</span>
-                  <strong>₹{totalReceived.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-                </div>
-                <div>
-                  <span>Profit</span>
-                  <strong style={{ color: profit >= 0 ? "var(--success, #16a34a)" : "var(--destructive)" }}>
+              <Grid3>
+                <Box>
+                  <Text>Total Received for Trip</Text>
+                  <Text as="strong">₹{totalReceived.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                </Box>
+                <Box>
+                  <Text>Profit</Text>
+                  <StyledText5 forwardedAs="strong" $profit={Boolean(profit >= 0)}>
                     {profit >= 0 ? "+" : "-"}₹{Math.abs(profit).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </strong>
-                </div>
-              </div>
+                  </StyledText5>
+                </Box>
+              </Grid3>
             )}
 
             {/* ── Cost Items ── */}
-            <div style={styles.costSection}>
-              <div style={styles.costSectionTitle}>Cost Breakdown</div>
+            <StyledBox>
+              <StyledBox2>Cost Breakdown</StyledBox2>
 
               {formData.costItems.map((item, index) => (
-                <div key={index} style={styles.costRow}>
+                <Grid4 key={index}>
                   {item.isPreset ? (
-                    <div style={styles.costPresetLabel}>
+                    <Row6>
                       {item.label}
-                      <span style={styles.requiredStar}>*</span>
-                    </div>
+                      <StyledText>*</StyledText>
+                    </Row6>
                   ) : (
-                    <Input disabled={loading}
+                    <StyledInput2 disabled={loading}
                       placeholder="Label (e.g. Toll)"
                       value={item.label}
                       onChange={(e) =>
                         updateCostItem(index, "label", e.target.value)
                       }
-                      style={getErrorStyle(`costItem_${index}`)}
+                      $costItemIndex={Boolean(fieldErrors[(`costItem_${index}`)])}
                     />
                   )}
-                  <Input disabled={loading}
-                    placeholder="₹ Amount"
-                    type="number"
-                    min="0"
-                    value={item.amount}
-                    onChange={(e) =>
-                      updateCostItem(index, "amount", e.target.value)
-                    }
-                    style={getErrorStyle(`costItem_${index}`)}
-                  />
+                  <MoneyInput
+ disabled={loading}
+ placeholder="₹ Amount"
+ value={item.amount === "" || item.amount === undefined ? null : Number(item.amount)}
+ onValueChange={(n) => updateCostItem(index, "amount", (n === null ? "" : String(n)))}
+ aria-invalid={!!fieldErrors[`costItem_${index}`] || undefined}
+/>
                   {item.isPreset ? (
-                    <div style={{ width: "2rem" }} />
+                    <StyledBox3 />
                   ) : (
-                    <Button
+                    <StyledButton2
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="text-muted-foreground hover:text-destructive w-8 h-8 shrink-0"
                       onClick={() => removeCostItem(index)}
                     >
                       <XIcon size={16} />
-                    </Button>
+                    </StyledButton2>
                   )}
                   {fieldErrors[`costItem_${index}`] && (
-                    <div
-                      style={{
-                        ...styles.fieldError,
-                        gridColumn: "1 / -1",
-                        marginTop: "-0.25rem",
-                      }}
+                    <StyledBox4
                     >
                       {fieldErrors[`costItem_${index}`]}
-                    </div>
+                    </StyledBox4>
                   )}
-                </div>
+                </Grid4>
               ))}
 
-              <Button
+              <StyledButton3
                 type="button"
                 variant="outline"
-                className="w-full justify-center border-dashed text-muted-foreground hover:text-foreground hover:border-primary mt-2"
                 onClick={addCostItem}
               >
-                <PlusIcon size={14} className="mr-2" />
+                <StyledPlusIcon size={14} />
                 Add Cost Item
-              </Button>
+              </StyledButton3>
 
-              <div style={styles.costTotalRow}>
-                <span>Total</span>
-                <span>₹{runningTotal.toLocaleString("en-IN")}</span>
-              </div>
-            </div>
-        </div>
+              <Row7>
+                <Text>Total</Text>
+                <Text>₹{runningTotal.toLocaleString("en-IN")}</Text>
+              </Row7>
+            </StyledBox>
+        </Stack>
 
         {/* ── Error Banner ── */}
         {submitError && (
-          <div style={{ ...styles.errorBanner, marginTop: "1rem" }}>
+          <StyledBox5>
             {submitError}
-          </div>
+          </StyledBox5>
         )}
       </ModalBody>
 
@@ -837,11 +784,10 @@ const ExternalTripsForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon
+            <StyledSaveIcon
               size={16}
-              style={{ marginRight: "0.5rem" }}
             />
           )}
           {isEdit ? "Update Trip" : unifiedTrip ? "Record Completed Trip" : "Save Trip"}
@@ -864,7 +810,7 @@ export const ExternalTripsModal: React.FC<ExternalTripsModalProps> = (
 ) => {
   return (
     <Modal open={props.isOpen} onOpenChange={(open) => !open && props.onClose()}>
-      <ModalContent style={{ maxWidth: "48rem", padding: 0 }}>
+      <StyledModalContent>
         {props.isOpen && (
           <ExternalTripsForm
             mode={props.mode}
@@ -877,7 +823,7 @@ export const ExternalTripsModal: React.FC<ExternalTripsModalProps> = (
             unifiedTrip={props.unifiedTrip}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

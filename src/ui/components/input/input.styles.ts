@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import { color, control, fontWeight, radius, space } from "../../tokens/tokens";
-import { focusRing, onDesktop, onPhone, text } from "../../styles/mixins";
+import { colorTransition, focusRing, onDesktop, onHover, onPhone, text } from "../../styles/mixins";
 
 /** Shared by Input and Textarea: the look of a single text field. */
 export const fieldStyles = css`
@@ -15,9 +15,17 @@ export const fieldStyles = css`
   padding-block: ${space[2]};
   ${text("base")}
 
+  ${colorTransition}
+
   &::placeholder {
     color: ${color.placeholderForeground};
   }
+
+  ${onHover(css`
+    &:not(:disabled):not(:focus-visible) {
+      border-color: ${color.mutedForeground};
+    }
+  `)}
 
   &:focus-visible {
     ${focusRing}
@@ -26,11 +34,19 @@ export const fieldStyles = css`
   /* A FormField marks a control with an error aria-invalid. */
   &[aria-invalid="true"] {
     border-color: ${color.destructive};
+
+    &:focus-visible {
+      box-shadow:
+        0 0 0 2px ${color.background},
+        0 0 0 4px ${color.destructive};
+    }
   }
 
   &:disabled {
     cursor: not-allowed;
-    opacity: 50%;
+    background-color: ${color.muted};
+    border-color: ${color.border};
+    color: ${color.mutedForeground};
   }
 `;
 

@@ -1,13 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { SaveIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-import { Textarea } from "@ui/components/textarea";
 import { Combobox } from "@ui/components/combobox";
-import { Spinner } from "@ui/components/spinner";
 import {
   Select,
   SelectContent,
@@ -15,15 +12,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import {
   ENTITY_KINDS,
   ENTITY_NOTES_MAX_LENGTH,
@@ -33,6 +22,7 @@ import {
   type EntityRelationship,
 } from "@/components/entitiesPage/entitiesPage.types";
 import type { EntityModalProps } from "./entityModal.types";
+import { Box2, Grid, Stack, Stack2, StyledInput, StyledInput2, StyledInput3, StyledSelectTrigger, StyledSpinner, StyledTextarea, Text2, Text3, Text4, Text5, StyledModalContent, StyledSaveIcon } from "./entityModal.styled";
 
 interface FormState {
   name: string;
@@ -196,39 +186,39 @@ const EntityForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-2 sm:col-span-2">
+        <Grid>
+          <Stack>
             <Label htmlFor="entity-name">
-              Name <span className="text-destructive">*</span>
+              Name <Text2>*</Text2>
             </Label>
-            <Input
+            <StyledInput
               id="entity-name"
               disabled={loading}
               value={form.name}
               placeholder="e.g. SS LOGISTICS - DEEKSHITH"
               onChange={(e) => setField("name", e.target.value)}
-              className={fieldErrors.name ? "border-destructive" : ""}
+              $fieldErrorsName={Boolean(fieldErrors.name)}
             />
             {fieldErrors.name && (
-              <span className="text-xs text-destructive">{fieldErrors.name}</span>
+              <Text3>{fieldErrors.name}</Text3>
             )}
-          </div>
+          </Stack>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="entity-kind">
-              Type <span className="text-destructive">*</span>
+              Type <Text2>*</Text2>
             </Label>
             <Select
               disabled={loading}
               value={form.entityKind}
               onValueChange={(val) => setField("entityKind", val as EntityKind)}
             >
-              <SelectTrigger
+              <StyledSelectTrigger
                 id="entity-kind"
-                className={fieldErrors.entityKind ? "border-destructive" : ""}
+                $fieldErrorsEntityKind={Boolean(fieldErrors.entityKind)}
               >
                 <SelectValue placeholder="Firm or Person" />
-              </SelectTrigger>
+              </StyledSelectTrigger>
               <SelectContent>
                 {ENTITY_KINDS.map((k) => (
                   <SelectItem key={k.value} value={k.value}>
@@ -238,11 +228,11 @@ const EntityForm: React.FC<{
               </SelectContent>
             </Select>
             {fieldErrors.entityKind && (
-              <span className="text-xs text-destructive">{fieldErrors.entityKind}</span>
+              <Text3>{fieldErrors.entityKind}</Text3>
             )}
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="entity-relationship">Relationship</Label>
             <Select
               disabled={loading}
@@ -262,14 +252,14 @@ const EntityForm: React.FC<{
                 ))}
               </SelectContent>
             </Select>
-            <span className="text-xs text-muted-foreground">
+            <Text4>
               &ldquo;Ours&rdquo; covers our own firms and family; &ldquo;External&rdquo;
               is a third party.
-            </span>
-          </div>
+            </Text4>
+          </Stack2>
 
           {isFirm && (
-            <div className="flex flex-col gap-2 sm:col-span-2">
+            <Stack>
               <Label htmlFor="entity-proprietor">Proprietor (optional)</Label>
               <Combobox<Entity>
                 id="entity-proprietor"
@@ -283,44 +273,44 @@ const EntityForm: React.FC<{
                 disabled={loading || peopleLoading}
                 clearable
               />
-              <span className="text-xs text-muted-foreground">
+              <Text4>
                 The person this proprietorship belongs to.
-              </span>
-            </div>
+              </Text4>
+            </Stack>
           )}
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="entity-phone">Phone</Label>
-            <Input
+            <StyledInput2
               id="entity-phone"
               inputMode="numeric"
               disabled={loading}
               value={form.phone}
               placeholder="10-digit mobile"
               onChange={(e) => setField("phone", e.target.value)}
-              className={fieldErrors.phone ? "border-destructive" : ""}
+              $fieldErrorsPhone={Boolean(fieldErrors.phone)}
             />
             {fieldErrors.phone && (
-              <span className="text-xs text-destructive">{fieldErrors.phone}</span>
+              <Text3>{fieldErrors.phone}</Text3>
             )}
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="entity-email">Email</Label>
-            <Input
+            <StyledInput3
               id="entity-email"
               type="email"
               disabled={loading}
               value={form.email}
               onChange={(e) => setField("email", e.target.value)}
-              className={fieldErrors.email ? "border-destructive" : ""}
+              $fieldErrorsEmail={Boolean(fieldErrors.email)}
             />
             {fieldErrors.email && (
-              <span className="text-xs text-destructive">{fieldErrors.email}</span>
+              <Text3>{fieldErrors.email}</Text3>
             )}
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="entity-pan">PAN</Label>
             <Input
               id="entity-pan"
@@ -328,9 +318,9 @@ const EntityForm: React.FC<{
               value={form.pan}
               onChange={(e) => setField("pan", e.target.value.toUpperCase())}
             />
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="entity-gst">GST Number</Label>
             <Input
               id="entity-gst"
@@ -338,9 +328,9 @@ const EntityForm: React.FC<{
               value={form.gstNumber}
               onChange={(e) => setField("gstNumber", e.target.value.toUpperCase())}
             />
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2 sm:col-span-2">
+          <Stack>
             <Label htmlFor="entity-address">Address</Label>
             <Input
               id="entity-address"
@@ -348,29 +338,29 @@ const EntityForm: React.FC<{
               value={form.address}
               onChange={(e) => setField("address", e.target.value)}
             />
-          </div>
+          </Stack>
 
-          <div className="flex flex-col gap-2 sm:col-span-2">
+          <Stack>
             <Label htmlFor="entity-notes">Notes</Label>
-            <Textarea
+            <StyledTextarea
               id="entity-notes"
               disabled={loading}
               rows={3}
               maxLength={ENTITY_NOTES_MAX_LENGTH}
               value={form.notes}
               onChange={(e) => setField("notes", e.target.value)}
-              className={fieldErrors.notes ? "border-destructive" : ""}
+              $fieldErrorsNotes={Boolean(fieldErrors.notes)}
             />
-            <span className="self-end text-xs text-muted-foreground">
+            <Text5>
               {form.notes.length}/{ENTITY_NOTES_MAX_LENGTH}
-            </span>
-          </div>
-        </div>
+            </Text5>
+          </Stack>
+        </Grid>
 
         {submitError && (
-          <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+          <Box2>
             {submitError}
-          </div>
+          </Box2>
         )}
       </ModalBody>
 
@@ -380,9 +370,9 @@ const EntityForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : isEdit ? "Update" : "Save"}
         </Button>
@@ -400,7 +390,7 @@ const EntityModal: React.FC<EntityModalProps> = ({
 }) => {
   return (
     <Modal nested={nested} open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent style={{ maxWidth: "40rem", padding: 0 }}>
+      <StyledModalContent>
         {/* Mounted only while open so the form state resets between records. */}
         {isOpen && (
           <EntityForm
@@ -409,7 +399,7 @@ const EntityModal: React.FC<EntityModalProps> = ({
             onSuccess={onSuccess}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

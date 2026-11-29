@@ -1,5 +1,5 @@
 import type { ExternalTripWithDetails } from "@/components/externalTripsPage/externalTripsPage.types";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 
 /** Values carried over from a confirmed trip booking being completed into a trip. */
 export interface ExternalTripPrefill {

@@ -1,29 +1,19 @@
 "use client";
 
 import React, { useState } from "react";
-import { SaveIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MonthPicker } from "@ui/components/monthPicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { Textarea } from "@ui/components/textarea";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { LEDGER_DESCRIPTION_MAX_LENGTH } from "@/components/clientsPage/clientsPage.types";
 import { formatCurrency } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
+import { Pressable, Stack, StyledAlert, StyledSpinner, StyledModalContent, StyledSaveIcon } from "./ledgerEntryModal.styled";
 
 export interface LedgerEntryModalProps {
   isOpen: boolean;
@@ -107,7 +97,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
       </ModalHeader>
 
       <ModalBody>
-        <div className="flex flex-col gap-4">
+        <Stack>
           <FormField label="Amount (₹)" required>
             {(control) => (
               <>
@@ -123,13 +113,12 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
                   }}
                 />
                 {!isBill && outstanding > 0 && (
-                  <button
+                  <Pressable
                     type="button"
-                    className="self-start text-xs text-primary hover:underline"
                     onClick={() => setAmount(outstanding)}
                   >
                     Settle in full — {formatCurrency(outstanding)}
-                  </button>
+                  </Pressable>
                 )}
               </>
             )}
@@ -215,12 +204,12 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
               />
             )}
           </FormField>
-        </div>
+        </Stack>
 
         {error && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert tone="danger" scrollIntoView>
             {error}
-          </Alert>
+          </StyledAlert>
         )}
       </ModalBody>
 
@@ -230,9 +219,9 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : isBill ? "Add Bill" : "Record Payment"}
         </Button>
@@ -246,9 +235,9 @@ export const LedgerEntryModal: React.FC<LedgerEntryModalProps> = ({
   ...rest
 }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && rest.onClose()}>
-    <ModalContent style={{ maxWidth: "28rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && <LedgerEntryForm {...rest} />}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

@@ -38,8 +38,6 @@ export const Reason = styled.div`
   }
 `;
 
-const DEFAULT_SHADOW = "0 6px 16px -4px rgba(37, 99, 235, 0.5), 0 2px 4px rgba(0, 0, 0, 0.12)";
-
 export const Fab = styled.button<{ $accent?: string; $disabled: boolean }>`
   @layer ui {
     display: flex;
@@ -50,7 +48,7 @@ export const Fab = styled.button<{ $accent?: string; $disabled: boolean }>`
     border-radius: ${radius.phoneCard};
     background-color: ${color.primary};
     color: ${palette.white};
-    box-shadow: ${DEFAULT_SHADOW};
+    box-shadow: ${shadow.md};
     transition-property: transform, translate, scale, rotate;
     transition-timing-function: ${motion.easing};
     transition-duration: ${motion.duration};
@@ -64,9 +62,6 @@ export const Fab = styled.button<{ $accent?: string; $disabled: boolean }>`
       !p.$disabled &&
       css`
         background: ${p.$accent};
-        box-shadow:
-          0 6px 16px -4px color-mix(in srgb, ${p.$accent} 50%, transparent),
-          0 2px 4px rgba(0, 0, 0, 0.12);
       `}
 
     ${(p) =>

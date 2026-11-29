@@ -1,11 +1,9 @@
 "use client";
 
 import React, { useCallback, useState } from "react";
-import { SaveIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-import { Spinner } from "@ui/components/spinner";
 import {
   Select,
   SelectContent,
@@ -13,17 +11,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { Lender } from "@/components/loansPage/loansPage.types";
 import type { LenderModalProps } from "./lenderModal.types";
+import { Box2, Stack, Stack2, StyledInput, StyledInput2, StyledSpinner, Text2, Text3, StyledModalContent, StyledSaveIcon } from "./lenderModal.styled";
 
 const LENDER_KINDS = [
   { value: "INSTITUTION", label: "Bank / Finance company" },
@@ -110,12 +101,12 @@ const LenderForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div className="mt-2 flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
+        <Stack>
+          <Stack2>
             <Label htmlFor="lender-name">
-              Name <span className="text-destructive">*</span>
+              Name <Text2>*</Text2>
             </Label>
-            <Input
+            <StyledInput
               id="lender-name"
               autoFocus
               disabled={loading}
@@ -125,14 +116,14 @@ const LenderForm: React.FC<{
                 setName(e.target.value);
                 setFieldErrors((prev) => ({ ...prev, name: "" }));
               }}
-              className={fieldErrors.name ? "border-destructive" : ""}
+              $fieldErrorsName={Boolean(fieldErrors.name)}
             />
             {fieldErrors.name && (
-              <span className="text-xs text-destructive">{fieldErrors.name}</span>
+              <Text3>{fieldErrors.name}</Text3>
             )}
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="lender-kind">Type</Label>
             <Select
               disabled={loading}
@@ -150,11 +141,11 @@ const LenderForm: React.FC<{
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="lender-phone">Phone</Label>
-            <Input
+            <StyledInput2
               id="lender-phone"
               inputMode="numeric"
               disabled={loading}
@@ -163,14 +154,14 @@ const LenderForm: React.FC<{
                 setPhone(e.target.value);
                 setFieldErrors((prev) => ({ ...prev, phone: "" }));
               }}
-              className={fieldErrors.phone ? "border-destructive" : ""}
+              $fieldErrorsPhone={Boolean(fieldErrors.phone)}
             />
             {fieldErrors.phone && (
-              <span className="text-xs text-destructive">{fieldErrors.phone}</span>
+              <Text3>{fieldErrors.phone}</Text3>
             )}
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="lender-contact">Contact Person</Label>
             <Input
               id="lender-contact"
@@ -178,13 +169,13 @@ const LenderForm: React.FC<{
               value={contactPerson}
               onChange={(e) => setContactPerson(e.target.value)}
             />
-          </div>
-        </div>
+          </Stack2>
+        </Stack>
 
         {submitError && (
-          <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+          <Box2>
             {submitError}
-          </div>
+          </Box2>
         )}
       </ModalBody>
 
@@ -194,9 +185,9 @@ const LenderForm: React.FC<{
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : isEdit ? "Update" : "Add"}
         </Button>
@@ -214,7 +205,7 @@ const LenderModal: React.FC<LenderModalProps> = ({
   nested = false,
 }) => (
   <Modal nested={nested} open={isOpen} onOpenChange={(open) => !open && onClose()}>
-    <ModalContent style={{ maxWidth: "28rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && (
         <LenderForm
           defaultKind={defaultKind}
@@ -223,7 +214,7 @@ const LenderModal: React.FC<LenderModalProps> = ({
           onSuccess={onSuccess}
         />
       )}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

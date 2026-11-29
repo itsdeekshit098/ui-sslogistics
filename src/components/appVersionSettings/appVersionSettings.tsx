@@ -6,16 +6,10 @@ import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Textarea } from "@ui/components/textarea";
 import { Label } from "@ui/components/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@ui/components/card";
+import { CardDescription, CardHeader } from "@ui/components/card";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
+import { AppVersionSettingsCard, AppVersionStatusBanner, Box2, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./appVersionSettings.styled";
 
 interface AppVersionConfig {
   minAndroidVersionCode: number | null;
@@ -90,32 +84,28 @@ export function AppVersionSettings() {
     parsedVersionCode === null || (Number.isInteger(parsedVersionCode) && parsedVersionCode > 0);
 
   return (
-    <Card className="max-w-2xl" data-testid="app-version-settings-card">
+    <AppVersionSettingsCard data-testid="app-version-settings-card">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg sm:text-2xl">
+        <Row>
           <UploadCloudIcon size={20} />
           Force App Update
-        </CardTitle>
+        </Row>
         <CardDescription>
           Blocks the Android app with a non-dismissible update popup for anyone on a build older
           than the minimum version code below. Leave blank to disable enforcement.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div
-          className={
-            isOn
-              ? "rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
-              : "rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-          }
+      <StyledCardContent>
+        <AppVersionStatusBanner
+          $isOn={Boolean(isOn)}
           data-testid="app-version-status-banner"
         >
           {isOn
             ? `Force update is ON — builds below versionCode ${config?.minAndroidVersionCode} are blocked.`
             : "Force update is OFF — no minimum version enforced."}
-        </div>
+        </AppVersionStatusBanner>
 
-        <div className="space-y-2">
+        <Box2>
           <Label htmlFor="min-version-code">Minimum Android versionCode</Label>
           <Input
             id="min-version-code"
@@ -128,11 +118,11 @@ export function AppVersionSettings() {
             disabled={saving}
           />
           {!isValidVersionCode && (
-            <p className="text-sm text-destructive">Must be a positive whole number, or blank.</p>
+            <Paragraph2>Must be a positive whole number, or blank.</Paragraph2>
           )}
-        </div>
+        </Box2>
 
-        <div className="space-y-2">
+        <Box2>
           <Label htmlFor="app-version-message">Message shown to users (optional)</Label>
           <Textarea
             id="app-version-message"
@@ -141,11 +131,11 @@ export function AppVersionSettings() {
             onChange={(e) => setMessage(e.target.value)}
             disabled={saving}
           />
-        </div>
+        </Box2>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
-      </CardContent>
-      <CardFooter className="gap-3">
+        {error && <Paragraph2>{error}</Paragraph2>}
+      </StyledCardContent>
+      <StyledCardFooter>
         <Button
           variant="default"
           onClick={() => save(parsedVersionCode)}
@@ -164,7 +154,7 @@ export function AppVersionSettings() {
             Clear (disable enforcement)
           </Button>
         )}
-      </CardFooter>
-    </Card>
+      </StyledCardFooter>
+    </AppVersionSettingsCard>
   );
 }

@@ -2,42 +2,23 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
-import {
-  ZapIcon,
-  SettingsIcon,
-  Trash2Icon,
-  PencilIcon,
-  SlidersHorizontalIcon,
-  InboxIcon,
-  FolderOpenIcon,
-  CheckCircleIcon,
-  DownloadIcon,
-} from "@ui/icons";
+import { Trash2Icon, PencilIcon, SlidersHorizontalIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon } from "@ui/icons";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@ui/components/card";
-import { DataTable } from "@ui/patterns/dataTable";
+import { Card } from "@ui/components/card";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import { Badge } from "@ui/components/badge";
-import { Input } from "@ui/components/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Spinner } from "@ui/components/spinner";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
 import { Combobox } from "@ui/components/combobox";
-import { FilterDrawer, fieldGroup as filterFieldGroup, fieldLabel as filterFieldLabel } from "@ui/patterns/filterDrawer";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
-import { Label } from "@ui/components/label";
 import { StatCard } from "@ui/patterns/statCard";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import type {
   Technician,
   SpecializationOption,
@@ -48,8 +29,8 @@ import type {
   RepairCategory,
   RepairStatus,
 } from "./repairRecordsPage.types";
-import * as styles from "./repairRecordsPage.style";
 import { vehicleLabel } from "@/lib/vehicleLabel";
+import { Box2, Box3, Box4, Box5, Box6, RepairRecordsExportBtn, Row, Row2, Stack, StyledBadge, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledInput, StyledSelectTrigger, Text2, Text3, Text4, Row3, Row4, Stack2, Stack3, StyledLabel, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledZapIcon, Grid, Row5 } from "./repairRecordsPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -431,7 +412,7 @@ export function RepairRecordsPage() {
     return <ErrorState title="Error" description={error} onRetry={fetchRecords} />;
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8">
+    <Box2>
       <PageHeader
         title="Repair Records"
         description="View and manage vehicle repair history."
@@ -448,39 +429,33 @@ export function RepairRecordsPage() {
         }
       />
 
-
-
       {/* Error */}
       {error && (
-        <div className="bg-destructive/10 text-destructive px-4 py-3 rounded-md text-sm border border-destructive/20">
+        <Box3>
           {error}
-        </div>
+        </Box3>
       )}
 
       {/* Success */}
       {successMsg && (
-        <div className="bg-success/10 text-success px-4 py-3 rounded-md text-sm border border-success/20">
+        <Box4>
           {successMsg}
-        </div>
+        </Box4>
       )}
 
       {/* Summary KPI Cards Grid */}
       {summary.totalCount > 0 && (
-        <div
-          style={{
-            ...styles.summaryStrip,
-            opacity: recordsLoading ? 0.6 : 1,
-            transition: "opacity 0.25s ease",
-          }}
+        <Grid
+          $recordsLoading={Boolean(recordsLoading)}
         >
           {/* Card 1: Total Cost */}
           <StatCard
             title="Total Cost"
             value={fmtCurrency(summary.totalCost)}
-            icon={<span style={{ fontSize: "1rem", fontWeight: 700 }}>₹</span>}
+            icon={<StyledText>₹</StyledText>}
             iconBgColor="rgba(59, 130, 246, 0.12)"
-            iconColor="#3b82f6"
-            highlightColor="#3b82f6"
+            iconColor="var(--primary)"
+            highlightColor="var(--primary)"
           />
 
           {/* Card 2: Total Repairs */}
@@ -489,8 +464,8 @@ export function RepairRecordsPage() {
             value={summary.totalCount}
             icon={<InboxIcon size={14} />}
             iconBgColor="rgba(6, 182, 212, 0.12)"
-            iconColor="#06b6d4"
-            highlightColor="#06b6d4"
+            iconColor="var(--info)"
+            highlightColor="var(--info)"
           />
 
           {/* Card 3: Open Repairs */}
@@ -499,8 +474,8 @@ export function RepairRecordsPage() {
             value={summary.openCount}
             icon={<FolderOpenIcon size={14} />}
             iconBgColor="rgba(245, 158, 11, 0.12)"
-            iconColor="#f59e0b"
-            highlightColor="#f59e0b"
+            iconColor="var(--warning)"
+            highlightColor="var(--warning)"
           />
 
           {/* Card 4: Closed Repairs */}
@@ -509,46 +484,46 @@ export function RepairRecordsPage() {
             value={summary.closedCount}
             icon={<CheckCircleIcon size={14} />}
             iconBgColor="rgba(16, 185, 129, 0.12)"
-            iconColor="#10b981"
-            highlightColor="#10b981"
+            iconColor="var(--success)"
+            highlightColor="var(--success)"
           />
 
           {/* Card 5: Electrical */}
           <StatCard
             title="Electrical"
             value={fmtCurrency(summary.electricalCost)}
-            icon={<ZapIcon size={14} style={{ color: "#38bdf8", fill: "#38bdf8" }} />}
+            icon={<StyledZapIcon size={14} />}
             iconBgColor="rgba(56, 189, 248, 0.12)"
-            iconColor="#38bdf8"
-            highlightColor="#38bdf8"
+            iconColor="var(--info)"
+            highlightColor="var(--info)"
           />
 
           {/* Card 6: Mechanical */}
           <StatCard
             title="Mechanical"
             value={fmtCurrency(summary.mechanicalCost)}
-            icon={<SettingsIcon size={14} style={{ color: "#f97316", fill: "#f97316" }} />}
+            icon={<StyledSettingsIcon size={14} />}
             iconBgColor="rgba(249, 115, 22, 0.12)"
-            iconColor="#f97316"
-            highlightColor="#f97316"
+            iconColor="var(--warning-subtle-foreground)"
+            highlightColor="var(--warning-subtle-foreground)"
           />
-        </div>
+        </Grid>
       )}
 
       {/* Records Card */}
       {true && (
         <Card className="ss-panel">
-          <CardHeader className="p-4 md:p-6 sm:p-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-lg md:text-xl">
+          <StyledCardHeader>
+            <Stack>
+              <StyledCardTitle>
                 Repair History for {selectedVehicle ? (
-                  <span style={{ color: "#3b82f6", fontWeight: 700 }}>{selectedVehicle.vehicle_number}</span>
+                  <StyledText2>{selectedVehicle.vehicle_number}</StyledText2>
                 ) : (
                   "All Vehicles"
                 )}
-              </CardTitle>
-              <div className="flex items-center gap-2">
-                <div className="w-full sm:w-72">
+              </StyledCardTitle>
+              <Row>
+                <Box5>
                   <Combobox
                     id="repairVehicleFilter"
                     options={vehicles}
@@ -565,52 +540,49 @@ export function RepairRecordsPage() {
                     emptyMessage="No vehicles found."
                     disabled={vehiclesLoading}
                   />
-                </div>
-                <Button
+                </Box5>
+                <StyledButton
                   variant="outline"
                   onClick={openDrawer}
                   aria-label="Filters"
-                  className="gap-2 max-sm:h-11 max-sm:gap-1.5 max-sm:px-3"
                 >
                   <SlidersHorizontalIcon size={16} />
-                  <span className="max-sm:sr-only">Filters</span>
+                  <Text2>Filters</Text2>
                   {activeFilterCount > 0 && (
-                    <span style={styles.activeFilterBadge}>
+                    <Row3>
                       {activeFilterCount}
-                    </span>
+                    </Row3>
                   )}
-                </Button>
-                <Button
+                </StyledButton>
+                <RepairRecordsExportBtn
                   data-testid="repair-records-export-btn"
                   variant="outline"
                   onClick={handleDownload}
                   disabled={isDownloading || recordsLoading}
-                  className="gap-2 max-sm:h-11 max-sm:px-3"
                 >
                   {isDownloading ? (
                     <Spinner size="sm" />
                   ) : (
                     <DownloadIcon size={16} />
                   )}
-                  <span className="hidden sm:inline">Export</span>
-                </Button>
+                  <Text3>Export</Text3>
+                </RepairRecordsExportBtn>
                 {hasActiveFilters && (
-                  <Button
+                  <StyledButton2
                     variant="ghost"
                     size="sm"
                     onClick={clearAllFilters}
-                    className="text-primary"
                   >
                     Clear all
-                  </Button>
+                  </StyledButton2>
                 )}
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 md:p-6 pt-0 md:pt-0 sm:p-6 sm:pt-0">
+              </Row>
+            </Stack>
+          </StyledCardHeader>
+          <StyledCardContent>
 
             {/* ─── Table (cards below md) ─── */}
-            <DataTable<RepairRecordWithVehicle>
+            <ListTable<RepairRecordWithVehicle> caption="Repair records"
               columns={[
                 {
                   key: "repair_date",
@@ -625,21 +597,17 @@ export function RepairRecordsPage() {
                         })
                       : "";
                     return (
-                      <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span style={{ whiteSpace: "nowrap", fontWeight: 500 }}>
+                      <Stack2>
+                        <StyledText3>
                           {datePart}
-                        </span>
+                        </StyledText3>
                         {timeStr && (
-                          <span
-                            style={{
-                              fontSize: "0.75rem",
-                              color: "var(--muted-foreground)",
-                            }}
+                          <StyledText4
                           >
                             {timeStr}
-                          </span>
+                          </StyledText4>
                         )}
-                      </div>
+                      </Stack2>
                     );
                   },
                 },
@@ -651,9 +619,9 @@ export function RepairRecordsPage() {
                         header: "Vehicle",
                         mobile: "subtitle" as const,
                         cell: (row: RepairRecordWithVehicle) => (
-                          <span className="font-medium text-foreground whitespace-nowrap">
+                          <Text4>
                             {row.vehicles?.vehicle_number || "—"}
-                          </span>
+                          </Text4>
                         ),
                       },
                     ]
@@ -662,37 +630,35 @@ export function RepairRecordsPage() {
                   key: "category",
                   header: "Category",
                   cell: (row) => (
-                    <div style={styles.categoryCellRow}>
-                      <span style={styles.categoryCellIconBadge(row.category)}>
+                    <Row4>
+                      <Row5 $categoryElectrical={Boolean((row.category) === "electrical")}>
                         {row.category === "electrical" ? (
-                          <ZapIcon
+                          <StyledZapIcon
                             size={14}
-                            style={styles.electricalIconStyle}
                           />
                         ) : (
-                          <SettingsIcon
+                          <StyledSettingsIcon
                             size={14}
-                            style={styles.mechanicalIconStyle}
                           />
                         )}
-                      </span>
-                      <span style={styles.categoryCellLabel}>
+                      </Row5>
+                      <StyledText5>
                         {row.category}
-                      </span>
-                    </div>
+                      </StyledText5>
+                    </Row4>
                   ),
                 },
                 {
                   key: "issues",
                   header: "Issues",
                   cell: (row) => (
-                    <div className="flex flex-wrap gap-1">
+                    <Row2>
                       {row.issues.map((issue) => (
-                        <Badge key={issue} variant="secondary" className="text-xs max-md:text-[11px]">
+                        <StyledBadge key={issue} variant="secondary">
                           {issue}
-                        </Badge>
+                        </StyledBadge>
                       ))}
-                    </div>
+                    </Row2>
                   ),
                 },
                 {
@@ -761,7 +727,7 @@ export function RepairRecordsPage() {
 
             {/* Pagination */}
             {total > 0 && (
-              <div className="mt-4">
+              <Box6>
                 <Pagination
                   page={page}
                   totalCount={total}
@@ -770,9 +736,9 @@ export function RepairRecordsPage() {
                   onPageChange={handlePageChange}
                   onPageSizeChange={handlePageSizeChange}
                 />
-              </div>
+              </Box6>
             )}
-          </CardContent>
+          </StyledCardContent>
         </Card>
       )}
 
@@ -782,8 +748,8 @@ export function RepairRecordsPage() {
           onClose={() => setDrawerOpen(false)}
           onApply={applyDrawerFilters}
         >
-          <div style={filterFieldGroup}>
-            <Label style={filterFieldLabel}>Category</Label>
+          <Stack3>
+            <StyledLabel>Category</StyledLabel>
             <Select
               value={drawerFilters.category || "all"}
               onValueChange={(v) =>
@@ -793,19 +759,19 @@ export function RepairRecordsPage() {
                 }))
               }
             >
-              <SelectTrigger className="bg-background">
+              <StyledSelectTrigger>
                 <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
+              </StyledSelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
                 <SelectItem value="electrical">Electrical</SelectItem>
                 <SelectItem value="mechanical">Mechanical</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+          </Stack3>
 
-          <div style={filterFieldGroup}>
-            <Label style={filterFieldLabel}>Status</Label>
+          <Stack3>
+            <StyledLabel>Status</StyledLabel>
             <Select
               value={drawerFilters.status || "all"}
               onValueChange={(v) =>
@@ -815,20 +781,20 @@ export function RepairRecordsPage() {
                 }))
               }
             >
-              <SelectTrigger className="bg-background">
+              <StyledSelectTrigger>
                 <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
+              </StyledSelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Statuses</SelectItem>
                 <SelectItem value="Open">Open</SelectItem>
                 <SelectItem value="Closed">Closed</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+          </Stack3>
 
-          <div style={filterFieldGroup}>
-            <Label style={filterFieldLabel}>From Date</Label>
-            <Input
+          <Stack3>
+            <StyledLabel>From Date</StyledLabel>
+            <StyledInput
               type="date"
               value={drawerFilters.fromDate}
               onChange={(e) =>
@@ -837,13 +803,12 @@ export function RepairRecordsPage() {
                   fromDate: e.target.value,
                 }))
               }
-              className="bg-background max-md:bg-card"
             />
-          </div>
+          </Stack3>
 
-          <div style={filterFieldGroup}>
-            <Label style={filterFieldLabel}>To Date</Label>
-            <Input
+          <Stack3>
+            <StyledLabel>To Date</StyledLabel>
+            <StyledInput
               type="date"
               value={drawerFilters.toDate}
               onChange={(e) =>
@@ -852,9 +817,8 @@ export function RepairRecordsPage() {
                   toDate: e.target.value,
                 }))
               }
-              className="bg-background max-md:bg-card"
             />
-          </div>
+          </Stack3>
         </FilterDrawer>
 
       {/* ─── Create / Edit Modal ─── */}
@@ -906,6 +870,6 @@ export function RepairRecordsPage() {
         isLoading={deleteLoading}
         error={deleteError}
       />
-    </div>
+    </Box2>
   );
 }

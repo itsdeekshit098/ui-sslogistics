@@ -1,7 +1,6 @@
 "use client";
 
 import React from "react";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import {
@@ -20,18 +19,10 @@ import {
   FUEL_TYPES,
   OWNER_TYPES,
   VEHICLE_STATUSES,
-} from "@/app/admin/vehicles/vehicles.types";
-import { hasSeatingCapacity } from "@/app/admin/vehicles/vehicles.utils";
-import {
-  CA_MODAL_GRID,
-  CA_MODAL_LABEL_SPACE,
-} from "@/app/admin/vehicles/vehicles.styles";
+} from "@/components/vehiclesPage/vehiclesPage.types";
+import { hasSeatingCapacity } from "@/components/vehiclesPage/vehiclesPage.utils";
 import { VehicleFormFieldsProps } from "./vehicleFormFields.types";
-
-const errorInputClass = (hasError?: string) =>
-  hasError ? "border-destructive focus-visible:ring-destructive" : "";
-const errorTriggerClass = (hasError?: string) =>
-  hasError ? "border-destructive focus:ring-destructive" : "";
+import { Box2, Box3, Grid, Paragraph2, StyledButton, StyledInput, StyledInput2, StyledSelectTrigger, StyledSelectTrigger2, StyledSelectTrigger3, StyledSelectTrigger4, StyledSelectTrigger5, StyledSelectTrigger6, StyledSelectTrigger7, Text2 } from "./vehicleFormFields.styled";
 
 /**
  * Pure presentational field set for the vehicle form — no fetch calls, no
@@ -59,24 +50,24 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
   );
 
   return (
-    <div className="space-y-4">
+    <Box2>
       {/* Row: Owner Type + Owner Name */}
-      <div className={CA_MODAL_GRID}>
-        <div className={CA_MODAL_LABEL_SPACE}>
+      <Grid>
+        <Box3>
           <Label htmlFor="owner_type">
-            Owner Type <span className="text-destructive">*</span>
+            Owner Type <Text2>*</Text2>
           </Label>
           <Select
             disabled={disabled}
             value={formData.owner_type ?? ""}
             onValueChange={onOwnerTypeChange}
           >
-            <SelectTrigger
+            <StyledSelectTrigger
               data-testid={`${testIdPrefix}-select-owner-type`}
-              className={errorTriggerClass(errors.owner_type)}
+              $errorsOwnerType={Boolean((errors.owner_type))}
             >
               <SelectValue placeholder="Select Owner Type" />
-            </SelectTrigger>
+            </StyledSelectTrigger>
             <SelectContent>
               {OWNER_TYPES.map((t) => (
                 <SelectItem key={t.value} value={t.value}>
@@ -86,21 +77,21 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             </SelectContent>
           </Select>
           {errors.owner_type && (
-            <p className="text-xs text-destructive mt-1">{errors.owner_type}</p>
+            <Paragraph2>{errors.owner_type}</Paragraph2>
           )}
-        </div>
-        <div className={CA_MODAL_LABEL_SPACE}>
+        </Box3>
+        <Box3>
           <Label htmlFor="owner_name">
-            Owner Name <span className="text-destructive">*</span>
+            Owner Name <Text2>*</Text2>
           </Label>
           <Select
             disabled={disabled || !formData.owner_type}
             value={formData.owner_name ?? ""}
             onValueChange={(val) => onSelectChange("owner_name", val)}
           >
-            <SelectTrigger
+            <StyledSelectTrigger2
               data-testid={`${testIdPrefix}-select-owner-name`}
-              className={errorTriggerClass(errors.owner_name)}
+              $errorsOwnerName={Boolean((errors.owner_name))}
             >
               <SelectValue
                 placeholder={
@@ -109,7 +100,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                     : "Select Owner Type first"
                 }
               />
-            </SelectTrigger>
+            </StyledSelectTrigger2>
             <SelectContent>
               {ownersForType.map((o) => (
                 <SelectItem key={o.id} value={o.name}>
@@ -119,60 +110,59 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             </SelectContent>
           </Select>
           {errors.owner_name && (
-            <p className="text-xs text-destructive mt-1">{errors.owner_name}</p>
+            <Paragraph2>{errors.owner_name}</Paragraph2>
           )}
           {formData.owner_type && (
-            <Button
+            <StyledButton
               type="button"
               variant="link"
               size="sm"
               data-testid={`${testIdPrefix}-button-add-owner`}
               disabled={disabled}
               onClick={onAddOwnerClick}
-              className="text-xs h-auto p-0 justify-start w-fit"
             >
               + Add New Owner
-            </Button>
+            </StyledButton>
           )}
-        </div>
-      </div>
+        </Box3>
+      </Grid>
 
       {/* Row 1: Vehicle Number + Vehicle Type */}
-      <div className={CA_MODAL_GRID}>
-        <div className={CA_MODAL_LABEL_SPACE}>
+      <Grid>
+        <Box3>
           <Label htmlFor="vehicle_number">
-            Vehicle Number <span className="text-destructive">*</span>
+            Vehicle Number <Text2>*</Text2>
           </Label>
-          <Input
+          <StyledInput
             disabled={disabled}
             data-testid={`${testIdPrefix}-input-vehicle-number`}
             id="vehicle_number"
             placeholder="AP 02 AB 1234"
             value={formData.vehicle_number}
             onChange={onChange}
-            className={errorInputClass(errors.vehicle_number)}
+            $errorsVehicleNumber={Boolean((errors.vehicle_number))}
           />
           {errors.vehicle_number && (
-            <p className="text-xs text-destructive mt-1">
+            <Paragraph2>
               {errors.vehicle_number}
-            </p>
+            </Paragraph2>
           )}
-        </div>
-        <div className={CA_MODAL_LABEL_SPACE}>
+        </Box3>
+        <Box3>
           <Label htmlFor="vehicle_type">
-            Vehicle Type <span className="text-destructive">*</span>
+            Vehicle Type <Text2>*</Text2>
           </Label>
           <Select
             disabled={disabled}
             value={formData.vehicle_type}
             onValueChange={onVehicleTypeChange}
           >
-            <SelectTrigger
+            <StyledSelectTrigger3
               data-testid={`${testIdPrefix}-select-vehicle-type`}
-              className={errorTriggerClass(errors.vehicle_type)}
+              $errorsVehicleType={Boolean((errors.vehicle_type))}
             >
               <SelectValue placeholder="Select Type" />
-            </SelectTrigger>
+            </StyledSelectTrigger3>
             <SelectContent>
               {VEHICLE_TYPES.map((t) => (
                 <SelectItem key={t.value} value={t.value}>
@@ -182,28 +172,28 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             </SelectContent>
           </Select>
           {errors.vehicle_type && (
-            <p className="text-xs text-destructive mt-1">{errors.vehicle_type}</p>
+            <Paragraph2>{errors.vehicle_type}</Paragraph2>
           )}
-        </div>
-      </div>
+        </Box3>
+      </Grid>
 
       {/* Truck Sub-fields */}
       {isTruck && (
-        <div className={CA_MODAL_LABEL_SPACE}>
+        <Box3>
           <Label htmlFor="truck_type">
-            Truck Type <span className="text-destructive">*</span>
+            Truck Type <Text2>*</Text2>
           </Label>
           <Select
             disabled={disabled}
             value={formData.truck_type ?? ""}
             onValueChange={(val) => onSelectChange("truck_type", val)}
           >
-            <SelectTrigger
+            <StyledSelectTrigger4
               data-testid={`${testIdPrefix}-select-truck-type`}
-              className={errorTriggerClass(errors.truck_type)}
+              $errorsTruckType={Boolean((errors.truck_type))}
             >
               <SelectValue placeholder="Select Truck Type" />
-            </SelectTrigger>
+            </StyledSelectTrigger4>
             <SelectContent>
               {TRUCK_TYPES.map((t) => (
                 <SelectItem key={t.value} value={t.value}>
@@ -213,18 +203,18 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             </SelectContent>
           </Select>
           {errors.truck_type && (
-            <p className="text-xs text-destructive mt-1">{errors.truck_type}</p>
+            <Paragraph2>{errors.truck_type}</Paragraph2>
           )}
-        </div>
+        </Box3>
       )}
 
       {/* Container Sub-fields */}
       {isContainer && (
         <>
-          <div className={CA_MODAL_GRID}>
-            <div className={CA_MODAL_LABEL_SPACE}>
+          <Grid>
+            <Box3>
               <Label htmlFor="container_length">
-                Container Length <span className="text-destructive">*</span>
+                Container Length <Text2>*</Text2>
               </Label>
               <Select
                 disabled={disabled}
@@ -233,12 +223,12 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                   onSelectChange("container_length", val)
                 }
               >
-                <SelectTrigger
+                <StyledSelectTrigger5
                   data-testid={`${testIdPrefix}-select-container-length`}
-                  className={errorTriggerClass(errors.container_length)}
+                  $errorsContainerLength={Boolean((errors.container_length))}
                 >
                   <SelectValue placeholder="Select Length" />
-                </SelectTrigger>
+                </StyledSelectTrigger5>
                 <SelectContent>
                   {CONTAINER_LENGTHS.map((t) => (
                     <SelectItem key={t.value} value={t.value}>
@@ -248,26 +238,26 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                 </SelectContent>
               </Select>
               {errors.container_length && (
-                <p className="text-xs text-destructive mt-1">
+                <Paragraph2>
                   {errors.container_length}
-                </p>
+                </Paragraph2>
               )}
-            </div>
-            <div className={CA_MODAL_LABEL_SPACE}>
+            </Box3>
+            <Box3>
               <Label htmlFor="axle_type">
-                Axle Type <span className="text-destructive">*</span>
+                Axle Type <Text2>*</Text2>
               </Label>
               <Select
                 disabled={disabled}
                 value={formData.axle_type ?? ""}
                 onValueChange={(val) => onSelectChange("axle_type", val)}
               >
-                <SelectTrigger
+                <StyledSelectTrigger6
                   data-testid={`${testIdPrefix}-select-axle-type`}
-                  className={errorTriggerClass(errors.axle_type)}
+                  $errorsAxleType={Boolean((errors.axle_type))}
                 >
                   <SelectValue placeholder="Select Axle Type" />
-                </SelectTrigger>
+                </StyledSelectTrigger6>
                 <SelectContent>
                   {AXLE_TYPES.map((t) => (
                     <SelectItem key={t.value} value={t.value}>
@@ -277,15 +267,15 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                 </SelectContent>
               </Select>
               {errors.axle_type && (
-                <p className="text-xs text-destructive mt-1">
+                <Paragraph2>
                   {errors.axle_type}
-                </p>
+                </Paragraph2>
               )}
-            </div>
-          </div>
-          <div className={CA_MODAL_LABEL_SPACE}>
+            </Box3>
+          </Grid>
+          <Box3>
             <Label htmlFor="container_body_type">
-              Body Type <span className="text-destructive">*</span>
+              Body Type <Text2>*</Text2>
             </Label>
             <Select
               disabled={disabled}
@@ -294,12 +284,12 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                 onSelectChange("container_body_type", val)
               }
             >
-              <SelectTrigger
+              <StyledSelectTrigger7
                 data-testid={`${testIdPrefix}-select-container-body-type`}
-                className={errorTriggerClass(errors.container_body_type)}
+                $errorsContainerBodyType={Boolean((errors.container_body_type))}
               >
                 <SelectValue placeholder="Select Body Type" />
-              </SelectTrigger>
+              </StyledSelectTrigger7>
               <SelectContent>
                 {CONTAINER_BODY_TYPES.map((t) => (
                   <SelectItem key={t.value} value={t.value}>
@@ -309,17 +299,17 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               </SelectContent>
             </Select>
             {errors.container_body_type && (
-              <p className="text-xs text-destructive mt-1">
+              <Paragraph2>
                 {errors.container_body_type}
-              </p>
+              </Paragraph2>
             )}
-          </div>
+          </Box3>
         </>
       )}
 
       {/* Row: Company + Model */}
-      <div className={CA_MODAL_GRID}>
-        <div className={CA_MODAL_LABEL_SPACE}>
+      <Grid>
+        <Box3>
           <Label htmlFor="company">Company</Label>
           <Input
             disabled={disabled}
@@ -329,8 +319,8 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             value={formData.company}
             onChange={onChange}
           />
-        </div>
-        <div className={CA_MODAL_LABEL_SPACE}>
+        </Box3>
+        <Box3>
           <Label htmlFor="model">Model</Label>
           <Input
             disabled={disabled}
@@ -340,17 +330,17 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             value={formData.model}
             onChange={onChange}
           />
-        </div>
-      </div>
+        </Box3>
+      </Grid>
 
       {/* Seating Capacity — only for Car / Bus / Tempo Traveller */}
       {showSeatingCapacity && (
-        <div className={CA_MODAL_GRID}>
-          <div className={CA_MODAL_LABEL_SPACE}>
+        <Grid>
+          <Box3>
             <Label htmlFor="seating_capacity">
-              Seating Capacity <span className="text-destructive">*</span>
+              Seating Capacity <Text2>*</Text2>
             </Label>
-            <Input
+            <StyledInput2
               disabled={disabled}
               data-testid={`${testIdPrefix}-input-seating-capacity`}
               id="seating_capacity"
@@ -362,15 +352,15 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                 onNumberChange("seating_capacity", e.target.value)
               }
               onWheel={(e) => e.currentTarget.blur()}
-              className={errorInputClass(errors.seating_capacity)}
+              $errorsSeatingCapacity={Boolean((errors.seating_capacity))}
             />
             {errors.seating_capacity && (
-              <p className="text-xs text-destructive mt-1">
+              <Paragraph2>
                 {errors.seating_capacity}
-              </p>
+              </Paragraph2>
             )}
-          </div>
-          <div className={CA_MODAL_LABEL_SPACE}>
+          </Box3>
+          <Box3>
             <Label htmlFor="last_service_date">Last Service Date</Label>
             <Input
               disabled={disabled}
@@ -380,14 +370,14 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               value={formData.last_service_date || ""}
               onChange={onChange}
             />
-          </div>
-        </div>
+          </Box3>
+        </Grid>
       )}
 
       {/* Last Service Date — standalone row when no seating capacity */}
       {!showSeatingCapacity && formData.vehicle_type !== "" && (
-        <div className={CA_MODAL_GRID}>
-          <div className={CA_MODAL_LABEL_SPACE}>
+        <Grid>
+          <Box3>
             <Label htmlFor="last_service_date">Last Service Date</Label>
             <Input
               disabled={disabled}
@@ -397,13 +387,13 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               value={formData.last_service_date || ""}
               onChange={onChange}
             />
-          </div>
-        </div>
+          </Box3>
+        </Grid>
       )}
 
       {/* Row: Status + Fuel Type */}
-      <div className={CA_MODAL_GRID}>
-        <div className={CA_MODAL_LABEL_SPACE}>
+      <Grid>
+        <Box3>
           <Label htmlFor="status">Status</Label>
           <Select
             disabled={disabled}
@@ -421,8 +411,8 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className={CA_MODAL_LABEL_SPACE}>
+        </Box3>
+        <Box3>
           <Label htmlFor="fuel_type">Fuel Type</Label>
           <Select
             disabled={disabled}
@@ -440,12 +430,12 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               ))}
             </SelectContent>
           </Select>
-        </div>
-      </div>
+        </Box3>
+      </Grid>
 
       {/* Row: Expected Km/L + Tank Capacity */}
-      <div className={CA_MODAL_GRID}>
-        <div className={CA_MODAL_LABEL_SPACE}>
+      <Grid>
+        <Box3>
           <Label htmlFor="expected_kml">Expected Km/L</Label>
           <Input
             disabled={disabled}
@@ -461,8 +451,8 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             }
             onWheel={(e) => e.currentTarget.blur()}
           />
-        </div>
-        <div className={CA_MODAL_LABEL_SPACE}>
+        </Box3>
+        <Box3>
           <Label htmlFor="tank_capacity">Tank Capacity (L)</Label>
           <Input
             disabled={disabled}
@@ -478,9 +468,9 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             }
             onWheel={(e) => e.currentTarget.blur()}
           />
-        </div>
-      </div>
-    </div>
+        </Box3>
+      </Grid>
+    </Box2>
   );
 };
 

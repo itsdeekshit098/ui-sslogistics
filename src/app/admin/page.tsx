@@ -2,36 +2,19 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { Button } from "@ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@ui/components/card";
-import {
-  TruckIcon,
-  UsersIcon,
-  Building2Icon,
-  FuelIcon,
-  WrenchIcon,
-  FileTextIcon,
-  BarChart3Icon,
-  ArrowRightIcon,
-  ArrowLeftIcon,
-  ActivityIcon,
-  ShieldIcon,
-  ShieldCheckIcon,
-  UserCogIcon,
-  AlertTriangleIcon,
-  ClockIcon,
-  UserIcon,
-  SettingsIcon,
-  LandmarkIcon,
-  CalendarIcon,
-  HandCoinsIcon,
-} from "@ui/icons";
+import { css } from "styled-components";
+import { Alert } from "@ui/components/alert";
+import { Badge } from "@ui/components/badge";
+import { Skeleton } from "@ui/components/skeleton";
+import { TruckIcon, UsersIcon, Building2Icon, FuelIcon, WrenchIcon, FileTextIcon, BarChart3Icon, ActivityIcon, ShieldIcon, ShieldCheckIcon, UserCogIcon, ClockIcon, UserIcon, SettingsIcon, LandmarkIcon, CalendarIcon, HandCoinsIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canRoleAccessPage, type UserRole } from "@/lib/routePermissions";
 import { MobileDashboard, type MobileDashboardAlert } from "@/components/mobileDashboard";
 import { Money } from "@ui/components/money";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { matchNavItem } from "@/components/layout/navConfig";
+import { Text } from "@ui/components/text";
+import { AppAdminButton1, AppAdminCard1, AppAdminCard2, Box2, Box3, Box4, Grid, Heading2, Paragraph2, Paragraph3, Row, StyledArrowLeftIcon, StyledArrowRightIcon, StyledCardContent, StyledCardTitle, StyledCardTitle2, StyledLink, StyledLink2 , HoverIcon, MutedIcon } from "./page.styled";
 
 // The phone tiles' module colour (`accent`) comes from navConfig, the same
 // place the "+" button reads it, so the two can't drift.
@@ -41,8 +24,21 @@ const menuItems = [
     description: "Manage fleet vehicles",
     href: "/admin/vehicles",
     icon: TruckIcon,
-    color: "text-blue-600 dark:text-blue-400",
-    bgColor: "bg-blue-50 dark:bg-blue-500/10",
+    color: css`
+      color: oklch(54.6% 0.245 262.881);
+      &:is(.dark *) {
+        color: oklch(70.7% 0.165 254.624);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(97% 0.014 254.604);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(62.3% 0.214 259.815) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -50,8 +46,21 @@ const menuItems = [
     description: "Daily trip entries",
     href: "/admin/trip-sheets",
     icon: FileTextIcon,
-    color: "text-indigo-600 dark:text-indigo-400",
-    bgColor: "bg-indigo-50 dark:bg-indigo-500/10",
+    color: css`
+      color: oklch(51.1% 0.262 276.966);
+      &:is(.dark *) {
+        color: oklch(67.3% 0.182 276.935);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(96.2% 0.018 272.314);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(58.5% 0.233 277.117) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(58.5% 0.233 277.117) 10%, transparent);
+        }
+      }
+    `,
     enabled: false,
   },
   {
@@ -59,8 +68,21 @@ const menuItems = [
     description: "Track fuel consumption",
     href: "/admin/diesel-records",
     icon: FuelIcon,
-    color: "text-orange-600 dark:text-orange-400",
-    bgColor: "bg-orange-50 dark:bg-orange-500/10",
+    color: css`
+      color: oklch(64.6% 0.222 41.116);
+      &:is(.dark *) {
+        color: oklch(75% 0.183 55.934);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(98% 0.016 73.684);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(70.5% 0.213 47.604) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(70.5% 0.213 47.604) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -68,8 +90,21 @@ const menuItems = [
     description: "Maintenance logs",
     href: "/admin/repair-records",
     icon: WrenchIcon,
-    color: "text-red-600 dark:text-red-400",
-    bgColor: "bg-red-50 dark:bg-red-500/10",
+    color: css`
+      color: oklch(57.7% 0.245 27.325);
+      &:is(.dark *) {
+        color: oklch(70.4% 0.191 22.216);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(97.1% 0.013 17.38);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(63.7% 0.237 25.331) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(63.7% 0.237 25.331) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -77,8 +112,21 @@ const menuItems = [
     description: "Manage parts & warranties",
     href: "/admin/warranty",
     icon: ShieldCheckIcon,
-    color: "text-rose-600 dark:text-rose-400",
-    bgColor: "bg-rose-50 dark:bg-rose-500/10",
+    color: css`
+      color: oklch(58.6% 0.253 17.585);
+      &:is(.dark *) {
+        color: oklch(71.2% 0.194 13.428);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(96.9% 0.015 12.422);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(64.5% 0.246 16.439) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(64.5% 0.246 16.439) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -86,8 +134,21 @@ const menuItems = [
     description: "Manage technician profiles",
     href: "/admin/technicians",
     icon: UserCogIcon,
-    color: "text-emerald-600 dark:text-emerald-400",
-    bgColor: "bg-emerald-50 dark:bg-emerald-500/10",
+    color: css`
+      color: oklch(59.6% 0.145 163.225);
+      &:is(.dark *) {
+        color: oklch(76.5% 0.177 163.223);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(97.9% 0.021 166.113);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(69.6% 0.17 162.48) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(69.6% 0.17 162.48) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -95,8 +156,21 @@ const menuItems = [
     description: "Manage driver profiles",
     href: "/admin/drivers",
     icon: UsersIcon,
-    color: "text-green-600 dark:text-green-400",
-    bgColor: "bg-green-50 dark:bg-green-500/10",
+    color: css`
+      color: oklch(62.7% 0.194 149.214);
+      &:is(.dark *) {
+        color: oklch(79.2% 0.209 151.711);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(98.2% 0.018 155.826);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(72.3% 0.219 149.579) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(72.3% 0.219 149.579) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -104,8 +178,21 @@ const menuItems = [
     description: "Daily driver attendance by shift",
     href: "/admin/attendance",
     icon: CalendarIcon,
-    color: "text-teal-600 dark:text-teal-400",
-    bgColor: "bg-teal-50 dark:bg-teal-500/10",
+    color: css`
+      color: oklch(60% 0.118 184.704);
+      &:is(.dark *) {
+        color: oklch(77.7% 0.152 181.912);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(98.4% 0.014 180.72);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(70.4% 0.14 182.503) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(70.4% 0.14 182.503) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -113,8 +200,21 @@ const menuItems = [
     description: "Bookings, completed trips, costs and profit",
     href: "/admin/trip-bookings",
     icon: ClockIcon,
-    color: "text-amber-600 dark:text-amber-400",
-    bgColor: "bg-amber-50 dark:bg-amber-500/10",
+    color: css`
+      color: oklch(66.6% 0.179 58.318);
+      &:is(.dark *) {
+        color: oklch(82.8% 0.189 84.429);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(98.7% 0.022 95.277);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(76.9% 0.188 70.08) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(76.9% 0.188 70.08) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -122,8 +222,21 @@ const menuItems = [
     description: "Bank loans, private fundings & EMI schedule",
     href: "/admin/loans",
     icon: LandmarkIcon,
-    color: "text-blue-600 dark:text-blue-400",
-    bgColor: "bg-blue-50 dark:bg-blue-500/10",
+    color: css`
+      color: oklch(54.6% 0.245 262.881);
+      &:is(.dark *) {
+        color: oklch(70.7% 0.165 254.624);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(97% 0.014 254.604);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(62.3% 0.214 259.815) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(62.3% 0.214 259.815) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -131,8 +244,21 @@ const menuItems = [
     description: "Driver pay from attendance, advances & deductions",
     href: "/admin/salaries",
     icon: HandCoinsIcon,
-    color: "text-emerald-600 dark:text-emerald-400",
-    bgColor: "bg-emerald-50 dark:bg-emerald-500/10",
+    color: css`
+      color: oklch(59.6% 0.145 163.225);
+      &:is(.dark *) {
+        color: oklch(76.5% 0.177 163.223);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(97.9% 0.021 166.113);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(69.6% 0.17 162.48) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(69.6% 0.17 162.48) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -140,8 +266,21 @@ const menuItems = [
     description: "Client statements and what they owe",
     href: "/admin/clients",
     icon: Building2Icon,
-    color: "text-purple-600 dark:text-purple-400",
-    bgColor: "bg-purple-50 dark:bg-purple-500/10",
+    color: css`
+      color: oklch(55.8% 0.288 302.321);
+      &:is(.dark *) {
+        color: oklch(71.4% 0.203 305.504);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(97.7% 0.014 308.299);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(62.7% 0.265 303.9) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(62.7% 0.265 303.9) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -149,8 +288,21 @@ const menuItems = [
     description: "Proprietorships, people & external parties",
     href: "/admin/entities",
     icon: UserIcon,
-    color: "text-fuchsia-600 dark:text-fuchsia-400",
-    bgColor: "bg-fuchsia-50 dark:bg-fuchsia-500/10",
+    color: css`
+      color: oklch(59.1% 0.293 322.896);
+      &:is(.dark *) {
+        color: oklch(74% 0.238 322.16);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(97.7% 0.017 320.058);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(66.7% 0.295 322.15) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(66.7% 0.295 322.15) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -158,8 +310,21 @@ const menuItems = [
     description: "View analytics",
     href: "/admin/reports",
     icon: BarChart3Icon,
-    color: "text-cyan-600 dark:text-cyan-400",
-    bgColor: "bg-cyan-50 dark:bg-cyan-500/10",
+    color: css`
+      color: oklch(60.9% 0.126 221.723);
+      &:is(.dark *) {
+        color: oklch(78.9% 0.154 211.53);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(98.4% 0.019 200.873);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(71.5% 0.143 215.221) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(71.5% 0.143 215.221) 10%, transparent);
+        }
+      }
+    `,
     enabled: false,
   },
   {
@@ -167,8 +332,21 @@ const menuItems = [
     description: "Track all actions",
     href: "/admin/activity-log",
     icon: ActivityIcon,
-    color: "text-teal-600 dark:text-teal-400",
-    bgColor: "bg-teal-50 dark:bg-teal-500/10",
+    color: css`
+      color: oklch(60% 0.118 184.704);
+      &:is(.dark *) {
+        color: oklch(77.7% 0.152 181.912);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(98.4% 0.014 180.72);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(70.4% 0.14 182.503) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(70.4% 0.14 182.503) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -176,8 +354,21 @@ const menuItems = [
     description: "Track all users sessions",
     href: "/admin/sessions",
     icon: ShieldIcon,
-    color: "text-teal-600 dark:text-teal-400",
-    bgColor: "bg-teal-50 dark:bg-teal-500/10",
+    color: css`
+      color: oklch(60% 0.118 184.704);
+      &:is(.dark *) {
+        color: oklch(77.7% 0.152 181.912);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(98.4% 0.014 180.72);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(70.4% 0.14 182.503) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(70.4% 0.14 182.503) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
   {
@@ -185,8 +376,21 @@ const menuItems = [
     description: "Maintenance mode and app configuration",
     href: "/admin/settings",
     icon: SettingsIcon,
-    color: "text-slate-600 dark:text-slate-400",
-    bgColor: "bg-slate-50 dark:bg-slate-500/10",
+    color: css`
+      color: oklch(44.6% 0.043 257.281);
+      &:is(.dark *) {
+        color: oklch(70.4% 0.04 256.788);
+      }
+    `,
+    bgColor: css`
+      background-color: oklch(98.4% 0.003 247.858);
+      &:is(.dark *) {
+        background-color: color-mix(in srgb, oklch(55.4% 0.046 257.417) 10%, transparent);
+        @supports (color: color-mix(in lab, red, red)) {
+          background-color: color-mix(in oklab, oklch(55.4% 0.046 257.417) 10%, transparent);
+        }
+      }
+    `,
     enabled: true,
   },
 ];
@@ -305,7 +509,7 @@ export default function DashboardPage() {
     authLoading || (canSeeVehicles && !expiringCounts) || (canSeeLoans && !overdueLoans);
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8">
+    <Box2>
       {isMobile && (
         <MobileDashboard
           name={user?.displayName || user?.email || null}
@@ -317,138 +521,103 @@ export default function DashboardPage() {
         />
       )}
 
-      <div className="mb-2 max-md:hidden">
-        <Button
+      <Box3>
+        <AppAdminButton1
           data-testid="app-admin-button-1"
           variant="ghost"
-          className="w-fit -ml-2 text-muted-foreground hover:text-foreground max-md:hidden"
           asChild
         >
           <Link href="/" data-testid="admin-dashboard-back-link">
-            <ArrowLeftIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledArrowLeftIcon size={16} />
             Back to Home
           </Link>
-        </Button>
-      </div>
-      <div className="max-md:hidden">
-        <h1 className="text-2xl md:text-4xl font-bold tracking-tight text-foreground">
-          Dashboard
-        </h1>
-        <p className="text-muted-foreground mt-1 md:mt-2 text-base md:text-lg">
-          Select a module to manage operations.
-        </p>
-      </div>
+        </AppAdminButton1>
+      </Box3>
+      <Box4>
+        <Heading2 level={1}>Dashboard</Heading2>
+        <Paragraph2>Select a module to manage operations.</Paragraph2>
+      </Box4>
 
       {expiringCounts && (expiringCounts.fc > 0 || expiringCounts.insurance > 0) && (
-        <Card className="max-md:hidden border-amber-300/60 dark:border-amber-500/30 bg-amber-50/60 dark:bg-amber-500/5">
-          <CardContent className="flex flex-col sm:flex-row sm:items-center gap-3 p-4 sm:p-6 sm:pt-0">
-            <div className="p-2 rounded-xl bg-amber-100 dark:bg-amber-500/10 w-fit">
-              <AlertTriangleIcon size={20} className="text-amber-600 dark:text-amber-400" />
-            </div>
-            <div className="flex-1 text-sm text-foreground">
-              {expiringCounts.fc > 0 && (
-                <Link
-                  href="/admin/vehicles?fcStatus=expiring_soon"
-                  className="font-medium hover:underline"
-                >
-                  {expiringCounts.fc} vehicle{expiringCounts.fc === 1 ? "" : "s"} with FC expiring within 30 days
-                </Link>
-              )}
-              {expiringCounts.fc > 0 && expiringCounts.insurance > 0 && (
-                <span className="text-muted-foreground"> · </span>
-              )}
-              {expiringCounts.insurance > 0 && (
-                <Link
-                  href="/admin/vehicles?insuranceStatus=expiring_soon"
-                  className="font-medium hover:underline"
-                >
-                  {expiringCounts.insurance} vehicle{expiringCounts.insurance === 1 ? "" : "s"} with insurance expiring within 30 days
-                </Link>
-              )}
-            </div>
-          </CardContent>
-        </Card>
+        <Box4>
+          <Alert tone="warning" title="Vehicle documents expiring">
+            {expiringCounts.fc > 0 && (
+              <StyledLink href="/admin/vehicles?fcStatus=expiring_soon">
+                {expiringCounts.fc} vehicle{expiringCounts.fc === 1 ? "" : "s"} with FC expiring within 30 days
+              </StyledLink>
+            )}
+            {expiringCounts.fc > 0 && expiringCounts.insurance > 0 && <Text> · </Text>}
+            {expiringCounts.insurance > 0 && (
+              <StyledLink href="/admin/vehicles?insuranceStatus=expiring_soon">
+                {expiringCounts.insurance} vehicle{expiringCounts.insurance === 1 ? "" : "s"} with insurance expiring
+                within 30 days
+              </StyledLink>
+            )}
+          </Alert>
+        </Box4>
       )}
 
       {authLoading ? (
         /* ── Skeleton grid shown while auth resolves ── */
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-6 max-md:hidden">
+        <Grid>
           {Array.from({ length: 8 }).map((_, i) => (
-            <div
-              key={i}
-              className="h-28 md:h-36 rounded-xl bg-slate-200/70 dark:bg-white/10 animate-pulse"
-            />
+            <Skeleton key={i} block height={144} />
           ))}
-        </div>
+        </Grid>
       ) : (
         /* ── Real module card grid ── */
-        <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 md:gap-6 max-md:hidden">
+        <Grid>
           {visibleMenuItems.map((item) => {
             const isEnabled = item.enabled;
 
             if (isEnabled) {
               return (
-                <Link
+                <StyledLink2
                   data-testid={`admin-dashboard-card-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
                   key={item.href}
                   href={item.href}
-                  className="group block h-full"
+                  className="group"
                 >
-                  <Card
+                  <AppAdminCard1
                     data-testid="app-admin-card-1"
-                    className="h-full transition-all duration-200 hover:shadow-lg hover:-translate-y-1 border-border/50 hover:border-primary/50 dark:hover:border-primary/50 active:scale-[0.98]"
                   >
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 p-3 md:p-6 md:pb-2 sm:p-6">
-                      <div
-                        className={`p-2 md:p-3 rounded-xl md:rounded-2xl ${item.bgColor}`}
-                      >
-                        <item.icon size={24} className={item.color} />
-                      </div>
-                      <ArrowRightIcon
-                        size={20}
-                        className="text-muted-foreground/50 group-hover:text-foreground transition-colors"
+                    <Row>
+                      <HoverIcon as={item.icon} size={20} />
+                      <StyledArrowRightIcon
+                        size={16}
                       />
-                    </CardHeader>
-                    <CardContent className="pt-2 p-3 md:p-6 md:pt-4 sm:p-6 sm:pt-0">
-                      <CardTitle className="text-base md:text-xl font-bold text-foreground mb-1 md:mb-2 group-hover:text-primary transition-colors">
+                    </Row>
+                    <StyledCardContent>
+                      <StyledCardTitle>
                         {item.title}
-                      </CardTitle>
-                      <p className="text-xs md:text-sm text-muted-foreground font-medium hidden sm:block">
-                        {item.description}
-                      </p>
-                    </CardContent>
-                  </Card>
-                </Link>
+                      </StyledCardTitle>
+                      <Paragraph3>{item.description}</Paragraph3>
+                    </StyledCardContent>
+                  </AppAdminCard1>
+                </StyledLink2>
               );
             }
 
             return (
-              <Card
+              <AppAdminCard2
                 data-testid="app-admin-card-2"
                 key={item.href}
-                className="h-full opacity-50 cursor-not-allowed border-dashed border-border/40"
               >
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2 p-3 md:p-6 md:pb-2 sm:p-6">
-                  <div className="p-2 md:p-3 rounded-xl md:rounded-2xl bg-muted">
-                    <item.icon size={24} className="text-muted-foreground/50" />
-                  </div>
-                  <div className="text-xs bg-muted px-2 py-1 rounded-sm text-muted-foreground font-medium">
-                    Coming Soon
-                  </div>
-                </CardHeader>
-                <CardContent className="pt-2 p-3 md:p-6 md:pt-4 sm:p-6 sm:pt-0">
-                  <CardTitle className="text-base md:text-xl font-bold text-muted-foreground/70 mb-1 md:mb-2">
+                <Row>
+                  <MutedIcon as={item.icon} size={20} />
+                  <Badge variant="secondary">Coming soon</Badge>
+                </Row>
+                <StyledCardContent>
+                  <StyledCardTitle2>
                     {item.title}
-                  </CardTitle>
-                  <p className="text-xs md:text-sm text-muted-foreground/50 font-medium hidden sm:block">
-                    {item.description}
-                  </p>
-                </CardContent>
-              </Card>
+                  </StyledCardTitle2>
+                  <Paragraph3>{item.description}</Paragraph3>
+                </StyledCardContent>
+              </AppAdminCard2>
             );
           })}
-        </div>
+        </Grid>
       )}
-    </div>
+    </Box2>
   );
 }

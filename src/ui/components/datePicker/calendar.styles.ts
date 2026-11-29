@@ -108,7 +108,7 @@ export const Day = styled.button<{ $selected: boolean; $today: boolean; $outside
     ${(p) =>
       p.$today &&
       css`
-        font-weight: ${fontWeight.bold};
+        font-weight: ${fontWeight.semibold};
         box-shadow: inset 0 0 0 1px ${color.border};
       `}
 

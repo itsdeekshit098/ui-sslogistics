@@ -1,5 +1,5 @@
 import styled, { css } from "styled-components";
-import { color, fontWeight, radius, space } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, radius, space } from "../../tokens/tokens";
 import { colorTransition, onPhone, text } from "../../styles/mixins";
 
 export const List = styled.div`
@@ -49,7 +49,7 @@ export const Item = styled.button<{ $danger: boolean }>`
   ${onPhone(css`
     min-height: ${space[12]};
     border-radius: ${radius.base};
-    font-size: 15px;
+    font-size: ${fontSize.phoneBody};
   `)}
 `;
 

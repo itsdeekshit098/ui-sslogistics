@@ -241,7 +241,7 @@ describe("DatePicker", () => {
     fireEvent.click(screen.getByRole("button", { name: /20 Jun 2026/ }));
     const dialog = screen.getByRole("dialog");
     expect(styleOf(within(dialog).getByRole("button", { name: "Saturday, 20 June 2026" }))["background-color"]).toBe("var(--primary)");
-    expect(styleOf(within(dialog).getByRole("button", { name: "Monday, 15 June 2026" }))["font-weight"]).toBe("700");
+    expect(styleOf(within(dialog).getByRole("button", { name: "Monday, 15 June 2026" }))["font-weight"]).toBe("600");
   });
 
   it("forwards a ref to the trigger", () => {

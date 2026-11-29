@@ -2,25 +2,13 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import {
-  AlertTriangleIcon,
-  CalendarIcon,
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  DownloadIcon,
-  SearchIcon,
-  UndoIcon,
-  UsersIcon,
-  XIcon,
-} from "@ui/icons";
+import { CalendarIcon, CheckIcon, ChevronLeftIcon, ChevronRightIcon, SearchIcon, UndoIcon, UsersIcon, XIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { addDays, todayInIndia } from "@/lib/dateOnly";
 import { formatMonth } from "@/lib/format";
 import { isAdmin } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
-import { Input } from "@ui/components/input";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { Tabs } from "@ui/components/tabs";
@@ -50,6 +38,7 @@ import {
   matchesFilter,
   sameMark,
 } from "./attendancePage.utils";
+import { AttendanceDateInput, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton, StyledButton2, StyledDownloadIcon, StyledSearchIcon, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./attendancePage.styled";
 
 const ConfirmModal = dynamic(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal), {
   ssr: false,
@@ -398,99 +387,93 @@ export function AttendancePage() {
   ];
 
   const dateStepper = (
-    <div className="flex min-w-0 items-center gap-1 md:gap-2">
-      <Button
+    <Row>
+      <StyledButton
         variant="outline"
         size="sm"
-        className="max-md:h-9 max-md:w-8 max-md:shrink-0 max-md:border-transparent max-md:bg-transparent max-md:p-0"
         onClick={() => goToDate(addDays(day.date, -1))}
         disabled={saving}
         aria-label="Previous day"
       >
         <ChevronLeftIcon size={16} />
-      </Button>
+      </StyledButton>
       {/* The label doubles as the date picker: a transparent native input
           sits over it, so a tap opens the platform calendar. */}
-      <label className="relative min-w-0 cursor-pointer text-center font-semibold text-foreground md:min-w-[9.5rem]">
+      <Box2 forwardedAs="label">
         {isMobile ? (
           // Two short lines instead of one long one, so the stepper, search
           // and Day/Month switch all fit a 360px-wide phone.
           <>
-            <span className="block truncate text-sm leading-tight">
+            <Text2>
               {formatDayLabel(day.date).split(", ")[1]}
-            </span>
-            <span className="block truncate text-[0.6875rem] font-normal leading-tight text-muted-foreground">
+            </Text2>
+            <Text3>
               {isToday ? "Today" : formatWeekday(day.date)}
-            </span>
+            </Text3>
           </>
         ) : (
-          <span className="whitespace-nowrap">
+          <Text4>
             {isToday
               ? `Today, ${formatDayLabel(day.date).split(", ")[1]}`
               : formatDayLabel(day.date)}
-          </span>
+          </Text4>
         )}
-        <input
+        <AttendanceDateInput
           type="date"
           data-testid="attendance-date-input"
           aria-label="Choose date"
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
           value={day.date}
           max={today}
           disabled={saving}
           onChange={(e) => e.target.value && goToDate(e.target.value)}
         />
-      </label>
-      <Button
+      </Box2>
+      <StyledButton
         variant="outline"
         size="sm"
-        className="max-md:h-9 max-md:w-8 max-md:shrink-0 max-md:border-transparent max-md:bg-transparent max-md:p-0"
         onClick={() => goToDate(addDays(day.date, 1))}
         disabled={isToday || saving}
         aria-label="Next day"
       >
         <ChevronRightIcon size={16} />
-      </Button>
+      </StyledButton>
       {!isToday && (
-        <Button
+        <StyledButton2
           variant="ghost"
           size="sm"
-          className="max-md:hidden"
           disabled={saving}
           onClick={() => goToDate(today)}
         >
           Today
-        </Button>
+        </StyledButton2>
       )}
-    </div>
+    </Row>
   );
 
   const monthStepper = (
-    <div className="flex min-w-0 items-center gap-1 md:gap-2">
-      <Button
+    <Row>
+      <StyledButton
         variant="outline"
         size="sm"
-        className="max-md:h-9 max-md:w-8 max-md:shrink-0 max-md:border-transparent max-md:bg-transparent max-md:p-0"
         onClick={() => openMonth(addMonths(activeMonth, -1))}
         disabled={saving}
         aria-label="Previous month"
       >
         <ChevronLeftIcon size={16} />
-      </Button>
-      <span className="min-w-0 truncate whitespace-nowrap text-center font-semibold text-foreground max-md:text-sm md:min-w-[9.5rem]">
+      </StyledButton>
+      <Text5>
         {isMobile ? formatMonthShort(activeMonth) : formatMonth(activeMonth)}
-      </span>
-      <Button
+      </Text5>
+      <StyledButton
         variant="outline"
         size="sm"
-        className="max-md:h-9 max-md:w-8 max-md:shrink-0 max-md:border-transparent max-md:bg-transparent max-md:p-0"
         onClick={() => openMonth(addMonths(activeMonth, 1))}
         disabled={saving || activeMonth >= today.slice(0, 7)}
         aria-label="Next month"
       >
         <ChevronRightIcon size={16} />
-      </Button>
-    </div>
+      </StyledButton>
+    </Row>
   );
 
   const bulkActions = day.editable && counts.unmarked > 0 && (
@@ -528,9 +511,9 @@ export function AttendancePage() {
   );
 
   const readOnlyNote = !day.editable && (
-    <p className="text-sm text-muted-foreground">
+    <Paragraph2>
       Only an admin can mark attendance.
-    </p>
+    </Paragraph2>
   );
 
   const dayBody =
@@ -569,7 +552,7 @@ export function AttendancePage() {
     />
   ) : !monthData ? (
     <LoadingOverlay busy label="Loading…">
-      <div className="h-40" />
+      <Box3 />
     </LoadingOverlay>
   ) : !visibleMonth || visibleMonth.drivers.length === 0 ? (
     <EmptyState
@@ -586,12 +569,11 @@ export function AttendancePage() {
   );
 
   const searchField = (
-    <div className="relative w-full md:max-w-xs">
-      <SearchIcon
+    <Box4>
+      <StyledSearchIcon
         size={16}
-        className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
       />
-      <Input
+      <AttendanceSearchInput
         data-testid="attendance-search-input"
         placeholder="Search driver or place..."
         value={search}
@@ -599,23 +581,18 @@ export function AttendancePage() {
         disabled={saving}
         // Phones open the field from the search icon, so focus goes with it.
         autoFocus={isMobile}
-        // Phones: a filled, borderless field at the same 36px height and
-        // shape as the Day / Month track it takes the place of. Text stays
-        // 16px so iOS doesn't zoom the page on focus.
-        className="bg-background pl-9 pr-9 max-md:h-9 max-md:border-transparent max-md:bg-muted max-md:focus-visible:ring-1 max-md:focus-visible:ring-offset-0"
       />
       {search && (
-        <button
+        <Row2
           type="button"
           aria-label="Clear search"
           disabled={saving}
           onClick={() => setSearch("")}
-          className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground"
         >
           <XIcon size={16} />
-        </button>
+        </Row2>
       )}
-    </div>
+    </Box4>
   );
 
   const exportButton = canExport && (
@@ -628,55 +605,53 @@ export function AttendancePage() {
       }
       onClick={() => exportMonth(activeMonth)}
     >
-      <DownloadIcon size={16} className="mr-2" />
+      <StyledDownloadIcon size={16} />
       {exporting ? "Preparing…" : "Export for wages"}
     </Button>
   );
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8">
+    <Box5>
       <PageHeader title="Attendance" description="Who drove which shift, day by day." />
 
       {isMobile ? (
-        <div className="space-y-3">
+        <Box6>
           {/* Pinned while the list scrolls: where you are, how far along,
               and the counts — which are also the filter. */}
           {/* -top-4 / -mt-4: the scrolling <main> has 1rem of padding, and a
               sticky child is held inside that padding — at top-0 the list
               showed through a 16px gap above this bar. */}
-          <div className="sticky -top-4 z-10 -mx-4 -mt-4 space-y-2 border-b border-border bg-background px-4 pb-2.5 pt-2">
+          <Box7>
             {/* Search opens in place of this row rather than adding one
                 below it, so the header keeps its height and the list
                 doesn't jump. */}
             {searchOpen ? (
-              <div className="flex items-center gap-2">
+              <Row3>
                 {searchField}
-                <button
+                <Pressable
                   type="button"
                   disabled={saving}
                   onClick={() => {
                     setSearch("");
                     setSearchOpen(false);
                   }}
-                  className="h-9 shrink-0 px-1 text-sm font-medium text-primary disabled:opacity-50"
                 >
                   Cancel
-                </button>
-              </div>
+                </Pressable>
+              </Row3>
             ) : (
-              <div className="flex items-center justify-between gap-2">
+              <Row4>
                 {view === "day" ? dateStepper : monthStepper}
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
+                <Row5>
+                  <Row6
                     type="button"
                     aria-label="Search drivers"
                     disabled={saving}
                     onClick={() => setSearchOpen(true)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground disabled:opacity-50"
                   >
                     <SearchIcon size={18} />
-                  </button>
-                  <SegmentedControl
+                  </Row6>
+                  <StyledSegmentedControl
                     idPrefix="attendance-view"
                     items={[
                       { key: "day", label: "Day" },
@@ -685,10 +660,9 @@ export function AttendancePage() {
                     value={view}
                     onValueChange={changeView}
                     disabled={saving}
-                    className="[&>button]:px-2.5 [&>button]:py-1"
                   />
-                </div>
-              </div>
+                </Row5>
+              </Row4>
             )}
 
             {view === "day" && (
@@ -705,83 +679,82 @@ export function AttendancePage() {
                     (Holiday, only on a day someone is off) can push past
                     a narrow screen, so the row scrolls rather than
                     squeezing a label into its neighbour. */}
-                <SegmentedControl
+                <Row7
                   idPrefix="attendance-filter"
                   items={filterItems}
                   value={filter}
                   onValueChange={(key) => setFilter(key as AttendanceFilter)}
                   disabled={saving}
-                  className="flex w-full gap-0.5 max-md:gap-1 max-[380px]:[&>button]:text-xs overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>button]:min-w-fit [&>button]:flex-auto [&>button]:shrink-0 [&>button]:justify-center [&>button]:gap-1 [&>button]:whitespace-nowrap [&>button]:px-1 [&>button]:py-1 [&>button]:text-[13px] max-[360px]:[&>button]:gap-0.5 max-[360px]:[&>button]:text-[11.5px]"
                 />
               </>
             )}
-          </div>
+          </Box7>
 
           {view === "day" ? (
             <LoadingOverlay busy={dayLoading}>
-              <div className="space-y-3">
-                {dayError && <p className="text-sm text-destructive">{dayError}</p>}
+              <Box6>
+                {dayError && <Paragraph3>{dayError}</Paragraph3>}
                 {readOnlyNote}
                 {bulkActions && (
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-warning/40 bg-warning-subtle px-3 py-2 text-[13px] font-semibold text-warning-subtle-foreground [&>button]:h-8 [&>button]:bg-card [&>button]:px-2.5 [&>button]:text-foreground">
-                    <span className="min-w-[3.25rem] flex-1 whitespace-nowrap">{counts.unmarked} left</span>
+                  <Row8>
+                    <Text6>{counts.unmarked} left</Text6>
                     {bulkActions}
-                  </div>
+                  </Row8>
                 )}
                 {dayBody}
-              </div>
+              </Box6>
             </LoadingOverlay>
           ) : (
-            <div className="space-y-3">
+            <Box6>
               {exportButton && (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  {exportError && <span className="text-sm text-destructive">{exportError}</span>}
+                <Row9>
+                  {exportError && <Text7>{exportError}</Text7>}
                   {exportButton}
-                </div>
+                </Row9>
               )}
               {monthBody}
-            </div>
+            </Box6>
           )}
-        </div>
+        </Box6>
       ) : (
         <>
           {view === "day" && (
-            <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+            <Box8>
               <AttendanceRollCall
                 counts={counts}
                 filter={filter}
                 onFilter={setFilter}
                 disabled={saving}
               />
-            </div>
+            </Box8>
           )}
 
-          <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div className="border-b border-border p-4 sm:p-6">
+          <Box9 className="ss-panel">
+            <Box10>
               <Tabs
                 idPrefix="attendance"
                 items={VIEW_TABS.map((tab) => ({ ...tab, disabled: saving }))}
                 value={view}
                 onValueChange={changeView}
               />
-            </div>
+            </Box10>
 
             {view === "day" ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+                <Row10>
                   {dateStepper}
                   {bulkActions ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm text-muted-foreground">
+                    <Row11>
+                      <Text8>
                         {counts.unmarked} unmarked:
-                      </span>
+                      </Text8>
                       {bulkActions}
-                    </div>
+                    </Row11>
                   ) : (
                     readOnlyNote
                   )}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+                </Row10>
+                <Row10>
                   <SegmentedControl
                     idPrefix="attendance-filter"
                     items={filterItems}
@@ -790,36 +763,35 @@ export function AttendancePage() {
                     disabled={saving}
                   />
                   {searchField}
-                </div>
-                {dayError && <p className="px-4 pt-3 text-sm text-destructive sm:px-6">{dayError}</p>}
+                </Row10>
+                {dayError && <Paragraph4>{dayError}</Paragraph4>}
                 <LoadingOverlay busy={dayLoading}>{dayBody}</LoadingOverlay>
               </>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
-                  <div className="flex flex-wrap items-center gap-3">
+                <Row10>
+                  <Row12>
                     {monthStepper}
-                    <Input
-                      type="month"
+                    <AttendanceMonthInput
                       data-testid="attendance-month-input"
                       aria-label="Choose month"
-                      className="w-auto"
                       value={activeMonth}
+                      currentMonth={today.slice(0, 7)}
                       max={today.slice(0, 7)}
                       disabled={saving}
-                      onChange={(e) => e.target.value && openMonth(e.target.value)}
+                      onValueChange={(month) => month && openMonth(month)}
                     />
-                  </div>
-                  <div className="flex flex-1 flex-wrap items-center justify-end gap-3">
-                    {exportError && <span className="text-sm text-destructive">{exportError}</span>}
+                  </Row12>
+                  <Row13>
+                    {exportError && <Text7>{exportError}</Text7>}
                     {searchField}
                     {exportButton}
-                  </div>
-                </div>
-                <div className="p-4 sm:p-6">{monthBody}</div>
+                  </Row13>
+                </Row10>
+                <Box11>{monthBody}</Box11>
               </>
             )}
-          </div>
+          </Box9>
         </>
       )}
 
@@ -831,81 +803,75 @@ export function AttendancePage() {
           // bar across the list. Discard is the
           // quiet icon and asks first, since one tap could undo a whole
           // day's marking.
-          <div
+          <AttendanceSaveBar
             data-testid="attendance-save-bar"
-            className="pointer-events-none sticky bottom-[calc(var(--mobile-bottom-clearance,0px)+1rem)] z-10 flex flex-col items-end gap-2"
           >
             {saveError && (
-              <span
+              <Text9
                 role="alert"
-                className="pointer-events-auto max-w-full rounded-lg border border-destructive/30 bg-card px-3 py-2 text-sm text-destructive shadow-lg"
               >
                 {saveError}
-              </span>
+              </Text9>
             )}
-            <div className="pointer-events-auto flex items-center gap-2">
-              <button
+            <Row14>
+              <Row15
                 type="button"
                 aria-label={`Discard ${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}`}
                 onClick={() => setConfirmDiscard(true)}
                 disabled={saving}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground shadow-lg transition-transform active:scale-95 disabled:opacity-50"
               >
                 <UndoIcon size={18} />
-              </button>
-              <Button
+              </Row15>
+              <AttendanceSaveBtn
                 data-testid="attendance-save-btn"
                 onClick={save}
                 disabled={saving}
-                className="h-11 gap-2 rounded-xl px-4 shadow-lg transition-transform active:scale-95"
               >
                 <CheckIcon size={18} />
                 {saving ? "Saving…" : <>Save {dirty.length} {dirty.length === 1 ? "change" : "changes"}</>}
-              </Button>
-            </div>
-          </div>
+              </AttendanceSaveBtn>
+            </Row14>
+          </AttendanceSaveBar>
         ) : (
-          <div
+          <AttendanceSaveBar2
             data-testid="attendance-save-bar"
-            className="sticky bottom-4 z-10 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-lg"
           >
-            <span className="text-sm text-muted-foreground">
+            <Text8>
               {dirty.length} unsaved {dirty.length === 1 ? "change" : "changes"} for{" "}
               {formatDayLabel(day.date)}
-            </span>
+            </Text8>
             {saveError && (
-              <span role="alert" className="order-last w-full text-sm text-destructive">
+              <Text10 role="alert">
                 {saveError}
-              </span>
+              </Text10>
             )}
-            <div className="flex items-center gap-2">
+            <Row3>
               <Button variant="ghost" onClick={discard} disabled={saving}>
                 Discard
               </Button>
               <Button data-testid="attendance-save-btn" onClick={save} disabled={saving}>
                 {saving ? "Saving…" : "Save attendance"}
               </Button>
-            </div>
-          </div>
+            </Row3>
+          </AttendanceSaveBar2>
         )
       ) : (
         justSaved &&
         (isMobile ? (
           // Where the Save button just was — at the end of a 60-row list
           // nobody would see it.
-          <div className="pointer-events-none sticky bottom-[calc(var(--mobile-bottom-clearance,0px)+1rem)] z-10 flex justify-end">
-            <p
+          <Row16>
+            <Row17
               role="status"
-              className="flex h-11 items-center gap-2 rounded-xl border border-success/30 bg-success-subtle px-4 text-sm font-medium text-success-subtle-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2"
             >
               <CheckIcon size={18} />
               Saved
-            </p>
-          </div>
+            </Row17>
+          </Row16>
         ) : (
-          <p role="status" className="text-center text-sm font-medium text-success-subtle-foreground">
+          <Paragraph5 role="status">
             Attendance saved for {formatDayLabel(day.date)}.
-          </p>
+          </Paragraph5>
         ))
       )}
 
@@ -919,7 +885,7 @@ export function AttendancePage() {
         title="Discard unsaved changes?"
         description={`${dirty.length} ${dirty.length === 1 ? "change" : "changes"} for ${formatDayLabel(day.date)} will be lost.`}
         confirmText="Discard"
-        icon={<AlertTriangleIcon size={24} className="text-warning" />}
+        icon={<StyledAlertTriangleIcon size={24} />}
       />
 
       <ConfirmModal
@@ -939,7 +905,7 @@ export function AttendancePage() {
         title="Discard unsaved changes?"
         description={`${dirty.length} ${dirty.length === 1 ? "change" : "changes"} for ${formatDayLabel(day.date)} have not been saved.`}
         confirmText="Discard"
-        icon={<AlertTriangleIcon size={24} className="text-warning" />}
+        icon={<StyledAlertTriangleIcon size={24} />}
       />
 
       <ShiftCountModal
@@ -952,6 +918,6 @@ export function AttendancePage() {
           if (monthData) void fetchMonth(monthData.month);
         }}
       />
-    </div>
+    </Box5>
   );
 }

@@ -6,7 +6,7 @@ import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib
 import { logActivity } from "@/lib/activityLog";
 import { notifyRoles } from "@/lib/notifications";
 import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
-import { VEHICLE_STATUSES } from "@/app/admin/vehicles/vehicles.types";
+import { VEHICLE_STATUSES } from "@/components/vehiclesPage/vehiclesPage.types";
 import { computeExpiryStatus, getStatusDates, type ExpiryStatus } from "@/utils/expiryStatus";
 
 /** Allowed columns for vehicle insert/update — prevents mass assignment */

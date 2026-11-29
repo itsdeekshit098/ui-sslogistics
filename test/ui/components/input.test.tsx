@@ -68,10 +68,12 @@ describe("Input styles", () => {
     expect(styleOf(input, { media: "(min-width: 768px)" })["font-size"]).toBe("0.875rem");
   });
 
-  it("dims when disabled and colours its placeholder", () => {
+  it("sits on the muted surface with a not-allowed cursor when disabled, and colours its placeholder", () => {
     render(<Input aria-label="x" />);
     const input = screen.getByLabelText("x");
-    expect(styleOf(input, { state: ":disabled" }).opacity).toBe("50%");
+    const disabled = styleOf(input, { state: ":disabled" });
+    expect(disabled["background-color"]).toBe("var(--muted)");
+    expect(disabled.cursor).toBe("not-allowed");
     expect(styleOf(input, { state: "::placeholder" }).color).toBe("var(--placeholder-foreground)");
   });
 

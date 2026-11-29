@@ -2,6 +2,46 @@
 
 Changes to `src/ui`, newest first. What a user sees is in [docs/CHANGELOG.md](../../docs/CHANGELOG.md); how to use the library is in [docs/ui/README.md](../../docs/ui/README.md).
 
+## 2026-11-24 — Highlight
+
+- **Added:** `Highlight` (`text`, `query`) marks the first match of a search in a text, ignoring capitals and spaces ("ka01" finds "KA 01 AB 1234"). Moved out of the vehicles screen, which had its own copy; the mark now takes its colour from the `warning` token (35%) instead of a fixed value, so it follows the theme.
+
+## 2026-11-22 — Modal, ready-made layout
+
+A declarative layout, referenced from elsewhere. The compound parts (`ModalContent`, `ModalHeader`, …) work as before.
+
+- **Added:** give `Modal` a `title` and it draws its own header, body and footer: `description`, `icon`, `tone` (icon colour, destructive primary button for `danger`), `error` (an alert above the body), `primaryAction` / `secondaryAction` (`label`, `onClick`, `variant`, `loading`, `disabled`, `closes`, `type="submit"` with `form`), `footerStart`, `footer`, `hideCloseButton`.
+- **Added:** `size` (`sm`, `md`, `lg`, `xl`, `full`), `width`, `height`, `placement="right"` (a side panel; phones still get the bottom sheet) and `onClose`.
+- **Added:** `busy`: while a save runs the backdrop, Escape and the close button do not close the modal and the actions are disabled.
+- **Changed:** the footer is a tinted shelf (the `muted` surface with a top border), so the actions stand apart from the body. The header stays on the card surface.
+- **Changed:** every modal now stops the page behind it scrolling (stacked modals share one lock) and gives focus back to what opened it.
+
+## 2026-11-22 — List screens on EnterpriseTable ([0016](../../docs/decisions/0016-list-screens-move-to-enterprise-table.md))
+
+- **Added:** `EnterpriseTable` props `rowActions`, `actionsLabel`, `mobileLayout`, `mobileCard` and a column `mobile` role. On a phone a plain list shows `DataTable`'s cards (with the "⋯" sheet); a table with selection, expansion, row reordering or editable cells keeps its grid.
+- **Added:** `ListTable`, `DataTable`'s props on the grid, so a list screen moves over without rewriting its columns.
+
+## 2026-11-22 — EnterpriseTable ([0015](../../docs/decisions/0015-enterprise-table-on-tanstack.md))
+
+- **Added:** `EnterpriseTable`, a data grid for working tables, next to `DataTable` (which is unchanged). Sorting (browser or server, several columns with Shift), header filters (text or choice), row selection with a bulk-action bar (Shift for a range, single or multi), expandable rows and nested rows (a detail panel can hold another table), pinned columns, resizing, a column-visibility menu, column and row reordering (drag, or Alt + arrow keys), row and column spans, inline editing (text, number, select, with validation and async save), a footer row, pagination in the browser or on the server, loading, empty and error states. It follows the WAI-ARIA grid pattern (arrow keys, Home/End, Space, Enter, F2). On a phone only the select and expand columns stay pinned.
+- **Added:** `GripVerticalIcon` and `FilterIcon`; the dependency `@tanstack/react-table` (v8). The state logic is TanStack's, all markup and styles are ours.
+
+## 2026-11-22 — Tailwind removed ([0014](../../docs/decisions/0014-remove-tailwind-and-inline-style.md))
+
+- **Added:** `DataTable` takes `rowCss` (per row) and `css` on a column: `css` fragments in place of class strings.
+- **Changed:** a caller's styled-component is unlayered, so it beats `@layer ui` without any ordering rule; the library no longer assumes Tailwind's layers.
+
+## 2026-11-22 — Element primitives: no bare HTML in app code ([0013](../../docs/decisions/0013-no-bare-html-in-app-code.md))
+
+- **Added:** `Box` (a `div`, or `section`, `header`, `footer`, `nav`, `main`, `aside`, `article`, `fieldset`, `figure`, `label` with `as`), `Text` (`span`, or `strong`, `em`, `mark`, `small`, `code`… with `as`), `Paragraph`, `Heading` (`level` 1–6), `LineBreak`, `Preformatted`, `List` / `ListItem`, `DescriptionList` / `DescriptionTerm` / `DescriptionDetails`, `Anchor`, `Image`, `Form`, `ButtonBase` (a button with no look), `FileInput`, `NativeDateInput`, `PlainTable…` (table parts with no look), `Frame`, `Disclosure` / `DisclosureSummary`, `Svg` / `SvgPath` / `SvgDefs` / `SvgLinearGradient` / `SvgStop`, and `MotionBox`, `MotionText`, `MotionButton`, `MotionAnchor`, `MotionSvgPath` (the same, animatable with framer-motion).
+- **Changed:** these carry no CSS, only a `data-ui` hook, so replacing a bare tag with one changes no pixel. All 1,924 bare elements in `src/app` and `src/components` were replaced; ESLint (`react/forbid-elements`) now rejects a new one outside `src/ui` and names the component to use. `html` and `body` stay in the root layout and `global-error`, where Next.js requires them.
+
+## 2026-11-22 — Palette, corners and restraint ([0012](../../docs/decisions/0012-ui-palette-radius-and-restraint.md))
+
+- **Changed:** colour tokens re-derived for both themes from one navy-tinted neutral ramp (all text pairs 4.5:1, field borders 3:1); controls 6px, badges 4px, surfaces 8px; cards lose their shadow, `shadow-md`/`-lg` are one popover shadow and `shadow-xl` the dialog one; weights are 400/500/600 only (`fontWeight.bold`/`extrabold` removed); font sizes map to the 12/13/14/16/20/24/32 scale (new `fontSize.caption`, `phoneBody`, `phoneTitle`); motion is `motion.duration` (120ms), `motion.durationBase` (180ms) and one ease-out curve; `DataTable` headers and `StatCard` titles are sentence case; `ConfirmModal` uses the theme's destructive colour; `NavigationProgress` is a solid primary line; Combobox, Popover, Select, Tooltip, BottomSheet and FilterDrawer use the token shadows.
+- **Added:** `Radio` / `RadioGroup`, `StatusDot`, `Panel`, `StatStrip`, `PageContainer`; `Button` takes `loading` (spinner, disabled, `aria-busy`) and steps down when pressed; fields have a hover edge, an error focus ring and a muted disabled surface; `radius.full`.
+- **Fixed:** `ToastProvider` rendered its portal differently on the server and the client (a hydration error on any page that mounted it).
+
 ## 2026-11-22 — Alert reveal, phone wrapping
 
 - **Added:** `Alert` takes `scrollIntoView`: it brings the message into view when it appears or its text changes, for an error under a tall form that scrolls inside a dialog. Used by the funding, client and deployment forms and Record Payment.

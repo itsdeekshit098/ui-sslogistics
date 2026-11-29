@@ -2,7 +2,8 @@
 
 import { useSearchParams, useRouter } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
-import { Button } from "@ui/components/button";
+import { AlertTriangleIcon } from "@ui/icons";
+import { Box2, Box3, Box4, Heading2, Paragraph2, Row, Row2, StyledButton, StyledButton2, Text2 } from "./page.styled";
 
 function UnauthorizedContent() {
   const searchParams = useSearchParams();
@@ -36,56 +37,41 @@ function UnauthorizedContent() {
   };
 
   return (
-    <div className="w-full max-w-md bg-card rounded-2xl shadow-sm border border-destructive/20 p-8 text-center">
-      <div className="w-16 h-16 bg-destructive/10 rounded-full flex items-center justify-center mx-auto mb-6 text-destructive">
-        <svg
-          className="w-8 h-8"
-          fill="none"
-          stroke="currentColor"
-          viewBox="0 0 24 24"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            strokeWidth={2}
-            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"
-          />
-        </svg>
-      </div>
+    <Box2>
+      <Row>
+        <AlertTriangleIcon size={32} />
+      </Row>
 
-      <h1 className="text-2xl font-bold text-foreground mb-2">Access Denied</h1>
-      <p className="text-muted-foreground mb-6">
-        The account <span className="font-medium text-foreground">{email || "you're using"}</span> does not have administration privileges to access the Operations Portal.
-      </p>
+      <Heading2 level={1}>Access Denied</Heading2>
+      <Paragraph2>
+        The account <Text2>{email || "you're using"}</Text2> does not have administration privileges to access the Operations Portal.
+      </Paragraph2>
 
-      <div className="space-y-3">
-        <Button
+      <Box3>
+        <StyledButton
           onClick={handleSignOut}
           disabled={isSigningOut}
-          className="w-full py-2.5 px-4 bg-destructive hover:bg-destructive/90 text-destructive-foreground rounded-full font-medium transition-colors disabled:opacity-70 h-auto"
         >
           {isSigningOut ? "Signing out..." : "Sign out"}
-        </Button>
+        </StyledButton>
 
-        <Button
+        <StyledButton2
           variant="outline"
           onClick={handleGoHome}
-          className="w-full py-2.5 px-4 bg-transparent border border-border text-foreground hover:bg-muted rounded-full font-medium transition-colors h-auto"
         >
           Return to Home
-        </Button>
-      </div>
-    </div>
+        </StyledButton2>
+      </Box3>
+    </Box2>
   );
 }
 
 export default function UnauthorizedPage() {
   return (
-    <div className="min-h-screen flex items-center justify-center bg-muted p-4">
-      <Suspense fallback={<div className="w-full max-w-md bg-card rounded-2xl shadow-sm border border-destructive/20 p-8 text-center text-muted-foreground">Checking authorization...</div>}>
+    <Row2>
+      <Suspense fallback={<Box4>Checking authorization...</Box4>}>
         <UnauthorizedContent />
       </Suspense>
-    </div>
+    </Row2>
   );
 }

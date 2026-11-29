@@ -1,6 +1,6 @@
 import styled from "styled-components";
 import { enterFrom } from "../../tokens/keyframes";
-import { color, fontWeight, layer, radius, space } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, layer, radius, shadow, space } from "../../tokens/tokens";
 import { colorTransition, customScrollbar, playOnce } from "../../styles/mixins";
 
 const fadeIn = enterFrom({ opacity: 0 });
@@ -34,7 +34,7 @@ export const Panel = styled.div`
     border-top-color: ${color.border};
     background-color: ${color.card};
     color: ${color.cardForeground};
-    box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.18);
+    box-shadow: ${shadow.xl};
     padding-bottom: env(safe-area-inset-bottom);
     ${playOnce(slideUp)}
   }
@@ -75,8 +75,8 @@ export const Header = styled.div`
 export const Title = styled.div`
   @layer ui {
     min-width: 0;
-    font-size: 17px;
-    font-weight: ${fontWeight.extrabold};
+    font-size: ${fontSize.phoneTitle};
+    font-weight: ${fontWeight.semibold};
   }
 `;
 

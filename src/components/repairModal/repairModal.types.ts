@@ -1,5 +1,5 @@
 import type { RepairRecord } from "@/components/repairRecordsPage";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import type { Technician, SpecializationOption } from "@/components/techniciansPage";
 
 export type RepairModalProps = {

@@ -2,19 +2,12 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { Button } from "@ui/components/button";
-import { Input } from "@ui/components/input";
+import { MonthPicker } from "@ui/components/monthPicker";
 import { Label } from "@ui/components/label";
-import {
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalDescription,
-  ModalHeader,
-  ModalTitle,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle } from "@ui/components/modal";
 import { Spinner } from "@ui/components/spinner";
 import { formatDate, formatMonth } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { todayInIndia } from "@/lib/dateOnly";
 import {
   shiftsFor,
   type DriverShiftCount,
@@ -22,6 +15,7 @@ import {
   type ShiftCountConflicts,
   type SetShiftCountPayload,
 } from "./attendancePage.types";
+import { Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Row, Row2, Row3, Stack, Stack2, Stack3, Stack4, Stack5, StyledList, Text2, Text3, Text4, Text5, Text6, StyledModalContent } from "./shiftCountModal.styled";
 
 export interface ShiftCountModalProps {
   /** Null closes the modal. */
@@ -131,7 +125,7 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
       open={driver !== null}
       onOpenChange={(open) => !open && !saving && onClose()}
     >
-      <ModalContent style={{ maxWidth: "30rem" }}>
+      <StyledModalContent>
         <ModalHeader>
           <ModalTitle>{driver?.name}</ModalTitle>
           <ModalDescription>
@@ -141,105 +135,99 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
         </ModalHeader>
 
         <ModalBody>
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
+          <Stack>
+            <Stack2>
               <Label>Shifts per day</Label>
-              <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Shifts per day">
+              <Grid role="radiogroup" aria-label="Shifts per day">
                 {OPTIONS.map((option) => {
                   const active = count === option;
                   return (
-                    <button
+                    <Stack3
                       key={option}
                       type="button"
                       role="radio"
                       aria-checked={active}
                       disabled={saving}
                       onClick={() => setCount(option)}
-                      className={cn(
-                        "flex flex-col items-center gap-0.5 rounded-xl border px-3 py-2.5 transition-colors disabled:opacity-60",
-                        active
-                          ? "border-primary bg-primary/10 text-foreground"
-                          : "border-border text-muted-foreground hover:bg-muted",
-                      )}
+                      $active={Boolean(active)}
                     >
-                      <span className="text-lg font-bold tabular-nums">{option}</span>
-                      <span className="text-xs font-semibold">
+                      <Text2>{option}</Text2>
+                      <Text3>
                         {shiftsFor(option).join(" · ")}
-                      </span>
-                    </button>
+                      </Text3>
+                    </Stack3>
                   );
                 })}
-              </div>
-            </div>
+              </Grid>
+            </Stack2>
 
-            <div className="flex flex-col gap-1.5">
+            <Stack4>
               <Label htmlFor="shift-count-from">From month</Label>
-              <Input
+              <MonthPicker
                 id="shift-count-from"
-                type="month"
                 value={fromMonth}
+                currentMonth={todayInIndia().slice(0, 7)}
                 disabled={saving}
-                onChange={(e) => setFromMonth(e.target.value)}
+                onValueChange={(month) => month && setFromMonth(month)}
               />
-              <p className="text-xs text-muted-foreground">
+              <Paragraph2>
                 Applies from that month onward. Earlier months keep the shifts they were marked
                 against.
-              </p>
-            </div>
+              </Paragraph2>
+            </Stack4>
 
             {error && (
-              <p role="alert" className="text-sm text-destructive">
+              <Paragraph3 role="alert">
                 {error}
-              </p>
+              </Paragraph3>
             )}
 
             {history === null ? (
-              <div className="flex justify-center py-2">
+              <Row>
                 <Spinner />
-              </div>
+              </Row>
             ) : history.length > 0 ? (
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+              <Stack4>
+                <Text4>
                   History
-                </span>
-                <ul className="divide-y divide-border rounded-xl border border-border text-sm">
+                </Text4>
+                <StyledList>
                   {history.map((row) => (
-                    <li key={row.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                      <span className="text-muted-foreground">
+                    <Row2 key={row.id}>
+                      <Text5>
                         From {formatMonth(row.effective_from)}
-                      </span>
-                      <span className="font-medium">
+                      </Text5>
+                      <Text6>
                         {row.shift_count} ({shiftsFor(row.shift_count).join(" · ")})
-                      </span>
-                    </li>
+                      </Text6>
+                    </Row2>
                   ))}
-                </ul>
-              </div>
+                </StyledList>
+              </Stack4>
             ) : (
-              <p className="text-xs text-muted-foreground">
+              <Paragraph2>
                 Nothing set yet — this driver runs all three shifts.
-              </p>
+              </Paragraph2>
             )}
 
             {conflicts && (
-              <div
+              <Stack5
                 role="status"
-                className="flex flex-col gap-1.5 rounded-xl border border-warning/40 bg-warning-subtle px-3 py-2.5 text-sm text-warning-subtle-foreground"
               >
-                <p className="font-semibold">
+                <Paragraph4>
                   Saved, but {conflicts.count} {conflicts.count === 1 ? "day is" : "days are"}{" "}
                   still marked with a shift this driver no longer runs.
-                </p>
-                <p className="text-xs">
+                </Paragraph4>
+                <Paragraph5>
                   {conflicts.dates.map((date) => formatDate(date)).join(", ")}
                   {conflicts.count > conflicts.dates.length &&
                     ` and ${conflicts.count - conflicts.dates.length} more`}
                   . Open each day and remove the extra shift. Nothing was changed for you.
-                </p>
-              </div>
+                </Paragraph5>
+              </Stack5>
             )}
 
-            <div className="flex justify-end gap-2">
+            <Row3>
               {conflicts ? (
                 <Button size="sm" onClick={onClose}>
                   Done
@@ -254,10 +242,10 @@ export function ShiftCountModal({ driver, month, onClose, onSaved }: ShiftCountM
                   </Button>
                 </>
               )}
-            </div>
-          </div>
+            </Row3>
+          </Stack>
         </ModalBody>
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 }

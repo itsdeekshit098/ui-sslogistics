@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import type { CSSProperties } from "react";
-import { color, fontWeight, radius, space, zIndex } from "../../tokens/tokens";
+import { color, fontWeight, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { colorTransition, onDesktop, text } from "../../styles/mixins";
 import { Button } from "../button";
 import { Input } from "../input";
@@ -135,8 +135,7 @@ export const Listbox = styled.div.attrs<{ $placement: Placement }>((p) => ({
     padding: ${space[1]};
     ${text("sm")}
     color: ${color.foreground};
-    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
-    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.15));
+    box-shadow: ${shadow.md};
   }
 `;
 

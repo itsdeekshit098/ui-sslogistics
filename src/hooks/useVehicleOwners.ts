@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { VehicleOwner } from "@/app/admin/vehicles/vehicles.types";
+import { VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
 
 /**
  * Owners lookup shared by the create/edit vehicle modals, backed by a

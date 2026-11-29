@@ -1,22 +1,12 @@
 "use client";
 
 import React, { useState, useCallback } from "react";
-import { SaveIcon } from "@ui/icons";
 import type { AddDriverModalProps } from "./addDriverModal.types";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
-import * as styles from "./addDriverModal.style";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
+import { Box2, Item, Paragraph2, Paragraph3, Stack, StyledSpinner, Text2, Text3, Stack2, Stack3, StyledBox, StyledInput, StyledInput2, StyledModalContent, StyledSaveIcon, StyledText, StyledText2 } from "./addDriverModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -146,43 +136,43 @@ const AddDriverForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div style={styles.formSection}>
+        <Stack2>
         {/* Name */}
-        <div style={styles.fieldGroup}>
+        <Stack3>
           <Label htmlFor="name">
-            Name <span style={styles.requiredStar}>*</span>
+            Name <StyledText>*</StyledText>
           </Label>
-          <Input disabled={loading}
+          <StyledInput disabled={loading}
             id="name"
             placeholder="Driver name"
             value={formData.name}
             onChange={handleChange}
-            style={fieldErrors.name ? { borderColor: "var(--destructive)" } : undefined}
+            $fieldErrorsName={Boolean(fieldErrors.name)}
           />
           {fieldErrors.name && (
-            <span style={styles.fieldError}>{fieldErrors.name}</span>
+            <StyledText2>{fieldErrors.name}</StyledText2>
           )}
-        </div>
+        </Stack3>
 
         {/* Phone */}
-        <div style={styles.fieldGroup}>
+        <Stack3>
           <Label htmlFor="phone">Phone Number</Label>
-          <Input disabled={loading}
+          <StyledInput2 disabled={loading}
             id="phone"
             type="tel"
             autoComplete="tel"
             placeholder="10-digit mobile number"
             value={formData.phone}
             onChange={handleChange}
-            style={fieldErrors.phone ? { borderColor: "var(--destructive)" } : undefined}
+            $fieldErrorsPhone={Boolean(fieldErrors.phone)}
           />
           {fieldErrors.phone && (
-            <span style={styles.fieldError}>{fieldErrors.phone}</span>
+            <StyledText2>{fieldErrors.phone}</StyledText2>
           )}
-        </div>
+        </Stack3>
 
         {/* Place */}
-        <div style={styles.fieldGroup}>
+        <Stack3>
           <Label htmlFor="place">Place / Address</Label>
           <Input disabled={loading}
             id="place"
@@ -190,10 +180,10 @@ const AddDriverForm: React.FC<{
             value={formData.place}
             onChange={handleChange}
           />
-        </div>
+        </Stack3>
 
         {/* DL Number */}
-        <div style={styles.fieldGroup}>
+        <Stack3>
           <Label htmlFor="dl_number">DL Number</Label>
           <Input disabled={loading}
             id="dl_number"
@@ -201,10 +191,10 @@ const AddDriverForm: React.FC<{
             value={formData.dl_number}
             onChange={handleChange}
           />
-        </div>
+        </Stack3>
 
         {/* Photo URL */}
-        <div style={styles.fieldGroup}>
+        <Stack3>
           <Label htmlFor="photo_url">Photo URL</Label>
           <Input disabled={loading}
             id="photo_url"
@@ -212,46 +202,45 @@ const AddDriverForm: React.FC<{
             value={formData.photo_url}
             onChange={handleChange}
           />
-        </div>
+        </Stack3>
 
         {submitError && (
-          <div style={{ ...styles.errorBanner, marginTop: "1rem" }}>
+          <StyledBox>
             {submitError}
-          </div>
+          </StyledBox>
         )}
 
         {similar && similar.length > 0 && (
-          <div
+          <Box2
             role="alert"
-            className="mt-4 rounded-xl border border-warning/40 bg-warning-subtle p-3"
           >
-            <p className="text-sm font-semibold text-warning-subtle-foreground">
+            <Paragraph2>
               {similar.length === 1
                 ? "A driver with a similar name already exists"
                 : `${similar.length} drivers with similar names already exist`}
-            </p>
-            <ul className="mt-2 flex flex-col gap-1.5">
+            </Paragraph2>
+            <Stack>
               {similar.map((row) => (
-                <li key={row.id} className="text-sm text-foreground">
-                  <span className="font-semibold">{row.name}</span>
+                <Item key={row.id}>
+                  <Text2>{row.name}</Text2>
                   {[row.place, row.phone, row.is_active ? null : "inactive"]
                     .filter(Boolean)
                     .map((part) => (
-                      <span key={String(part)} className="text-muted-foreground">
+                      <Text3 key={String(part)}>
                         {" · "}
                         {part}
-                      </span>
+                      </Text3>
                     ))}
-                </li>
+                </Item>
               ))}
-            </ul>
-            <p className="mt-2 text-xs text-muted-foreground">
+            </Stack>
+            <Paragraph3>
               If this is the same person, cancel and use the existing driver — adding a second
               row splits their attendance and salary. If it is someone else, add them anyway.
-            </p>
-          </div>
+            </Paragraph3>
+          </Box2>
         )}
-        </div>
+        </Stack2>
       </ModalBody>
 
       <ModalFooter>
@@ -260,9 +249,9 @@ const AddDriverForm: React.FC<{
         </Button>
         <Button onClick={() => handleSubmit(similar !== null)} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {similar !== null ? "Add anyway" : isEdit ? "Update Driver" : "Save Driver"}
         </Button>
@@ -282,7 +271,7 @@ const AddDriverModal: React.FC<AddDriverModalProps> = (props) => {
 
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()} nested={mode === "nested"}>
-      <ModalContent style={{ maxWidth: "32rem", padding: 0 }}>
+      <StyledModalContent>
         {isOpen && (
           <AddDriverForm
             onClose={onClose}
@@ -290,7 +279,7 @@ const AddDriverModal: React.FC<AddDriverModalProps> = (props) => {
             driverToEdit={driverToEdit}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

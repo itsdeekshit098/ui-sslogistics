@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import { color, palette, radius, space } from "../../tokens/tokens";
+import { color, radius, space } from "../../tokens/tokens";
 import { colorTransition, text } from "../../styles/mixins";
 
 export const Wrapper = styled.label<{ $disabled: boolean }>`
@@ -54,7 +54,7 @@ export const Box = styled.input<{ $size: "sm" | "md" }>`
       top: 14%;
       width: 28%;
       height: 54%;
-      border: solid ${palette.white};
+      border: solid ${color.primaryForeground};
       border-width: 0 2px 2px 0;
       transform: rotate(45deg);
     }
@@ -67,7 +67,7 @@ export const Box = styled.input<{ $size: "sm" | "md" }>`
       right: 22%;
       top: calc(50% - 1px);
       height: 2px;
-      background-color: ${palette.white};
+      background-color: ${color.primaryForeground};
     }
   }
 `;

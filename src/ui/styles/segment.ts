@@ -69,7 +69,7 @@ export const segment = css<{ $active: boolean }>`
         ? css`
             border-color: ${color.primary};
             background-color: ${color.primary};
-            font-weight: ${fontWeight.bold};
+            font-weight: ${fontWeight.semibold};
             color: ${palette.white};
             box-shadow: none;
           `

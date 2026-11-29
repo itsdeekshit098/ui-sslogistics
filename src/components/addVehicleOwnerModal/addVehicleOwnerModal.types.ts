@@ -1,4 +1,4 @@
-import type { VehicleOwner, OwnerType } from "@/app/admin/vehicles/vehicles.types";
+import type { VehicleOwner, OwnerType } from "@/components/vehiclesPage/vehiclesPage.types";
 
 export interface AddVehicleOwnerModalProps {
   isOpen: boolean;

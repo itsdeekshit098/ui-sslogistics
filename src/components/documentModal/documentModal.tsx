@@ -1,37 +1,14 @@
 import { useState, useEffect, useRef } from "react";
-import {
-  Modal,
-  ModalContent,
-  ModalDescription,
-  ModalHeader,
-  ModalTitle,
-} from "@ui/components/modal";
-import { Button } from "@ui/components/button";
-import { EyeIcon, Trash2Icon, UploadCloudIcon, XIcon } from "@ui/icons";
+import { Modal, ModalDescription, ModalHeader, ModalTitle } from "@ui/components/modal";
+import { Trash2Icon, XIcon } from "@ui/icons";
 import { DocumentModalProps } from "./documentModal.types";
-import { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import { Skeleton } from "@ui/components/skeleton";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { DocumentPreviewModal } from "@/components/documentPreviewModal";
-import {
-  DM_DIALOG_CONTENT,
-  DM_GRID_CONTAINER,
-  DM_CARD_CONTAINER,
-  DM_CARD_HEADER,
-  DM_ACTIVE_DOC_WRAPPER,
-  DM_BUTTON_VIEW,
-  DM_BUTTON_DELETE,
-  DM_UPLOAD_WRAPPER,
-  DM_UPLOAD_DROPZONE,
-  DM_UPLOAD_INPUT_FIELD,
-  DM_UPLOAD_ICON_CONTAINER,
-  DM_UPLOAD_SUBTITLE,
-  DM_ERROR_WRAPPER,
-  DM_ERROR_CLOSE,
-  DM_DATE_ROW,
-  DM_DATE_LABEL,
-  DM_DATE_INPUT,
-} from "./documentModal.style";
+import { Box } from "@ui/components/box";
+import { Text } from "@ui/components/text";
+import { Box2, Box3, Box4, ComponentsDocumentModalDocumentModalButton1, ComponentsDocumentModalDocumentModalButton2, Grid, Paragraph2, Pressable, Row, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, StyledFileInput, StyledModalContent, StyledNativeDateInput, StyledUploadCloudIcon, Text2, StyledEyeIcon } from "./documentModal.styled";
 
 interface DocumentApiResponse {
   error?: string;
@@ -108,10 +85,9 @@ function DateField({
   };
 
   return (
-    <div className="flex flex-1 items-center gap-1">
-      <input
+    <Row>
+      <StyledNativeDateInput
         type="date"
-        className={DM_DATE_INPUT}
         value={draft}
         min={`${MIN_YEAR}-01-01`}
         max={`${MAX_YEAR}-12-31`}
@@ -134,11 +110,10 @@ function DateField({
         }}
       />
       {value && !disabled && (
-        <button
+        <Pressable
           type="button"
           aria-label="Clear date"
           title="Clear date"
-          className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
           onClick={() => {
             cancelPending();
             setDraft("");
@@ -146,9 +121,9 @@ function DateField({
           }}
         >
           <XIcon size={14} />
-        </button>
+        </Pressable>
       )}
-    </div>
+    </Row>
   );
 }
 
@@ -370,8 +345,8 @@ export function DocumentModal({
 
   return (
     <Modal open={isOpen} onOpenChange={onClose}>
-      <ModalContent className={DM_DIALOG_CONTENT}>
-        <div className="max-h-[85vh] overflow-y-auto p-4 md:p-6 scrollbar-custom">
+      <StyledModalContent>
+        <Box2 className="scrollbar-custom">
           <ModalHeader>
             <ModalTitle>Document Management</ModalTitle>
             <ModalDescription>
@@ -381,20 +356,19 @@ export function DocumentModal({
           </ModalHeader>
 
           {errorMsg && (
-            <div className={DM_ERROR_WRAPPER}>
-              <span>{errorMsg}</span>
-              <Button
+            <Row2>
+              <Text>{errorMsg}</Text>
+              <StyledButton
                 variant="ghost"
                 size="icon"
                 onClick={() => setErrorMsg(null)}
-                className={DM_ERROR_CLOSE}
               >
                 &times;
-              </Button>
-            </div>
+              </StyledButton>
+            </Row2>
           )}
 
-          <div className={DM_GRID_CONTAINER}>
+          <Grid>
             {docTypes.map((doc) => {
               const filePath = localVehicle[doc.key as keyof Vehicle] as
                 | string
@@ -402,62 +376,58 @@ export function DocumentModal({
               const isLoading = loadingFields.includes(doc.key);
 
               return (
-                <div key={doc.key} className={DM_CARD_CONTAINER}>
-                  <div>
-                    <h4 className={DM_CARD_HEADER}>{doc.label}</h4>
-                  </div>
+                <Stack key={doc.key}>
+                  <Box>
+                    <Row3 level={4}>{doc.label}</Row3>
+                  </Box>
 
                   {isLoading ? (
-                    <div className="mt-auto w-full h-[88px]">
+                    <Box3>
                       <Skeleton width="100%" height="100%" borderRadius="8px" />
-                    </div>
+                    </Box3>
                   ) : filePath ? (
-                    <div className={DM_ACTIVE_DOC_WRAPPER}>
-                      <Button
+                    <Row4>
+                      <ComponentsDocumentModalDocumentModalButton1
                         data-testid="components-documentModal-documentModal-button-1"
                         variant="outline"
                         size="sm"
-                        className={DM_BUTTON_VIEW}
                         onClick={() => handleView(filePath, doc.label)}
                       >
-                        <EyeIcon size={16} style={{ marginRight: "0.5rem" }} />
+                        <StyledEyeIcon size={16} />
                         View
-                      </Button>
-                      <Button
+                      </ComponentsDocumentModalDocumentModalButton1>
+                      <ComponentsDocumentModalDocumentModalButton2
                         data-testid="components-documentModal-documentModal-button-2"
                         variant="outline"
                         size="icon"
-                        className={DM_BUTTON_DELETE}
                         onClick={() =>
                           setDeleteDocTarget({ key: doc.key, filePath })
                         }
                         disabled={isLoading}
                       >
                         <Trash2Icon size={16} />
-                      </Button>
-                    </div>
+                      </ComponentsDocumentModalDocumentModalButton2>
+                    </Row4>
                   ) : (
-                    <div className={DM_UPLOAD_WRAPPER}>
-                      <div className={DM_UPLOAD_DROPZONE}>
-                        <input
-                          type="file"
-                          className={DM_UPLOAD_INPUT_FIELD}
+                    <Box>
+                      <Stack2>
+                        <StyledFileInput
                           accept=".pdf,.png,.jpg,.jpeg"
                           onChange={(e) => handleUpload(e, doc.key)}
                           disabled={isLoading}
                         />
-                        <UploadCloudIcon size={20} className={DM_UPLOAD_ICON_CONTAINER} />
-                        <span className={DM_UPLOAD_SUBTITLE}>
+                        <StyledUploadCloudIcon size={20} />
+                        <Text2>
                           Upload Document
-                        </span>
-                      </div>
-                    </div>
+                        </Text2>
+                      </Stack2>
+                    </Box>
                   )}
 
                   {doc.dateFields && (
-                    <div className="flex flex-col gap-1.5 pt-1">
-                      <div className={DM_DATE_ROW}>
-                        <label className={DM_DATE_LABEL}>Start</label>
+                    <Stack3>
+                      <Row5>
+                        <Box4 forwardedAs="label">Start</Box4>
                         <DateField
                           value={
                             (localVehicle[
@@ -469,9 +439,9 @@ export function DocumentModal({
                             handleDateChange(doc.dateFields!.start, v)
                           }
                         />
-                      </div>
-                      <div className={DM_DATE_ROW}>
-                        <label className={DM_DATE_LABEL}>End</label>
+                      </Row5>
+                      <Row5>
+                        <Box4 forwardedAs="label">End</Box4>
                         <DateField
                           value={
                             (localVehicle[
@@ -483,20 +453,20 @@ export function DocumentModal({
                             handleDateChange(doc.dateFields!.end, v)
                           }
                         />
-                      </div>
+                      </Row5>
                       {!filePath && (
-                        <p className="text-xs text-muted-foreground">
+                        <Paragraph2>
                           Upload the document to set validity dates.
-                        </p>
+                        </Paragraph2>
                       )}
-                    </div>
+                    </Stack3>
                   )}
-                </div>
+                </Stack>
               );
             })}
-          </div>
-        </div>
-      </ModalContent>
+          </Grid>
+        </Box2>
+      </StyledModalContent>
 
       <ConfirmModal
         isOpen={!!deleteDocTarget}

@@ -1,22 +1,13 @@
 "use client";
 
 import React, { useState } from "react";
-import { SaveIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { ClientContact } from "@/components/clientsPage/clientsPage.types";
+import { Box2, Grid, Stack, Stack2, StyledCheckbox, StyledInput, StyledInput2, StyledInput3, StyledSpinner, Text2, Text3, Text4, Text5, StyledModalContent, StyledSaveIcon } from "./contactModal.styled";
 
 export interface ContactModalProps {
   isOpen: boolean;
@@ -107,12 +98,12 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
       </ModalHeader>
 
       <ModalBody>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-2 sm:col-span-2">
+        <Grid>
+          <Stack>
             <Label htmlFor="contact-name">
-              Name <span className="text-destructive">*</span>
+              Name <Text2>*</Text2>
             </Label>
-            <Input
+            <StyledInput
               id="contact-name"
               autoFocus
               disabled={loading}
@@ -122,14 +113,14 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
                 setName(e.target.value);
                 setFieldErrors((p) => ({ ...p, name: "" }));
               }}
-              className={fieldErrors.name ? "border-destructive" : ""}
+              $fieldErrorsName={Boolean(fieldErrors.name)}
             />
             {fieldErrors.name && (
-              <span className="text-xs text-destructive">{fieldErrors.name}</span>
+              <Text3>{fieldErrors.name}</Text3>
             )}
-          </div>
+          </Stack>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="contact-role">Role</Label>
             <LookupSelect
               id="contact-role"
@@ -140,9 +131,9 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
               onValueChange={setRole}
               disabled={loading}
             />
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="contact-designation">Designation</Label>
             <Input
               id="contact-designation"
@@ -152,11 +143,11 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
               value={designation}
               onChange={(e) => setDesignation(e.target.value)}
             />
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="contact-phone">Phone</Label>
-            <Input
+            <StyledInput2
               id="contact-phone"
               inputMode="numeric"
               disabled={loading}
@@ -165,16 +156,16 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
                 setPhone(e.target.value);
                 setFieldErrors((p) => ({ ...p, phone: "" }));
               }}
-              className={fieldErrors.phone ? "border-destructive" : ""}
+              $fieldErrorsPhone={Boolean(fieldErrors.phone)}
             />
             {fieldErrors.phone && (
-              <span className="text-xs text-destructive">{fieldErrors.phone}</span>
+              <Text3>{fieldErrors.phone}</Text3>
             )}
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2">
+          <Stack2>
             <Label htmlFor="contact-alt-phone">Alternate Phone</Label>
-            <Input
+            <StyledInput3
               id="contact-alt-phone"
               inputMode="numeric"
               disabled={loading}
@@ -183,14 +174,14 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
                 setAltPhone(e.target.value);
                 setFieldErrors((p) => ({ ...p, altPhone: "" }));
               }}
-              className={fieldErrors.altPhone ? "border-destructive" : ""}
+              $fieldErrorsAltPhone={Boolean(fieldErrors.altPhone)}
             />
             {fieldErrors.altPhone && (
-              <span className="text-xs text-destructive">{fieldErrors.altPhone}</span>
+              <Text3>{fieldErrors.altPhone}</Text3>
             )}
-          </div>
+          </Stack2>
 
-          <div className="flex flex-col gap-2 sm:col-span-2">
+          <Stack>
             <Label htmlFor="contact-email">Email</Label>
             <Input
               id="contact-email"
@@ -199,29 +190,26 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-          </div>
+          </Stack>
 
-          <label className="flex cursor-pointer items-center gap-2 sm:col-span-2">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-[var(--primary)]"
-              disabled={loading}
-              checked={isPrimary}
-              onChange={(e) => setIsPrimary(e.target.checked)}
-            />
-            <span className="text-sm">
+          <StyledCheckbox
+            disabled={loading}
+            checked={isPrimary}
+            onCheckedChange={setIsPrimary}
+          >
+            <Text4>
               Primary contact
-              <span className="ml-1 text-muted-foreground">
+              <Text5>
                 — replaces whoever is currently marked primary
-              </span>
-            </span>
-          </label>
-        </div>
+              </Text5>
+            </Text4>
+          </StyledCheckbox>
+        </Grid>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+          <Box2>
             {error}
-          </div>
+          </Box2>
         )}
       </ModalBody>
 
@@ -231,9 +219,9 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : isEdit ? "Update" : "Add"}
         </Button>
@@ -244,9 +232,9 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
 
 export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, ...rest }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && rest.onClose()}>
-    <ModalContent style={{ maxWidth: "34rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && <ContactForm {...rest} />}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

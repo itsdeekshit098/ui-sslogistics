@@ -1,47 +1,83 @@
-import {
-  PAGE_CONTAINER,
-  PAGE_HEADER_TITLE,
-  PAGE_HEADER_DESC,
-} from "@/lib/designTokens";
+import { css, type RuleSet } from "styled-components";
+/** What an action means, as a tone: made is success, changed or added is info, removed is destructive, a warning for a deleted file. */
+export interface ActionStyle {
+  bg: RuleSet<object>;
+  text: RuleSet<object>;
+  icon: RuleSet<object>;
+}
 
-// Re-export shared tokens for backward compatibility
-export const AL_CONTAINER = PAGE_CONTAINER;
-export const AL_HEADER_TITLE = PAGE_HEADER_TITLE;
-export const AL_HEADER_DESC = PAGE_HEADER_DESC;
+export const FALLBACK_ACTION_STYLE: ActionStyle = {
+  bg: css`background-color: var(--muted);`,
+  text: css`color: var(--foreground);`,
+  icon: css`color: var(--muted-foreground);`,
+};
 
-export const ACTION_STYLES: Record<
-  string,
-  { bg: string; text: string; icon: string }
-> = {
+export const ACTION_STYLES: Record<string, ActionStyle> = {
   CREATE_VEHICLE: {
-    bg: "bg-emerald-50 dark:bg-emerald-500/10",
-    text: "text-emerald-700 dark:text-emerald-400",
-    icon: "text-emerald-500 dark:text-emerald-400",
+    bg: css`
+      background-color: var(--success-subtle);
+    `,
+    text: css`
+      color: var(--success-subtle-foreground);
+    `,
+    icon: css`
+      color: var(--success-subtle-foreground);
+    `,
   },
   UPDATE_VEHICLE: {
-    bg: "bg-blue-50 dark:bg-blue-500/10",
-    text: "text-blue-700 dark:text-blue-400",
-    icon: "text-blue-500 dark:text-blue-400",
+    bg: css`
+      background-color: var(--info-subtle);
+    `,
+    text: css`
+      color: var(--info-subtle-foreground);
+    `,
+    icon: css`
+      color: var(--info-subtle-foreground);
+    `,
   },
   DELETE_VEHICLE: {
-    bg: "bg-destructive/10",
-    text: "text-destructive",
-    icon: "text-destructive",
+    bg: css`
+      background-color: var(--destructive-subtle);
+    `,
+    text: css`
+      color: var(--destructive-subtle-foreground);
+    `,
+    icon: css`
+      color: var(--destructive-subtle-foreground);
+    `,
   },
   UPLOAD_DOCUMENT: {
-    bg: "bg-violet-50 dark:bg-violet-500/10",
-    text: "text-violet-700 dark:text-violet-400",
-    icon: "text-violet-500 dark:text-violet-400",
+    bg: css`
+      background-color: var(--info-subtle);
+    `,
+    text: css`
+      color: var(--info-subtle-foreground);
+    `,
+    icon: css`
+      color: var(--info-subtle-foreground);
+    `,
   },
   DELETE_DOCUMENT: {
-    bg: "bg-amber-50 dark:bg-amber-500/10",
-    text: "text-amber-700 dark:text-amber-400",
-    icon: "text-amber-500 dark:text-amber-400",
+    bg: css`
+      background-color: var(--warning-subtle);
+    `,
+    text: css`
+      color: var(--warning-subtle-foreground);
+    `,
+    icon: css`
+      color: var(--warning-subtle-foreground);
+    `,
   },
   PURGE_ACTIVITY_LOG: {
-    bg: "bg-destructive/10",
-    text: "text-destructive",
-    icon: "text-destructive",
+    bg: css`
+      background-color: var(--destructive-subtle);
+    `,
+    text: css`
+      color: var(--destructive-subtle-foreground);
+    `,
+    icon: css`
+      color: var(--destructive-subtle-foreground);
+    `,
   },
 };
 

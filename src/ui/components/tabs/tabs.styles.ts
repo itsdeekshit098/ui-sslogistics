@@ -11,10 +11,10 @@ const edgeFade = ({ $fadeLeft, $fadeRight }: { $fadeLeft: boolean; $fadeRight: b
   css`
     mask-image: linear-gradient(
       to right,
-      ${$fadeLeft ? "transparent" : "#000"},
-      #000 ${FADE},
-      #000 calc(100% - ${FADE}),
-      ${$fadeRight ? "transparent" : "#000"}
+      ${$fadeLeft ? "transparent" : palette.black},
+      ${palette.black} ${FADE},
+      ${palette.black} calc(100% - ${FADE}),
+      ${$fadeRight ? "transparent" : palette.black}
     );
   `;
 

@@ -1,14 +1,9 @@
 "use client";
 
+import { css } from "styled-components";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@ui/components/card";
-import {
-  Trash2Icon,
-  PencilIcon,
-  AlertTriangleIcon,
-  ArrowLeftIcon,
-} from "@ui/icons";
+import { Card } from "@ui/components/card";
+import { Trash2Icon, PencilIcon } from "@ui/icons";
 import { useState, useEffect, useCallback } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import dynamic from "next/dynamic";
@@ -17,16 +12,17 @@ import { Spinner } from "@ui/components/spinner";
 import { CardListSkeleton } from "@ui/patterns/cardListSkeleton";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { Pagination } from "@ui/components/pagination";
-import { Combobox } from "@ui/components/combobox";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import type { DieselRecordWithVehicle } from "./dieselRecords.types";
-import { RefreshCwIcon, FuelIcon } from "@ui/icons";
-import { DataTable } from "@ui/patterns/dataTable";
-import { Badge } from "@ui/components/badge";
+import { FuelIcon } from "@ui/icons";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { vehicleLabel } from "@/lib/vehicleLabel";
+import { Box } from "@ui/components/box";
+import { Paragraph } from "@ui/components/text";
+import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, DieselBackBtn, DieselRecordsVehicleTypeahead, Grid, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, StyledAlertTriangleIcon, StyledAlertTriangleIcon2, StyledAlertTriangleIcon3, StyledBadge, StyledBadge2, StyledBadge3, StyledBadge4, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledArrowLeftIcon, StyledPencilIcon, StyledRefreshCwIcon, StyledTrash2Icon } from "./page.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -258,16 +254,15 @@ export default function DieselRecordsPage() {
     );
 
   return (
-    <div className="container mx-auto px-3 py-3 md:p-6 space-y-4 md:space-y-8">
-        <Button
+    <Box2>
+        <DieselBackBtn
           data-testid="diesel-back-btn"
           variant="ghost"
           onClick={() => router.back()}
-          className="mb-2 w-fit -ml-2 text-muted-foreground hover:text-foreground max-md:hidden"
         >
-          <ArrowLeftIcon size={16} style={{ marginRight: "0.5rem" }} />
+          <StyledArrowLeftIcon size={16} />
           Back
-        </Button>
+        </DieselBackBtn>
         <PageHeader
           title="Diesel Records"
           description="Track fuel consumption, cycles, and efficiency for all vehicles."
@@ -281,11 +276,10 @@ export default function DieselRecordsPage() {
         />
 
         <>
-            <div className="flex items-center gap-4">
-              <Combobox
+            <Row>
+              <DieselRecordsVehicleTypeahead
                 id="diesel-records-vehicle"
                 data-testid="diesel-records-vehicle-typeahead"
-                className="w-full sm:w-[280px]"
                 options={vehicles}
                 value={selectedVehicleId}
                 onValueChange={handleVehicleChange}
@@ -305,17 +299,16 @@ export default function DieselRecordsPage() {
                 disabled={vehiclesLoading || Boolean(vehiclesError)}
               />
               {vehiclesError && (
-                <Button
+                <StyledButton
                   variant="outline"
                   size="sm"
                   onClick={fetchVehicles}
-                  className="shrink-0"
                 >
-                  <RefreshCwIcon size={16} style={{ marginRight: "0.25rem" }} />{" "}
+                  <StyledRefreshCwIcon size={16} />{" "}
                   Retry
-                </Button>
+                </StyledButton>
               )}
-            </div>
+            </Row>
             {vehiclesError && !vehiclesLoading && (
               <ErrorState
                 title="Couldn't load vehicles"
@@ -334,21 +327,21 @@ export default function DieselRecordsPage() {
 
             {selectedVehicleId && (
                 <Card className="ss-panel">
-                  <CardHeader className="p-3 md:p-6 sm:p-6">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <CardTitle className="text-lg md:text-xl">
+                  <StyledCardHeader>
+                    <Stack>
+                      <StyledCardTitle>
                         Records for{" "}
                         {
                           vehicles.find(
                             (v) => v.id.toString() === selectedVehicleId,
                           )?.vehicle_number
                         }
-                      </CardTitle>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="p-3 md:p-6 pt-0 md:pt-0 sm:p-6 sm:pt-0">
+                      </StyledCardTitle>
+                    </Stack>
+                  </StyledCardHeader>
+                  <StyledCardContent>
                     {/* Mobile Card View */}
-                    <div className="block lg:hidden space-y-2">
+                    <Box3>
                       {loading && records.length === 0 ? (
                         <CardListSkeleton count={5} lines={4} />
                       ) : recordsError ? (
@@ -369,241 +362,220 @@ export default function DieselRecordsPage() {
                         records.map((record) => {
                           const { date, time } = formatDate(record.fill_date);
                           return (
-                            <div
+                            <Box4
                               key={record.id}
-                              className="border rounded-lg p-2.5 space-y-1.5"
                             >
-                              <div className="flex items-center justify-between">
-                                <span className="font-semibold text-sm">
+                              <Row2>
+                                <Text2>
                                   {date}
-                                </span>
-                                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                                </Text2>
+                                <Row3>
                                   {record.kml !== null &&
                                   record.kml !== undefined ? (
-                                    <Badge
+                                    <StyledBadge
                                       variant="default"
-                                      className={`text-xs ${
-                                        record.expected_kml
-                                          ? record.kml >= record.expected_kml
-                                            ? "bg-success"
-                                            : "bg-destructive"
-                                          : "bg-muted text-foreground"
-                                      }`}
+                                      $recordExpectedKml={Boolean(record.expected_kml)}
+                                      $recordExpectedKml2={Boolean((record.expected_kml) && (record.kml >= record.expected_kml))}
                                     >
                                       {record.kml} Km/L
-                                    </Badge>
+                                    </StyledBadge>
                                   ) : (
-                                    <Badge
+                                    <StyledBadge2
                                       variant="outline"
-                                      className="text-xs text-muted-foreground max-md:text-[11px]"
                                     >
                                       No mileage
-                                    </Badge>
+                                    </StyledBadge2>
                                   )}
-                                  <Badge
+                                  <StyledBadge3
                                     variant={
                                       record.fill_type === "full"
                                         ? "info"
                                         : "secondary"
                                     }
-                                    className="text-xs max-md:text-[11px]"
                                   >
                                     {record.fill_type === "full"
                                       ? "Full"
                                       : "Partial"}
-                                  </Badge>
-                                  <Badge
+                                  </StyledBadge3>
+                                  <StyledBadge3
                                     variant={
                                       record.cycle_status === "closed"
                                         ? "success"
                                         : "warning"
                                     }
-                                    className="text-xs max-md:text-[11px]"
                                   >
                                     {record.cycle_status === "closed"
                                       ? "● Closed"
                                       : "● Open"}
-                                  </Badge>
-                                </div>
-                              </div>
-                              <div className="text-xs text-muted-foreground">
+                                  </StyledBadge3>
+                                </Row3>
+                              </Row2>
+                              <Box5>
                                 {time} · Driver: {record.driver_name}
-                              </div>
-                              <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-                                <div>
-                                  <span className="text-muted-foreground">
+                              </Box5>
+                              <Grid>
+                                <Box>
+                                  <Text3>
                                     Prev Odo:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {displayVal(record.prev_odo, " km")}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     Curr Odo:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {record.current_odo} km
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     Dist:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {displayVal(record.distance, " km")}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     Fuel:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {record.fuel_litres}L
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     C.Dist:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {displayVal(record.cycle_distance, " km")}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     C.Fuel:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {displayVal(record.cycle_fuel, " L")}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     Amount:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   ₹{record.amount}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     Exp:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {displayVal(record.expected_kml, " km/L")}
-                                </div>
-                                <div
-                                  className={
-                                    record.dev_pct !== null &&
-                                    record.dev_pct !== undefined
-                                      ? record.dev_pct < 0
-                                        ? "text-destructive font-medium"
-                                        : "text-success font-medium"
-                                      : ""
-                                  }
+                                </Box>
+                                <Box6
+                                  $recordDevPct={Boolean(record.dev_pct !== null && record.dev_pct !== undefined)}
+                                  $recordDevPct2={Boolean((record.dev_pct !== null && record.dev_pct !== undefined) && (record.dev_pct < 0))}
                                 >
-                                  <span className="text-muted-foreground">
+                                  <Text3>
                                     Dev:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {displayVal(record.dev_pct, "%")}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box6>
+                                <Box>
+                                  <Text3>
                                     ₹/km:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {displayVal(record.cost_per_km)}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     Cycle #:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {record.cycle_id}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     ₹/L:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {record.price_per_l != null
                                     ? `₹${record.price_per_l}`
                                     : "—"}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     Station:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {record.station || "—"}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     Payment:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {record.payment_method || "—"}
-                                </div>
-                                <div>
-                                  <span className="text-muted-foreground">
+                                </Box>
+                                <Box>
+                                  <Text3>
                                     Receipt:
-                                  </span>{" "}
+                                  </Text3>{" "}
                                   {record.receipt_number || "—"}
-                                </div>
-                              </div>
+                                </Box>
+                              </Grid>
                               {record.notes && (
-                                <div className="text-xs text-muted-foreground bg-muted/40 rounded px-2 py-1.5 line-clamp-3">
-                                  <span className="font-medium text-foreground">
+                                <Box7>
+                                  <Text4>
                                     Notes:{" "}
-                                  </span>
+                                  </Text4>
                                   {record.notes}
-                                </div>
+                                </Box7>
                               )}
                               {record.verified_by && (
-                                <div className="text-xs text-muted-foreground">
+                                <Box5>
                                   ✓ {record.verified_by}
-                                </div>
+                                </Box5>
                               )}
                               {(() => {
                                 const warnings = getRecordWarnings(record);
                                 if (warnings.length === 0) return null;
                                 return (
-                                  <div className="bg-warning/10 border border-warning/20 px-3 py-2 rounded-md space-y-1">
+                                  <Box8>
                                     {warnings.map((w, i) => (
-                                      <div
+                                      <Row4
                                         key={i}
-                                        className="flex items-center gap-2 text-xs font-semibold text-warning"
                                       >
-                                        <AlertTriangleIcon
+                                        <StyledAlertTriangleIcon
                                           size={14}
-                                          className="shrink-0 text-warning"
                                         />
                                         {w}
-                                      </div>
+                                      </Row4>
                                     ))}
-                                  </div>
+                                  </Box8>
                                 );
                               })()}
                               {canManage && (
-                                <div className="pt-1 flex justify-end gap-2">
-                                  <Button
+                                <Row5>
+                                  <StyledButton2
                                     data-testid={`admin-diesel-mobile-edit-${record.id}`}
                                     variant="outline"
                                     size="sm"
-                                    className="text-xs h-7 px-2"
                                     onClick={() => setEditTarget(record)}
                                   >
-                                    <PencilIcon
+                                    <StyledPencilIcon
                                       size={12}
-                                      style={{ marginRight: "0.25rem" }}
                                     />{" "}
                                     Edit
-                                  </Button>
-                                  <Button
+                                  </StyledButton2>
+                                  <StyledButton2
                                     data-testid={`admin-diesel-mobile-delete-${record.id}`}
                                     variant="destructive"
                                     size="sm"
-                                    className="text-xs h-7 px-2"
                                     onClick={() => handleDeleteClick(record)}
                                   >
-                                    <Trash2Icon
+                                    <StyledTrash2Icon
                                       size={12}
-                                      style={{ marginRight: "0.25rem" }}
                                     />{" "}
                                     Delete
-                                  </Button>
-                                </div>
+                                  </StyledButton2>
+                                </Row5>
                               )}
-                            </div>
+                            </Box4>
                           );
                         })
                       )}
-                    </div>
+                    </Box3>
 
                     {/* Desktop Table View */}
-                    <div className="hidden lg:block">
-                      <DataTable<DieselRecordWithVehicle>
+                    <Box9>
+                      <ListTable<DieselRecordWithVehicle> caption="Diesel records"
                         columns={[
                           {
                             key: "fill_date",
@@ -611,14 +583,14 @@ export default function DieselRecordsPage() {
                             cell: (row) => {
                               const { date, time } = formatDate(row.fill_date);
                               return (
-                                <div className="flex flex-col">
-                                  <span className="whitespace-nowrap">
+                                <Stack2>
+                                  <Text5>
                                     {date}
-                                  </span>
-                                  <span className="text-xs text-muted-foreground">
+                                  </Text5>
+                                  <Text6>
                                     {time}
-                                  </span>
-                                </div>
+                                  </Text6>
+                                </Stack2>
                               );
                             },
                           },
@@ -651,31 +623,29 @@ export default function DieselRecordsPage() {
                             key: "cycle_distance",
                             header: "Cycle Dist",
                             cell: (row) => displayVal(row.cycle_distance),
-                            className: "text-muted-foreground",
+                            css: css`
+                              color: var(--muted-foreground);
+                            `,
                           },
                           {
                             key: "cycle_fuel",
                             header: "Cycle Fuel",
                             cell: (row) => displayVal(row.cycle_fuel),
-                            className: "text-muted-foreground",
+                            css: css`
+                              color: var(--muted-foreground);
+                            `,
                           },
                           {
                             key: "kml",
                             header: "Mileage (Km/L)",
                             cell: (row) => (
-                              <span
-                                className={`font-bold ${
-                                  row.kml !== null && row.kml !== undefined
-                                    ? row.expected_kml
-                                      ? row.kml >= row.expected_kml
-                                        ? "text-success"
-                                        : "text-destructive"
-                                      : ""
-                                    : ""
-                                }`}
+                              <Text7
+                                $rowKml={Boolean(row.kml !== null && row.kml !== undefined)}
+                                $rowExpectedKml={Boolean((row.kml !== null && row.kml !== undefined) && (row.expected_kml))}
+                                $rowExpectedKml2={Boolean((row.kml !== null && row.kml !== undefined) && (row.expected_kml) && (row.kml >= row.expected_kml))}
                               >
                                 {displayVal(row.kml)}
-                              </span>
+                              </Text7>
                             ),
                           },
                           {
@@ -687,52 +657,44 @@ export default function DieselRecordsPage() {
                             key: "dev_pct",
                             header: "Dev %",
                             cell: (row) => (
-                              <span
-                                className={
-                                  row.dev_pct !== null &&
-                                  row.dev_pct !== undefined
-                                    ? row.dev_pct < 0
-                                      ? "text-destructive font-medium"
-                                      : "text-success font-medium"
-                                    : ""
-                                }
+                              <Text8
+                                $rowDevPct={Boolean(row.dev_pct !== null && row.dev_pct !== undefined)}
+                                $rowDevPct2={Boolean((row.dev_pct !== null && row.dev_pct !== undefined) && (row.dev_pct < 0))}
                               >
                                 {displayVal(row.dev_pct, "%")}
-                              </span>
+                              </Text8>
                             ),
                           },
                           {
                             key: "fill_type",
                             header: "Fill Type",
                             cell: (row) => (
-                              <Badge
+                              <StyledBadge3
                                 variant={
                                   row.fill_type === "full"
                                     ? "info"
                                     : "secondary"
                                 }
-                                className="text-xs max-md:text-[11px]"
                               >
                                 {row.fill_type === "full" ? "Full" : "Partial"}
-                              </Badge>
+                              </StyledBadge3>
                             ),
                           },
                           {
                             key: "cycle_status",
                             header: "Cycle",
                             cell: (row) => (
-                              <Badge
+                              <StyledBadge4
                                 variant={
                                   row.cycle_status === "closed"
                                     ? "success"
                                     : "warning"
                                 }
-                                className="text-xs whitespace-nowrap max-md:text-[11px]"
                               >
                                 {row.cycle_status === "closed"
                                   ? "● Closed"
                                   : "● Open"}
-                              </Badge>
+                              </StyledBadge4>
                             ),
                           },
                           {
@@ -789,33 +751,30 @@ export default function DieselRecordsPage() {
                               return (
                                 <Tooltip
                                   content={
-                                    <div className="space-y-1 py-1 max-w-xs">
+                                    <Box10>
                                       {warnings.map((w, i) => (
-                                        <div
+                                        <Row6
                                           key={i}
-                                          className="flex items-start gap-2 text-xs text-amber-100"
                                         >
-                                          <AlertTriangleIcon
+                                          <StyledAlertTriangleIcon2
                                             size={14}
-                                            className="shrink-0 mt-0.5 text-amber-400"
                                           />
                                           {w}
-                                        </div>
+                                        </Row6>
                                       ))}
-                                    </div>
+                                    </Box10>
                                   }
                                   position="left"
                                 >
-                                  <div className="flex items-center gap-1 cursor-pointer">
-                                    <AlertTriangleIcon
+                                  <Row7>
+                                    <StyledAlertTriangleIcon3
                                       size={16}
-                                      className="text-amber-600 dark:text-amber-400"
                                     />
-                                    <span className="text-xs text-amber-700 dark:text-amber-400 font-semibold whitespace-nowrap">
+                                    <Text9>
                                       {warnings.length} issue
                                       {warnings.length > 1 ? "s" : ""}
-                                    </span>
-                                  </div>
+                                    </Text9>
+                                  </Row7>
                                 </Tooltip>
                               );
                             },
@@ -854,11 +813,11 @@ export default function DieselRecordsPage() {
                           },
                         ]}
                       />
-                    </div>
+                    </Box9>
 
                     {/* Pagination */}
                     {totalRecords > 0 && (
-                      <div className="border-t border-border pt-2">
+                      <Box11>
                         <Pagination
                           page={page}
                           totalCount={totalRecords}
@@ -868,9 +827,9 @@ export default function DieselRecordsPage() {
                           onPageChange={handlePageChange}
                           onPageSizeChange={handlePageSizeChange}
                         />
-                      </div>
+                      </Box11>
                     )}
-                  </CardContent>
+                  </StyledCardContent>
                 </Card>
               )}
           </>
@@ -903,24 +862,24 @@ export default function DieselRecordsPage() {
           error={deleteError}
         >
           {deleteTarget && (
-            <div className="text-sm bg-muted/50 p-3 rounded-md w-full text-left space-y-1">
-              <p>
-                <span className="text-muted-foreground">Date:</span>{" "}
+            <Box12>
+              <Paragraph>
+                <Text3>Date:</Text3>{" "}
                 {formatDate(deleteTarget.fill_date).date}
-              </p>
-              <p>
-                <span className="text-muted-foreground">Driver:</span>{" "}
+              </Paragraph>
+              <Paragraph>
+                <Text3>Driver:</Text3>{" "}
                 {deleteTarget.driver_name}
-              </p>
-              <p>
-                <span className="text-muted-foreground">Odo:</span>{" "}
+              </Paragraph>
+              <Paragraph>
+                <Text3>Odo:</Text3>{" "}
                 {deleteTarget.current_odo} km ·{" "}
-                <span className="text-muted-foreground">Fuel:</span>{" "}
+                <Text3>Fuel:</Text3>{" "}
                 {deleteTarget.fuel_litres}L
-              </p>
-            </div>
+              </Paragraph>
+            </Box12>
           )}
         </ConfirmModal>
-    </div>
+    </Box2>
   );
 }

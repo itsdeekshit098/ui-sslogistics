@@ -1,184 +1,30 @@
 /* Cascade layer order. `ui` (the in-house component library in src/ui, styled
-   with styled-components) sits between `base` and `utilities`: a component's
-   own styles beat Tailwind's preflight, but a Tailwind class a caller adds
-   (className="h-11 w-full") still beats the component, exactly as it did when
-   the components were themselves Tailwind. This statement must stay first so
-   it fixes the order before any other stylesheet names these layers. */
+   with styled-components) sits between `base` and `utilities`. Feature screens
+   are styled-components too and are unlayered, so they beat every layer here.
+   This statement must stay first so it fixes the order before any other
+   stylesheet names these layers. */
 @layer theme, base, ui, components, utilities;
 
-@import "tailwindcss";
+@import "./reset.css";
+@import "./registeredProperties.css";
 @import "../ui/tokens/tokens.css";
-@custom-variant dark (&:is(.dark *));
 
-@theme {
-  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
-  --font-heading: "Inter", system-ui, -apple-system, sans-serif;
-
-  /* ─── Color Tokens ─── */
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-placeholder-foreground: var(--placeholder-foreground);
-
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-
-  /* Semantic Variables added */
-  --color-success: var(--success);
-  --color-success-foreground: var(--success-foreground);
-  --color-success-subtle: var(--success-subtle);
-  --color-success-subtle-foreground: var(--success-subtle-foreground);
-
-  --color-warning: var(--warning);
-  --color-warning-foreground: var(--warning-foreground);
-  --color-warning-subtle: var(--warning-subtle);
-  --color-warning-subtle-foreground: var(--warning-subtle-foreground);
-
-  --color-info: var(--info);
-  --color-info-foreground: var(--info-foreground);
-  --color-info-subtle: var(--info-subtle);
-  --color-info-subtle-foreground: var(--info-subtle-foreground);
-
-  --color-destructive-subtle: var(--destructive-subtle);
-  --color-destructive-subtle-foreground: var(--destructive-subtle-foreground);
-
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-
-  --color-brand: var(--brand);
-  --color-brand-foreground: var(--brand-foreground);
-
-  /* ─── Radius Tokens ─── */
-  --radius-xs: calc(var(--radius) - 4px);
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  /* One corner for every box, card, field, button and sheet: lg/xl/2xl all
-     resolve to the base 8px, so `rounded-lg`/`rounded-xl`/`rounded-2xl`
-     written anywhere in the app come out identical. */
-  --radius-lg: var(--radius);
-  --radius-xl: var(--radius);
-  --radius-2xl: var(--radius);
-
-  /*
-    ─── Shadow Tokens ───
-    Without these, Tailwind's `shadow-sm`/`shadow-xl`/etc utilities fall
-    back to its own stock scale — fixed rgba(0,0,0,…) values that don't
-    adapt for dark mode — completely bypassing the theme-aware --shadow-*
-    variables defined below in :root/.dark. Routing the two together means
-    the 49 existing `shadow-*` classes across the app start picking up the
-    real theme automatically. `shadow-card`/`shadow-modal` are new utilities
-    for the component-specific shadows.
-  */
-  --shadow-xs: var(--shadow-xs);
-  --shadow-sm: var(--shadow-sm);
-  --shadow-md: var(--shadow-md);
-  --shadow-lg: var(--shadow-lg);
-  --shadow-xl: var(--shadow-xl);
-  --shadow-card: var(--card-shadow);
-  --shadow-modal: var(--modal-shadow);
-
-  /* ─── Animations ─── */
-  --animate-accordion-down: accordion-down 0.2s ease-out;
-  --animate-accordion-up: accordion-up 0.2s ease-out;
-
-  @keyframes accordion-down {
-    from {
-      height: 0;
-    }
-    to {
-      height: var(--radix-accordion-content-height);
-    }
-  }
-
-  @keyframes accordion-up {
-    from {
-      height: var(--radix-accordion-content-height);
-    }
-    to {
-      height: 0;
-    }
+/* The two font stacks the library's tokens read (`var(--font-sans)`). */
+@layer theme {
+  :root,
+  :host {
+    --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    --font-heading: "Inter", system-ui, -apple-system, sans-serif;
   }
 }
 
 /*
-  ─── Enter/Exit Motion Utilities ───
-  The app's JSX already composes classes like `animate-in fade-in-0
-  zoom-in-95 duration-100` and `data-[state=open]:animate-in` (see
-  select.tsx, the mobile sidebar drawer, notificationBell, filterDrawer) —
-  the pattern popularized by tailwindcss-animate. No such plugin is
-  installed, so every one of those classes was previously a no-op: dropdowns
-  popped in instantly, the drawer had no slide. Defined here by hand via
-  Tailwind v4's `@utility` (rather than a plain class) so they stay
-  composable with the `data-[state=]:`/`data-[side=]:` variants already
-  written into the JSX — only `@utility`-defined classes participate in
-  Tailwind's variant engine.
-  Respects prefers-reduced-motion by collapsing both keyframes to a no-op.
+  ─── Enter/Exit motion ───
+  The keyframes behind the `animate-in` / `animate-out` look (fade, zoom and
+  slide on open and close). The styled components that use them set the
+  `--tw-enter-*` / `--tw-exit-*` values themselves. Collapsed to a no-op under
+  prefers-reduced-motion by the rule further down.
 */
-@utility animate-in {
-  animation-name: ss-enter;
-  animation-duration: 150ms;
-  animation-fill-mode: both;
-}
-@utility animate-out {
-  animation-name: ss-exit;
-  animation-duration: 150ms;
-  animation-fill-mode: both;
-}
-@utility fade-in-0 {
-  --tw-enter-opacity: 0;
-}
-@utility fade-in {
-  --tw-enter-opacity: 0;
-}
-@utility fade-out-0 {
-  --tw-exit-opacity: 0;
-}
-@utility zoom-in-95 {
-  --tw-enter-scale: 0.95;
-}
-@utility zoom-out-95 {
-  --tw-exit-scale: 0.95;
-}
-@utility slide-in-from-left {
-  --tw-enter-translate-x: -100%;
-}
-@utility slide-in-from-right {
-  --tw-enter-translate-x: 100%;
-}
-@utility slide-in-from-top-2 {
-  --tw-enter-translate-y: -0.5rem;
-}
-@utility slide-in-from-bottom {
-  --tw-enter-translate-y: 100%;
-}
-@utility slide-in-from-bottom-2 {
-  --tw-enter-translate-y: 0.5rem;
-}
-@utility slide-in-from-left-2 {
-  --tw-enter-translate-x: -0.5rem;
-}
-@utility slide-in-from-right-2 {
-  --tw-enter-translate-x: 0.5rem;
-}
-
 @keyframes ss-enter {
   from {
     opacity: var(--tw-enter-opacity, 1);
@@ -297,20 +143,9 @@
      of pushing the card wider than the screen. */
   overflow-wrap: anywhere;
 }
-[data-ui="card-cell"] .truncate,
-[data-ui="card-cell"] [class*="max-w-"] {
-  max-width: none !important;
-  overflow: visible !important;
-  text-overflow: clip !important;
-}
-/* Rows of badges/chips may wrap; an icon + text row keeps the icon beside
-   the text and wraps the text itself instead of dropping it to a new line. */
-[data-ui="card-cell"] .flex:not(:has(> svg)) {
-  flex-wrap: wrap;
-}
-[data-ui="card-cell"] .flex:has(> svg) > :not(svg) {
-  min-width: 0;
-}
+/* The rest of the card-cell rules (a truncating or max-width element shows in full,
+   a row of chips wraps, an icon beside text keeps the text shrinkable) live on the
+   styled components that need them, under `[data-ui="card-cell"] &`. */
 
 /* An empty state with its own call to action ("Add Account", "Clear
    Search") already says what to do next; the floating page action would
@@ -427,6 +262,10 @@ body:has([data-ui="empty-state-action"]) [data-ui="floating-action-button"] {
   }
 
   body {
+    height: 100dvh;
+    background-color: var(--background);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     font-family: var(--font-sans);
     /* Anything that inherits its colour (outline buttons, plain text) must
        follow the theme, not fall back to the UA's black. */

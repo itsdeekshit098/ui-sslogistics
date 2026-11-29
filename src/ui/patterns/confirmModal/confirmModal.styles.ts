@@ -1,16 +1,14 @@
 import styled, { css } from "styled-components";
-import { color, fontWeight, radius, space } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, mix, radius, space } from "../../tokens/tokens";
 import { locked } from "../../styles/mixins";
 import { Button } from "../../components/button";
 import { ModalContent } from "../../components/modal";
 import { Spinner } from "../../components/spinner";
 import { Trash2Icon } from "../../icons";
 
-// The red of the destructive icon and error banner in this dialog. It differs
-// slightly from the theme's --destructive; kept as is so the dialog doesn't
-// change appearance.
-const DANGER = "#dc2626";
-const DANGER_TINT = "rgba(239, 68, 68, 0.1)";
+// The dialog's red is the theme's destructive colour, so it follows light and dark.
+const DANGER = color.destructive;
+const DANGER_TINT = mix(color.destructive, 10);
 
 /** A narrower modal with even padding all round. */
 export const Content = styled(ModalContent)`
@@ -49,7 +47,7 @@ export const DefaultIcon = styled(Trash2Icon)`
 
 export const Title = styled.h3`
   @layer ui {
-    font-size: 18px;
+    font-size: ${fontSize.xl};
     font-weight: ${fontWeight.semibold};
     color: ${color.foreground};
     margin: 0;
@@ -58,7 +56,7 @@ export const Title = styled.h3`
 
 export const Description = styled.p`
   @layer ui {
-    font-size: 14px;
+    font-size: ${fontSize.sm};
     color: ${color.mutedForeground};
     margin-top: ${space[1]};
   }
@@ -68,11 +66,11 @@ export const ErrorBanner = styled.div`
   @layer ui {
     width: 100%;
     background-color: ${DANGER_TINT};
-    border: 1px solid rgba(239, 68, 68, 0.2);
-    color: ${DANGER};
-    font-size: 12px;
-    padding: 10px 12px;
-    border-radius: 6px;
+    border: 1px solid ${mix(color.destructive, 30)};
+    color: ${color.destructiveSubtleForeground};
+    font-size: ${fontSize.xs};
+    padding: ${space[2.5]} ${space[3]};
+    border-radius: ${radius.input};
   }
 `;
 

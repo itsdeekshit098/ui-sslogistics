@@ -11,21 +11,20 @@ import {
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { invalidateVehicleOwnersCache } from "@/hooks/useVehicleOwners";
-import { Input } from "@ui/components/input";
-import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
 import { Tabs } from "@ui/components/tabs";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import {
   getEntityKindLabel,
   getRelationshipLabel,
   type Entity,
 } from "./entitiesPage.types";
+import { Box2, Box3, Box4, Box5, Box6, EntitiesSearchInput, Stack, StyledButton, StyledSearchIcon, Text2, Text3, Text4, Text5 } from "./entitiesPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these, so they shouldn't
 // bloat the initial page chunk that has to load before anything can paint.
@@ -171,14 +170,14 @@ export function EntitiesPage() {
       key: "name",
       header: "Name",
       cell: (entity) => (
-        <div className="flex flex-col">
-          <span className="font-medium text-foreground">{entity.name}</span>
+        <Stack>
+          <Text2>{entity.name}</Text2>
           {entity.proprietor_name && (
-            <span className="text-xs text-muted-foreground">
+            <Text3>
               Proprietor: {entity.proprietor_name}
-            </span>
+            </Text3>
           )}
-        </div>
+        </Stack>
       ),
     },
     {
@@ -201,7 +200,7 @@ export function EntitiesPage() {
     {
       key: "phone",
       header: "Phone",
-      cell: (entity) => entity.phone ?? <span className="text-muted-foreground">—</span>,
+      cell: (entity) => entity.phone ?? <Text4>—</Text4>,
     },
     {
       key: "vehicle_count",
@@ -209,9 +208,9 @@ export function EntitiesPage() {
       align: "right",
       cell: (entity) =>
         entity.vehicle_count ? (
-          <span className="font-medium">{entity.vehicle_count}</span>
+          <Text5>{entity.vehicle_count}</Text5>
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <Text4>—</Text4>
         ),
     },
   ];
@@ -246,7 +245,7 @@ export function EntitiesPage() {
   };
 
   return (
-    <div className="container mx-auto animate-in space-y-6 fade-in duration-200 md:space-y-8">
+    <Box2>
       <PageHeader
         title="Firms & Owners"
         description="Our proprietorships and the people behind them, plus external parties whose vehicles we run. Loans are recorded against these names."
@@ -257,8 +256,8 @@ export function EntitiesPage() {
         }
       />
 
-      <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="space-y-4 border-b border-border p-4 sm:p-6">
+      <Box3 className="ss-panel">
+        <Box4>
           <Tabs
             idPrefix="entities"
             items={FILTER_TABS}
@@ -266,34 +265,30 @@ export function EntitiesPage() {
             onValueChange={handleTabChange}
           />
 
-          <div className="relative w-full max-w-sm">
-            <SearchIcon
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
+          <Box5>
+            <StyledSearchIcon
               size={16}
             />
-            <Input
+            <EntitiesSearchInput
               data-testid="entities-search-input"
               placeholder="Search by name or phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-background pl-9 pr-9 max-md:bg-card"
             />
             {searchQuery && (
-              <Button
+              <StyledButton
                 variant="ghost"
                 type="button"
                 onClick={clearSearch}
-                className="absolute right-3 top-1/2 h-auto -translate-y-1/2 p-0 text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground"
                 aria-label="Clear search"
               >
                 <XIcon size={16} />
-              </Button>
+              </StyledButton>
             )}
-          </div>
-        </div>
+          </Box5>
+        </Box4>
 
-        <div
-          className="p-4 pb-2 sm:p-6 sm:pb-4"
+        <Box6
           role="tabpanel"
           id={`entities-panel-${activeTab}`}
           aria-labelledby={`entities-tab-${activeTab}`}
@@ -318,8 +313,8 @@ export function EntitiesPage() {
             />
           ) : (
             <>
-              {/* Table — DataTable renders it as cards below md */}
-              <DataTable
+              {/* Table — ListTable renders it as cards below md */}
+              <ListTable caption="Firms and owners"
                 columns={columns}
                 data={entities}
                 rowKey={(e) => String(e.id)}
@@ -332,8 +327,8 @@ export function EntitiesPage() {
               {/* Mobile Cards */}
             </>
           )}
-        </div>
-      </div>
+        </Box6>
+      </Box3>
 
       <EntityModal
         isOpen={showModal}
@@ -355,6 +350,6 @@ export function EntitiesPage() {
         isLoading={deleteLoading}
         error={deleteError}
       />
-    </div>
+    </Box2>
   );
 }

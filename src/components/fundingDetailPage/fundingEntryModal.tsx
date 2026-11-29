@@ -1,28 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import { SaveIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { Textarea } from "@ui/components/textarea";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { FundingDirection, FundingEntryType } from "@/components/loansPage/loansPage.types";
 import { formatCurrencyPrecise } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
+import { Stack, StyledAlert, StyledSpinner, StyledModalContent, StyledSaveIcon } from "./fundingEntryModal.styled";
 
 export interface FundingEntryModalProps {
   isOpen: boolean;
@@ -152,7 +142,7 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
       </ModalHeader>
 
       <ModalBody>
-        <div className="flex flex-col gap-4">
+        <Stack>
           <FormField
             label="Amount (₹)"
             required
@@ -229,12 +219,12 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
               />
             )}
           </FormField>
-        </div>
+        </Stack>
 
         {error && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert tone="danger" scrollIntoView>
             {error}
-          </Alert>
+          </StyledAlert>
         )}
       </ModalBody>
 
@@ -244,9 +234,9 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
         </Button>
         <Button onClick={handleSubmit} disabled={loading}>
           {loading ? (
-            <Spinner size="sm" className="mr-2" />
+            <StyledSpinner size="sm" />
           ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
+            <StyledSaveIcon size={16} />
           )}
           {loading ? "Saving..." : "Record"}
         </Button>
@@ -260,9 +250,9 @@ export const FundingEntryModal: React.FC<FundingEntryModalProps> = ({
   ...rest
 }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && rest.onClose()}>
-    <ModalContent style={{ maxWidth: "28rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && <FundingEntryForm {...rest} />}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

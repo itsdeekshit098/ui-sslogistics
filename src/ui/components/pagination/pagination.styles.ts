@@ -1,15 +1,12 @@
 import styled, { css } from "styled-components";
 import { animation, spin } from "../../tokens/keyframes";
-import { color, fontWeight, mix, radius, space } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, shadow, mix, radius, space } from "../../tokens/tokens";
 import { colorTransition, onSm, text } from "../../styles/mixins";
 import { Button } from "../button";
 import { LoaderIcon } from "../../icons";
 import { SelectTrigger } from "../select";
 
-// Tailwind's slate-400, the ellipsis grey. Same in light and dark.
-const ELLIPSIS = "oklch(70.4% 0.04 256.788)";
-
-const SHADOW = "0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)";
+const ELLIPSIS = color.placeholderForeground;
 
 // ─── Phone footer ("Load more") ──────────────────────────────────────────────
 
@@ -20,7 +17,7 @@ export const MoreRoot = styled.div`
     align-items: center;
     gap: ${space[3]};
     padding-top: ${space[4]};
-    font-size: 13px;
+    font-size: ${fontSize.caption};
     color: ${color.mutedForeground};
   }
 `;
@@ -198,7 +195,7 @@ export const PageButton = styled(Button)<{ $active: boolean }>`
             background-color: ${color.primary};
             color: ${color.primaryForeground};
             font-weight: ${fontWeight.medium};
-            box-shadow: ${SHADOW};
+            box-shadow: ${shadow.sm};
 
             @media (hover: hover) {
               &:hover {
