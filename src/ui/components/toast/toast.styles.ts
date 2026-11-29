@@ -3,11 +3,12 @@ import { enterFrom } from "../../tokens/keyframes";
 import { color, fontWeight, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { colorTransition, onDesktop, playOnce, text } from "../../styles/mixins";
 import { toneColors, type Tone } from "../../styles/tone";
+import type { ToastPosition } from "./toast.types";
 
 const slideUp = enterFrom({ opacity: 0, y: "0.5rem" });
 
 /** Fixed to the bottom of the screen, above modals so a message from a dialog stays visible. */
-export const Viewport = styled.div`
+export const Viewport = styled.div<{ $position: ToastPosition }>`
   @layer ui {
     pointer-events: none;
     position: fixed;
@@ -28,6 +29,31 @@ export const Viewport = styled.div`
     width: 24rem;
     align-items: stretch;
   `)}
+
+  /* Other positions only add rules, so the default (bottom-right) is as it was. */
+  ${(p) =>
+    p.$position.startsWith("top") &&
+    css`
+      @layer ui {
+        top: 0;
+        bottom: auto;
+        padding-top: calc(${space[4]} + env(safe-area-inset-top));
+        padding-bottom: ${space[4]};
+      }
+    `}
+  ${(p) =>
+    p.$position.endsWith("left") &&
+    onDesktop(css`
+      left: 0;
+      right: auto;
+    `)}
+  ${(p) =>
+    p.$position.endsWith("center") &&
+    onDesktop(css`
+      left: 50%;
+      right: auto;
+      translate: -50% 0;
+    `)}
 `;
 
 export const Item = styled.div<{ $tone: Tone }>`
@@ -50,6 +76,15 @@ export const Item = styled.div<{ $tone: Tone }>`
     /* A coloured edge carries the meaning at a glance. */
     border-left-width: 4px;
     border-left-color: ${(p) => toneColors[p.$tone].accent};
+  }
+`;
+
+export const IconSlot = styled.span<{ $tone: Tone }>`
+  @layer ui {
+    display: inline-flex;
+    flex-shrink: 0;
+    margin-top: 1px;
+    color: ${(p) => toneColors[p.$tone].accent};
   }
 `;
 

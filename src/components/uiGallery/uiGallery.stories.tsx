@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type Ref } from "react";
+import { Accordion, AccordionItem } from "@ui/components/accordion";
 import { Alert } from "@ui/components/alert";
 import { Avatar } from "@ui/components/avatar";
 import { Badge, type BadgeVariant } from "@ui/components/badge";
@@ -44,12 +45,25 @@ import { Spinner, type SpinnerSize } from "@ui/components/spinner";
 import { Switch } from "@ui/components/switch";
 import { Text } from "@ui/components/text";
 import { Tabs } from "@ui/components/tabs";
-import { useToast } from "@ui/components/toast";
+import { ToastProvider, useToast, type ToastPosition } from "@ui/components/toast";
 import { Tooltip } from "@ui/components/tooltip";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { StatCard } from "@ui/patterns/statCard";
-import { PlusIcon, TrashIcon, PencilIcon, TruckIcon, WalletIcon } from "@ui/icons";
+import {
+  ArrowRightIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  DownloadIcon,
+  FilterIcon,
+  PencilIcon,
+  PhoneIcon,
+  PlusIcon,
+  SearchIcon,
+  TrashIcon,
+  TruckIcon,
+  WalletIcon,
+} from "@ui/icons";
 import { todayInIndia } from "@/lib/dateOnly";
 import type { Args, Story } from "./uiGallery.types";
 import { jsx, TONES } from "./uiGallery.utils";
@@ -89,6 +103,13 @@ const buttonControls = {
   children: { type: "text", default: "Save changes" },
   variant: { type: "select", options: BUTTON_VARIANTS, default: "default" },
   size: { type: "select", options: BUTTON_SIZES, default: "default" },
+  icon: { type: "boolean", default: false },
+  trailingIcon: { type: "boolean", default: false },
+  hiddenLabel: { type: "boolean", default: false },
+  loading: { type: "boolean", default: false },
+  fullWidth: { type: "boolean", default: false },
+  justify: { type: "select", options: ["center", "start", "between"], default: "center" },
+  asLink: { type: "boolean", default: false },
   disabled: { type: "boolean", default: false },
 } as const;
 
@@ -96,15 +117,39 @@ const button: Story = {
   id: "button",
   name: "Button",
   group: "Actions",
-  description: "The one action control. `variant` is how it looks; `asChild` gives the look to a link.",
+  description:
+    "The one action control. `variant` is how it looks, `size` how big. `icon` / `trailingIcon` add icons, `hiddenLabel` shows the icon only (the label is still read out), `loading` swaps the icon for a spinner, `fullWidth` + `justify` fill a row. `asChild` gives the look to a link.",
   controls: buttonControls,
-  Preview: ({ args }) => (
-    <Button variant={args.variant as ButtonVariant} size={args.size as ButtonSize} disabled={Boolean(args.disabled)}>
-      {args.size === "icon" ? <PlusIcon size={16} /> : String(args.children)}
-    </Button>
-  ),
+  Preview: ({ args }) => {
+    const button = (
+      <Button
+        variant={args.variant as ButtonVariant}
+        size={args.size as ButtonSize}
+        icon={args.icon ? <DownloadIcon size={16} /> : undefined}
+        trailingIcon={args.trailingIcon ? <ChevronDownIcon size={16} /> : undefined}
+        hiddenLabel={Boolean(args.hiddenLabel)}
+        loading={Boolean(args.loading)}
+        fullWidth={Boolean(args.fullWidth)}
+        justify={args.justify as "center"}
+        href={args.asLink ? "https://example.com" : undefined}
+        target={args.asLink ? "_blank" : undefined}
+        disabled={Boolean(args.disabled)}
+      >
+        {args.size === "icon" && !args.icon ? <PlusIcon size={16} /> : String(args.children)}
+      </Button>
+    );
+    return args.fullWidth ? <Box2>{button}</Box2> : button;
+  },
   Examples: () => (
     <Stack>
+      <Row>
+        <Button href="https://example.com" target="_blank" variant="outline" trailingIcon={<ArrowRightIcon size={16} />}>
+          Link to another site
+        </Button>
+        <Button href="/sample.csv" download variant="link">
+          Download a file
+        </Button>
+      </Row>
       <Row>
         {BUTTON_VARIANTS.map((v) => (
           <Button key={v} variant={v}>
@@ -121,9 +166,46 @@ const button: Story = {
         </Button>
         <Button disabled>Disabled</Button>
       </Row>
+      <Row>
+        <Button icon={<PlusIcon size={16} />}>Add vehicle</Button>
+        <Button variant="outline" icon={<DownloadIcon size={16} />}>
+          Export CSV
+        </Button>
+        <Button variant="secondary" trailingIcon={<ArrowRightIcon size={16} />}>
+          Next
+        </Button>
+        <Button variant="outline" loading icon={<DownloadIcon size={16} />}>
+          Exporting
+        </Button>
+      </Row>
+      <Row>
+        <Button hiddenLabel size="sm" variant="outline" icon={<PencilIcon size={14} />}>
+          Edit
+        </Button>
+        <Button hiddenLabel variant="outline" icon={<FilterIcon size={16} />}>
+          Filters
+        </Button>
+        <Button hiddenLabel size="lg" variant="destructive" icon={<TrashIcon size={18} />}>
+          Delete
+        </Button>
+      </Row>
+      <Box2>
+        <Button fullWidth justify="between" variant="outline" trailingIcon={<ChevronRightIcon size={16} />}>
+          Vehicle documents
+        </Button>
+      </Box2>
     </Stack>
   ),
-  code: (args) => jsx("Button", args, buttonControls, { children: "children" }),
+  code: (args) =>
+    jsx("Button", { ...args, asLink: false }, buttonControls, {
+      children: args.hiddenLabel || args.size !== "icon" ? "children" : undefined,
+      skip: ["icon", "trailingIcon"],
+      extra: [
+        ...(args.asLink ? ['href="https://example.com"', 'target="_blank"'] : []),
+        ...(args.icon ? ["icon={<DownloadIcon size={16} />}"] : []),
+        ...(args.trailingIcon ? ["trailingIcon={<ChevronDownIcon size={16} />}"] : []),
+      ],
+    }),
 };
 
 const menu: Story = {
@@ -175,28 +257,92 @@ const menu: Story = {
     `<Menu\n  label="Row actions"${args.placement !== "bottom-start" ? `\n  placement="${args.placement}"` : ""}\n  trigger={(props) => <Button variant="outline" {...props}>Actions</Button>}\n  items={[{ key: "edit", label: "Edit", onSelect }, …]}\n/>`,
 };
 
+const tooltipControls = {
+  content: { type: "text", default: "Mark this EMI as paid" },
+  placement: {
+    type: "select",
+    options: [
+      "top",
+      "top-start",
+      "top-end",
+      "bottom",
+      "bottom-start",
+      "bottom-end",
+      "left",
+      "left-start",
+      "left-end",
+      "right",
+      "right-start",
+      "right-end",
+    ],
+    default: "top",
+  },
+  appearance: { type: "select", options: ["inverse", "neutral"], default: "inverse" },
+  size: { type: "select", options: ["sm", "md", "lg"], default: "md" },
+  trigger: { type: "select", options: ["hover focus", "click", "hover", "focus"], default: "hover focus" },
+  delay: { type: "number", default: 200, min: 0, max: 2000, step: 100 },
+  maxWidth: { type: "number", default: 250, min: 120, max: 500, step: 10 },
+  arrow: { type: "boolean", default: true },
+  interactive: { type: "boolean", default: false },
+  disabled: { type: "boolean", default: false },
+} as const;
+
 const tooltip: Story = {
   id: "tooltip",
   name: "Tooltip",
   group: "Actions",
-  description: "A short hint on hover or focus.",
-  controls: {
-    content: { type: "text", default: "Mark this EMI as paid" },
-    position: {
-      type: "select",
-      options: ["top", "bottom", "left", "right"],
-      default: "top",
-    },
-    delay: { type: "number", default: 200, min: 0, max: 2000, step: 100 },
-  },
+  description:
+    "A short hint. `placement` picks one of 12 spots (it flips when there is no room), `appearance` dark or light, `trigger` hover, focus and/or click. `interactive` lets it hold a link; `open` / `onOpenChange` control it from outside. Escape closes it.",
+  controls: tooltipControls,
   Preview: ({ args }) => (
-    <Tooltip content={String(args.content)} position={args.position as "top"} delay={Number(args.delay)}>
-      <Button variant="outline">Hover me</Button>
+    <Tooltip
+      content={String(args.content)}
+      placement={args.placement as "top"}
+      appearance={args.appearance as "inverse"}
+      size={args.size as "md"}
+      trigger={String(args.trigger).split(" ") as ("hover" | "focus" | "click")[]}
+      delay={Number(args.delay)}
+      maxWidth={Number(args.maxWidth)}
+      arrow={Boolean(args.arrow)}
+      interactive={Boolean(args.interactive)}
+      disabled={Boolean(args.disabled)}
+    >
+      <Button variant="outline">{args.trigger === "click" ? "Click me" : "Hover me"}</Button>
     </Tooltip>
   ),
+  Examples: () => (
+    <Row>
+      <Tooltip content="Export the filtered list as CSV" placement="bottom-start">
+        <Button hiddenLabel variant="outline" icon={<DownloadIcon size={16} />}>
+          Export
+        </Button>
+      </Tooltip>
+      <Tooltip
+        appearance="neutral"
+        size="lg"
+        maxWidth={320}
+        content="The EMI is overdue when it is unpaid after its due date. Waived and bounced EMIs are not counted."
+      >
+        <Button variant="ghost">What counts as overdue?</Button>
+      </Tooltip>
+      <Tooltip trigger="click" appearance="neutral" interactive content={<Text>Opened by a click. Click outside or press Escape to close.</Text>}>
+        <Button variant="outline">Click for details</Button>
+      </Tooltip>
+      <Tooltip content="You can't delete a vehicle with trips" placement="right" size="sm">
+        <Button variant="destructive" disabled>
+          Delete
+        </Button>
+      </Tooltip>
+    </Row>
+  ),
   code: (args) =>
-    jsx("Tooltip", args, tooltip.controls, {
+    jsx("Tooltip", args, tooltipControls, {
       always: ["content"],
+      skip: ["trigger"],
+      extra:
+        args.trigger === "hover focus"
+          ? []
+          : [`trigger={${JSON.stringify(String(args.trigger).includes(" ") ? String(args.trigger).split(" ") : args.trigger)}}`],
       body: "<Button>Hover me</Button>",
     }),
 };
@@ -205,6 +351,12 @@ const tooltip: Story = {
 
 const inputControls = {
   placeholder: { type: "text", default: "Search vehicles" },
+  fieldSize: { type: "select", options: ["default", "sm", "lg"], default: "default" },
+  icon: { type: "boolean", default: false },
+  prefix: { type: "text", default: "" },
+  suffix: { type: "text", default: "" },
+  clearable: { type: "boolean", default: false },
+  loading: { type: "boolean", default: false },
   disabled: { type: "boolean", default: false },
   invalid: { type: "boolean", default: false },
 } as const;
@@ -213,19 +365,37 @@ const input: Story = {
   id: "input",
   name: "Input",
   group: "Inputs",
-  description: "A single-line text field.",
+  description:
+    "A single-line text field. `prefix` / `suffix` put text inside it (₹, km), `icon` / `trailingIcon` icons, `clearable` a × button that empties it, `loading` a spinner. Without them it is the plain input.",
   controls: inputControls,
   Preview: ({ args }) => (
     <StyledInput
       placeholder={String(args.placeholder)}
+      fieldSize={args.fieldSize as "default"}
+      icon={args.icon ? <SearchIcon size={16} /> : undefined}
+      prefix={args.prefix ? String(args.prefix) : undefined}
+      suffix={args.suffix ? String(args.suffix) : undefined}
+      clearable={Boolean(args.clearable)}
+      loading={Boolean(args.loading)}
       disabled={Boolean(args.disabled)}
       aria-invalid={args.invalid ? true : undefined}
     />
   ),
+  Examples: () => (
+    <Stack>
+      <StyledInput icon={<SearchIcon size={16} />} clearable defaultValue="TN 38" placeholder="Search vehicles" />
+      <StyledInput prefix="₹" placeholder="0.00" inputMode="decimal" />
+      <StyledInput suffix="km" placeholder="Distance" inputMode="numeric" />
+      <StyledInput prefix="+91" icon={<PhoneIcon size={16} />} placeholder="Phone number" />
+      <StyledInput icon={<TruckIcon size={16} />} loading defaultValue="KA 01 AB 7733" />
+      <StyledInput fieldSize="sm" placeholder="Small, level with a small button" />
+      <StyledInput fieldSize="lg" placeholder="Large" />
+    </Stack>
+  ),
   code: (args) =>
     jsx("Input", args, inputControls, {
-      skip: ["invalid"],
-      extra: args.invalid ? ["aria-invalid"] : [],
+      skip: ["invalid", "icon"],
+      extra: [...(args.icon ? ["icon={<SearchIcon size={16} />}"] : []), ...(args.invalid ? ["aria-invalid"] : [])],
     }),
 };
 
@@ -532,6 +702,10 @@ const alertControls = {
     type: "text",
     default: "TN 38 BX 4021 needs a renewal before it can run.",
   },
+  size: { type: "select", options: ["default", "sm"], default: "default" },
+  withActions: { type: "boolean", default: false },
+  actionsPosition: { type: "select", options: ["right", "bottom"], default: "right" },
+  verticalAlign: { type: "select", options: ["top", "middle"], default: "top" },
 } as const;
 
 const alert: Story = {
@@ -541,7 +715,20 @@ const alert: Story = {
   description: "An inline message about something on the page.",
   controls: alertControls,
   Preview: ({ args }) => (
-    <Alert tone={args.tone as "info"} title={args.title ? String(args.title) : undefined}>
+    <Alert
+      tone={args.tone as "info"}
+      title={args.title ? String(args.title) : undefined}
+      size={args.size as "default"}
+      actionsPosition={args.actionsPosition as "right"}
+      verticalAlign={args.verticalAlign as "top"}
+      action={
+        args.withActions ? (
+          <Button size="sm" variant="outline">
+            Renew
+          </Button>
+        ) : undefined
+      }
+    >
       {String(args.children)}
     </Alert>
   ),
@@ -554,7 +741,12 @@ const alert: Story = {
       ))}
     </Stack2>
   ),
-  code: (args) => jsx("Alert", args, alertControls, { children: "children" }),
+  code: (args) =>
+    jsx("Alert", args, alertControls, {
+      children: "children",
+      skip: ["withActions"],
+      extra: args.withActions ? ["action={<Button>Renew</Button>}"] : [],
+    }),
 };
 
 const badgeControls = {
@@ -594,7 +786,9 @@ const chipControls = {
     options: ["subtle", "outline", "solid"],
     default: "subtle",
   },
-  size: { type: "select", options: ["md", "sm"], default: "md" },
+  size: { type: "select", options: ["md", "sm", "lg"], default: "md" },
+  icon: { type: "boolean", default: false },
+  trailingIcon: { type: "boolean", default: false },
   selected: { type: "boolean", default: false },
   removable: { type: "boolean", default: false },
 } as const;
@@ -610,6 +804,8 @@ const chip: Story = {
       tone={args.tone as "neutral"}
       variant={args.variant as "subtle"}
       size={args.size as "md"}
+      icon={args.icon ? <TruckIcon size={14} /> : undefined}
+      trailingIcon={args.trailingIcon ? <ChevronDownIcon size={14} /> : undefined}
       selected={Boolean(args.selected)}
       onRemove={args.removable ? () => {} : undefined}
     >
@@ -619,8 +815,12 @@ const chip: Story = {
   code: (args) =>
     jsx("Chip", args, chipControls, {
       children: "children",
-      skip: ["removable"],
-      extra: args.removable ? ["onRemove={clear}"] : [],
+      skip: ["removable", "icon", "trailingIcon"],
+      extra: [
+        ...(args.icon ? ["icon={<TruckIcon size={14} />}"] : []),
+        ...(args.trailingIcon ? ["trailingIcon={<ChevronDownIcon size={14} />}"] : []),
+        ...(args.removable ? ["onRemove={clear}"] : []),
+      ],
     }),
 };
 
@@ -676,15 +876,42 @@ const skeleton: Story = {
     `<Skeleton width={${args.width}} height={${args.height}}${args.tone !== "default" ? ` tone="${args.tone}"` : ""} />`,
 };
 
+function ToastTrigger({ args }: { args: Args }) {
+  const { toast: show } = useToast();
+  return (
+    <Button
+      variant="outline"
+      onClick={() =>
+        show({
+          tone: args.tone as "success",
+          title: String(args.title),
+          description: String(args.description),
+          duration: Number(args.duration),
+          icon: args.withIcon ? <WalletIcon size={16} /> : undefined,
+        })
+      }
+    >
+      Show toast
+    </Button>
+  );
+}
+
 const toast: Story = {
   id: "toast",
   name: "Toast",
   group: "Feedback",
-  description: "A message that appears and leaves by itself. Call `useToast()` anywhere under the provider.",
+  description:
+    "A message that appears and leaves by itself. Call `useToast()` anywhere under the provider; `position` and `maxVisible` are set on the provider.",
   controls: {
     tone: { type: "select", options: TONES, default: "success" },
     title: { type: "text", default: "Payment recorded" },
     description: { type: "text", default: "₹12,500 on loan LN-0042" },
+    position: {
+      type: "select",
+      options: ["bottom-right", "bottom-center", "bottom-left", "top-right", "top-center", "top-left"],
+      default: "bottom-right",
+    },
+    withIcon: { type: "boolean", default: false },
     duration: {
       type: "number",
       default: 4000,
@@ -693,29 +920,58 @@ const toast: Story = {
       step: 1000,
     },
   },
-  Preview: function Preview({ args }) {
-    const { toast: show } = useToast();
-    return (
-      <Button
-        variant="outline"
-        onClick={() =>
-          show({
-            tone: args.tone as "success",
-            title: String(args.title),
-            description: String(args.description),
-            duration: Number(args.duration),
-          })
-        }
-      >
-        Show toast
-      </Button>
-    );
-  },
+  // Its own provider, so the position control can be tried.
+  Preview: ({ args }) => (
+    <ToastProvider position={args.position as ToastPosition}>
+      <ToastTrigger args={args} />
+    </ToastProvider>
+  ),
   code: (args) =>
     `const { toast } = useToast();\n\ntoast({\n  tone: "${args.tone}",\n  title: "${args.title}",\n  description: "${args.description}",\n});`,
 };
 
 // ───────────────────────── Navigation ─────────────────────────
+
+const accordionControls = {
+  singleExpand: { type: "boolean", default: false },
+  iconPosition: { type: "select", options: ["right", "left"], default: "right" },
+  size: { type: "select", options: ["default", "sm", "lg"], default: "default" },
+  bordered: { type: "boolean", default: true },
+} as const;
+
+const accordion: Story = {
+  id: "accordion",
+  name: "Accordion",
+  group: "Navigation",
+  description:
+    "Sections that open and close by their headings. `singleExpand` keeps one open at a time. An item takes a `title`, `description`, `icon`, `trailing` and `disabled`, and can be controlled with `open` + `onOpenChange`.",
+  controls: accordionControls,
+  Preview: ({ args }) => (
+    <Box2>
+      <Accordion
+        singleExpand={Boolean(args.singleExpand)}
+        iconPosition={args.iconPosition as "right"}
+        size={args.size as "default"}
+        bordered={Boolean(args.bordered)}
+      >
+        <AccordionItem title="Documents" description="RC, insurance, FC" icon={<TruckIcon size={16} />} defaultOpen>
+          Three documents are on file.
+        </AccordionItem>
+        <AccordionItem title="Payments" trailing={<Badge variant="warning-subtle">2 due</Badge>}>
+          Two instalments are waiting.
+        </AccordionItem>
+        <AccordionItem title="Archived" disabled>
+          Not available.
+        </AccordionItem>
+      </Accordion>
+    </Box2>
+  ),
+  code: (args) =>
+    jsx("Accordion", args, accordionControls, {
+      always: ["bordered"],
+      body: '<AccordionItem title="Documents" description="RC, insurance, FC">\n    …\n  </AccordionItem>',
+    }),
+};
 
 const tabs: Story = {
   id: "tabs",
@@ -949,27 +1205,76 @@ const label: Story = {
   code: (args) => `<Label htmlFor="vehicle">${args.children}</Label>\n<Input id="vehicle" />`,
 };
 
+const comboboxControls = {
+  placeholder: { type: "text", default: "Search vehicles" },
+  fieldSize: { type: "select", options: ["default", "sm", "lg"], default: "default" },
+  highlightMatches: { type: "boolean", default: false },
+  grouped: { type: "boolean", default: false },
+  withDescriptions: { type: "boolean", default: false },
+  disableRetired: { type: "boolean", default: false },
+  minChars: { type: "number", default: 0, min: 0, max: 3, step: 1 },
+  maxOptions: { type: "number", default: 0, min: 0, max: 5, step: 1 },
+  openOnFocus: { type: "boolean", default: true },
+  matchLabelOnly: { type: "boolean", default: false },
+  serverSearch: { type: "boolean", default: false },
+  clearable: { type: "boolean", default: true },
+  invalid: { type: "boolean", default: false },
+  disabled: { type: "boolean", default: false },
+} as const;
+
+/** A fleet with types and models, so grouping, keywords and disabled rows have something to show. */
+const FLEET_PICKER = [
+  { value: "TN-38-BX-4021", label: "TN 38 BX 4021", kind: "Tipper", model: "Tata Signa", retired: false },
+  { value: "TN-38-CD-1187", label: "TN 38 CD 1187", kind: "Bus", model: "Ashok Leyland Viking", retired: true },
+  { value: "KA-01-AB-7733", label: "KA 01 AB 7733", kind: "Trailer", model: "BharatBenz 4023", retired: false },
+  { value: "TN-37-EF-2290", label: "TN 37 EF 2290", kind: "Tipper", model: "Tata Prima", retired: false },
+  { value: "TN-38-GH-5512", label: "TN 38 GH 5512", kind: "Bus", model: "Eicher Skyline", retired: false },
+  { value: "TN-66-JK-0408", label: "TN 66 JK 0408", kind: "Trailer", model: "Ashok Leyland 4825", retired: false },
+];
+type FleetVehicle = (typeof FLEET_PICKER)[number];
+
 const combobox: Story = {
   id: "combobox",
   name: "Combobox",
   group: "Inputs",
-  description: "A searchable pick-one, for lists too long for a Select.",
-  controls: {
-    placeholder: { type: "text", default: "Search vehicles" },
-    clearable: { type: "boolean", default: true },
-    invalid: { type: "boolean", default: false },
-    disabled: { type: "boolean", default: false },
-  },
+  description:
+    "A searchable pick-one (a typeahead), for lists too long for a Select. Searches label and keywords; can group, disable, cap and highlight options, wait for `minChars`, or hand the search to the server with `onSearch` + `filter={false}` + `loading`.",
+  controls: comboboxControls,
   Preview: function Preview({ args }) {
     const [value, setValue] = useState("");
+    // A fake server: answers 600 ms after typing stops.
+    const [found, setFound] = useState(FLEET_PICKER);
+    const [searching, setSearching] = useState(false);
+    const search = (query: string) => {
+      setSearching(true);
+      window.setTimeout(() => {
+        const q = query.toLowerCase().replace(/\s+/g, "");
+        setFound(FLEET_PICKER.filter((v) => (v.label + v.model).toLowerCase().replace(/\s+/g, "").includes(q)));
+        setSearching(false);
+      }, 600);
+    };
+    const server = Boolean(args.serverSearch);
     return (
       <Box2>
-        <Combobox
-          options={VEHICLES}
+        <Combobox<FleetVehicle>
+          options={server ? found : FLEET_PICKER}
           value={value}
           onValueChange={setValue}
           getOptionLabel={(v) => v.label}
           getOptionValue={(v) => v.value}
+          getOptionKeywords={(v) => [v.model, v.kind]}
+          getOptionDescription={args.withDescriptions ? (v) => `${v.kind} · ${v.model}` : undefined}
+          getOptionGroup={args.grouped ? (v) => v.kind : undefined}
+          getOptionDisabled={args.disableRetired ? (v) => v.retired : undefined}
+          fieldSize={args.fieldSize as "default"}
+          highlightMatches={Boolean(args.highlightMatches)}
+          minChars={Number(args.minChars)}
+          maxOptions={Number(args.maxOptions) || undefined}
+          openOnFocus={Boolean(args.openOnFocus)}
+          matchLabelOnly={Boolean(args.matchLabelOnly)}
+          filter={server ? false : true}
+          onSearch={server ? search : undefined}
+          loading={server && searching}
           placeholder={String(args.placeholder)}
           clearable={Boolean(args.clearable)}
           invalid={Boolean(args.invalid)}
@@ -978,8 +1283,31 @@ const combobox: Story = {
       </Box2>
     );
   },
-  code: (args) =>
-    `<Combobox\n  options={vehicles}\n  value={vehicleId}\n  onValueChange={setVehicleId}\n  getOptionLabel={(v) => v.label}\n  getOptionValue={(v) => v.id}${args.placeholder !== "Search vehicles" ? `\n  placeholder="${args.placeholder}"` : ""}${args.clearable ? "" : "\n  clearable={false}"}${args.invalid ? "\n  invalid" : ""}${args.disabled ? "\n  disabled" : ""}\n/>`,
+  code: (args) => {
+    const lines = [
+      "options={vehicles}",
+      "value={vehicleId}",
+      "onValueChange={setVehicleId}",
+      "getOptionLabel={(v) => v.label}",
+      "getOptionValue={(v) => v.id}",
+      "getOptionKeywords={(v) => [v.model]}",
+    ];
+    if (args.withDescriptions) lines.push("getOptionDescription={(v) => `${v.kind} · ${v.model}`}");
+    if (args.grouped) lines.push("getOptionGroup={(v) => v.kind}");
+    if (args.disableRetired) lines.push("getOptionDisabled={(v) => v.retired}");
+    if (args.fieldSize !== "default") lines.push(`fieldSize="${args.fieldSize}"`);
+    if (args.highlightMatches) lines.push("highlightMatches");
+    if (Number(args.minChars)) lines.push(`minChars={${args.minChars}}`);
+    if (Number(args.maxOptions)) lines.push(`maxOptions={${args.maxOptions}}`);
+    if (!args.openOnFocus) lines.push("openOnFocus={false}");
+    if (args.matchLabelOnly) lines.push("matchLabelOnly");
+    if (args.serverSearch) lines.push("filter={false}", "onSearch={fetchVehicles}", "loading={searching}");
+    if (args.placeholder !== "Search vehicles") lines.push(`placeholder="${args.placeholder}"`);
+    if (!args.clearable) lines.push("clearable={false}");
+    if (args.invalid) lines.push("invalid");
+    if (args.disabled) lines.push("disabled");
+    return `<Combobox\n  ${lines.join("\n  ")}\n/>`;
+  },
 };
 
 const loadingOverlay: Story = {
@@ -1696,6 +2024,7 @@ export const STORIES: Story[] = [
   loadingOverlay,
   skeleton,
   toast,
+  accordion,
   tabs,
   pagination,
   pageHeader,

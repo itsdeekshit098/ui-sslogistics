@@ -1,7 +1,7 @@
 "use client";
 
 import { XIcon } from "../../icons";
-import { RemoveButton, Root } from "./chip.styles";
+import { IconSlot, RemoveButton, Root } from "./chip.styles";
 import type { ChipProps } from "./chip.types";
 
 /**
@@ -14,6 +14,8 @@ export function Chip({
   tone = "neutral",
   variant = "subtle",
   size = "md",
+  icon,
+  trailingIcon,
   selected = false,
   onRemove,
   removeLabel = "Remove",
@@ -35,7 +37,9 @@ export function Chip({
 
   const content = (
     <>
+      {icon != null && <IconSlot aria-hidden>{icon}</IconSlot>}
       {children}
+      {trailingIcon != null && <IconSlot aria-hidden>{trailingIcon}</IconSlot>}
       {onRemove && (
         <RemoveButton type="button" aria-label={removeLabel} onClick={onRemove} disabled={disabled}>
           <XIcon size={12} />

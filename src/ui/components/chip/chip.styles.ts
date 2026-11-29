@@ -6,10 +6,28 @@ import { toneColors, type Tone } from "../../styles/tone";
 interface RootProps {
   $tone: Tone;
   $variant: "subtle" | "outline" | "solid";
-  $size: "sm" | "md";
+  $size: "sm" | "md" | "lg";
   $interactive: boolean;
   $selected: boolean;
 }
+
+const sizes = {
+  sm: css`
+    ${text("xs")}
+    padding-inline: ${space[2]};
+    padding-block: ${space[0.5]};
+  `,
+  md: css`
+    ${text("sm")}
+    padding-inline: ${space[3]};
+    padding-block: ${space[1]};
+  `,
+  lg: css`
+    ${text("base")}
+    padding-inline: ${space[4]};
+    padding-block: ${space[1.5]};
+  `,
+};
 
 export const Root = styled.span<RootProps>`
   @layer ui {
@@ -20,9 +38,7 @@ export const Root = styled.span<RootProps>`
     border-width: 1px;
     border-style: solid;
     font-weight: ${fontWeight.medium};
-    ${(p) => (p.$size === "sm" ? text("xs") : text("sm"))}
-    padding-inline: ${(p) => (p.$size === "sm" ? space[2] : space[3])};
-    padding-block: ${(p) => (p.$size === "sm" ? space[0.5] : space[1])};
+    ${(p) => sizes[p.$size]}
     ${colorTransition}
 
     ${(p) => {
@@ -65,6 +81,14 @@ export const Root = styled.span<RootProps>`
           opacity: 50%;
         }
       `}
+  }
+`;
+
+export const IconSlot = styled.span`
+  @layer ui {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
   }
 `;
 

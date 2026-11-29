@@ -1,172 +1,154 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useControllableState } from "../../hooks/useControllableState";
+import { useEscapeKey } from "../../hooks/useEscapeKey";
+import { useOutsideClick } from "../../hooks/useOutsideClick";
 import type { TooltipProps } from "./tooltip.types";
 import { Beak, Bubble, Trigger } from "./tooltip.styles";
+import { computeTooltipCoords, normaliseTriggers, type TooltipCoords } from "./tooltip.utils";
 
 export function Tooltip({
   children,
   content,
-  position = "top",
+  placement,
+  position,
+  appearance = "inverse",
+  size = "md",
+  trigger,
   delay = 200,
+  closeDelay,
+  maxWidth = 250,
+  arrow = true,
+  interactive = false,
+  disabled = false,
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
 }: TooltipProps) {
-  const [isVisible, setIsVisible] = useState(false);
-  const [isPositioned, setIsPositioned] = useState(false);
-  const [coords, setCoords] = useState<{
-    top: number;
-    left: number;
-    actualPosition: "top" | "bottom" | "left" | "right";
-    beakX: number;
-    beakY: number;
-  }>({ top: 0, left: 0, actualPosition: position, beakX: 0, beakY: 0 });
+  const wantedPlacement = placement ?? position ?? "top";
+  const triggers = normaliseTriggers(trigger);
+  const hideAfter = closeDelay ?? (interactive ? 150 : 0);
+
+  const [open, setOpen] = useControllableState({ value: openProp, defaultValue: defaultOpen, onChange: onOpenChange });
+  const visible = open && !disabled && Boolean(content);
+
+  // Measured position. `null` until the bubble has been measured, so it is never seen in the wrong place.
+  const [coords, setCoords] = useState<TooltipCoords | null>(null);
+  // Forget the old position when it closes (adjusting state during render, as React recommends, not in an effect).
+  const [wasVisible, setWasVisible] = useState(visible);
+  if (wasVisible !== visible) {
+    setWasVisible(visible);
+    if (!visible) setCoords(null);
+  }
+
   const triggerRef = useRef<HTMLDivElement>(null);
-  const tooltipRef = useRef<HTMLDivElement>(null);
-  const timerRef = useRef<NodeJS.Timeout | null>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const id = useId();
 
-  const showTooltip = () => {
-    if (!content) return;
+  const clearTimer = () => {
     if (timerRef.current) clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => {
-      setIsVisible(true);
-    }, delay);
+    timerRef.current = null;
+  };
+  const show = (wait: number) => {
+    if (disabled || !content) return;
+    clearTimer();
+    if (wait <= 0) setOpen(true);
+    else timerRef.current = setTimeout(() => setOpen(true), wait);
+  };
+  const hide = (wait = hideAfter) => {
+    clearTimer();
+    if (wait <= 0) setOpen(false);
+    else timerRef.current = setTimeout(() => setOpen(false), wait);
   };
 
-  const hideTooltip = () => {
-    if (timerRef.current) clearTimeout(timerRef.current);
-    setIsVisible(false);
-    setIsPositioned(false);
-  };
+  useEscapeKey(() => hide(0), visible);
+  // A click-opened tooltip closes on a click anywhere else.
+  useOutsideClick([triggerRef, bubbleRef], () => hide(0), visible && triggers.has("click"));
 
   useEffect(() => {
-    if (!isVisible) return;
+    if (!visible) return;
 
-    const updateCoords = () => {
-      if (!triggerRef.current || !tooltipRef.current) return;
-
-      const rect = triggerRef.current.getBoundingClientRect();
-      const tipRect = tooltipRef.current.getBoundingClientRect();
-
-      if (tipRect.width === 0 || tipRect.height === 0) return;
-
-      let top = 0;
-      let left = 0;
-      let actualPos = position;
-      let beakX = 0;
-      let beakY = 0;
-
-      if (position === "top" || position === "bottom") {
-        left = rect.left + rect.width / 2 - tipRect.width / 2;
-        const originalLeft = left;
-
-        if (left < 8) left = 8;
-        if (left + tipRect.width > window.innerWidth - 8) {
-          left = window.innerWidth - tipRect.width - 8;
-        }
-        beakX = originalLeft - left;
-
-        if (position === "top") {
-          top = rect.top - tipRect.height - 8;
-          if (top < 8) {
-            top = rect.bottom + 8;
-            actualPos = "bottom";
-          }
-        } else {
-          top = rect.bottom + 8;
-          if (top + tipRect.height > window.innerHeight - 8) {
-            top = rect.top - tipRect.height - 8;
-            actualPos = "top";
-          }
-        }
-      } else {
-        top = rect.top + rect.height / 2 - tipRect.height / 2;
-        const originalTop = top;
-
-        if (top < 8) top = 8;
-        if (top + tipRect.height > window.innerHeight - 8) {
-          top = window.innerHeight - tipRect.height - 8;
-        }
-        beakY = originalTop - top;
-
-        if (position === "right") {
-          left = rect.right + 8;
-          if (left + tipRect.width > window.innerWidth - 8) {
-            left = rect.left - tipRect.width - 8;
-            actualPos = "left";
-          }
-        } else {
-          left = rect.left - tipRect.width - 8;
-          if (left < 8) {
-            left = rect.right + 8;
-            actualPos = "right";
-          }
-        }
-      }
-
-      setCoords({ top, left, actualPosition: actualPos, beakX, beakY });
-      setIsPositioned(true);
+    const update = () => {
+      if (!triggerRef.current || !bubbleRef.current) return;
+      const bubble = bubbleRef.current.getBoundingClientRect();
+      if (bubble.width === 0 || bubble.height === 0) return;
+      setCoords(
+        computeTooltipCoords(triggerRef.current.getBoundingClientRect(), bubble, wantedPlacement, {
+          width: window.innerWidth,
+          height: window.innerHeight,
+        }),
+      );
     };
 
-    // Calculate immediately
-    updateCoords();
-
-    const resizeObserver = new ResizeObserver(() => {
-      updateCoords();
-    });
-
-    if (tooltipRef.current) {
-      resizeObserver.observe(tooltipRef.current);
-    }
-    if (triggerRef.current) {
-      resizeObserver.observe(triggerRef.current);
-    }
-
-    window.addEventListener("scroll", updateCoords, { passive: true });
-    window.addEventListener("resize", updateCoords, { passive: true });
+    update();
+    const resizeObserver = new ResizeObserver(update);
+    if (bubbleRef.current) resizeObserver.observe(bubbleRef.current);
+    if (triggerRef.current) resizeObserver.observe(triggerRef.current);
+    window.addEventListener("scroll", update, { passive: true, capture: true });
+    window.addEventListener("resize", update, { passive: true });
 
     return () => {
       resizeObserver.disconnect();
-      window.removeEventListener("scroll", updateCoords);
-      window.removeEventListener("resize", updateCoords);
+      window.removeEventListener("scroll", update, true);
+      window.removeEventListener("resize", update);
     };
-  }, [isVisible, position, content]);
+  }, [visible, wantedPlacement, content]);
 
-  // Clean up
-  useEffect(() => {
-    return () => {
-      if (timerRef.current) clearTimeout(timerRef.current);
-    };
-  }, []);
+  useEffect(() => clearTimer, []);
+
+  const hover = triggers.has("hover");
+  const focus = triggers.has("focus");
+  const click = triggers.has("click");
 
   return (
     <>
       <Trigger
         data-ui="tooltip-trigger"
         ref={triggerRef}
-        onMouseEnter={showTooltip}
-        onMouseLeave={hideTooltip}
-        onFocus={showTooltip}
-        onBlur={hideTooltip}
-        onPointerDown={showTooltip}
-        onPointerUp={hideTooltip}
-        onPointerCancel={hideTooltip}
+        aria-describedby={visible ? id : undefined}
+        onMouseEnter={hover ? () => show(delay) : undefined}
+        onMouseLeave={hover ? () => hide() : undefined}
+        onFocus={focus ? () => show(delay) : undefined}
+        onBlur={
+          focus
+            ? (event) => {
+                // Moving focus into an interactive bubble keeps it open.
+                if (interactive && bubbleRef.current?.contains(event.relatedTarget as Node)) return;
+                hide(0);
+              }
+            : undefined
+        }
+        // Press and hold on a touch screen; with `click` the click itself decides.
+        onPointerDown={hover && !click ? () => show(delay) : undefined}
+        onPointerUp={hover && !click ? () => hide(0) : undefined}
+        onPointerCancel={hover && !click ? () => hide(0) : undefined}
+        onClick={click ? () => (visible ? hide(0) : show(0)) : undefined}
       >
         {children}
       </Trigger>
-      {isVisible &&
-        content &&
+      {visible &&
         createPortal(
           <Bubble
             data-ui="tooltip"
-            ref={tooltipRef}
-            $top={coords.top}
-            $left={coords.left}
-            $beakX={coords.beakX}
-            $beakY={coords.beakY}
-            $positioned={isPositioned}
+            id={id}
+            role="tooltip"
+            ref={bubbleRef}
+            $top={coords?.top ?? 0}
+            $left={coords?.left ?? 0}
+            $arrowOffset={coords?.arrowOffset ?? 0}
+            $positioned={coords !== null}
+            $appearance={appearance}
+            $size={size}
+            $maxWidth={maxWidth}
+            $interactive={interactive}
+            onMouseEnter={interactive ? clearTimer : undefined}
+            onMouseLeave={interactive && hover ? () => hide() : undefined}
           >
             {content}
-            <Beak $side={coords.actualPosition} />
+            {arrow && <Beak $side={coords?.side ?? "top"} $appearance={appearance} />}
           </Bubble>,
           document.body,
         )}

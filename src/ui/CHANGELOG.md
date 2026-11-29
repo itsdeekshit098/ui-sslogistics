@@ -2,6 +2,21 @@
 
 Changes to `src/ui`, newest first. What a user sees is in [docs/CHANGELOG.md](../../docs/CHANGELOG.md); how to use the library is in [docs/ui/README.md](../../docs/ui/README.md).
 
+## 2026-11-29 — Accordion, field sizes, link buttons, and more options
+
+- **Added:** `Accordion` / `AccordionItem` (built on `details`).
+- **Added:** `Button` `href` (with `target`, `rel`, `download`); `Input` and `Combobox` `fieldSize`; `Input` `clearLabel`, `clearTestId`; `Chip` `icon`, `trailingIcon`, `size="lg"`; `Alert` `size`, `actionsPosition`, `verticalAlign`; `ToastProvider` `position`, `maxVisible`; toast `icon`.
+- **Changed:** an `Input` leading `icon` sits level with the `Combobox` icon (12px from the field's edge).
+
+## 2026-11-29 — Button, Tooltip, Combobox and Input: more options ([0019](../../docs/decisions/0019-component-options-from-a-reference.md))
+
+Referenced from elsewhere. Every option is opt-in; without it a component draws exactly as before.
+
+- **Added:** `Button` `icon`, `trailingIcon`, `hiddenLabel` (icon only, square, the label still read out), `fullWidth`, `justify` (`center` / `start` / `between`). While `loading`, the spinner takes the icon's place instead of being added.
+- **Added:** `Tooltip` `placement` in 12 spots (`top-start`, `right-end`, …; flips when there is no room; the old `position` still works), `appearance` (`inverse`, `neutral`), `size`, `trigger` (`hover`, `focus`, `click`, or several), `open` / `defaultOpen` / `onOpenChange`, `closeDelay`, `maxWidth`, `arrow`, `interactive` (holds a link or button), `disabled`. Escape closes it; the bubble has `role="tooltip"` and is linked to the trigger with `aria-describedby`.
+- **Added:** `Combobox` `onSearch` + `debounce` (server search), `filter` (`false` or your own function), `matchLabelOnly`, `minChars`, `maxOptions`, `highlightMatches`, `openOnFocus`, `loading` / `loadingMessage`, `getOptionGroup` (headings), `getOptionDisabled` (skipped by the arrow keys), `renderOption`, `onInputChange`, `icon` (`null` for none). `emptyMessage` takes any content.
+- **Added:** `Input` `prefix`, `suffix`, `icon`, `trailingIcon`, `clearable` / `onClear`, `loading`. With any of them a box draws the field, and `className` goes on the box (`inputClassName` on the input).
+
 ## 2026-11-24 — Highlight
 
 - **Added:** `Highlight` (`text`, `query`) marks the first match of a search in a text, ignoring capitals and spaces ("ka01" finds "KA 01 AB 1234"). Moved out of the vehicles screen, which had its own copy; the mark now takes its colour from the `warning` token (35%) instead of a fixed value, so it follows the theme.

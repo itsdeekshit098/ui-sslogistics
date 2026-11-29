@@ -35,14 +35,15 @@ import { PlusIcon } from "@ui/icons";
 
 | Need | Use |
 |---|---|
-| Buttons, badges, cards, text fields, labels | `Button`, `Badge`, `Card…`, `Input`, `Textarea`, `Label` |
+| Buttons, badges, cards, text fields, labels | `Button` (icons, icon-only, full width, loading), `Badge`, `Card…`, `Input` (prefix, suffix, icons, clear button, loading), `Textarea`, `Label` |
 | A labelled field with hint and error (replaces `fieldGroup`/`fieldLabel`) | `FormField` (+ `FormGrid` for columns) |
 | A number / an amount in rupees | `NumberInput`, `MoneyInput` (no `1e20`, ≤ 2 decimals, never silently altered) |
 | A date / a month | `DatePicker`, `MonthPicker` (`YYYY-MM-DD` / `YYYY-MM` strings, no time zones; pass `today`) |
-| One of a list | `Select` (Radix), `Combobox` (searchable), `SegmentedControl`, `Tabs` |
+| One of a list | `Select` (Radix), `Combobox` (searchable; server search, groups, disabled options, highlighted matches), `SegmentedControl`, `Tabs` |
 | Yes/no, or one of a few | `Checkbox`, `Switch`, `RadioGroup` |
 | A menu of actions ("⋯") | `Menu` (a bottom sheet on phones) · anchored panels: `Popover` |
 | Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/…), `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip` |
+| Sections that open and close | `Accordion` / `AccordionItem` |
 | Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` + `useToast()` (transient) |
 | Status | `Chip` (filter/tag, removable), `Badge`, `Avatar`, `StatusDot` (a dot and a word), `Highlight` (marks the part of a text a search matched), `TruncatedText` (one line ending in "…", the whole text in a tooltip when cut off) |
 | Lists and tables | `DataTable` (cards on phones; the everyday list), `EnterpriseTable` (the list and data grid: selection, expansion, pinned columns, resizing, editing, reordering, server paging, row actions, phone cards), `ListTable` (`DataTable`'s props on the grid; what most list screens use), `Table…`, `Pagination` |
@@ -75,6 +76,7 @@ Two details from the Tailwind years that still matter: `font-size` and `line-hei
 
 ## API conventions
 
+- **Options before new components.** A variation of an existing control is an option on it, not a new component: `Button` takes `icon`, `trailingIcon`, `hiddenLabel`, `fullWidth`, `loading`; `Tooltip` takes `placement` (12 spots), `appearance`, `trigger`, `open`, `interactive`; `Combobox` takes `onSearch`, `filter`, `minChars`, `maxOptions`, `highlightMatches`, `getOptionGroup`, `getOptionDisabled`, `renderOption`, `loading`; `Input` takes `prefix`, `suffix`, `icon`, `clearable`, `loading`, `fieldSize` (a search box is `icon` + `clearable`, not a hand-placed magnifier); `Button` also takes `href`; `Chip`, `Alert` and toasts take icons, sizes and positions. The options were referenced from elsewhere and use our names ([decision 0019](../decisions/0019-component-options-from-a-reference.md)). Every one defaults to the old behaviour.
 - **New components** use `tone` (what it means: `neutral | primary | info | success | warning | danger`, from `styles/tone.ts`), `variant` (how it is drawn) and `size` (`sm | md | lg`). Button and Badge keep their original variant names for now.
 - **Controlled and uncontrolled:** `value` / `defaultValue` / `onValueChange` (and `checked` / `onCheckedChange`) through `useControllableState`.
 - Refs are forwarded; rest props go to the root; `className` is for outer layout only.

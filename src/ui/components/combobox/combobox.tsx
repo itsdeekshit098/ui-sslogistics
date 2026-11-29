@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  Fragment,
   useCallback,
   useEffect,
   useId,
@@ -10,11 +11,16 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { XIcon } from "../../icons";
+import { Highlight } from "../highlight";
+import { Spinner } from "../spinner";
 import {
   ClearButton,
+  CustomLeadingIcon,
   Empty,
   Field,
+  GroupLabel,
   LeadingIcon,
+  TrailingSpinner,
   Listbox,
   Option,
   OptionDescription,
@@ -51,6 +57,22 @@ const Combobox = <TOption,>({
   clearable = true,
   footer,
   "data-testid": dataTestId,
+  getOptionDisabled,
+  getOptionGroup,
+  renderOption,
+  filter = true,
+  matchLabelOnly = false,
+  onSearch,
+  debounce = 300,
+  onInputChange,
+  minChars = 0,
+  maxOptions,
+  highlightMatches = false,
+  openOnFocus = true,
+  loading = false,
+  loadingMessage = "Loading…",
+  icon,
+  fieldSize,
 }: ComboboxProps<TOption>) => {
   const generatedId = useId();
   const inputId = id ?? generatedId;
@@ -159,14 +181,17 @@ const Combobox = <TOption,>({
     const normalizedQuery = normalizeSearchText(searchText);
     const compactQuery = compactSearchText(searchText);
 
-    if (!normalizedQuery) {
+    if (!normalizedQuery || filter === false) {
       return options;
+    }
+    if (typeof filter === "function") {
+      return options.filter((option) => filter(option, searchText));
     }
 
     return options.filter((option) => {
       const searchableText = [
         getOptionLabel(option),
-        ...(getOptionKeywords?.(option) ?? []),
+        ...(matchLabelOnly ? [] : (getOptionKeywords?.(option) ?? [])),
       ].join(" ");
       const normalizedText = normalizeSearchText(searchableText);
       const compactText = compactSearchText(searchableText);
@@ -176,14 +201,72 @@ const Combobox = <TOption,>({
         compactText.includes(compactQuery)
       );
     });
-  }, [getOptionKeywords, getOptionLabel, options, searchText]);
+  }, [filter, getOptionKeywords, getOptionLabel, matchLabelOnly, options, searchText]);
+
+  // What the list shows, in the order it shows it: capped at `maxOptions`, then
+  // gathered under their headings, so the arrow keys walk the same order the eye does.
+  const shownOptions = useMemo(() => {
+    const capped = maxOptions != null ? filteredOptions.slice(0, maxOptions) : filteredOptions;
+    if (!getOptionGroup) return capped;
+    const groups = new Map<string, TOption[]>();
+    for (const option of capped) {
+      const name = getOptionGroup(option);
+      const list = groups.get(name);
+      if (list) list.push(option);
+      else groups.set(name, [option]);
+    }
+    return [...groups.values()].flat();
+  }, [filteredOptions, getOptionGroup, maxOptions]);
+
+  const isDisabled = useCallback(
+    (index: number) => {
+      const option = shownOptions[index];
+      return option === undefined || Boolean(getOptionDisabled?.(option));
+    },
+    [getOptionDisabled, shownOptions],
+  );
+
+  /** The nearest pickable option from `from`, going `step` (+1 down, -1 up); `fallback` if there is none. */
+  const nearestEnabled = useCallback(
+    (from: number, step: 1 | -1, fallback: number) => {
+      for (let i = from; i >= 0 && i < shownOptions.length; i += step) {
+        if (!isDisabled(i)) return i;
+      }
+      return fallback;
+    },
+    [isDisabled, shownOptions.length],
+  );
 
   const inputValue = open ? searchText : selectedLabel;
   const shouldShowClear = clearable && !disabled && Boolean(inputValue);
-  const activeIndex =
-    filteredOptions.length > 0
-      ? Math.min(highlightedIndex, filteredOptions.length - 1)
-      : -1;
+  // Below `minChars` the list stays shut even though the field is "open" (focused and typing).
+  const listShown = open && searchText.trim().length >= minChars;
+  const activeIndex = (() => {
+    if (shownOptions.length === 0) return -1;
+    const start = Math.min(highlightedIndex, shownOptions.length - 1);
+    const down = nearestEnabled(start, 1, -1);
+    return down >= 0 ? down : nearestEnabled(start, -1, -1);
+  })();
+
+  // `onSearch` waits for typing to pause; the timer lives across renders.
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onSearchRef = useRef(onSearch);
+  useEffect(() => {
+    onSearchRef.current = onSearch;
+  });
+  useEffect(
+    () => () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    },
+    [],
+  );
+  const typed = (text: string, wait: number) => {
+    onInputChange?.(text);
+    if (!onSearchRef.current) return;
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    if (wait <= 0) onSearchRef.current(text);
+    else searchTimerRef.current = setTimeout(() => onSearchRef.current?.(text), wait);
+  };
 
   const selectOption = useCallback(
     (option: TOption) => {
@@ -201,6 +284,10 @@ const Combobox = <TOption,>({
   const clearSelection = useCallback(() => {
     onValueChange("", null);
     setSearchText("");
+    // Clearing is a search for nothing, straight away (no pause to wait for).
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current);
+    onInputChange?.("");
+    onSearchRef.current?.("");
     setHighlightedIndex(0);
     setOpen(true);
 
@@ -210,7 +297,7 @@ const Combobox = <TOption,>({
       clearingRef.current = true;
       inputRef.current?.focus();
     }
-  }, [onValueChange]);
+  }, [onInputChange, onValueChange]);
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (disabled) return;
@@ -229,18 +316,19 @@ const Combobox = <TOption,>({
         setOpen(true);
         return;
       }
-      setHighlightedIndex((current) =>
+      // Step from the option actually highlighted, past any that can't be picked.
+      setHighlightedIndex(
         event.key === "ArrowDown"
-          ? Math.min(current + 1, Math.max(filteredOptions.length - 1, 0))
-          : Math.max(current - 1, 0),
+          ? nearestEnabled(activeIndex + 1, 1, Math.max(activeIndex, 0))
+          : nearestEnabled(activeIndex - 1, -1, Math.max(activeIndex, 0)),
       );
       return;
     }
 
     if (event.key === "Enter") {
-      if (!open || activeIndex < 0) return;
+      if (!listShown || activeIndex < 0) return;
       event.preventDefault();
-      selectOption(filteredOptions[activeIndex]);
+      selectOption(shownOptions[activeIndex]);
       return;
     }
 
@@ -299,17 +387,23 @@ const Combobox = <TOption,>({
         setOpen(false);
       }}
     >
-      <LeadingIcon size={16} />
+      {icon === undefined ? (
+        <LeadingIcon size={16} />
+      ) : (
+        icon !== null && <CustomLeadingIcon aria-hidden>{icon}</CustomLeadingIcon>
+      )}
       <Field
+        fieldSize={fieldSize}
         ref={inputRef}
         id={inputId}
         role="combobox"
         aria-autocomplete="list"
         aria-controls={listboxId}
-        aria-expanded={open}
+        aria-expanded={listShown}
         aria-invalid={invalid}
+        aria-busy={loading || undefined}
         aria-activedescendant={
-          open && filteredOptions.length > 0 ? `${inputId}-option-${activeIndex}` : undefined
+          listShown && activeIndex >= 0 ? `${inputId}-option-${activeIndex}` : undefined
         }
         autoComplete="off"
         disabled={disabled}
@@ -325,18 +419,21 @@ const Combobox = <TOption,>({
             programmaticFocusRef.current = false;
             return;
           }
+          if (!openOnFocus) return;
           setSearchText(selectedLabel);
           setHighlightedIndex(0);
           setOpen(true);
         }}
         onChange={(event) => {
           setSearchText(event.target.value);
+          typed(event.target.value, debounce);
           setHighlightedIndex(0);
           setOpen(true);
         }}
         onKeyDown={handleKeyDown}
         className={inputClassName}
         $invalid={!!invalid}
+        $withIcon={icon !== null}
       />
       {shouldShowClear && (
         <ClearButton
@@ -349,10 +446,10 @@ const Combobox = <TOption,>({
           <XIcon size={16} />
         </ClearButton>
       )}
-      <TrailingIcon size={16} />
+      {loading ? <TrailingSpinner aria-hidden><Spinner size="sm" /></TrailingSpinner> : <TrailingIcon size={16} />}
 
-      {open &&
-        !disabled &&
+      {listShown &&
+            !disabled &&
         dropdownRect &&
         createPortal(
           <Listbox
@@ -362,42 +459,67 @@ const Combobox = <TOption,>({
             role="listbox"
             $placement={placement(dropdownRect)}
           >
-            {filteredOptions.length > 0 ? (
-              filteredOptions.map((option, index) => {
+            {shownOptions.length > 0 ? (
+              shownOptions.map((option, index) => {
                 const optionValue = getOptionValue(option);
                 const isSelected = optionValue === value;
                 const isHighlighted = index === activeIndex;
+                const optionDisabled = isDisabled(index);
+                const group = getOptionGroup?.(option);
+                const startsGroup = group !== undefined && (index === 0 || getOptionGroup?.(shownOptions[index - 1]) !== group);
+                const label = getOptionLabel(option);
 
                 return (
-                  <Option
-                    variant="ghost"
-                    key={optionValue}
-                    id={`${inputId}-option-${index}`}
-                    type="button"
-                    role="option"
-                    tabIndex={-1}
-                    aria-selected={isSelected}
-                    $highlighted={isHighlighted}
-                    $selected={isSelected}
-                    onMouseEnter={() => setHighlightedIndex(index)}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => selectOption(option)}
-                  >
-                    <OptionText>
-                      <OptionLabel>{getOptionLabel(option)}</OptionLabel>
-                      {getOptionDescription && (
-                        <OptionDescription>{getOptionDescription(option)}</OptionDescription>
+                  <Fragment key={optionValue}>
+                    {startsGroup && <GroupLabel role="presentation">{group}</GroupLabel>}
+                    <Option
+                      variant="ghost"
+                      id={`${inputId}-option-${index}`}
+                      type="button"
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={isSelected}
+                      aria-disabled={optionDisabled || undefined}
+                      $highlighted={isHighlighted}
+                      $selected={isSelected}
+                      $disabled={optionDisabled}
+                      onMouseEnter={() => {
+                        if (!optionDisabled) setHighlightedIndex(index);
+                      }}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() => {
+                        if (!optionDisabled) selectOption(option);
+                      }}
+                    >
+                      {renderOption ? (
+                        <OptionText>
+                          {renderOption(option, {
+                            selected: isSelected,
+                            highlighted: isHighlighted,
+                            disabled: optionDisabled,
+                            query: searchText,
+                          })}
+                        </OptionText>
+                      ) : (
+                        <OptionText>
+                          <OptionLabel>
+                            {highlightMatches ? <Highlight text={label} query={searchText} /> : label}
+                          </OptionLabel>
+                          {getOptionDescription && (
+                            <OptionDescription>{getOptionDescription(option)}</OptionDescription>
+                          )}
+                        </OptionText>
                       )}
-                    </OptionText>
-                    {/* On the right, as in the Select dropdown. It used to sit
-                        in a reserved slot on the left of every row, which left
-                        a blank gutter on all the options that weren't selected. */}
-                    {isSelected && <SelectedMark size={16} />}
-                  </Option>
+                      {/* On the right, as in the Select dropdown. It used to sit
+                          in a reserved slot on the left of every row, which left
+                          a blank gutter on all the options that weren't selected. */}
+                      {isSelected && <SelectedMark size={16} />}
+                    </Option>
+                  </Fragment>
                 );
               })
             ) : (
-              <Empty>{emptyMessage}</Empty>
+              <Empty>{loading ? loadingMessage : emptyMessage}</Empty>
             )}
             {footer}
           </Listbox>,

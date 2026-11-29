@@ -47,10 +47,28 @@ export const TrailingIcon = styled(ChevronDownIcon)`
   }
 `;
 
-export const Field = styled(Input)<{ $invalid: boolean }>`
+/** A caller's own `icon`, in the magnifier's place. */
+export const CustomLeadingIcon = styled.span`
+  @layer ui {
+    ${insideField}
+    left: ${space[3]};
+    display: inline-flex;
+  }
+`;
+
+/** The `loading` spinner, in the arrow's place. */
+export const TrailingSpinner = styled.span`
+  @layer ui {
+    ${insideField}
+    right: ${space[3]};
+    display: inline-flex;
+  }
+`;
+
+export const Field = styled(Input)<{ $invalid: boolean; $withIcon: boolean }>`
   @layer ui {
     height: var(--input-height);
-    padding-left: ${space[9]};
+    padding-left: ${(p) => (p.$withIcon ? space[9] : space[3])};
     padding-right: ${space[16]};
 
     ${(p) =>
@@ -139,7 +157,7 @@ export const Listbox = styled.div.attrs<{ $placement: Placement }>((p) => ({
   }
 `;
 
-export const Option = styled(Button)<{ $highlighted: boolean; $selected: boolean }>`
+export const Option = styled(Button)<{ $highlighted: boolean; $selected: boolean; $disabled?: boolean }>`
   @layer ui {
     display: flex;
     min-height: ${space[11]};
@@ -169,6 +187,28 @@ export const Option = styled(Button)<{ $highlighted: boolean; $selected: boolean
       css`
         font-weight: ${fontWeight.semibold};
       `}
+
+    ${(p) =>
+      p.$disabled &&
+      css`
+        opacity: 50%;
+        cursor: not-allowed;
+      `}
+  }
+`;
+
+/** A heading above a run of options (`getOptionGroup`). */
+export const GroupLabel = styled.div`
+  @layer ui {
+    padding: ${space[2]} ${space[3]} ${space[1]};
+    ${text("xs")}
+    font-weight: ${fontWeight.semibold};
+    color: ${color.mutedForeground};
+
+    &:not(:first-child) {
+      margin-top: ${space[1]};
+      border-top: 1px solid ${color.border};
+    }
   }
 `;
 

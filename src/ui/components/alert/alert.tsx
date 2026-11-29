@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { AlertCircleIcon, AlertTriangleIcon, CheckCircleIcon, XIcon } from "../../icons";
 import type { Tone } from "../../styles/tone";
-import { Actions, Body, Dismiss, IconSlot, Message, Root, Title } from "./alert.styles";
+import { Actions, Body, BottomActions, Dismiss, IconSlot, Message, Root, Title } from "./alert.styles";
 import type { AlertProps } from "./alert.types";
 
 const DEFAULT_ICON: Record<Tone, ReactNode> = {
@@ -27,6 +27,9 @@ export function Alert({
   icon,
   onDismiss,
   action,
+  actionsPosition = "right",
+  size = "default",
+  verticalAlign = "top",
   scrollIntoView = false,
   children,
   role,
@@ -39,17 +42,27 @@ export function Alert({
 
   const assertive = tone === "danger" || tone === "warning";
   const shownIcon = icon === undefined ? DEFAULT_ICON[tone] : icon;
+  const sideAction = actionsPosition === "right" ? action : null;
 
   return (
-    <Root ref={rootRef} data-ui="alert" role={role ?? (assertive ? "alert" : "status")} $tone={tone} {...props}>
+    <Root
+      ref={rootRef}
+      data-ui="alert"
+      role={role ?? (assertive ? "alert" : "status")}
+      $tone={tone}
+      $size={size}
+      $middle={verticalAlign === "middle"}
+      {...props}
+    >
       {shownIcon && <IconSlot aria-hidden="true">{shownIcon}</IconSlot>}
       <Body>
         {title && <Title>{title}</Title>}
         {children && <Message>{children}</Message>}
+        {action && actionsPosition === "bottom" && <BottomActions>{action}</BottomActions>}
       </Body>
-      {(action || onDismiss) && (
+      {(sideAction || onDismiss) && (
         <Actions>
-          {action}
+          {sideAction}
           {onDismiss && (
             <Dismiss type="button" aria-label="Dismiss" onClick={onDismiss}>
               <XIcon size={14} />

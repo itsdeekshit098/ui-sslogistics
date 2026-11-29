@@ -1,9 +1,9 @@
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 import { color, fontWeight, radius, space } from "../../tokens/tokens";
 import { colorTransition, text } from "../../styles/mixins";
 import { toneColors, type Tone } from "../../styles/tone";
 
-export const Root = styled.div<{ $tone: Tone }>`
+export const Root = styled.div<{ $tone: Tone; $size: "sm" | "default"; $middle: boolean }>`
   @layer ui {
     display: flex;
     align-items: flex-start;
@@ -17,6 +17,17 @@ export const Root = styled.div<{ $tone: Tone }>`
     padding-inline: ${space[4]};
     padding-block: ${space[3]};
     ${text("sm")}
+
+    /* Added only when asked for, so a plain alert is unchanged. */
+    ${(p) =>
+      p.$size === "sm" &&
+      css`
+        gap: ${space[2]};
+        padding-inline: ${space[3]};
+        padding-block: ${space[2]};
+        ${text("xs")}
+      `}
+    ${(p) => p.$middle && "align-items: center;"}
   }
 `;
 
@@ -53,6 +64,16 @@ export const Actions = styled.div`
     flex-shrink: 0;
     align-items: center;
     gap: ${space[2]};
+  }
+`;
+
+export const BottomActions = styled.div`
+  @layer ui {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: ${space[2]};
+    margin-top: ${space[2]};
   }
 `;
 

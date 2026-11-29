@@ -5,6 +5,7 @@ What changed for a user or an operator, newest first. One line each — the *how
 ## Unreleased (branch `feat/mobile-web-parity`, not yet pushed)
 
 - **Under the hood, mostly no visible change:** every screen now talks to the API through one shared function (`callApi`) and two hooks (decision 0018). Small visible effects: a failed load or save shows the server's own message more often instead of a generic one; typing or paging quickly can no longer let an older answer replace a newer one on the pages moved to `useLoadData`; dropdown options (people, firms, lenders, vendors, parts, drivers) load through the same path everywhere; the activity log's refresh icon now also spins while a page change loads.
+- **UI library page (`/admin/ui-library`):** Button, Tooltip, Combobox, Input, Chip, Alert and Toast have many more options to try live, and there is a new Accordion page. ([0019](decisions/0019-component-options-from-a-reference.md))
 - **Loading placeholders:** a white shine now sweeps across them instead of the whole block fading in and out, and loading tables show a tall block in every column.
 - **Vehicles table:** on desktop, Vehicle No., Type and Details stay in place on the left while the table scrolls sideways, and Details now sits next to Type (below 1024px wide only Vehicle No. stays).
 - **Vehicles table:** on desktop a long Type, Details, Model or Owner Name stays on one line and ends in "…"; hovering shows it in full.

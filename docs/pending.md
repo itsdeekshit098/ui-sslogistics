@@ -50,6 +50,12 @@ Unit and mocked e2e tests pass; none of this has been checked against real data.
 - [ ] Activity log: the refresh icon spins while a new page loads
 - [ ] Commit the API hooks and loading placeholder work once the above passes (not committed yet)
 
+### UI library options (29 Nov 2026)
+- [ ] `/admin/ui-library`: try every new option of Button, Tooltip, Combobox and Input, in light and dark, on desktop and at 390px
+- [ ] Tooltip near the screen edges flips and stays on screen; a click tooltip closes on Escape and on a click outside
+- [ ] Combobox with "serverSearch" on: spinner while it waits, results after the pause
+- [ ] Also on that page: Accordion (new), field sizes, link button, chip icons, alert actions, toast positions
+
 ### Loading placeholders
 - [ ] Loading placeholders look right in light and dark, on desktop and phone
 

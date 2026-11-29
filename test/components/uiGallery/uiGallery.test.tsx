@@ -43,7 +43,7 @@ describe("UI library page", () => {
       expect(screen.getByRole("heading", { level: 1, name: story.name })).toBeInTheDocument();
       expect(screen.getByTestId("ui-gallery-stage")).toBeInTheDocument();
     }
-  });
+  }, 20_000); // opens every page in turn, so it grows with the library
 
   it("changing an option changes the component and its code", () => {
     render(<UiGallery initialId="button" />);

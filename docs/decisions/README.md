@@ -46,3 +46,4 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0016](0016-list-screens-move-to-enterprise-table.md) | List screens move to EnterpriseTable through ListTable | Accepted | 2026-11-22 |
 | [0017](0017-vehicle-list-in-redux-store.md) | The vehicle list lives in a Redux store | Accepted | 2026-11-24 |
 | [0018](0018-small-api-hooks-for-screen-data.md) | Our own small API hooks for one screen's data | Accepted | 2026-11-29 |
+| [0019](0019-component-options-from-a-reference.md) | Library components take more options, referenced from elsewhere | Accepted | 2026-11-29 |
