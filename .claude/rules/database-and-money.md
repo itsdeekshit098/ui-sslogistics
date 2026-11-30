@@ -31,14 +31,14 @@ KEEP IN SYNC: the "currently up to <NN>" SQL number below must match the highest
   (the reminders hook warns when it doesn't).
 -->
 
-Schema changes are recorded as SQL files in `sql/`, numbered sequentially (`sql/NN_description.sql`, currently up to `53_client_name_unique_ignoring_case.sql`), and applied to Supabase manually — there is no migration runner. Each file carries a `--` header explaining *why* and a commented-out `-- DOWN` rollback section. New tables get `enable row level security` with **no policies** (deny-all for anon; all access is service-role via API routes).
+Schema changes are recorded as SQL files in `sql/`, numbered sequentially (`sql/NN_description.sql`, currently up to `54_keep_payments_when_installment_is_removed.sql`), and applied to Supabase manually — there is no migration runner. Each file carries a `--` header explaining *why* and a commented-out `-- DOWN` rollback section. New tables get `enable row level security` with **no policies** (deny-all for anon; all access is service-role via API routes).
 
 ## Money modules (loans, fundings, clients)
 
 Three rules hold across all of them, and breaking any one reintroduces a bug the current design exists to prevent:
 
 - **Derived money is never stored.** Loan outstanding comes from the `loan_balances` view, installment status from `loan_installment_state`, client receivables from `client_balances`. Funding interest is computed per request by `src/app/api/fundings/fundings.utils.ts`. Neither web nor mobile may recompute these — they display what the server returns. (`loans.outstanding_override` is the one exception, and only to match a lender's own statement.)
-- **Ledgers are append-only.** `loan_payments`, `funding_entries` and `client_ledger_entries` are never edited or deleted. A mistake is corrected by inserting a row whose `reverses_*_id` points at the original; the views exclude *both* rows, so the pair nets to zero and the history stays auditable. A partial unique index on `reverses_*_id` makes a double-reversal a 409.
+- **Ledgers are append-only.** `loan_payments`, `funding_entries` and `client_ledger_entries` are never edited or deleted. A mistake is corrected by inserting a row whose `reverses_*_id` points at the original; the views exclude *both* rows, so the pair nets to zero and the history stays auditable. A partial unique index on `reverses_*_id` makes a double-reversal a 409. A loan installment with any payment row is therefore never deleted: a terms change updates rows in place (`planScheduleChange`, `sql/54`).
 - **Every method is `requireStrictAdminAuth()`, GET included** — unlike most feature routes, which let staff read.
 
 The loans list (`GET /api/loans`) takes `sort=ending_soon` (default: active loans first, the one whose last EMI is nearest on top, closed loans last) or `sort=newest` (the web page and the Flutter loans list both send it, so the two agree on order). The last EMI date (`final_due_date`) and the remaining count (`installments_left`) come from the `loan_balances` view, so "ending soon" loads every matching loan, merges balances, sorts and slices the page in the route — the same approach as the fundings list — instead of ordering in SQL.

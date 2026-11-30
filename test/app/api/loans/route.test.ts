@@ -492,13 +492,21 @@ describe("PUT /api/loans", () => {
     );
   });
 
-  it("regenerates the unpaid schedule when a schedule-shaping term changes", async () => {
+  const THREE_INSTALLMENTS = [
+    { id: 101, installment_no: 1 },
+    { id: 102, installment_no: 2 },
+    { id: 103, installment_no: 3 },
+  ];
+
+  /** A PUT against a three-installment loan with the given ledger rows. */
+  async function changeTerms(change: Record<string, unknown>, payments: Record<string, unknown>) {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     const supa = mockSupabaseAdmin({
       loans: [
         {
           data: {
             id: 10,
+            start_date: "2025-12-01",
             first_emi_date: "2026-01-05",
             emi_day_of_month: 5,
             emi_amount: 5000,
@@ -508,30 +516,27 @@ describe("PUT /api/loans", () => {
         },
         { error: null },
       ],
-      loan_payments: [{ data: [], error: null }],
-      loan_installments: [
-        {
-          data: [
-            { id: 101, installment_no: 1 },
-            { id: 102, installment_no: 2 },
-            { id: 103, installment_no: 3 },
-          ],
-          error: null,
-        },
-        { error: null }, // delete
-        { error: null }, // insert regenerated rows
-      ],
+      loan_payments: [payments],
+      loan_installments: [{ data: THREE_INSTALLMENTS, error: null }, { error: null }],
     });
     const { PUT } = await importRoute();
+    const res = await PUT(jsonRequest("http://localhost/api/loans", "PUT", { id: 10, ...change }));
+    const builders = supa.from.mock.results.map((result) => result.value);
+    return {
+      res,
+      supa,
+      upserted: builders.flatMap((b) => b.upsert.mock.calls.flatMap((call: unknown[]) => call[0])),
+      deleted: builders.flatMap((b) => (b.delete.mock.calls.length ? b.in.mock.calls[0][1] : [])),
+    };
+  }
 
-    const res = await PUT(
-      jsonRequest("http://localhost/api/loans", "PUT", { id: 10, emi_amount: 6000 }),
-    );
-    const body = await res.json();
+  it("updates unpaid installments in place instead of deleting them", async () => {
+    const { res, upserted, deleted } = await changeTerms({ emi_amount: 6000 }, { data: [], error: null });
 
     expect(res.status).toBe(200);
-    expect(body.data.loan.id).toBe(10);
-    expect(supa.callCount("loan_installments")).toBe(3);
+    expect(upserted.map((row) => row.installment_no)).toEqual([1, 2, 3]);
+    expect(upserted.every((row) => row.amount_due === 6000)).toBe(true);
+    expect(deleted).toEqual([]);
     expect(logActivity).toHaveBeenCalledWith(
       expect.objectContaining({
         details: expect.objectContaining({ schedule_regenerated: true }),
@@ -539,46 +544,57 @@ describe("PUT /api/loans", () => {
     );
   });
 
-  it("leaves installments already paid against alone when regenerating", async () => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
-    const supa = mockSupabaseAdmin({
-      loans: [
-        {
-          data: {
-            id: 10,
-            first_emi_date: "2026-01-05",
-            emi_day_of_month: 5,
-            emi_amount: 5000,
-            total_installments: 3,
-          },
-          error: null,
-        },
-        { error: null },
-      ],
-      // Installment #1 has a payment against it, so it's protected.
-      loan_payments: [{ data: [{ installment_id: 101 }], error: null }],
-      loan_installments: [
-        {
-          data: [
-            { id: 101, installment_no: 1 },
-            { id: 102, installment_no: 2 },
-            { id: 103, installment_no: 3 },
-          ],
-          error: null,
-        },
-        { error: null }, // delete of the two unprotected rows
-        { error: null }, // insert of the regenerated (non-#1) rows
-      ],
-    });
-    const { PUT } = await importRoute();
-
-    const res = await PUT(
-      jsonRequest("http://localhost/api/loans", "PUT", { id: 10, emi_amount: 6000 }),
+  it("leaves an installment with a live payment exactly as it is", async () => {
+    const { upserted, deleted } = await changeTerms(
+      { emi_amount: 6000 },
+      { data: [{ id: 1, installment_id: 101, reverses_payment_id: null }], error: null },
     );
 
+    expect(upserted.map((row) => row.installment_no)).toEqual([2, 3]);
+    expect(deleted).toEqual([]);
+  });
+
+  const REVERSED_ON_THIRD = {
+    data: [
+      { id: 1, installment_id: 103, reverses_payment_id: null },
+      { id: 2, installment_id: 103, reverses_payment_id: 1 },
+    ],
+    error: null,
+  };
+
+  it("never deletes an installment whose payment was reversed", async () => {
+    const { res, upserted, deleted } = await changeTerms({ emi_amount: 6000 }, REVERSED_ON_THIRD);
+
     expect(res.status).toBe(200);
-    // delete + insert only — #1 was protected and never touched.
-    expect(supa.callCount("loan_installments")).toBe(3);
+    expect(upserted.map((row) => row.installment_no)).toEqual([1, 2, 3]);
+    expect(deleted).toEqual([]);
+  });
+
+  it("refuses to shorten the schedule past an installment with a reversed payment", async () => {
+    const { res, supa } = await changeTerms({ total_installments: 2 }, REVERSED_ON_THIRD);
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toContain("installment #3 has a reversed payment");
+    expect(supa.callCount("loans")).toBe(1);
+  });
+
+  it("removes only untouched installments past a shorter end", async () => {
+    const { res, deleted } = await changeTerms({ total_installments: 2 }, { data: [], error: null });
+
+    expect(res.status).toBe(200);
+    expect(deleted).toEqual([103]);
+  });
+
+  it("changes nothing when the payments cannot be read", async () => {
+    const { res, supa, upserted, deleted } = await changeTerms(
+      { emi_amount: 6000 },
+      { data: null, error: { message: "timeout" } },
+    );
+
+    expect(res.status).toBe(500);
+    expect(upserted).toEqual([]);
+    expect(deleted).toEqual([]);
+    expect(supa.callCount("loans")).toBe(1);
   });
 
   const EXISTING_LOAN = {
@@ -788,7 +804,7 @@ describe("PUT /api/loans", () => {
       loan_payments: [{ data: [], error: null }],
       loan_installments: [
         { data: [{ id: 101, installment_no: 1 }], error: null },
-        { error: { message: "deadlock detected" } }, // delete fails
+        { error: { message: "deadlock detected" } }, // the schedule write fails
       ],
     });
     const { PUT } = await importRoute();

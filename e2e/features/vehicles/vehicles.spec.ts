@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { SEEDED } from "../../fixtures/vehicles.fixtures";
 import { openVehiclesPage } from "../../pages/vehiclesPage";
-import { typeDate } from "../../support/dateInput";
+import { pickDate } from "../../support/pickDate";
 
 /**
  * Vehicles: add / edit / delete, document upload + validity dates + preview +
@@ -10,10 +10,7 @@ import { typeDate } from "../../support/dateInput";
  * src/app/api/vehicles/route.ts, so a UI regression and a server-rule
  * regression are caught by the route unit tests and this spec respectively.
  *
- * en-GB for date text the app formats itself. It does NOT decide whether a
- * date input is day-first or month-first (the operating system does), so the
- * typed-date test below asks the browser (support/dateInput.ts) rather than
- * assuming dd/mm/yyyy — a Mac in India and a Linux CI runner differ.
+ * en-GB for date text the app formats itself.
  */
 test.use({ locale: "en-GB" });
 
@@ -139,11 +136,11 @@ test.describe("Vehicles — documents (mocked API)", () => {
     expect(mocks.documentUploads()).toBe(0);
   });
 
-  test("validity dates need the document first, and a typed date saves only once complete", async ({ page }) => {
+  test("validity dates need the document first, and picking one saves it", async ({ page }) => {
     const { vehicles, mocks } = await openVehiclesPage(page);
     await vehicles.openDocuments(SEEDED.deletable.id);
 
-    // No document yet → the date inputs are disabled.
+    // No document yet → the date pickers are disabled.
     await expect(vehicles.dateInputs("Fitness Certificate (FC)").first()).toBeDisabled();
 
     await vehicles.uploadDocument("Fitness Certificate (FC)", PNG);
@@ -153,24 +150,13 @@ test.describe("Vehicles — documents (mocked API)", () => {
     ];
     await expect(start).toBeEnabled();
 
-    // Type the way a user does: the day and month, then the four year digits,
-    // in the order this browser's date field expects. The year passes through
-    // 0002, 0020, 0202 on the way, and none of those may reach the server (the
-    // field used to save on every keystroke).
-    await typeDate(page, start, "2025-11-16");
-    await typeDate(page, end, "2026-11-15");
+    await pickDate(page, start, "2025-11-16");
+    await pickDate(page, end, "2026-11-15");
 
     await expect.poll(() => mocks.vehicles.get(SEEDED.deletable.id)?.fc_start_date).toBe("2025-11-16");
     await expect.poll(() => mocks.vehicles.get(SEEDED.deletable.id)?.fc_end_date).toBe("2026-11-15");
-    await expect(start).toHaveValue("2025-11-16");
-    await expect(end).toHaveValue("2026-11-15");
-
-    const sentDates = mocks
-      .vehiclePuts()
-      .flatMap((b) => Object.entries(b))
-      .filter(([k]) => k.endsWith("_date"))
-      .map(([, v]) => String(v));
-    expect(sentDates.every((d) => Number(d.slice(0, 4)) >= 1900)).toBe(true);
+    await expect(start).toHaveText("16 Nov 2025");
+    await expect(end).toHaveText("15 Nov 2026");
   });
 
   test("an end date before the start date is refused and the field goes back", async ({ page }) => {
@@ -179,48 +165,27 @@ test.describe("Vehicles — documents (mocked API)", () => {
     await vehicles.uploadDocument("Insurance", PNG);
 
     const [start, end] = [vehicles.dateInputs("Insurance").nth(0), vehicles.dateInputs("Insurance").nth(1)];
-    await start.fill("2026-03-10");
-    await expect(start).toHaveValue("2026-03-10");
-    await end.fill("2026-01-01");
+    await pickDate(page, start, "2026-03-10");
+    await expect(start).toHaveText("10 Mar 2026");
+    await pickDate(page, end, "2026-01-01");
 
     await expect(page.getByText("Insurance end date must be on or after the start date")).toBeVisible();
-    await expect(end).toHaveValue("");
+    await expect(end).toHaveText("Select date");
   });
 
-  test("emptying a date field and leaving it does not clear it; the clear button does", async ({ page }) => {
+  test("clearing a date in the calendar removes it", async ({ page }) => {
     const { vehicles, mocks } = await openVehiclesPage(page);
     await vehicles.openDocuments(SEEDED.deletable.id);
     await vehicles.uploadDocument("Insurance", PNG);
 
     const start = vehicles.dateInputs("Insurance").nth(0);
-    await start.fill("2026-03-10");
+    await pickDate(page, start, "2026-03-10");
     await expect.poll(() => mocks.vehicles.get(SEEDED.deletable.id)?.insurance_start_date).toBe("2026-03-10");
 
-    // The browser reports "" while a segment is being retyped. Neither a pause
-    // nor tabbing away may wipe the stored date; the field shows it again.
-    await start.fill("");
-    await page.waitForTimeout(1200);
-    await start.blur();
-    await expect(start).toHaveValue("2026-03-10");
-    expect(mocks.vehicles.get(SEEDED.deletable.id)?.insurance_start_date).toBe("2026-03-10");
-
-    // Clearing on purpose is the button.
-    await vehicles.docCard("Insurance").getByRole("button", { name: "Clear date" }).first().click();
-    await expect(start).toHaveValue("");
+    await start.click();
+    await page.getByRole("button", { name: "Clear", exact: true }).click();
+    await expect(start).toHaveText("Select date");
     await expect.poll(() => mocks.vehicles.get(SEEDED.deletable.id)?.insurance_start_date).toBeNull();
-  });
-
-  test("a date typed just before the dialog closes is still saved", async ({ page }) => {
-    const { vehicles, mocks } = await openVehiclesPage(page);
-    await vehicles.openDocuments(SEEDED.deletable.id);
-    await vehicles.uploadDocument("Fitness Certificate (FC)", PNG);
-
-    await vehicles.dateInputs("Fitness Certificate (FC)").nth(0).fill("2026-02-02");
-    // Escape closes the dialog without blurring the field, inside the save delay.
-    await page.keyboard.press("Escape");
-    await expect(page.getByRole("heading", { name: "Document Management" })).toBeHidden();
-
-    await expect.poll(() => mocks.vehicles.get(SEEDED.deletable.id)?.fc_start_date).toBe("2026-02-02");
   });
 
   test("deleting a document clears its dates in the dialog, even when reopened with dates saved", async ({ page }) => {
@@ -233,22 +198,21 @@ test.describe("Vehicles — documents (mocked API)", () => {
       vehicles.dateInputs("Fitness Certificate (FC)").nth(0),
       vehicles.dateInputs("Fitness Certificate (FC)").nth(1),
     ];
-    await start.fill("2025-01-01");
-    await expect(start).toHaveValue("2025-01-01");
-    await end.fill(soon);
-    await expect(end).toHaveValue(soon);
+    await pickDate(page, start, "2025-01-01");
+    await expect(start).toHaveText("1 Jan 2025");
+    await pickDate(page, end, soon);
     await expect.poll(() => mocks.vehicles.get(SEEDED.deletable.id)?.fc_end_date).toBe(soon);
 
     // Reopen so the dialog starts from a vehicle that already carries the
     // dates (the case where it used to re-sync to the old ones after a delete).
     await page.getByRole("dialog").filter({ hasText: "Document Management" }).getByRole("button", { name: "Close" }).first().click();
     await vehicles.openDocuments(SEEDED.deletable.id);
-    await expect(vehicles.dateInputs("Fitness Certificate (FC)").nth(1)).toHaveValue(soon);
+    await expect(vehicles.dateInputs("Fitness Certificate (FC)").nth(1)).not.toHaveText("Select date");
 
     await vehicles.deleteDocument("Fitness Certificate (FC)");
 
-    await expect(vehicles.dateInputs("Fitness Certificate (FC)").nth(0)).toHaveValue("");
-    await expect(vehicles.dateInputs("Fitness Certificate (FC)").nth(1)).toHaveValue("");
+    await expect(vehicles.dateInputs("Fitness Certificate (FC)").nth(0)).toHaveText("Select date");
+    await expect(vehicles.dateInputs("Fitness Certificate (FC)").nth(1)).toHaveText("Select date");
     expect(mocks.vehicles.get(SEEDED.deletable.id)?.fc_end_date).toBeNull();
   });
 });

@@ -38,6 +38,7 @@ const SignOutButton: React.FC<SignOutButtonProps> = ({
     // user in-place would trip the admin layout's session-expired redirect
     // and show the "signed in on another device" banner after a voluntary
     // sign-out. A full page load resets auth state cleanly.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a full load on purpose, see above
     window.location.assign("/login");
   };
 

@@ -12,6 +12,7 @@ import {
   LOAN_STATUSES,
   type LoanSort,
   generateSchedule,
+  type ScheduleRow,
   sortLoans,
   isValidDateString,
   moneyMessage,
@@ -616,24 +617,29 @@ export async function PUT(req: Request) {
         (payload.total_installments as number) ?? existing.total_installments,
     };
 
-    // Checked before the loans row is written, not after: rejecting inside
-    // regenerateUnpaidSchedule would leave total_installments already saved
-    // with no matching schedule regenerated behind it.
+    // Planned before anything is written, so a refusal leaves the loan as it was.
+    let plan: SchedulePlan | null = null;
     if (scheduleChanged) {
-      const conflict = await findScheduleConflict(id, scheduleTerms.totalInstallments);
-      if (conflict) return apiError(conflict, 400);
+      const planned = await planScheduleChange(id, scheduleTerms);
+      if ("failed" in planned) {
+        return serverError(planned.failed, { operation: "loan schedule read", loan_id: id });
+      }
+      if ("conflict" in planned) return apiError(planned.conflict, 400);
+      plan = planned;
     }
 
     payload.updated_by = authUser.id;
     payload.updated_at = new Date().toISOString();
 
-    const { error } = await supabaseAdmin.from("loans").update(payload).eq("id", id);
-    if (error) return serverError(error);
-
-    if (scheduleChanged) {
-      const regenError = await regenerateUnpaidSchedule(id, scheduleTerms);
+    // The schedule goes first: if it fails, the stored terms still differ from the
+    // new ones, so saving again rebuilds it.
+    if (plan) {
+      const regenError = await applySchedulePlan(id, plan);
       if (regenError) return serverError(regenError, { operation: "loan schedule regeneration", loan_id: id });
     }
+
+    const { error } = await supabaseAdmin.from("loans").update(payload).eq("id", id);
+    if (error) return serverError(error);
 
     after(async () => {
       await logActivity({
@@ -653,74 +659,23 @@ export async function PUT(req: Request) {
   }
 }
 
-/**
- * Installments still genuinely settled by a real payment — a reversed
- * payment's installment_id doesn't count, and neither does the reversal row
- * itself (it carries the same installment_id as what it reverses). Without
- * this, paying an installment and then reversing that payment leaves it
- * permanently "protected" from schedule regeneration even though it's
- * unpaid again, the same effective-entries exclusion fundings.utils.ts
- * already applies to its own ledger.
- */
-async function getProtectedInstallmentIds(loanId: number): Promise<Set<number>> {
-  const { data: touched } = await supabaseAdmin
-    .from("loan_payments")
-    .select("id, installment_id, reverses_payment_id")
-    .eq("loan_id", loanId)
-    .not("installment_id", "is", null);
-
-  const rows = touched ?? [];
-  const reversedIds = new Set(
-    rows
-      .map((row) => row.reverses_payment_id as number | null)
-      .filter((id): id is number => id != null),
-  );
-
-  return new Set(
-    rows
-      .filter((row) => row.reverses_payment_id == null && !reversedIds.has(row.id as number))
-      .map((row) => row.installment_id as number),
-  );
+interface SchedulePlan {
+  /** Rows to write by installment number; an existing row keeps its id. */
+  rows: ScheduleRow[];
+  /** Rows past the new end of the schedule, none with any payment history. */
+  removeIds: number[];
 }
 
 /**
- * Returns an error message if `totalInstallments` would leave an
- * already-paid-against installment beyond the end of the schedule, or null
- * if the regeneration is safe to run. Must be checked (and the loans row
- * left unwritten on conflict) before regenerateUnpaidSchedule runs, since a
- * rejection discovered mid-regeneration would leave total_installments
- * already saved with no matching schedule behind it.
+ * Works out how a terms change affects the schedule.
+ *
+ * An installment row is never deleted once anything has been recorded against
+ * it, reversed payments included: payments hang off the row, and the ledger is
+ * append-only. Such rows are updated in place instead, which also keeps their
+ * bounced or waived flag. A row with a live payment is left exactly as it is.
+ * A failed read refuses the whole change rather than reading as "no payments".
  */
-async function findScheduleConflict(
-  loanId: number,
-  totalInstallments: number,
-): Promise<string | null> {
-  const protectedIds = await getProtectedInstallmentIds(loanId);
-  if (protectedIds.size === 0) return null;
-
-  const { data: current } = await supabaseAdmin
-    .from("loan_installments")
-    .select("id, installment_no")
-    .eq("loan_id", loanId)
-    .in("id", [...protectedIds]);
-
-  const maxKept = (current ?? []).reduce(
-    (max, row) => Math.max(max, row.installment_no as number),
-    0,
-  );
-
-  if (maxKept > totalInstallments) {
-    return `Cannot reduce total installments to ${totalInstallments}: installment #${maxKept} already has a payment recorded against it.`;
-  }
-  return null;
-}
-
-/**
- * Rebuilds the schedule after a terms change, leaving anything already paid
- * against alone — rewriting a settled installment would orphan its payment and
- * silently change history.
- */
-async function regenerateUnpaidSchedule(
+async function planScheduleChange(
   loanId: number,
   terms: {
     firstEmiDate: string;
@@ -728,39 +683,67 @@ async function regenerateUnpaidSchedule(
     emiAmount: number;
     totalInstallments: number;
   },
-): Promise<Error | null> {
-  const protectedIds = await getProtectedInstallmentIds(loanId);
+): Promise<SchedulePlan | { conflict: string } | { failed: unknown }> {
+  const { data: payments, error: paymentsError } = await supabaseAdmin
+    .from("loan_payments")
+    .select("id, installment_id, reverses_payment_id")
+    .eq("loan_id", loanId)
+    .not("installment_id", "is", null);
+  if (paymentsError) return { failed: paymentsError };
 
-  const { data: current } = await supabaseAdmin
+  const { data: current, error: currentError } = await supabaseAdmin
     .from("loan_installments")
     .select("id, installment_no")
     .eq("loan_id", loanId);
+  if (currentError) return { failed: currentError };
 
-  const keptNumbers = new Set(
-    (current ?? [])
-      .filter((row) => protectedIds.has(row.id as number))
-      .map((row) => row.installment_no as number),
+  const rows = payments ?? [];
+  const reversedIds = new Set(rows.map((row) => row.reverses_payment_id).filter((id) => id != null));
+  const withHistory = new Set(rows.map((row) => row.installment_id as number));
+  const stillPaid = new Set(
+    rows
+      .filter((row) => row.reverses_payment_id == null && !reversedIds.has(row.id))
+      .map((row) => row.installment_id as number),
   );
 
-  const removable = (current ?? [])
-    .filter((row) => !protectedIds.has(row.id as number))
-    .map((row) => row.id as number);
+  const installments = (current ?? []) as { id: number; installment_no: number }[];
+  const beyondEnd = installments.filter((row) => row.installment_no > terms.totalInstallments);
 
-  if (removable.length > 0) {
-    const { error } = await supabaseAdmin
-      .from("loan_installments")
-      .delete()
-      .in("id", removable);
-    if (error) return error as unknown as Error;
+  const blocking = beyondEnd
+    .filter((row) => withHistory.has(row.id))
+    .sort((a, b) => b.installment_no - a.installment_no)[0];
+  if (blocking) {
+    const reason = stillPaid.has(blocking.id)
+      ? "already has a payment recorded against it"
+      : "has a reversed payment in its history";
+    return {
+      conflict: `Cannot reduce total installments to ${terms.totalInstallments}: installment #${blocking.installment_no} ${reason}.`,
+    };
   }
 
-  const rows = generateSchedule(terms)
-    .filter((row) => !keptNumbers.has(row.installment_no))
-    .map((row) => ({ ...row, loan_id: loanId }));
+  const paidNumbers = new Set(
+    installments.filter((row) => stillPaid.has(row.id)).map((row) => row.installment_no),
+  );
 
-  if (rows.length > 0) {
-    const { error } = await supabaseAdmin.from("loan_installments").insert(rows);
-    if (error) return error as unknown as Error;
+  return {
+    rows: generateSchedule(terms).filter((row) => !paidNumbers.has(row.installment_no)),
+    removeIds: beyondEnd.map((row) => row.id),
+  };
+}
+
+/** Writes a planned schedule. Returns the database error, or null when done. */
+async function applySchedulePlan(loanId: number, plan: SchedulePlan): Promise<unknown> {
+  if (plan.rows.length > 0) {
+    const { error } = await supabaseAdmin.from("loan_installments").upsert(
+      plan.rows.map((row) => ({ ...row, loan_id: loanId })),
+      { onConflict: "loan_id,installment_no" },
+    );
+    if (error) return error;
+  }
+
+  if (plan.removeIds.length > 0) {
+    const { error } = await supabaseAdmin.from("loan_installments").delete().in("id", plan.removeIds);
+    if (error) return error;
   }
 
   return null;

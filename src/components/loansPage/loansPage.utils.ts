@@ -1,5 +1,5 @@
 import type { InstallmentStatus } from "./loansPage.types";
-import { todayString } from "@/lib/format";
+import { todayInIndia } from "@/lib/dateOnly";
 
 // Loan-specific display helpers — due-date proximity and installment-status
 // badges, used by the loans list, the two detail pages and the EMI calendar.
@@ -23,7 +23,7 @@ export function shiftMonth(from: string, delta: number): string {
 
 /** Signed day count from today; negative means the date has passed. */
 export function daysFromToday(dateStr: string): number {
-  const today = new Date(todayString());
+  const today = new Date(todayInIndia());
   const target = new Date(dateStr.slice(0, 10));
   return Math.round((target.getTime() - today.getTime()) / 86_400_000);
 }

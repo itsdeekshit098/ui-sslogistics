@@ -18,7 +18,7 @@ import { Money } from "@ui/components/money";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { matchNavItem } from "@/components/layout/navConfig";
 import { Text } from "@ui/components/text";
-import { AppAdminButton1, AppAdminCard1, AppAdminCard2, Box2, Box3, Box4, Grid, Heading2, Paragraph2, Paragraph3, Row, StyledArrowLeftIcon, StyledArrowRightIcon, StyledCardContent, StyledCardTitle, StyledCardTitle2, StyledLink, StyledLink2 , HoverIcon, MutedIcon } from "./page.styled";
+import { AppAdminButton1, AppAdminCard1, AppAdminCard2, Box2, Box3, Box4, Grid, Heading2, Paragraph2, Paragraph3, Row, StyledArrowLeftIcon, StyledArrowRightIcon, StyledCardContent, StyledCardTitle, StyledCardTitle2, StyledLink, StyledLink2 , HoverIcon, MutedIcon, AttentionItem } from "./page.styled";
 
 // The phone tiles' module colour (`accent`) comes from navConfig, the same
 // place the "+" button reads it, so the two can't drift.
@@ -434,12 +434,12 @@ export default function DashboardPage() {
   const canSeeLoans =
     !authLoading && !!userRole && canRoleAccessPage("/admin/loans", userRole as UserRole);
 
-  // Phone only, like the Flutter dashboard. A failed read says so in the list.
+  // A failed read says so in the list.
   const loanSummary = useLoadData<{ summary?: { overdueCount: number; overdueAmount: number } }>(
-    canSeeLoans && isMobile ? "/api/loans?page=1&page_size=1&include_summary=true" : null,
+    canSeeLoans ? "/api/loans?page=1&page_size=1&include_summary=true" : null,
   );
   const overdueLoans =
-    loanSummary.loading || !(canSeeLoans && isMobile)
+    loanSummary.loading || !canSeeLoans
       ? null
       : {
           count: Number(loanSummary.data?.summary?.overdueCount) || 0,
@@ -462,9 +462,9 @@ export default function DashboardPage() {
     void dispatch(lendersList.load());
   }, [authLoading, user, userRole, dispatch]);
 
-  // Overdue EMIs for the phone "Needs attention" list — the same summary the
-  // Loans page shows, from one row of /api/loans (admin-only, like the page).
-  // Phone-only: the desktop dashboard has no place that shows it.
+  // The "Needs attention" list, shown by both layouts and worded like the app's.
+  // Overdue EMIs come from the summary the Loans page shows, one row of
+  // /api/loans (admin-only, like the page).
   const alerts: MobileDashboardAlert[] = [];
   if (overdueLoans && overdueLoans.count > 0) {
     alerts.push({
@@ -494,7 +494,7 @@ export default function DashboardPage() {
     });
   }
   // "All clear" is only true if every check actually answered.
-  if (canSeeLoans && isMobile && !loanSummary.loading && loanSummary.error) {
+  if (canSeeLoans && !loanSummary.loading && loanSummary.error) {
     alerts.push({
       key: "overdue-emis-failed",
       href: "/admin/loans",
@@ -545,21 +545,19 @@ export default function DashboardPage() {
         <Paragraph2>Select a module to manage operations.</Paragraph2>
       </Box4>
 
-      {expiringCounts && (expiringCounts.fc > 0 || expiringCounts.insurance > 0) && (
+      {alerts.length > 0 && (
         <Box4>
-          <Alert tone="warning" title="Vehicle documents expiring">
-            {expiringCounts.fc > 0 && (
-              <StyledLink href="/admin/vehicles?fcStatus=expiring_soon">
-                {expiringCounts.fc} vehicle{expiringCounts.fc === 1 ? "" : "s"} with FC expiring within 30 days
-              </StyledLink>
-            )}
-            {expiringCounts.fc > 0 && expiringCounts.insurance > 0 && <Text> · </Text>}
-            {expiringCounts.insurance > 0 && (
-              <StyledLink href="/admin/vehicles?insuranceStatus=expiring_soon">
-                {expiringCounts.insurance} vehicle{expiringCounts.insurance === 1 ? "" : "s"} with insurance expiring
-                within 30 days
-              </StyledLink>
-            )}
+          <Alert
+            tone={alerts.some((alert) => alert.tone === "critical") ? "danger" : "warning"}
+            title="Needs attention"
+            data-testid="admin-dashboard-attention"
+          >
+            {alerts.map((alert) => (
+              <AttentionItem key={alert.key}>
+                <StyledLink href={alert.href}>{alert.title}</StyledLink>
+                {alert.detail && <Text> · {alert.detail}</Text>}
+              </AttentionItem>
+            ))}
           </Alert>
         </Box4>
       )}

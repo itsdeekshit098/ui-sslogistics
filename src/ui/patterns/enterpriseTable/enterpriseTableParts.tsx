@@ -69,18 +69,27 @@ export function EditableCell<TData>({ config, row, value, display, label, editin
   const finishing = useRef(false);
   const errorId = useId();
 
+  // Each edit starts from the stored value. Reset only as edit mode starts:
+  // `value` changing mid-edit must not wipe the draft.
+  const [wasEditing, setWasEditing] = useState(false);
+  if (wasEditing !== editing) {
+    setWasEditing(editing);
+    if (editing) {
+      setDraft(value === null || value === undefined ? "" : String(value));
+      setError(undefined);
+    }
+  }
+
   useEffect(() => {
     if (!editing) return;
     finishing.current = false;
-    setDraft(value === null || value === undefined ? "" : String(value));
-    setError(undefined);
     // Focus after the field is in the DOM.
     const id = requestAnimationFrame(() => {
       field.current?.focus();
       if (config.type !== "select") field.current?.select?.();
     });
     return () => cancelAnimationFrame(id);
-    // Reset only when edit mode starts: `value` changing mid-edit must not wipe the draft.
+    // Only as edit mode starts; the field type doesn't change under an open edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editing]);
 

@@ -51,3 +51,5 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0021](0021-activity-log-rows-open.md) | Activity log rows open to show their details | Accepted | 2026-11-29 |
 | [0022](0022-tabs-underlined-filters-segmented.md) | Tabs are underlined; filters stay as buttons | Accepted | 2026-11-29 |
 | [0023](0023-dropdown-lists-in-the-store.md) | Dropdown lists live in the store, refreshed when they change | Accepted | 2026-11-29 |
+| [0024](0024-installments-with-history-are-never-deleted.md) | An installment with payment history is never deleted | Accepted | 2026-11-30 |
+| [0025](0025-activity-log-for-admins-only.md) | The activity log is for admins only | Accepted | 2026-11-30 |

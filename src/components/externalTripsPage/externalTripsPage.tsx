@@ -108,37 +108,46 @@ export function ExternalTripsPage() {
 
   // ─── Fetch trips ───
   const startRequest = useLatestOnly();
-  const fetchTrips = useCallback(
-    async (
+  // Sets state only once the answer is in, so the first load can run from an effect.
+  const loadTrips = useCallback(
+    (
       f: ExternalTripFilters,
       opts: { includeSummary?: boolean } = {}
     ) => {
       const { includeSummary = true } = opts;
-      setFetching(true);
-      setError(null);
       const isLatest = startRequest();
-      const result = await callApi<{ data: ExternalTripWithDetails[]; total: number; summary?: ExternalTripSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trips" });
-      if (!isLatest()) return;
-      if (result.ok) {
-        setTrips(result.data.data || []);
-        setTotalRecords(result.data.total ?? 0);
-        if (result.data.summary) {
-          setSummary(result.data.summary);
+      return callApi<{ data: ExternalTripWithDetails[]; total: number; summary?: ExternalTripSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trips" }).then((result) => {
+        if (!isLatest()) return;
+        if (result.ok) {
+          setTrips(result.data.data || []);
+          setTotalRecords(result.data.total ?? 0);
+          if (result.data.summary) {
+            setSummary(result.data.summary);
+          }
+          setFilters(f);
+        } else {
+          setError(result.error);
+          setTrips([]);
+          setTotalRecords(0);
         }
-        setFilters(f);
-      } else {
-        setError(result.error);
-        setTrips([]);
-        setTotalRecords(0);
-      }
-      setFetching(false);
+        setFetching(false);
+      });
     },
     [buildApiUrl, startRequest]
   );
 
+  const fetchTrips = useCallback(
+    (f: ExternalTripFilters, opts?: { includeSummary?: boolean }) => {
+      setFetching(true);
+      setError(null);
+      return loadTrips(f, opts);
+    },
+    [loadTrips]
+  );
+
   useEffect(() => {
     if (!authLoading) {
-      fetchTrips(filters);
+      void loadTrips(filters);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading]);

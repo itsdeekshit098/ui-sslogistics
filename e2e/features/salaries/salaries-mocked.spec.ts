@@ -56,6 +56,17 @@ test.describe("Salaries page with fully mocked API responses", () => {
     assertApiCallsAreMocked(mocks);
   });
 
+  test("picks a month from the phone header", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mocks = await openSalaryPage(page);
+
+    await pickMonth(page, page.getByTestId("salaries-month-input"), "2026-03");
+
+    await expect(page.getByTestId("salaries-month-input")).toContainText("Mar 2026");
+    expect(mocks.payloads.map(({ url }) => url)).toContain("/api/driver-salaries?month=2026-03");
+    assertApiCallsAreMocked(mocks);
+  });
+
   test("shows the empty sheet state", async ({ page }) => {
     await installSalaryMocks(page, { emptySheet: true });
     await page.goto("/admin/salaries");

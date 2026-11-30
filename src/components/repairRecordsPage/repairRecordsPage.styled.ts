@@ -256,19 +256,9 @@ export const StyledText2 = styled(Text)`
   font-weight: 600;
 `;
 
-export const Stack2 = styled(Box)`
-  display: flex;
-  flex-direction: column;
-`;
-
 export const StyledText3 = styled(Text)`
   white-space: nowrap;
   font-weight: 500;
-`;
-
-export const StyledText4 = styled(Text)`
-  font-size: 0.75rem;
-  color: var(--muted-foreground);
 `;
 
 export const Row4 = styled(Box)`

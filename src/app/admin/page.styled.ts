@@ -96,6 +96,11 @@ export const StyledLink = styled(Link)`
   }
 `;
 
+/** One line of the desktop "Needs attention" list. */
+export const AttentionItem = styled(Box)`
+  padding-block: 0.125rem;
+`;
+
 export const Grid = styled(Box)`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

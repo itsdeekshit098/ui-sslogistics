@@ -79,6 +79,16 @@ function daysBetween(fromStr, toStr) {
   );
 }
 
+/** "5 Aug 2026", the way the app writes dates. */
+function formatDay(dateStr) {
+  return new Date(`${dateStr}T00:00:00Z`).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
 function formatRupees(value) {
   return `₹${Number(value || 0).toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
 }
@@ -340,7 +350,7 @@ async function autoSettleOverdueEmis(userIds) {
         userIds,
         type: "loan_emi_auto_settled",
         title: "EMI auto-marked paid",
-        body: `${formatRupees(amount)} EMI for ${describeLoan(loan)} (due ${installment.due_date}) was auto-recorded as paid — no payment was logged by its due date. Check the loan if this wasn't actually paid.${describeDebitAccount(loan)}`,
+        body: `${formatRupees(amount)} EMI for ${describeLoan(loan)} (due ${formatDay(installment.due_date)}) was auto-recorded as paid — no payment was logged by its due date. Check the loan if this wasn't actually paid.${describeDebitAccount(loan)}`,
         linkPath: `/admin/loans/${installment.loan_id}`,
         metadata: { loan_id: installment.loan_id, installment_id: installment.id },
       });
@@ -424,7 +434,7 @@ async function checkEmiReminders(userIds) {
         userIds,
         type: "loan_emi_overdue",
         title: `EMI overdue by ${checkpoint} day${checkpoint === 1 ? "" : "s"}`,
-        body: `${formatRupees(installment.amount_remaining)} for ${describeLoan(loan)} was due on ${installment.due_date} and is still unpaid.${describeDebitAccount(loan)}`,
+        body: `${formatRupees(installment.amount_remaining)} for ${describeLoan(loan)} was due on ${formatDay(installment.due_date)} and is still unpaid.${describeDebitAccount(loan)}`,
         linkPath: `/admin/loans/${installment.loan_id}`,
         metadata: {
           loan_id: installment.loan_id,
@@ -473,7 +483,7 @@ async function checkLoansNearingClosure(userIds) {
       userIds,
       type: "loan_nearing_closure",
       title: "Loan reaching its last EMI",
-      body: `${describeLoan(loan)} has its final installment on ${balance.final_due_date}. Confirm closure and collect the NOC.`,
+      body: `${describeLoan(loan)} has its final installment on ${formatDay(balance.final_due_date)}. Confirm closure and collect the NOC.`,
       linkPath: `/admin/loans/${balance.loan_id}`,
       metadata: { loan_id: balance.loan_id, checkpoint: "closure" },
     });

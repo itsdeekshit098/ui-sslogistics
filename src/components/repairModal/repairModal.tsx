@@ -39,6 +39,7 @@ import { NumberInput } from "@ui/components/numberInput";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Box } from "@ui/components/box";
 import { Grid, Grid2, Grid3, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledButton, StyledButton2, StyledInput, StyledInput2, StyledLabel, StyledModalContent, StyledPackageIcon, StyledSelectTrigger, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledTextarea, StyledZapIcon, StyledError } from "./repairModal.styled";
+import { formatDate } from "@/lib/format";
 
 // ─── Part row form shape ───
 
@@ -65,7 +66,7 @@ function createBlankPart(): PartFormRow {
     part_name: "",
     vendor_id: "",
     cost: "",
-    purchase_date: new Date().toISOString().split("T")[0],
+    purchase_date: todayInIndia(),
     warranty_duration: "12",
     warranty_duration_unit: "months",
     warranty_expiry: "",
@@ -545,7 +546,7 @@ const RepairForm: React.FC<{
               {isEdit ? (
                 <Row
                 >
-                  {formData.date}
+                  {formatDate(formData.date)}
                 </Row>
               ) : (
                 <>
@@ -1091,7 +1092,7 @@ const RepairForm: React.FC<{
                       {/* Notes */}
                       <FormField label="Expiry Date (auto)">
                         {(control) => (
-                          <StyledInput2 {...control} type="text" value={part.warranty_expiry} readOnly />
+                          <StyledInput2 {...control} type="text" value={part.warranty_expiry ? formatDate(part.warranty_expiry) : ""} readOnly />
                         )}
                       </FormField>
                     </Grid>

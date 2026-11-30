@@ -23,7 +23,9 @@ import { formatMonthShort } from "@/components/attendancePage/attendancePage.uti
 import { SalaryMobileList, SalaryMobileSummary } from "./salaryMobileList";
 import type { SalaryRow, SalarySheet } from "./salariesPage.types";
 import { Text } from "@ui/components/text";
-import { Box10, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row3, Row4, Row5, Row6, Row7, Row8, Row9, SalariesMonthInput, SalariesMonthInput2, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, Text7, Text8, StyledStepper } from "./salariesPage.styled";
+import { MonthCalendar } from "@ui/components/monthPicker";
+import { Popover } from "@ui/components/popover";
+import { Box10, Box2, Box3, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row3, Row4, Row5, Row6, Row7, Row8, Row9, MonthLabel, SalariesMonthInput2, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, Text7, Text8, StyledStepper } from "./salariesPage.styled";
 
 // Lazy-loaded: only needed once a driver is opened.
 const SalaryDriverModal = dynamic(
@@ -51,6 +53,9 @@ export function SalariesPage() {
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  // The phone header's month grid.
+  const [monthsOpen, setMonthsOpen] = useState(false);
+  const [monthAnchor, setMonthAnchor] = useState<HTMLButtonElement | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [openDriverId, setOpenDriverId] = useState<number | null>(null);
   const [advanceDriver, setAdvanceDriver] = useState<SalaryRow | null>(null);
@@ -345,20 +350,30 @@ export function SalariesPage() {
               >
                 <ChevronLeftIcon size={18} />
               </Row5>
-              {/* The label doubles as the month picker: a transparent native
-                  input sits over it. */}
-              <Box4 forwardedAs="label">
+              {/* The label doubles as the month picker: tapping it opens the months. */}
+              <MonthLabel
+                type="button"
+                ref={setMonthAnchor}
+                data-testid="salaries-month-input"
+                aria-label={`Choose month, ${formatMonthShort(sheet.month)} selected`}
+                aria-haspopup="dialog"
+                aria-expanded={monthsOpen}
+                disabled={fetching}
+                onClick={() => setMonthsOpen((open) => !open)}
+              >
                 <Text7>{formatMonthShort(sheet.month)}</Text7>
-                <SalariesMonthInput
-                  type="month"
-                  data-testid="salaries-month-input"
-                  aria-label="Choose month"
-                  disabled={fetching}
+              </MonthLabel>
+              <Popover open={monthsOpen && !fetching} onOpenChange={setMonthsOpen} anchor={monthAnchor} width={288}>
+                <MonthCalendar
                   value={sheet.month}
+                  currentMonth={currentMonth}
                   max={currentMonth}
-                  onChange={(e) => e.target.value && fetchSheet(e.target.value)}
+                  onSelect={(month) => {
+                    setMonthsOpen(false);
+                    if (month) void fetchSheet(month);
+                  }}
                 />
-              </Box4>
+              </Popover>
               <Row5
                 type="button"
                 aria-label="Next month"

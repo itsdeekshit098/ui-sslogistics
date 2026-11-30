@@ -30,9 +30,11 @@ import type {
 } from "@/app/admin/diesel-records/dieselRecords.types";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box2, Box3, Box4, Box5, Box6, ComponentsCreateDieselModalCreateDieselModalButton1, Grid, Row, Row2, Row3, StyledAlertTriangleIcon, StyledModalContent, StyledModalDescription, Text2, Text3 } from "./createDieselModal.styled";
+import { todayInIndia } from "@/lib/dateOnly";
+import { DatePicker } from "@ui/components/datePicker";
 
 const getDefaultFormData = () => ({
-  date: new Date().toISOString().split("T")[0],
+  date: todayInIndia(),
   time: new Date().toTimeString().split(" ")[0].substring(0, 5),
   vehicleId: "",
   driverName: "",
@@ -205,11 +207,17 @@ const CreateDieselForm: React.FC<{
           <Grid>
             <FormField label="Date" required htmlFor="date" error={fieldErrors.date}>
               {(control) => (
-                <Input {...control} disabled={loading}
+                <DatePicker {...control} disabled={loading}
                   data-testid="components-createDieselModal-createDieselModal-input-1"
-                  type="date"
-                  value={formData.date}
-                  onChange={handleChange}
+                  today={todayInIndia()}
+                  max={todayInIndia()}
+                  value={formData.date || null}
+                  onValueChange={(value) => {
+                    setFormData((prev) => ({ ...prev, date: value ?? "" }));
+                    setSubmitError(null);
+                    setFieldErrors((prev) => ({ ...prev, date: "" }));
+                  }}
+                  invalid={Boolean(fieldErrors.date)}
                 />
               )}
             </FormField>

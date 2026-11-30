@@ -29,6 +29,7 @@ import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Row, Row2, Row3, Row4, Stack, StyledInput, StyledModalContent, StyledSelectTrigger, StyledTextarea, FieldStack3, StyledError } from "./partModal.styled";
+import { formatDate } from "@/lib/format";
 
 const PartForm: React.FC<{
   onClose: () => void;
@@ -74,7 +75,7 @@ const PartForm: React.FC<{
       partName: "",
       vendorId: "",
       cost: "",
-      purchaseDate: new Date().toISOString().slice(0, 10),
+      purchaseDate: todayInIndia(),
       warrantyDuration: "",
       warrantyDurationUnit: "months",
       warrantyExpiry: "",
@@ -446,7 +447,7 @@ const PartForm: React.FC<{
                 <StyledInput {...control}
                   disabled={loading}
                   type="text"
-                  value={formData.warrantyExpiry}
+                  value={formData.warrantyExpiry ? formatDate(formData.warrantyExpiry) : ""}
                   readOnly
                 />
               )}

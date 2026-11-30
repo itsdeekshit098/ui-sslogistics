@@ -1,9 +1,9 @@
 "use client";
 
-import { useLatestOnly } from "@/hooks/useLatestOnly";
+import { useLoadData } from "@/hooks/useLoadData";
 import { ErrorState } from "@ui/patterns/errorState";
 import { Alert } from "@ui/components/alert";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import JSZip from "jszip";
 import { Button } from "@ui/components/button";
@@ -30,10 +30,7 @@ export function AttachmentsPanel({
   accept,
   layout,
 }: AttachmentsPanelProps) {
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -46,29 +43,20 @@ export function AttachmentsPanel({
   const [zipping, setZipping] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const startRequest = useLatestOnly();
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError(null);
-    const isLatest = startRequest();
-    const result = await callApi<{ data: Attachment[] }>(
-      `/api/attachments?owner_type=${ownerType}&owner_id=${ownerId}`,
-      { fallbackError: "Failed to load attachments" },
-    );
-    if (!isLatest()) return;
-    if (result.ok) setAttachments(result.data?.data ?? []);
-    else setLoadError(result.error);
-    setLoading(false);
-  }, [ownerType, ownerId, startRequest]);
+  const list = useLoadData<{ data: Attachment[] }>(
+    `/api/attachments?owner_type=${ownerType}&owner_id=${ownerId}`,
+    { fallbackError: "Failed to load attachments" },
+  );
+  const attachments = list.data?.data ?? [];
+  const { loading, error: loadError, reload } = list;
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  useEffect(() => {
+  // A newly opened preview starts over: loading, and not failed.
+  const [seenPreviewId, setSeenPreviewId] = useState(preview?.id);
+  if (seenPreviewId !== preview?.id) {
+    setSeenPreviewId(preview?.id);
     setPreviewLoading(true);
     setPreviewError(false);
-  }, [preview?.id]);
+  }
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -99,7 +87,7 @@ export function AttachmentsPanel({
       }
     }
     if (failure) setError(failure);
-    else await load();
+    else reload();
     setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
@@ -170,7 +158,7 @@ export function AttachmentsPanel({
       fallbackError: "Delete failed",
     });
     if (result.ok) {
-      setAttachments((prev) => prev.filter((a) => a.id !== deleteTarget.id));
+      list.updateData((data) => data && { ...data, data: data.data.filter((a) => a.id !== deleteTarget.id) });
       setDeleteTarget(null);
     } else {
       setError(result.error);
@@ -259,7 +247,7 @@ export function AttachmentsPanel({
           <Spinner size="md" />
         </Row3>
       ) : loadError ? (
-        <ErrorState title="Couldn't load files" description={loadError} onRetry={() => void load()} />
+        <ErrorState title="Couldn't load files" description={loadError} onRetry={reload} />
       ) : attachments.length === 0 ? (
         <StyledEmptyState
           icon={layout === "grid" ? UploadCloudIcon : FileTextIcon}

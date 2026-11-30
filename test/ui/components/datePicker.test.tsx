@@ -50,6 +50,15 @@ describe("Calendar", () => {
     expect(day("Saturday, 20 June 2026")).toHaveAttribute("tabindex", "0");
   });
 
+  it("steps a whole year at a time", () => {
+    render(<Calendar value="2026-06-15" today="2026-06-15" onSelect={() => {}} />);
+    fireEvent.click(screen.getByRole("button", { name: "Next year" }));
+    expect(screen.getByRole("grid", { name: "June 2027" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Previous year" }));
+    fireEvent.click(screen.getByRole("button", { name: "Previous year" }));
+    expect(screen.getByRole("grid", { name: "June 2025" })).toBeInTheDocument();
+  });
+
   it("moves between months from the header buttons", () => {
     render(<Calendar value="2026-06-15" today={TODAY} onSelect={() => {}} />);
     fireEvent.click(screen.getByRole("button", { name: "Next month" }));

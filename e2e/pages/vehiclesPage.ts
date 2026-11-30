@@ -80,9 +80,9 @@ export class VehiclesPage {
       .locator("xpath=../..");
   }
 
-  /** Date inputs of the FC / Insurance cards (start, then end). */
+  /** Date pickers of the FC / Insurance cards (start, then end). */
   dateInputs(label: string): Locator {
-    return this.docCard(label).locator("input[type=date]");
+    return this.docCard(label).getByRole("button", { name: /(start|end) date$/ });
   }
 
   async uploadDocument(label: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {

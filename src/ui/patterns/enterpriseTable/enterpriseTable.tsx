@@ -260,6 +260,7 @@ export function EnterpriseTable<TData>(props: EnterpriseTableProps<TData>) {
     [columns, resizable, hasDrag, hasSelect, hasExpand, actionsSize],
   );
 
+  // eslint-disable-next-line react-hooks/incompatible-library -- TanStack's table; the React Compiler is not enabled here
   const table = useReactTable<TData>({
     data,
     columns: defs,

@@ -30,6 +30,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Otherwise `next dev` appends its own block to agents.md on every start.
+  agentRules: false,
   distDir: process.env.NEXT_DIST_DIR || ".next",
 
   // Lets the SWC compiler name styled-components classes and keep SSR class
@@ -37,6 +39,16 @@ const nextConfig: NextConfig = {
   // src/ui styles itself with styled-components).
   compiler: {
     styledComponents: true,
+  },
+
+  // Pages that are still unfinished (sample data, or nothing at all) are not
+  // reachable by address either. Delete an entry here to open its page.
+  async redirects() {
+    return ["/admin/trip-sheets/:path*", "/admin/reports/:path*"].map((source) => ({
+      source,
+      destination: "/admin",
+      permanent: false,
+    }));
   },
 
   async headers() {

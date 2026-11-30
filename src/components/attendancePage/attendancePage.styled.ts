@@ -5,7 +5,6 @@ import styled from "styled-components";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
 import { Text, Paragraph } from "@ui/components/text";
-import { NativeDateInput } from "@ui/components/nativeDateInput";
 import { AlertTriangleIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { ButtonBase } from "@ui/components/buttonBase";
@@ -22,8 +21,9 @@ export const Row = styled(Box)`
   }
 `;
 
-export const Box2 = styled(Box)`
-  position: relative;
+/** The shown day, which opens the calendar. */
+export const DateLabel = styled(ButtonBase)`
+  display: block;
   min-width: 0rem;
   cursor: pointer;
   text-align: center;
@@ -61,15 +61,6 @@ export const Text3 = styled(Text)`
 
 export const Text4 = styled(Text)`
   white-space: nowrap;
-`;
-
-export const AttendanceDateInput = styled(NativeDateInput)`
-  position: absolute;
-  inset: 0rem;
-  height: 100%;
-  width: 100%;
-  cursor: pointer;
-  opacity: 0%;
 `;
 
 export const StyledButton2 = styled(Button)`

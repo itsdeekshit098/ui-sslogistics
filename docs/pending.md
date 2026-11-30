@@ -1,6 +1,6 @@
 # Pending work
 
-Saved to do together later. Last updated 29 Nov 2026. Tick an item when it is done.
+Saved to do together later. Last updated 30 Nov 2026. Tick an item when it is done.
 
 Branch `chore/unslop-ui-library` holds the recent work. It has **not been pushed**.
 
@@ -99,6 +99,23 @@ The full list is in [known-issues.md](known-issues.md). Delete a row there when 
 - [ ] Stats tiles ignore the FC and insurance filters (needs a new `sql/NN`, applied by hand)
 - [ ] `GET /api/vehicles` returns every column (check the Flutter `FleetVehicle` fields first)
 
+From the whole-app review (30 Nov 2026), not fixed yet; details in [known-issues.md](known-issues.md):
+
+- [ ] Reversed auto-settled EMI is paid again the next night
+- [ ] Backup misses uploaded files
+- [ ] Vehicle document routes trust the client's path
+- [ ] Diesel delete leaves the next record's distance wrong
+- [ ] Maintenance status stream refuses signed-out visitors
+- [ ] Check live database permissions. Run in the Supabase SQL editor; a sensitive function with `anon_can_run = true`, or a table with `relrowsecurity = false`, needs fixing:
+
+```sql
+select proname, prosecdef, has_function_privilege('anon', oid, 'execute') as anon_can_run
+from pg_proc where pronamespace = 'public'::regnamespace order by 3 desc, 1;
+
+select relname, relrowsecurity from pg_class
+where relnamespace = 'public'::regnamespace and relkind = 'r' order by 2, 1;
+```
+
 ## 4. Questions for me to answer
 
 - [x] Live test (29 Nov): [0020](decisions/0020-completed-trips-and-service-dates.md)
@@ -115,5 +132,6 @@ Not bugs. Do only if wanted.
 
 ## 6. Release
 
-- [ ] Check that every hand-applied `sql/` file is in the database (including `sql/53`)
+- [ ] Apply `sql/54_keep_payments_when_installment_is_removed.sql` in Supabase
+- [ ] Check that every hand-applied `sql/` file is in the database (including `sql/53` and `sql/54`)
 - [ ] Push the branch and open a pull request

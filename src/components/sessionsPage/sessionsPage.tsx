@@ -30,7 +30,7 @@ function formatDate(dateStr: string | null): string {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return "Invalid";
   return d.toLocaleString("en-IN", {
-    day: "2-digit",
+    day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",

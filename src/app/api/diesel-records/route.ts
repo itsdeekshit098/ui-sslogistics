@@ -604,7 +604,7 @@ function round1(n: number): number {
 // browser being in IST) — this is a logistics company operating in India.
 function formatDisplayDateTime(date: Date): string {
   return date.toLocaleString("en-IN", {
-    day: "2-digit",
+    day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",

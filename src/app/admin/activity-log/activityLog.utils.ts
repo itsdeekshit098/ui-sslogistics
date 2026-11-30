@@ -1,3 +1,4 @@
+import { formatDate } from "@/lib/format";
 export interface DetailRow {
   /** Unique within one entry: a field can be both a detail and a change. */
   key: string;
@@ -13,6 +14,7 @@ function formatDetailKey(key: string): string {
 function formatDetailValue(value: unknown): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "object") return JSON.stringify(value, null, 2);
+  if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
   return String(value);
 }
 

@@ -11,7 +11,6 @@ import { useVehicleForm } from "@/hooks/useVehicleForm";
 import { useVehicleOwners } from "@/hooks/useVehicleOwners";
 import { createVehicle } from "@/services/vehiclesService";
 import { VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
-import { Text } from "@ui/components/text";
 import { Box2, Box4, StyledModalContent, StyledModalDescription, StyledError } from "./createVehicleModal.styled";
 
 /**
@@ -85,10 +84,8 @@ const CreateVehicleForm: React.FC<{
         />
 
         <Box4>
-          <Text as="strong">Note:</Text> You will be able to securely upload PDF and
-          Image documents (RC, FC, Insurance, etc.) to Supabase Storage by
-          clicking &quot;Manage Docs&quot; on the main vehicle table after
-          successfully creating this vehicle entry.
+          After saving, add the RC, FC, insurance and other documents with
+          &quot;Manage Docs&quot; in the vehicle list.
         </Box4>
       </Box2>
       </ModalBody>

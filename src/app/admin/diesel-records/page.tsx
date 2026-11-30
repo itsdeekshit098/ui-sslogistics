@@ -159,7 +159,7 @@ export default function DieselRecordsPage() {
     const d = new Date(dateStr);
     return {
       date: d.toLocaleDateString("en-IN", {
-        day: "2-digit",
+        day: "numeric",
         month: "short",
         year: "numeric",
       }),

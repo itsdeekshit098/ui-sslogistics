@@ -706,7 +706,7 @@ export function VehiclesPage() {
                 key: "last_service_date",
                 header: "Last Service",
                 width: 130,
-                cell: (row) => row.last_service_date || "N/A",
+                cell: (row) => (row.last_service_date ? formatDocDate(row.last_service_date) : "N/A"),
               },
               {
                 key: "fc_status",

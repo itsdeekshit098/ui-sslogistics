@@ -39,7 +39,7 @@ import {
   INSTALLMENT_STATUS_LABELS,
   installmentStatusVariant,
   progressPercent,
-  relativeDueLabel,
+  daysFromToday, relativeDueLabel,
 } from "@/components/loansPage/loansPage.utils";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Text } from "@ui/components/text";
@@ -414,7 +414,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
               </Text2>
               <Text2>
                 {balance.next_due_date
-                  ? `Next ${formatDate(balance.next_due_date)} (${relativeDueLabel(balance.next_due_date)})`
+                  ? `${daysFromToday(balance.next_due_date) < 0 ? "Overdue since" : "Next"} ${formatDate(balance.next_due_date)} (${relativeDueLabel(balance.next_due_date)})`
                   : "Nothing outstanding"}
               </Text2>
             </Row5>

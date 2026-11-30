@@ -39,7 +39,9 @@ import {
   matchesFilter,
   sameMark,
 } from "./attendancePage.utils";
-import { AttendanceDateInput, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledStepper } from "./attendancePage.styled";
+import { Calendar } from "@ui/components/datePicker";
+import { Popover } from "@ui/components/popover";
+import { DateLabel, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledStepper } from "./attendancePage.styled";
 
 const ConfirmModal = dynamic(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal), {
   ssr: false,
@@ -95,6 +97,9 @@ export function AttendancePage() {
 
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
+
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [dateAnchor, setDateAnchor] = useState<HTMLButtonElement | null>(null);
 
   // A date change that would drop unsaved marks waits here for a confirm.
   const [pendingDate, setPendingDate] = useState<string | null>(null);
@@ -384,9 +389,17 @@ export function AttendancePage() {
         nextDisabled={isToday}
         disabled={saving}
       >
-        {/* The label doubles as the date picker: a transparent native input
-            sits over it, so a tap opens the platform calendar. */}
-        <Box2 forwardedAs="label">
+        {/* The label doubles as the date picker: tapping it opens the calendar. */}
+        <DateLabel
+          type="button"
+          ref={setDateAnchor}
+          data-testid="attendance-date-input"
+          aria-label={`Choose date, ${formatDayLabel(day.date)} selected`}
+          aria-haspopup="dialog"
+          aria-expanded={calendarOpen}
+          disabled={saving}
+          onClick={() => setCalendarOpen((open) => !open)}
+        >
           {isMobile ? (
             // Two short lines instead of one long one, so the stepper, search
             // and Day/Month switch all fit a 360px-wide phone.
@@ -405,16 +418,25 @@ export function AttendancePage() {
                 : formatDayLabel(day.date)}
             </Text4>
           )}
-          <AttendanceDateInput
-            type="date"
-            data-testid="attendance-date-input"
-            aria-label="Choose date"
+        </DateLabel>
+        <Popover
+          open={calendarOpen && !saving}
+          onOpenChange={setCalendarOpen}
+          anchor={dateAnchor}
+          width={288}
+          minRoom={320}
+        >
+          <Calendar
             value={day.date}
+            today={today}
             max={today}
-            disabled={saving}
-            onChange={(e) => e.target.value && goToDate(e.target.value)}
+            autoFocus
+            onSelect={(date) => {
+              setCalendarOpen(false);
+              goToDate(date);
+            }}
           />
-        </Box2>
+        </Popover>
       </StyledStepper>
       {!isToday && (
         <StyledButton2

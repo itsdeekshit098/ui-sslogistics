@@ -4,6 +4,19 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/mobile-web-parity`, not yet pushed)
 
+- **Loan terms:** changing the EMI amount, day or count no longer deletes any payment history; unpaid installments are updated in place, and the schedule can't be shortened past one with payment history. Apply `sql/54` by hand.
+- **Activity log:** staff can no longer open it, in the web or the mobile app (admins and super admins only).
+- **Dashboard (desktop):** a "Needs attention" list shows overdue EMIs and expiring FC and insurance, as phones already did.
+- **Dates** read like "5 Aug 2026" in lists, details and notifications, web and mobile app.
+- **Today** in the diesel, repair, part and trip forms and the trip badges is India's day, not the UTC one.
+- **Repairs:** no more made-up time under the date; Status sits beside Vehicle so it is never hidden.
+- **Loan page:** a past due date reads "Overdue since", not "Next".
+- **Vehicle form:** plainer note about documents. **Diesel form:** the app's own date picker, with no future dates.
+- **Trip Sheets and Reports** can't be opened until they are built.
+- **Date pickers:** last service date, document validity dates and the attendance date now use the app's own calendar, which has previous and next year buttons. Document dates are picked rather than typed.
+- **Salaries on phones:** the month in the header opens the app's own month grid instead of the browser's.
+- **Repair export:** the CSV writes dates like "5 Aug 2026".
+- **Security upgrades:** Next.js 16.4.6 and Sentry 10.78.0.
 - **Fixes from review:** a booking whose stored dates are the wrong way round can be cancelled again; a vehicle owner added or edited from the vehicle form shows in the other dropdowns at once, and a firm or person added from a loan, funding or bank account form shows in the vehicle form; Trips search can be retried after a failure; the old trips API refuses a blank amount received; in the app, scrolling while a list reloads no longer mixes old and new rows.
 - **Warranty:** the page icon sits beside the title instead of on its own line above it, and Filters and Add Part are on the search row.
 - **Settings:** Dropdown Lists has a Bank Names tab, so a bank added from the bank account form can be switched off or deleted.

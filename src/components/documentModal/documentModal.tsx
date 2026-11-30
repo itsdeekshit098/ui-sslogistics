@@ -1,7 +1,9 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
+import { DatePicker } from "@ui/components/datePicker";
+import { todayInIndia } from "@/lib/dateOnly";
 import { callApi } from "@/lib/callApi";
 import { Modal, ModalDescription, ModalHeader, ModalTitle } from "@ui/components/modal";
-import { Trash2Icon, XIcon } from "@ui/icons";
+import { Trash2Icon } from "@ui/icons";
 import { DocumentModalProps } from "./documentModal.types";
 import { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import { Skeleton } from "@ui/components/skeleton";
@@ -9,128 +11,17 @@ import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { DocumentPreviewModal } from "@/components/documentPreviewModal";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
-import { Box2, Box3, Box4, ComponentsDocumentModalDocumentModalButton1, ComponentsDocumentModalDocumentModalButton2, Grid, Paragraph2, Pressable, Row, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, StyledFileInput, StyledModalContent, StyledNativeDateInput, StyledUploadCloudIcon, Text2, StyledEyeIcon } from "./documentModal.styled";
+import { Box2, Box3, Box4, ComponentsDocumentModalDocumentModalButton1, ComponentsDocumentModalDocumentModalButton2, Grid, Paragraph2, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, StyledFileInput, StyledModalContent, StyledUploadCloudIcon, Text2, StyledEyeIcon } from "./documentModal.styled";
 
 interface DocumentApiResponse {
   error?: string;
   filePath?: string;
 }
 
-/** Years a validity date can plausibly have; anything else is a half-typed year. */
-const MIN_YEAR = 1900;
-const MAX_YEAR = 2100;
-const DATE_SAVE_DELAY_MS = 700;
+/** Years a validity date can plausibly have. */
+const MIN_DATE = "1900-01-01";
+const MAX_DATE = "2100-12-31";
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-
-/**
- * Date input that keeps what the user types in a draft and saves once the
- * value is a whole, plausible date (or cleared). Typing "2025" passes through
- * 0002, 0020, 0202 on the way, and each of those is a valid date to the browser,
- * so saving on every change stored junk and — by disabling the field mid-save —
- * dropped focus after the first digit.
- */
-function DateField({
-  label,
-  value,
-  disabled,
-  onCommit,
-}: {
-  /** The input's accessible name, e.g. "Insurance start date". */
-  label: string;
-  value: string;
-  disabled: boolean;
-  onCommit: (value: string) => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // A change waiting out the delay; flushed on blur and on unmount so closing
-  // the dialog right after typing (Escape never blurs) doesn't lose it.
-  const pending = useRef<string | null>(null);
-  const latest = useRef({ value, onCommit });
-  useEffect(() => {
-    latest.current = { value, onCommit };
-  });
-
-  // Follow the saved value when it changes from outside (delete, reopen).
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-
-  const flush = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const next = pending.current;
-    pending.current = null;
-    if (next !== null && next !== latest.current.value) latest.current.onCommit(next);
-  };
-
-  useEffect(() => flush, []);
-
-  const isWholeDate = (v: string) => {
-    const year = Number(v.slice(0, 4));
-    return /^\d{4}-\d{2}-\d{2}$/.test(v) && year >= MIN_YEAR && year <= MAX_YEAR;
-  };
-
-  const schedule = (next: string) => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    pending.current = null;
-    // An empty value is what the browser reports while a segment is being
-    // retyped, so only a whole date is ever saved from typing.
-    if (next === value || !isWholeDate(next)) return;
-    pending.current = next;
-    timer.current = setTimeout(flush, DATE_SAVE_DELAY_MS);
-  };
-
-  const cancelPending = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    pending.current = null;
-  };
-
-  return (
-    <Row>
-      <StyledNativeDateInput
-        aria-label={label}
-        type="date"
-        value={draft}
-        min={`${MIN_YEAR}-01-01`}
-        max={`${MAX_YEAR}-12-31`}
-        disabled={disabled}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          schedule(e.target.value);
-        }}
-        onBlur={() => {
-          if (isWholeDate(draft)) {
-            pending.current = draft;
-            flush();
-          } else {
-            // Empty or half-typed: never saved, so show what is. Clearing a
-            // date is the button's job — a blur can't tell "retyping a
-            // segment" from "meant to clear".
-            cancelPending();
-            setDraft(value);
-          }
-        }}
-      />
-      {value && !disabled && (
-        <Pressable
-          type="button"
-          aria-label="Clear date"
-          title="Clear date"
-          onClick={() => {
-            cancelPending();
-            setDraft("");
-            onCommit("");
-          }}
-        >
-          <XIcon size={14} />
-        </Pressable>
-      )}
-    </Row>
-  );
-}
 
 export function DocumentModal({
   isOpen,
@@ -139,7 +30,7 @@ export function DocumentModal({
   onUpdate,
 }: DocumentModalProps) {
   const [loadingFields, setLoadingFields] = useState<string[]>([]);
-  const [localVehicle, setLocalVehicle] = useState<Vehicle | null>(null);
+  const [localVehicle, setLocalVehicle] = useState<Vehicle | null>(vehicle);
   const [deleteDocTarget, setDeleteDocTarget] = useState<{
     key: string;
     filePath: string;
@@ -152,10 +43,12 @@ export function DocumentModal({
     label: string;
   } | null>(null);
 
-  // Sync prop to local state so we can mutate cleanly without parent waterfall
-  useEffect(() => {
+  // A local copy, so a change shows at once; a new vehicle from the page replaces it.
+  const [seenVehicle, setSeenVehicle] = useState(vehicle);
+  if (seenVehicle !== vehicle) {
+    setSeenVehicle(vehicle);
     setLocalVehicle(vehicle);
-  }, [vehicle]);
+  }
 
   // FC and Insurance are the two document types with validity dates, which
   // makes their cards taller (two date inputs, plus a helper line when
@@ -411,31 +304,39 @@ export function DocumentModal({
                     <Stack3>
                       <Row5>
                         <Box4 forwardedAs="label">Start</Box4>
-                        <DateField
-                          label={`${doc.label} start date`}
+                        <DatePicker
+                          aria-label={`${doc.label} start date`}
                           value={
                             (localVehicle[
                               doc.dateFields.start as keyof Vehicle
-                            ] as string | undefined) ?? ""
+                            ] as string | undefined) ?? null
                           }
                           disabled={!filePath}
-                          onCommit={(v) =>
-                            handleDateChange(doc.dateFields!.start, v)
+                          today={todayInIndia()}
+                          min={MIN_DATE}
+                          max={MAX_DATE}
+                          clearable
+                          onValueChange={(value) =>
+                            handleDateChange(doc.dateFields!.start, value ?? "")
                           }
                         />
                       </Row5>
                       <Row5>
                         <Box4 forwardedAs="label">End</Box4>
-                        <DateField
-                          label={`${doc.label} end date`}
+                        <DatePicker
+                          aria-label={`${doc.label} end date`}
                           value={
                             (localVehicle[
                               doc.dateFields.end as keyof Vehicle
-                            ] as string | undefined) ?? ""
+                            ] as string | undefined) ?? null
                           }
                           disabled={!filePath}
-                          onCommit={(v) =>
-                            handleDateChange(doc.dateFields!.end, v)
+                          today={todayInIndia()}
+                          min={MIN_DATE}
+                          max={MAX_DATE}
+                          clearable
+                          onValueChange={(value) =>
+                            handleDateChange(doc.dateFields!.end, value ?? "")
                           }
                         />
                       </Row5>

@@ -5,11 +5,9 @@ import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { useOptionalToast } from "@ui/components/toast";
 import { PeriodStepper } from "@ui/patterns/periodStepper";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { callApi } from "@/lib/callApi";
+import React, { useEffect, useRef, useState } from "react";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useLoadData } from "@/hooks/useLoadData";
-import { useLatestOnly } from "@/hooks/useLatestOnly";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, FileTextIcon, SearchIcon } from "@ui/icons";
@@ -131,9 +129,6 @@ export function LoansPage() {
   const [activeTab, setActiveTab] = useState<TabKey>("loans");
   const [loanFiltersOpen, setLoanFiltersOpen] = useState(false);
 
-  const [loans, setLoans] = useState<Loan[]>([]);
-  const [summary, setSummary] = useState<LoanSummary | null>(null);
-  const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [statusFilter, setStatusFilter] = useState("");
@@ -194,8 +189,6 @@ export function LoansPage() {
   const lentLoading = lentList.loading || (!lentList.data && !lentList.error);
   const calendarLoading = calendar.loading || (!calendar.data && !calendar.error);
 
-  const [fetching, setFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
   const loansFiltered = Boolean(
     statusFilter ||
       overdueOnly ||
@@ -214,47 +207,30 @@ export function LoansPage() {
 
   const [attachmentsTarget, setAttachmentsTarget] = useState<Loan | null>(null);
 
-  const startRequest = useLatestOnly();
-  const fetchLoans = useCallback(async () => {
-    setFetching(true);
-    setError(null);
-    const isLatest = startRequest();
+  // The URL is the question: changing a filter, the page or the search asks again.
+  const loanParams = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+    include_summary: "true",
+    sort: loanSort,
+  });
+  if (statusFilter) loanParams.set("status", statusFilter);
+  if (overdueOnly) loanParams.set("overdue_only", "true");
+  if (loanTypeFilter) loanParams.set("loan_type", loanTypeFilter);
+  if (borrowerFilter) loanParams.set("borrower_entity_id", borrowerFilter);
+  if (lenderFilter) loanParams.set("lender_id", lenderFilter);
+  if (debouncedSearch) loanParams.set("search", debouncedSearch);
 
-    const params = new URLSearchParams({
-      page: String(page),
-      page_size: String(pageSize),
-      include_summary: "true",
-      sort: loanSort,
-    });
-    if (statusFilter) params.set("status", statusFilter);
-    if (overdueOnly) params.set("overdue_only", "true");
-    if (loanTypeFilter) params.set("loan_type", loanTypeFilter);
-    if (borrowerFilter) params.set("borrower_entity_id", borrowerFilter);
-    if (lenderFilter) params.set("lender_id", lenderFilter);
-    if (debouncedSearch) params.set("search", debouncedSearch);
-
-    const result = await callApi<{ data: Loan[]; total: number; summary?: LoanSummary }>(`/api/loans?${params}`, { fallbackError: "Failed to load loans" });
-    if (!isLatest()) return;
-    if (result.ok) {
-      setLoans(result.data.data ?? []);
-      setTotal(result.data.total ?? 0);
-      if (result.data.summary) setSummary(result.data.summary);
-    } else {
-      setError(result.error);
-    }
-    setFetching(false);
-  }, [
-    page,
-    pageSize,
-    statusFilter,
-    overdueOnly,
-    loanSort,
-    loanTypeFilter,
-    borrowerFilter,
-    lenderFilter,
-    debouncedSearch,
-    startRequest,
-  ]);
+  const loanList = useLoadData<{ data: Loan[]; total: number; summary?: LoanSummary }>(
+    authLoading ? null : `/api/loans?${loanParams}`,
+    { fallbackError: "Failed to load loans" },
+  );
+  // The last answer stays on screen while the next one loads.
+  const loans = loanList.data?.data ?? [];
+  const total = loanList.data?.total ?? 0;
+  const summary = loanList.data?.summary ?? null;
+  const fetching = authLoading || loanList.loading;
+  const { error, reload: reloadLoans } = loanList;
 
   // Debounce search — matches the pattern in clientsPage.tsx.
   useEffect(() => {
@@ -266,15 +242,7 @@ export function LoansPage() {
     return () => {
       if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
-
-  const initialFetchDone = useRef(false);
-  useEffect(() => {
-    if (authLoading) return;
-    if (!initialFetchDone.current) initialFetchDone.current = true;
-    void fetchLoans();
-  }, [authLoading, fetchLoans]);
+  }, [searchQuery, debouncedSearch]);
 
   const changeMonth = (delta: number) => setCalendarMonth(shiftMonth(calendarMonth, delta));
 
@@ -337,7 +305,7 @@ export function LoansPage() {
     if (!result.ok) return;
     toast({ title: "Loan deleted", tone: "success" });
     setDeleteTarget(null);
-    void fetchLoans();
+    reloadLoans();
   };
 
   const loanColumns: ColumnDef<Loan>[] = [
@@ -729,7 +697,7 @@ export function LoansPage() {
               title="Couldn't load"
               description={tabError}
               onRetry={() => {
-                if (activeTab === "loans") void fetchLoans();
+                if (activeTab === "loans") reloadLoans();
                 else if (activeTab === "fundings") fundingList.reload();
                 else lentList.reload();
               }}
@@ -1114,7 +1082,7 @@ export function LoansPage() {
         isOpen={showLoanModal}
         loanToEdit={loanToEdit}
         onClose={() => setShowLoanModal(false)}
-        onSuccess={() => void fetchLoans()}
+        onSuccess={() => reloadLoans()}
       />
 
       <FundingModal

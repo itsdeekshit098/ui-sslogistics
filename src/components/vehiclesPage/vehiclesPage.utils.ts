@@ -46,7 +46,7 @@ export const formatDocDate = (value: string | null | undefined): string => {
   const date = new Date(value);
   if (isNaN(date.getTime())) return "—";
   return date.toLocaleDateString("en-IN", {
-    day: "2-digit",
+    day: "numeric",
     month: "short",
     year: "numeric",
   });

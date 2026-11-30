@@ -34,8 +34,9 @@ import type {
   RepairStatus,
 } from "./repairRecordsPage.types";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
-import { Box2, Box3, Box4, Box5, Box6, RepairRecordsExportBtn, Row, Row2, Stack, StyledBadge, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledDatePicker, StyledSelectTrigger, Text3, Text4, Row4, Stack2, Stack3, StyledLabel, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledZapIcon, Grid, Row5 } from "./repairRecordsPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, RepairRecordsExportBtn, Row, Row2, Stack, StyledBadge, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledDatePicker, StyledSelectTrigger, Text3, Text4, Row4, Stack3, StyledLabel, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText5, StyledZapIcon, Grid, Row5 } from "./repairRecordsPage.styled";
 import { todayInIndia } from "@/lib/dateOnly";
+import { formatDate } from "@/lib/format";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -516,29 +517,8 @@ export function RepairRecordsPage() {
                 {
                   key: "repair_date",
                   header: "Date",
-                  cell: (row) => {
-                    const [datePart, timePart] = row.repair_date.split("T");
-                    const timeStr = timePart
-                      ? new Date(row.repair_date).toLocaleTimeString("en-IN", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          hour12: true,
-                        })
-                      : "";
-                    return (
-                      <Stack2>
-                        <StyledText3>
-                          {datePart}
-                        </StyledText3>
-                        {timeStr && (
-                          <StyledText4
-                          >
-                            {timeStr}
-                          </StyledText4>
-                        )}
-                      </Stack2>
-                    );
-                  },
+                  // The form records a day, not a time.
+                  cell: (row) => <StyledText3>{formatDate(row.repair_date)}</StyledText3>,
                 },
                 // Show Vehicle column only when viewing all vehicles
                 ...(!selectedVehicleId
@@ -555,6 +535,16 @@ export function RepairRecordsPage() {
                       },
                     ]
                   : []),
+                {
+                  key: "status",
+                  header: "Status",
+                  mobile: "trailing",
+                  cell: (row) => (
+                    <Badge variant={row.status === "Closed" ? "success" : "warning"}>
+                      {row.status}
+                    </Badge>
+                  ),
+                },
                 {
                   key: "category",
                   header: "Category",
@@ -605,16 +595,6 @@ export function RepairRecordsPage() {
                   key: "technician",
                   header: "Technician",
                   cell: (row) => <TruncatedText text={row.technicians?.name || "—"} maxWidth="14rem" />,
-                },
-                {
-                  key: "status",
-                  header: "Status",
-                  mobile: "trailing",
-                  cell: (row) => (
-                    <Badge variant={row.status === "Closed" ? "success" : "warning"}>
-                      {row.status}
-                    </Badge>
-                  ),
                 },
               ]}
               data={filteredRecords}

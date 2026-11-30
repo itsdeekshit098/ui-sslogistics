@@ -8,7 +8,7 @@ import { Badge } from "@ui/components/badge";
 import { Money } from "@ui/components/money";
 import { Input } from "@ui/components/input";
 import { ButtonBase } from "@ui/components/buttonBase";
-import { NativeDateInput } from "@ui/components/nativeDateInput";
+
 import { MonthPicker } from "@ui/components/monthPicker";
 
 export const Stack = styled(Box)`
@@ -196,8 +196,9 @@ export const Row5 = styled(ButtonBase)`
   }
 `;
 
-export const Box4 = styled(Box)`
-  position: relative;
+/** The shown month, which opens the month grid. */
+export const MonthLabel = styled(ButtonBase)`
+  display: block;
   min-width: 5.5rem;
   cursor: pointer;
   text-align: center;
@@ -210,18 +211,6 @@ export const Box4 = styled(Box)`
 
 export const Text7 = styled(Text)`
   white-space: nowrap;
-`;
-
-export const SalariesMonthInput = styled(NativeDateInput)`
-  position: absolute;
-  inset: 0rem;
-  height: 100%;
-  width: 100%;
-  cursor: pointer;
-  opacity: 0%;
-  &:disabled {
-    cursor: default;
-  }
 `;
 
 export const Row6 = styled(Box)`

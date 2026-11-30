@@ -3,6 +3,7 @@
 import { FormField } from "@ui/components/formField";
 import React from "react";
 import { todayInIndia } from "@/lib/dateOnly";
+import { DatePicker } from "@ui/components/datePicker";
 import { Input } from "@ui/components/input";
 import {
   Select,
@@ -314,13 +315,14 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
           </FormField>
           <FormField label="Last Service Date" htmlFor="last_service_date">
             {(control) => (
-              <Input {...control}
+              <DatePicker {...control}
                 disabled={disabled}
                 data-testid={`${testIdPrefix}-input-last-service-date`}
-                type="date"
-                value={formData.last_service_date || ""}
+                today={todayInIndia()}
                 max={todayInIndia()}
-                onChange={onChange}
+                clearable
+                value={formData.last_service_date || null}
+                onValueChange={(value) => onSelectChange("last_service_date", value ?? "")}
               />
             )}
           </FormField>
@@ -332,13 +334,14 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
         <Grid>
           <FormField label="Last Service Date" htmlFor="last_service_date">
             {(control) => (
-              <Input {...control}
+              <DatePicker {...control}
                 disabled={disabled}
                 data-testid={`${testIdPrefix}-input-last-service-date-standalone`}
-                type="date"
-                value={formData.last_service_date || ""}
+                today={todayInIndia()}
                 max={todayInIndia()}
-                onChange={onChange}
+                clearable
+                value={formData.last_service_date || null}
+                onValueChange={(value) => onSelectChange("last_service_date", value ?? "")}
               />
             )}
           </FormField>

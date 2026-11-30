@@ -120,7 +120,7 @@ const EditDieselForm: React.FC<{
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
     return d.toLocaleDateString("en-IN", {
-      day: "2-digit",
+      day: "numeric",
       month: "short",
       year: "numeric",
     });

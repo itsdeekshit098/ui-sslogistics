@@ -18,6 +18,12 @@ export const Header = styled.div`
   }
 `;
 
+export const NavGroup = styled.div`
+  @layer ui {
+    display: flex;
+  }
+`;
+
 export const Title = styled.div`
   @layer ui {
     ${text("sm")}

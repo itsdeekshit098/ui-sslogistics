@@ -17,7 +17,8 @@ export const PAGE_ROLE_MAP: Record<string, UserRole[]> = {
   "/admin/ui-library": ["admin", "superadmin"],
   "/admin/warranty": ["admin", "superadmin"],
   "/admin/vehicles": ["admin", "staff", "superadmin"],
-  "/admin/activity-log": ["admin", "staff", "superadmin"],
+  // Its entries record salaries, loan and funding amounts and bank accounts.
+  "/admin/activity-log": ["admin", "superadmin"],
   "/admin/repair-records": ["admin", "staff", "superadmin"],
   "/admin/technicians": ["admin", "staff", "superadmin"],
   "/admin/drivers": ["admin", "staff", "superadmin"],

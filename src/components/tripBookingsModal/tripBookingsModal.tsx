@@ -97,7 +97,7 @@ const TripBookingsForm: React.FC<{
     ? SEATING_CAPACITY_TYPES.includes(formData.vehicleType)
     : false;
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayInIndia();
   const isPastStartDate = formData.startDate && formData.startDate < today;
 
   const vehiclesOfType = formData.vehicleType

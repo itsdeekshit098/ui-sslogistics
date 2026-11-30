@@ -8,9 +8,8 @@ import { Checkbox } from "@ui/components/checkbox";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { useOptionalToast } from "@ui/components/toast";
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useLatestOnly } from "@/hooks/useLatestOnly";
-import { callApi } from "@/lib/callApi";
+import React, { useEffect, useRef, useState } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
@@ -47,9 +46,7 @@ export function ClientsPage() {
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
 
-  const [clients, setClients] = useState<Client[]>([]);
-  const [summary, setSummary] = useState<ClientSummary | null>(null);
-  const [total, setTotal] = useState(0);
+
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
   const [hasDues, setHasDues] = useState(false);
@@ -59,8 +56,6 @@ export function ClientsPage() {
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [fetching, setFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const [showModal, setShowModal] = useState(false);
   const [clientToEdit, setClientToEdit] = useState<Client | null>(null);
@@ -68,56 +63,38 @@ export function ClientsPage() {
   const [deleteTarget, setDeleteTarget] = useState<Client | null>(null);
   const remove = useChangeData();
 
-  const startRequest = useLatestOnly();
-  const fetchClients = useCallback(
-    async (opts?: { overrideSearch?: string }) => {
-      const search = opts?.overrideSearch ?? debouncedSearch;
-      setFetching(true);
-      setError(null);
-      const isLatest = startRequest();
+  // The URL is the question: changing a filter, the page or the search asks again.
+  const params = new URLSearchParams({
+    page: String(page),
+    page_size: String(pageSize),
+    include_summary: "true",
+  });
+  if (debouncedSearch) params.set("search", debouncedSearch);
+  if (hasDues) params.set("has_dues", "true");
+  if (partyKind) params.set("party_kind", partyKind);
 
-      const params = new URLSearchParams({
-        page: String(page),
-        page_size: String(pageSize),
-        include_summary: "true",
-      });
-      if (search) params.set("search", search);
-      if (hasDues) params.set("has_dues", "true");
-      if (partyKind) params.set("party_kind", partyKind);
-
-      const result = await callApi<{ data: Client[]; total: number; summary?: ClientSummary }>(`/api/clients?${params}`, { fallbackError: "Failed to load clients" });
-      if (!isLatest()) return;
-      if (result.ok) {
-        setClients(result.data.data ?? []);
-        setTotal(result.data.total ?? 0);
-        if (result.data.summary) setSummary(result.data.summary);
-        setDebouncedSearch(search);
-      } else {
-        setError(result.error);
-      }
-      setFetching(false);
-    },
-    [page, pageSize, hasDues, partyKind, debouncedSearch, startRequest],
+  const list = useLoadData<{ data: Client[]; total: number; summary?: ClientSummary }>(
+    authLoading ? null : `/api/clients?${params}`,
+    { fallbackError: "Failed to load clients" },
   );
+  // The last answer stays on screen while the next one loads.
+  const clients = list.data?.data ?? [];
+  const total = list.data?.total ?? 0;
+  const summary = list.data?.summary ?? null;
+  const fetching = authLoading || list.loading;
+  const { error, reload } = list;
 
   // Debounce search
   useEffect(() => {
     if (searchQuery === debouncedSearch) return;
-
     debounceRef.current = setTimeout(() => {
       setPage(1);
-      fetchClients({ overrideSearch: searchQuery });
+      setDebouncedSearch(searchQuery);
     }, 500);
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
-
-  useEffect(() => {
-    if (!authLoading) void fetchClients();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, page, pageSize, hasDues, partyKind]);
+  }, [searchQuery, debouncedSearch]);
 
   const activeFilterCount = [partyKind, hasDues].filter(Boolean).length;
 
@@ -143,13 +120,13 @@ export function ClientsPage() {
     if (!result.ok) return;
     toast({ title: "Client deleted", tone: "success" });
     setDeleteTarget(null);
-    void fetchClients();
+    reload();
   };
 
   const clearSearch = () => {
     setSearchQuery("");
+    setDebouncedSearch("");
     setPage(1);
-    fetchClients({ overrideSearch: "" });
   };
 
   const columns: ColumnDef<Client>[] = [
@@ -261,7 +238,7 @@ export function ClientsPage() {
 
   if (error && clients.length === 0) {
     return (
-      <ErrorState title="Couldn't load clients" description={error} onRetry={() => fetchClients()} />
+      <ErrorState title="Couldn't load clients" description={error} onRetry={() => reload()} />
     );
   }
 
@@ -431,7 +408,7 @@ export function ClientsPage() {
         isOpen={showModal}
         clientToEdit={clientToEdit}
         onClose={() => setShowModal(false)}
-        onSuccess={() => void fetchClients()}
+        onSuccess={() => reload()}
       />
 
       <ConfirmModal

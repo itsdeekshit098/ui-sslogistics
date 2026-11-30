@@ -5,7 +5,7 @@ import { techniciansList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
 import { useOptionalToast } from "@ui/components/toast";
 import { FormField } from "@ui/components/formField";
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { XIcon, SaveIcon, PlusIcon } from "@ui/icons";
 import type { AddTechnicianModalProps } from "./addTechnicianModal.types";
@@ -35,9 +35,11 @@ const AddTechnicianForm: React.FC<{
     initialSpecializations,
   );
 
-  useEffect(() => {
+  const [seenSpecializations, setSeenSpecializations] = useState(initialSpecializations);
+  if (seenSpecializations !== initialSpecializations) {
+    setSeenSpecializations(initialSpecializations);
     setLocalSpecializations(initialSpecializations);
-  }, [initialSpecializations]);
+  }
 
   const [formData, setFormData] = useState({
     name: technicianToEdit?.name || "",

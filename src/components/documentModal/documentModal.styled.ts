@@ -2,44 +2,11 @@
 
 import styled from "styled-components";
 import { Box } from "@ui/components/box";
-import { NativeDateInput } from "@ui/components/nativeDateInput";
-import { ButtonBase } from "@ui/components/buttonBase";
 import { ModalContent } from "@ui/components/modal";
 import { Button } from "@ui/components/button";
 import { Heading, Text, Paragraph } from "@ui/components/text";
 import { FileInput } from "@ui/components/fileInput";
 import { UploadCloudIcon, EyeIcon } from "@ui/icons";
-
-export const Row = styled(Box)`
-  display: flex;
-  flex: 1;
-  align-items: center;
-  gap: 0.25rem;
-`;
-
-export const StyledNativeDateInput = styled(NativeDateInput)`
-  flex: 1;
-  border-radius: var(--radius);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  background-color: var(--background);
-  padding-inline: 0.5rem;
-  padding-block: 0.25rem;
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-`;
-
-export const Pressable = styled(ButtonBase)`
-  flex-shrink: 0;
-  border-radius: 0.25rem;
-  padding: 0.125rem;
-  color: var(--muted-foreground);
-  &:hover {
-    @media (hover: hover) {
-      color: var(--foreground);
-    }
-  }
-`;
 
 export const StyledModalContent = styled(ModalContent)`
   width: 95vw;

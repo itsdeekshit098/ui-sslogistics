@@ -15,6 +15,8 @@ Track the bank and finance-company loans the business owes: who borrowed, from w
 
 Loans are locked to admins on every method, **reading included** (`requireStrictAdminAuth`), because they hold EMIs and personal borrowings. Neither the page nor the Flutter app shows the entry point to staff or drivers.
 
+**Editing terms:** changing the first EMI date, EMI day, amount or count updates unpaid installments in place (bounced and waived flags stay). Paid installments are untouched. The count can't be lowered past an installment with any payment history, a reversed one included ([0024](../decisions/0024-installments-with-history-are-never-deleted.md)).
+
 ## The screen
 
 ### List — `/admin/loans`, tab "Loans"

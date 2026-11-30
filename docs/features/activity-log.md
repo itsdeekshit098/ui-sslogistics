@@ -11,6 +11,8 @@ A record of who changed what across the system.
 | Read the log | Yes | Yes | No | No |
 | Clear old entries | Yes | No (button hidden, server refuses) | No | No |
 
+Staff can't read it because entries record salaries, loan and funding amounts and bank accounts ([0025](../decisions/0025-activity-log-for-admins-only.md)).
+
 ## The screen
 
 Desktop: title, entry count, **Refresh**, **Clear Old Logs**, then the entries (newest first) under day headings ("Today", "Yesterday", "Fri, 27 Nov", India time), and paging laid out like the other lists (20 a page by default).

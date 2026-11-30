@@ -34,6 +34,7 @@ import { Box } from "@ui/components/box";
 import { Input } from "@ui/components/input";
 import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledDatePicker, StyledSelectTrigger, Text2, Text3, Text4, Text5, Text7, Row4, Row5, Stack2, Stack3, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
 import { todayInIndia } from "@/lib/dateOnly";
+import { formatDate } from "@/lib/format";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -52,7 +53,7 @@ const ConfirmModal = dynamic(
 );
 
 function todayStr(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInIndia();
 }
 
 function isOverdue(booking: TripBookingWithDetails): boolean {
@@ -128,34 +129,43 @@ export function TripBookingsPage() {
     [],
   );
 
-  const fetchBookings = useCallback(
-    async (
+  // Sets state only once the answer is in, so the first load can run from an effect.
+  const loadBookings = useCallback(
+    (
       f: TripBookingFilters,
       opts: { includeSummary?: boolean } = {},
     ) => {
       const { includeSummary = true } = opts;
       requested.current = f;
       const number = ++requestNumber.current;
-      setFetching(true);
-      setError(null);
-      const result = await callApi<{ data: TripBookingWithDetails[]; total: number; summary?: TripBookingSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trip bookings" });
-      if (number !== requestNumber.current) return;
-      if (result.ok) {
-        setBookings(result.data.data || []);
-        setTotalRecords(result.data.total ?? 0);
-        if (result.data.summary) {
-          setSummary(result.data.summary);
-          setSummaryLoaded(true);
+      return callApi<{ data: TripBookingWithDetails[]; total: number; summary?: TripBookingSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trip bookings" }).then((result) => {
+        if (number !== requestNumber.current) return;
+        if (result.ok) {
+          setBookings(result.data.data || []);
+          setTotalRecords(result.data.total ?? 0);
+          if (result.data.summary) {
+            setSummary(result.data.summary);
+            setSummaryLoaded(true);
+          }
+          setFilters(f);
+        } else {
+          setError(result.error);
+          setBookings([]);
+          setTotalRecords(0);
         }
-        setFilters(f);
-      } else {
-        setError(result.error);
-        setBookings([]);
-        setTotalRecords(0);
-      }
-      setFetching(false);
+        setFetching(false);
+      });
     },
     [buildApiUrl],
+  );
+
+  const fetchBookings = useCallback(
+    (f: TripBookingFilters, opts?: { includeSummary?: boolean }) => {
+      setFetching(true);
+      setError(null);
+      return loadBookings(f, opts);
+    },
+    [loadBookings],
   );
 
   useEffect(() => {
@@ -164,7 +174,7 @@ export function TripBookingsPage() {
       const initial = bookingIdParam
         ? { ...getDefaultTripBookingFilters(), status: "all" as const }
         : getDefaultTripBookingFilters();
-      fetchBookings(initial);
+      void loadBookings(initial);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading]);
@@ -294,7 +304,7 @@ export function TripBookingsPage() {
       header: "Start Date",
       cell: (b) => (
         <Row>
-          <Text3>{b.start_date}</Text3>
+          <Text3>{formatDate(b.start_date)}</Text3>
           {isOverdue(b) && <Row4>Overdue</Row4>}
           {isToday(b) && <Row5>Today</Row5>}
         </Row>

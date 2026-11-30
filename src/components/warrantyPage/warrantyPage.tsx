@@ -24,6 +24,7 @@ import { EmptyState } from "@ui/patterns/emptyState";
 import type { WarrantyItem, WarrantyStatusFilter } from "./warrantyPage.types";
 import { useVehicles } from "@/hooks/useVehicles";
 import { StyledButton, StyledSelectTrigger, Text2, Row, Row2, SearchRowActions, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledHeading2, StyledInput, StyledLabel, StyledPackageIcon, StyledText2 } from "./warrantyPage.styled";
+import { formatDate } from "@/lib/format";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -88,13 +89,13 @@ const columns: ColumnDef<WarrantyItem>[] = [
     key: "purchase_date",
     header: "Purchase Date",
     sortable: true,
-    cell: (row) => row.purchase_date,
+    cell: (row) => formatDate(row.purchase_date),
   },
   {
     key: "warranty_expiry",
     header: "Expiry Date",
     sortable: true,
-    cell: (row) => row.warranty_expiry,
+    cell: (row) => formatDate(row.warranty_expiry),
   },
   {
     key: "warranty_duration",
