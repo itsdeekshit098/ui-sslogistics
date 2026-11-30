@@ -726,7 +726,7 @@ export const Row17 = styled(ButtonBase)`
   }
 `;
 
-export const Row18 = styled(ListItem)<{ $statusABSENT?: boolean; $statusHOLIDAY?: boolean; $statusPRESENT?: boolean; $notIsMarkedMark?: boolean }>`
+export const Row18 = styled(ListItem)<{ $statusABSENT?: boolean; $statusHOLIDAY?: boolean; $statusPRESENT?: boolean }>`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -750,12 +750,6 @@ export const Row18 = styled(ListItem)<{ $statusABSENT?: boolean; $statusHOLIDAY?
     border-left-color: var(--warning);
     @supports (color: color-mix(in lab, red, red)) {
       border-left-color: color-mix(in oklab, var(--warning) 70%, transparent);
-    }
-  `}
-  ${(p) => (p.$notIsMarkedMark) && css`
-    background-color: var(--warning-subtle);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, var(--warning-subtle) 30%, transparent);
     }
   `}
   padding-block: 0.625rem;

@@ -38,8 +38,7 @@ test.describe("Salaries page with fully mocked API responses", () => {
     await expect(page.getByText("June 2026", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Previous month" }).click();
-    // May shows twice on desktop: the heading and the month picker's own label.
-    await expect(page.getByText("May 2026", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("May 2026", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Next month" }).click();
     await expect(page.getByText("June 2026", { exact: true })).toBeVisible();
 
@@ -67,6 +66,24 @@ test.describe("Salaries page with fully mocked API responses", () => {
     assertApiCallsAreMocked(mocks);
   });
 
+  test("sets salaries for several drivers at once", async ({ page }) => {
+    await openSalaryPage(page);
+    const posted: { url: string; body: unknown }[] = [];
+    await page.route("**/api/driver-salaries/*/rates", (route) => {
+      posted.push({ url: route.request().url(), body: route.request().postDataJSON() });
+      return route.fulfill({ contentType: "application/json", body: '{"success":true,"data":{}}' });
+    });
+
+    await page.getByRole("button", { name: "Set salaries" }).filter({ visible: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Same salary for everyone below (₹)").fill("15000");
+    await dialog.getByRole("button", { name: /^Save 1$/ }).click();
+
+    await expect(dialog).toBeHidden();
+    expect(posted).toHaveLength(1);
+    expect(posted[0].body).toMatchObject({ monthly_salary: 15000 });
+  });
+
   test("shows the empty sheet state", async ({ page }) => {
     await installSalaryMocks(page, { emptySheet: true });
     await page.goto("/admin/salaries");
@@ -83,8 +100,7 @@ test.describe("Salaries page with fully mocked API responses", () => {
     await expect(page.getByText("Net payable", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Previous month" }).click();
-    // May shows twice on desktop: the heading and the month picker's own label.
-    await expect(page.getByText("May 2026", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("May 2026", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Next month" }).click();
     await expect(page.getByText("Jun 2026", { exact: true })).toBeVisible();
 

@@ -9,7 +9,6 @@ import { Money } from "@ui/components/money";
 import { Input } from "@ui/components/input";
 import { ButtonBase } from "@ui/components/buttonBase";
 
-import { MonthPicker } from "@ui/components/monthPicker";
 
 export const Stack = styled(Box)`
   display: flex;
@@ -334,21 +333,6 @@ export const Row8 = styled(Box)`
   }
   [data-ui="card-cell"] &:has(> svg) > :not(svg) {
     min-width: 0;
-  }
-`;
-
-export const Text8 = styled(Text)`
-  min-width: 8.5rem;
-  text-align: center;
-  --tw-font-weight: 600;
-  font-weight: 600;
-  color: var(--foreground);
-`;
-
-export const SalariesMonthInput2 = styled(MonthPicker)`
-  margin-left: 0.25rem;
-  @media (width < 40rem) {
-    display: none;
   }
 `;
 

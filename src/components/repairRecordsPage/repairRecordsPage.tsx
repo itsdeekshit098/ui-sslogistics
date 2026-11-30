@@ -1,5 +1,6 @@
 "use client";
 
+import { formatAmount } from "@/lib/format";
 import { specializationsList, techniciansList } from "@/store/lists";
 import { useStoredList } from "@/hooks/useStoredList";
 import { TruncatedText } from "@ui/components/truncatedText";
@@ -106,6 +107,9 @@ export function RepairRecordsPage() {
 
   // Skip summary on page-only changes
   const skipSummaryRef = useRef(false);
+  // Totals asked for and not yet received. A page change that overtakes that
+  // request has to ask for them again, or the cards would keep the old figures.
+  const summaryPendingRef = useRef(true);
 
   // ─── Drawer State ───
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -158,8 +162,10 @@ export function RepairRecordsPage() {
       const td = opts?.overrideToDate ?? toDate;
       const cat = opts?.overrideCategory ?? category;
       const st = opts?.overrideStatus ?? status;
-      const includeSummary = !(opts?.skipSummary ?? skipSummaryRef.current);
+      const includeSummary =
+        summaryPendingRef.current || !(opts?.skipSummary ?? skipSummaryRef.current);
       skipSummaryRef.current = false;
+      if (includeSummary) summaryPendingRef.current = true;
 
       // We no longer return early if !vid. An empty vid means "All Vehicles".
       setRecordsLoading(true);
@@ -180,6 +186,7 @@ export function RepairRecordsPage() {
         `/api/repair-records?${params}`,
       );
       if (!isLatest()) return;
+      summaryPendingRef.current = false;
       if (result.ok) {
         setRecords(result.data.data ?? []);
         setTotal(result.data.total ?? 0);
@@ -384,13 +391,15 @@ export function RepairRecordsPage() {
       )}
 
       {/* Summary KPI Cards Grid */}
-      {summary.totalCount > 0 && (
+      {(recordsLoading || summary.totalCount > 0) && (
         <Grid
-          $recordsLoading={Boolean(recordsLoading)}
+          aria-busy={recordsLoading}
+          data-testid="repair-records-summary"
         >
           {/* Card 1: Total Cost */}
           <StatCard
             title="Total Cost"
+            loading={recordsLoading}
             value={fmtCurrency(summary.totalCost)}
             icon={<StyledText>₹</StyledText>}
             iconBgColor="rgba(59, 130, 246, 0.12)"
@@ -401,6 +410,7 @@ export function RepairRecordsPage() {
           {/* Card 2: Total Repairs */}
           <StatCard
             title="Total Repairs"
+            loading={recordsLoading}
             value={summary.totalCount}
             icon={<InboxIcon size={14} />}
             iconBgColor="rgba(6, 182, 212, 0.12)"
@@ -411,6 +421,7 @@ export function RepairRecordsPage() {
           {/* Card 3: Open Repairs */}
           <StatCard
             title="Open Repairs"
+            loading={recordsLoading}
             value={summary.openCount}
             icon={<FolderOpenIcon size={14} />}
             iconBgColor="rgba(245, 158, 11, 0.12)"
@@ -421,6 +432,7 @@ export function RepairRecordsPage() {
           {/* Card 4: Closed Repairs */}
           <StatCard
             title="Closed Repairs"
+            loading={recordsLoading}
             value={summary.closedCount}
             icon={<CheckCircleIcon size={14} />}
             iconBgColor="rgba(16, 185, 129, 0.12)"
@@ -431,6 +443,7 @@ export function RepairRecordsPage() {
           {/* Card 5: Electrical */}
           <StatCard
             title="Electrical"
+            loading={recordsLoading}
             value={fmtCurrency(summary.electricalCost)}
             icon={<StyledZapIcon size={14} />}
             iconBgColor="rgba(56, 189, 248, 0.12)"
@@ -441,6 +454,7 @@ export function RepairRecordsPage() {
           {/* Card 6: Mechanical */}
           <StatCard
             title="Mechanical"
+            loading={recordsLoading}
             value={fmtCurrency(summary.mechanicalCost)}
             icon={<StyledSettingsIcon size={14} />}
             iconBgColor="rgba(249, 115, 22, 0.12)"
@@ -583,18 +597,18 @@ export function RepairRecordsPage() {
                 {
                   key: "description",
                   header: "Description",
-                  cell: (row) => <TruncatedText text={row.description || "—"} maxWidth="16rem" />,
+                  cell: (row) => <TruncatedText text={row.description || "—"} maxWidth="9rem" />,
                 },
                 {
                   key: "cost",
                   header: "Cost",
                   mobile: "trailing",
-                  cell: (row) => `₹${Number(row.cost).toLocaleString()}`,
+                  cell: (row) => formatAmount(row.cost),
                 },
                 {
                   key: "technician",
                   header: "Technician",
-                  cell: (row) => <TruncatedText text={row.technicians?.name || "—"} maxWidth="14rem" />,
+                  cell: (row) => <TruncatedText text={row.technicians?.name || "—"} maxWidth="8rem" />,
                 },
               ]}
               data={filteredRecords}

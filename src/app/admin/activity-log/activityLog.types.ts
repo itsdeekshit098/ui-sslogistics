@@ -5,6 +5,8 @@ export interface ActivityLogEntry {
   user_email: string | null;
   user_display_name: string | null;
   table_name: string;
+  /** The current name of the driver, vehicle or client the entry points at. */
+  subject_name?: string;
   record_id: number | null;
   details: Record<string, unknown>;
   created_at: string;

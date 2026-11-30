@@ -17,7 +17,8 @@ import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
 import { DataTable } from "@ui/patterns/dataTable";
 import type { ColumnDef } from "@ui/patterns/dataTable";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { Skeleton } from "@ui/components/skeleton";
+import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { ErrorState } from "@ui/patterns/errorState";
 import { FundingEntryModal } from "./fundingEntryModal";
@@ -86,7 +87,18 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
   };
 
   if (authLoading || (fetching && !funding)) {
-    return <PageSkeleton variant="admin" />;
+    return (
+      <Box2 aria-busy="true">
+        <Skeleton block width="14rem" height="2.25rem" />
+        <Grid>
+          <StatCard title="Principal Outstanding" loading value="" icon={<HandCoinsIcon size={18} />} />
+          <StatCard title="Interest Accrued" loading value="" icon={<ReceiptIcon size={18} />} />
+          <StatCard title="Interest Due" loading value="" icon={<ReceiptIcon size={18} />} />
+          <StatCard title="Total Due" loading value="" icon={<CheckCircleIcon size={18} />} />
+        </Grid>
+        <RowsSkeleton />
+      </Box2>
+    );
   }
 
   if (error && !funding) {
@@ -320,26 +332,28 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
         }
       />
 
-      <Grid
-        $refreshing={Boolean(refreshing)}
-      >
+      <Grid>
         <StatCard
+          loading={refreshing}
           title="Principal Outstanding"
           value={<Money value={computed.principal_outstanding} />}
           icon={<HandCoinsIcon size={18} />}
         />
         <StatCard
+          loading={refreshing}
           title="Interest Accrued"
           value={<Money value={computed.interest_accrued} precise />}
           icon={<ReceiptIcon size={18} />}
         />
         <StatCard
+          loading={refreshing}
           title={funding.direction === "LENT" ? "Interest Receivable" : "Interest Due"}
           value={<Money value={computed.interest_due} precise />}
           icon={<ReceiptIcon size={18} />}
           tone={computed.interest_due > 0 ? "critical" : "neutral"}
         />
         <StatCard
+          loading={refreshing}
           title={getFundingTotalDueLabel(funding.direction)}
           value={<Money value={computed.total_due} />}
           icon={<CheckCircleIcon size={18} />}

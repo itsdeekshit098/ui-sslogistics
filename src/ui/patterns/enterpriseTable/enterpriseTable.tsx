@@ -188,7 +188,11 @@ export function EnterpriseTable<TData>(props: EnterpriseTableProps<TData>) {
   const desktopActions = useMemo(() => rowActions?.filter((a) => !a.mobileOnly) ?? [], [rowActions]);
   const hasActions = desktopActions.length > 0;
   // Room for the buttons, plus the chevron when the whole row opens something.
-  const actionsSize = hasActions ? 24 + desktopActions.length * 42 + (onRowClick ? 24 : 0) : undefined;
+  // A destructive button keeps a little extra distance from its neighbour.
+  const dangerGaps = desktopActions.filter((a) => a.variant === "danger").length * 12;
+  const actionsSize = hasActions
+    ? 24 + desktopActions.length * 42 + dangerGaps + (onRowClick ? 24 : 0)
+    : undefined;
   const { byId, labels } = useMemo(() => indexColumns(columns), [columns]);
 
   // ── State: each piece is controlled when the caller passes it, else kept here ──

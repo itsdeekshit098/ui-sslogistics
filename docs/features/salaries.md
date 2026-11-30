@@ -19,6 +19,10 @@ Money here is admin-only on every method, GET included. The Flutter app hides it
 
 ## 3. The screen
 
+**Several at once:** when drivers have no salary, **Set salaries** lists them with one amount for everyone and a box each. **Settling** a month with unmarked days warns that those days are paid in full.
+
+**While loading** (first load and a change of month), the summary keeps its labels with a placeholder for each figure.
+
 **Desktop (`md` and up)**
 - Header "Salaries".
 - Four summary cards: **Monthly Salaries**, **Attendance Cuts**, **Advances & Deductions** (with "advances · other" underneath) and **Net Payable** (labelled "So far this month" while the month is running).

@@ -104,7 +104,6 @@ function DesktopList({
             $statusABSENT={Boolean((mark).status === "ABSENT")}
             $statusHOLIDAY={Boolean(!((mark).status === "ABSENT") && ((mark).status === "LEAVE" || (mark).status === "HOLIDAY"))}
             $statusPRESENT={Boolean(!((mark).status === "ABSENT") && !((mark).status === "LEAVE" || (mark).status === "HOLIDAY") && ((mark).shifts.length > 0 || (mark).status === "PRESENT"))}
-            $notIsMarkedMark={Boolean(!isMarked(mark))}
           >
             <Row>
               {initials(driver.name)}
@@ -129,15 +128,11 @@ function DesktopList({
                 ) : tripBased ? (
                   present ? (
                     <Badge variant="success-subtle">Present</Badge>
-                  ) : !isMarked(mark) ? (
-                    <Badge variant="warning-subtle">Not marked</Badge>
                   ) : null
                 ) : full ? (
                   <Badge variant="success-subtle">Full day</Badge>
                 ) : mark.shifts.length > 1 ? (
                   <Badge variant="success-subtle">Double shift</Badge>
-                ) : !isMarked(mark) ? (
-                  <Badge variant="warning-subtle">Not marked</Badge>
                 ) : null}
               </Row2>
             </Box2>

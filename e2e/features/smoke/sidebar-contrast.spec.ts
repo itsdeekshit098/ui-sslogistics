@@ -51,6 +51,9 @@ for (const scheme of ["light", "dark"] as const) {
     await installSmokeMocks(page);
     await page.goto("/admin", { waitUntil: "networkidle" });
     await expect(page.getByTestId("sidebar-nav-vehicles")).toBeVisible();
+    // The sidebar starts shrunk; section labels only show once expanded.
+    await page.getByTestId("sidebar-toggle-btn").click();
+    await expect(page.getByText("Operations").first()).toBeVisible();
 
     const checks: [string, string, number][] = [
       ["inactive link", '[data-testid="sidebar-nav-vehicles"]', 4.5],
@@ -64,3 +67,17 @@ for (const scheme of ["light", "dark"] as const) {
     }
   });
 }
+
+test("the sidebar starts shrunk and expands on request", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await installSmokeMocks(page);
+  await page.goto("/admin", { waitUntil: "networkidle" });
+
+  // Icons only, but each link still has its name.
+  const link = page.getByRole("link", { name: "Vehicles", exact: true }).and(page.getByTestId("sidebar-nav-vehicles"));
+  await expect(link).toBeVisible();
+  await expect(link).toHaveText("");
+
+  await page.getByTestId("sidebar-toggle-btn").click();
+  await expect(page.getByTestId("sidebar-nav-vehicles")).toHaveText("Vehicles");
+});

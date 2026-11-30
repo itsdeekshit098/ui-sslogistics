@@ -52,7 +52,7 @@ How to do it:
 
 - **Real clicks for flows, direct API calls for rules.** Click through the actual screens (forms, dialogs, the phone layout at 390px), then probe the API from the page with `fetch` for edges the UI can't produce: empty, negative, zero, `1e20`, 3-decimal amounts, `1.5` as an id, malformed JSON, a future date, another record's id, a repeated or reversed action.
 - **Test each role.** Admin, staff and driver behave differently; check that controls are disabled *and* that the server answers 403 to a hand-made request.
-- **Check totals, not just the row.** After any money change, confirm the sheet, the portfolio summary, the CSV export and the "overdue"/"needs attention" figures all agree.
+- **Check totals, not just the row.** After any money change, confirm the sheet, the portfolio summary, the CSV export and the "overdue" figures all agree.
 - **Use clearly named test data** (`ZZ-E2E-…`), use a spare record rather than a real one, and reverse or close what you create. Ledgers are append-only and cannot be deleted, so every test payment, entry or setting leaves a permanent row; say so in the report.
 - **Never type a password.** The user signs in in the Chrome window; the session times out after 15 minutes idle, so be ready to ask again.
 - **Close other app tabs/windows first.** Each page holds SSE streams and Chrome allows six connections per host, so a few open windows make API calls queue for 40+ seconds and look like a hang.

@@ -92,6 +92,7 @@ export function Sidebar({
                             key={item.href}
                             href={item.href}
                             onClick={onClose}
+                            aria-label={collapsed && !isMobile ? item.name : undefined}
                             $collapsedIsMobile={Boolean(collapsed && !isMobile)}
                             $isActive={Boolean(isActive)}
                           >

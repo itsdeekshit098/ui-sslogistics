@@ -6,7 +6,7 @@ import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
 import { Heading, Paragraph, Text } from "@ui/components/text";
 import { Badge } from "@ui/components/badge";
-import { ActivityIcon, RefreshCwIcon, Trash2Icon, ArrowLeftIcon, AlertTriangleIcon } from "@ui/icons";
+import { ActivityIcon, RefreshCwIcon, Trash2Icon, AlertTriangleIcon } from "@ui/icons";
 import { Card } from "@ui/components/card";
 import { SelectTrigger } from "@ui/components/select";
 import { AccordionItem } from "@ui/components/accordion";
@@ -41,21 +41,6 @@ export const Box2 = styled(Box)`
       margin-block-start: calc(2rem * var(--tw-space-y-reverse));
       margin-block-end: calc(2rem * calc(1 - var(--tw-space-y-reverse)));
     }
-  }
-`;
-
-export const AppAdminActivityLogButton1 = styled(Button)`
-  margin-bottom: 0.5rem;
-  margin-left: -0.5rem;
-  width: fit-content;
-  color: var(--muted-foreground);
-  &:hover {
-    @media (hover: hover) {
-      color: var(--foreground);
-    }
-  }
-  @media (width < 48rem) {
-    display: none;
   }
 `;
 
@@ -279,10 +264,6 @@ export const ActionLabel = styled(Text)<{ $tone: RuleSet<object> }>`
   font-size: 0.875rem;
   font-weight: 500;
   ${(p) => p.$tone}
-`;
-
-export const StyledArrowLeftIcon = styled(ArrowLeftIcon)`
-  margin-right: 0.5rem;
 `;
 
 export const StyledAlertTriangleIcon = styled(AlertTriangleIcon)`

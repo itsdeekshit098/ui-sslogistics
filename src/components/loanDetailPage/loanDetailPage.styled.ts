@@ -40,28 +40,12 @@ export const Text4 = styled(Text)<{ $statusBOUNCED?: boolean }>`
   `}
 `;
 
+// Always visible: marking an EMI paid is the everyday action on this page.
 export const Row = styled(Box)`
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 0.5rem;
-  opacity: 0%;
-  transition-property: opacity;
-  transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
-  transition-duration: var(--tw-duration, 150ms);
-  --tw-duration: 150ms;
-  transition-duration: 150ms;
-  &:is(:where(.group):focus-within *) {
-    opacity: 100%;
-  }
-  &:is(:where(.group):hover *) {
-    @media (hover: hover) {
-      opacity: 100%;
-    }
-  }
-  @media (hover:none) {
-    opacity: 100%;
-  }
   [data-ui="card-cell"] &:not(:has(> svg)) {
     flex-wrap: wrap;
   }
@@ -153,18 +137,10 @@ export const Box2 = styled(Box)`
   }
 `;
 
-export const Grid = styled(Box)<{ $refreshing?: boolean }>`
+export const Grid = styled(Box)`
   display: grid;
   grid-template-columns: repeat(1, minmax(0, 1fr));
   gap: 1rem;
-  ${(p) => (p.$refreshing) && css`
-    opacity: 60%;
-  `}
-  transition-property: opacity;
-  transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
-  transition-duration: var(--tw-duration, 150ms);
-  --tw-duration: 200ms;
-  transition-duration: 200ms;
   @media (width >= 64rem) {
     grid-template-columns: minmax(0,1.4fr) minmax(0,1fr);
   }

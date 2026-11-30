@@ -1,5 +1,6 @@
 "use client";
 
+import { labelFromCode } from "@/lib/format";
 import { css } from "styled-components";
 import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
@@ -18,7 +19,8 @@ import { Money } from "@ui/components/money";
 import { DataTable } from "@ui/patterns/dataTable";
 import type { ColumnDef } from "@ui/patterns/dataTable";
 import { Pagination } from "@ui/components/pagination";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { Skeleton } from "@ui/components/skeleton";
+import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
@@ -133,7 +135,17 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
   };
 
   if (authLoading || (fetching && !client)) {
-    return <PageSkeleton variant="admin" />;
+    return (
+      <Box2 aria-busy="true">
+        <Skeleton block width="14rem" height="2.25rem" />
+        <Grid>
+          <StatCard title="Outstanding" loading value="" icon={<HandCoinsIcon size={18} />} />
+          <StatCard title="Total Billed" loading value="" icon={<ReceiptIcon size={18} />} />
+          <StatCard title="Total Received" loading value="" icon={<CheckCircleIcon size={18} />} />
+        </Grid>
+        <RowsSkeleton />
+      </Box2>
+    );
   }
 
   if (error && !client) {
@@ -159,7 +171,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
       mobile: "subtitle",
       cell: (entry) => (
         <Badge variant={entry.direction === "CREDIT" ? "secondary" : "outline"}>
-          {entry.entry_type}
+          {labelFromCode(entry.entry_type)}
         </Badge>
       ),
     },
@@ -302,7 +314,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         title={client.name}
         badge={
           <>
-            <Badge variant="outline">{client.client_type}</Badge>
+            <Badge variant="outline">{labelFromCode(client.client_type)}</Badge>
             {!client.is_active && <Badge variant="secondary">Inactive</Badge>}
           </>
         }
@@ -332,21 +344,22 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         }
       />
 
-      <Grid
-        $refreshing={Boolean(refreshing)}
-      >
+      <Grid>
         <StatCard
+          loading={refreshing}
           title={advance > 0 ? "Advance Held" : "Outstanding"}
           value={<Money value={advance > 0 ? advance : outstanding} />}
           icon={advance > 0 ? <CheckCircleIcon size={18} /> : <HandCoinsIcon size={18} />}
           tone={advance > 0 ? "positive" : outstanding > 0 ? "critical" : "neutral"}
         />
         <StatCard
+          loading={refreshing}
           title="Total Billed"
           value={<Money value={balance?.total_billed ?? 0} />}
           icon={<ReceiptIcon size={18} />}
         />
         <StatCard
+          loading={refreshing}
           title="Total Received"
           value={<Money value={balance?.total_paid ?? 0} />}
           icon={<CheckCircleIcon size={18} />}
@@ -652,7 +665,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
             <StyledModalHeader>
               <ModalTitle>Payment Proof</ModalTitle>
               <ModalDescription>
-                {attachmentsEntry.entry_type} · {formatDate(attachmentsEntry.entry_date)}
+                {labelFromCode(attachmentsEntry.entry_type)} · {formatDate(attachmentsEntry.entry_date)}
               </ModalDescription>
             </StyledModalHeader>
             <StyledModalBody>

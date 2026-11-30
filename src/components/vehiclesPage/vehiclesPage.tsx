@@ -1,11 +1,12 @@
 "use client";
 
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Alert } from "@ui/components/alert";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Button } from "@ui/components/button";
 import { VehicleTypeIcon } from "@/components/vehicleTypeIcon";
 import { Card } from "@ui/components/card";
-import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon, XIcon, ArrowLeftIcon } from "@ui/icons";
+import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon, XIcon } from "@ui/icons";
 import { useRouter, useSearchParams } from "next/navigation";
 import dynamic from "next/dynamic";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -62,13 +63,12 @@ import { deleteVehicle } from "@/services/vehiclesService";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
 import { ListTable } from "@ui/patterns/enterpriseTable";
-import { useIsWideScreen } from "./vehiclesPage.hooks";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { Badge } from "@ui/components/badge";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { Box } from "@ui/components/box";
 import { Input } from "@ui/components/input";
-import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text6, Text7, VehiclesBackBtn, VehiclesFilterClearBtn, Row7, Stack3, StyledLabel, StyledText } from "./vehiclesPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text6, Text7, VehiclesFilterClearBtn, Row7, Stack3, StyledLabel, StyledText, Stack4, Text8 } from "./vehiclesPage.styled";
 
 /** Renders one document type's expiry badge + validity date range (used per-column on desktop, stacked on mobile). */
 function DocExpiryCell({
@@ -97,6 +97,27 @@ function DocExpiryCell({
   );
 }
 
+/** An expiry at a glance: what state it is in, and until when. */
+function ExpiryStack({
+  status,
+  start,
+  end,
+}: {
+  status: DocExpiryStatus | null | undefined;
+  start: string | null | undefined;
+  end: string | null | undefined;
+}) {
+  if (!start && !end) return <Text2>—</Text2>;
+  const label =
+    status === "expired" ? "Expired" : status === "expiring_soon" ? "Expiring soon" : status === "active" ? "Valid" : null;
+  return (
+    <Stack4 title={start ? `From ${formatDocDate(start)}` : undefined}>
+      {label && <Badge variant={getDocExpiryBadgeVariant(status) ?? "outline"}>{label}</Badge>}
+      <Text8>{end ? formatDocDate(end) : "No end date"}</Text8>
+    </Stack4>
+  );
+}
+
 export function VehiclesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -105,8 +126,8 @@ export function VehiclesPage() {
   const [fetchError, setFetchError] = useState<string | null>(null);
   const { userRole, loading: authLoading } = useAuth();
   const dispatch = useAppDispatch();
-  // Narrower desktops keep only Vehicle No. pinned, or nothing would be left to scroll.
-  const pinMore = useIsWideScreen() ? ("left" as const) : undefined;
+  // Phones keep one column per field for their cards; desktop groups them to fit.
+  const isMobile = useIsMobile();
   const canEdit = canEditRole(userRole);
   // Edit/delete are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
@@ -496,14 +517,6 @@ export function VehiclesPage() {
 
   return (
     <Box2>
-      <VehiclesBackBtn
-        data-testid="vehicles-back-btn"
-        variant="ghost"
-        onClick={() => router.back()}
-        icon={<ArrowLeftIcon size={16} />}
-      >
-        Back
-      </VehiclesBackBtn>
       <PageHeader
         title="Vehicles"
         description="Manage your fleet of buses, cars, and trucks."
@@ -589,14 +602,13 @@ export function VehiclesPage() {
 
           {/* Table — ListTable renders it as cards below md */}
           <ListTable<Vehicle> caption="Vehicles"
-            // Real column widths, which the pinned columns need to line up.
-            enterprise={{ fit: false }}
-            columns={[
+            rowClickable
+            onRowClick={(row) => router.push(`/admin/vehicles/${row.id}`)}
+            columns={isMobile ? [
               {
                 key: "vehicle_number",
                 header: "Vehicle No.",
                 width: 140,
-                pin: "left",
                 cell: (row) => (
                   <Text6>
                     <Highlight
@@ -610,7 +622,6 @@ export function VehiclesPage() {
                 key: "vehicle_type",
                 header: "Type",
                 width: 175,
-                pin: pinMore,
                 mobile: "subtitle",
                 cell: (row) => (
                   <Row7>
@@ -680,7 +691,6 @@ export function VehiclesPage() {
                 key: "details",
                 header: "Details",
                 width: 150,
-                pin: pinMore,
                 cell: (row) => <TruncatedText text={getVehicleSubDetail(row)} />,
               },
               {
@@ -732,6 +742,104 @@ export function VehiclesPage() {
                     start={row.insurance_start_date}
                     end={row.insurance_end_date}
                   />
+                ),
+              },
+            ] : [
+              {
+                key: "vehicle_number",
+                header: "Vehicle",
+                cell: (row) => (
+                  <Stack4>
+                    <Text6>
+                      <Highlight text={row.vehicle_number} query={debouncedQuery} />
+                    </Text6>
+                    <Text8>
+                      <TruncatedText text={[row.company, row.model].filter(Boolean).join(" ") || "—"} maxWidth="9rem" />
+                    </Text8>
+                  </Stack4>
+                ),
+              },
+              {
+                key: "vehicle_type",
+                header: "Type",
+                cell: (row) => (
+                  <Stack4>
+                    <Row7>
+                      <VehicleTypeIcon vehicleType={row.vehicle_type} truckType={row.truck_type} />
+                      <StyledText>{getVehicleTypeLabel(row.vehicle_type)}</StyledText>
+                    </Row7>
+                    <Text8>
+                      <TruncatedText text={getVehicleSubDetail(row)} maxWidth="10rem" />
+                    </Text8>
+                  </Stack4>
+                ),
+              },
+              {
+                key: "status",
+                header: "Status",
+                cell: (row) => (
+                  <Badge
+                    variant={
+                      getStatusBadgeVariant(row.status) as
+                        | "default"
+                        | "destructive"
+                        | "secondary"
+                        | "outline"
+                    }
+                  >
+                    {row.status}
+                  </Badge>
+                ),
+              },
+              {
+                key: "fc_status",
+                header: "FC expiry",
+                cell: (row) => <ExpiryStack status={row.fc_status} start={row.fc_start_date} end={row.fc_end_date} />,
+              },
+              {
+                key: "insurance_status",
+                header: "Insurance expiry",
+                cell: (row) => <ExpiryStack status={row.insurance_status} start={row.insurance_start_date} end={row.insurance_end_date} />,
+              },
+              {
+                key: "owner_name",
+                header: "Owner",
+                cell: (row) => (
+                  <Stack4>
+                    <TruncatedText text={row.owner_name || "—"} maxWidth="8rem" />
+                    <Text8>{getOwnerTypeLabel(row.owner_type)}</Text8>
+                  </Stack4>
+                ),
+              },
+              {
+                key: "documents",
+                header: "Files",
+                cell: (row) => (
+                  <Row3>
+                    <Button
+                      data-testid={`desktop-doc-btn-${row.id}`}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setDocVehicle(row);
+                        setIsDocOpen(true);
+                      }}
+                      aria-label="Manage Docs"
+                    >
+                      Docs
+                    </Button>
+                    <Button
+                      data-testid={`desktop-images-btn-${row.id}`}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => {
+                        setImagesVehicle(row);
+                        setIsImagesOpen(true);
+                      }}
+                    >
+                      Images
+                    </Button>
+                  </Row3>
                 ),
               },
             ]}

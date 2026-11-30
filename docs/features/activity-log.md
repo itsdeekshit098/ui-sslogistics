@@ -1,5 +1,7 @@
 # Activity log
 
+**Filters:** person (name or email), what happened (added, changed, deleted or reversed) and a date range, on the web and in the app. Entries about a driver, vehicle or client show the current name.
+
 ## Purpose
 
 A record of who changed what across the system.

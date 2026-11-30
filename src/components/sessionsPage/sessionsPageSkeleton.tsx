@@ -1,35 +1,50 @@
 "use client";
 
 import { Skeleton } from "@ui/components/skeleton";
-import { SkeletonHeader, SkeletonRow, SkeletonTable, Stack3 } from "./sessionsPage.styled";
+import {
+  Row3,
+  Row4,
+  Stack5,
+  Stack6,
+  StyledPlainTableCell,
+  StyledPlainTableRow2,
+  Text9,
+} from "./sessionsPage.styled";
 
 const ROWS = 6;
+/** One placeholder per column: User, Role, Status, Sessions, Last sign in, Actions. */
+const CELL_WIDTHS = ["10rem", "4rem", "4.5rem", "5rem", "7rem", "100%"];
+const CARD_FIELDS = ["Role", "Sessions", "Last sign in"];
 
-/** The Sessions page's heading and user table, drawn as placeholders while the list loads. */
-export function SessionsPageSkeleton() {
-  return (
-    <Stack3 aria-busy="true" aria-label="Loading sessions">
-      <SkeletonHeader>
-        <Skeleton block width="16rem" height="1.75rem" />
-        <Skeleton block width="26rem" height="1rem" />
-      </SkeletonHeader>
-      <SkeletonTable>
-        <SkeletonRow $head>
-          {[6, 4, 4, 5, 6, 5].map((w, i) => (
-            <Skeleton key={i} block width={`${w}rem`} height="0.875rem" />
-          ))}
-        </SkeletonRow>
-        {Array.from({ length: ROWS }).map((_, i) => (
-          <SkeletonRow key={i}>
-            <Skeleton block width="80%" height="1rem" tone="muted" />
-            <Skeleton block width="4rem" height="1.25rem" tone="muted" />
-            <Skeleton block width="4.5rem" height="1.25rem" tone="muted" />
-            <Skeleton block width="3rem" height="1rem" tone="muted" />
-            <Skeleton block width="7rem" height="1rem" tone="muted" />
-            <Skeleton block width="100%" height="2rem" tone="muted" />
-          </SkeletonRow>
-        ))}
-      </SkeletonTable>
-    </Stack3>
-  );
+/** Desktop table rows while the users load; the column headings stay real. */
+export function SessionRowsSkeleton() {
+  return Array.from({ length: ROWS }, (_, row) => (
+    <StyledPlainTableRow2 key={row} data-testid="sessions-row-skeleton">
+      {CELL_WIDTHS.map((width, i) => (
+        <StyledPlainTableCell key={i}>
+          <Skeleton block width={width} height={i === 5 ? "2rem" : "1rem"} tone="muted" />
+        </StyledPlainTableCell>
+      ))}
+    </StyledPlainTableRow2>
+  ));
+}
+
+/** Phone cards while the users load; the field labels stay real. */
+export function SessionCardsSkeleton() {
+  return Array.from({ length: 3 }, (_, card) => (
+    <Stack5 key={card}>
+      <Row3>
+        <Stack6>
+          <Skeleton block width="10rem" height="1rem" />
+        </Stack6>
+        <Skeleton width="4rem" height="1rem" />
+      </Row3>
+      {CARD_FIELDS.map((label) => (
+        <Row4 key={label}>
+          <Text9>{label}</Text9>
+          <Skeleton width="5rem" height="1rem" />
+        </Row4>
+      ))}
+    </Stack5>
+  ));
 }

@@ -1,11 +1,11 @@
 "use client";
 
+import { formatAmount } from "@/lib/format";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { useOptionalToast } from "@ui/components/toast";
-import { css } from "styled-components";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Card } from "@ui/components/card";
-import { Trash2Icon, PencilIcon, RefreshCwIcon, ArrowLeftIcon } from "@ui/icons";
+import { Trash2Icon, PencilIcon, RefreshCwIcon } from "@ui/icons";
 import { useState, useEffect, useCallback } from "react";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useLoadData } from "@/hooks/useLoadData";
@@ -27,7 +27,7 @@ import { EmptyState } from "@ui/patterns/emptyState";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box } from "@ui/components/box";
 import { Paragraph } from "@ui/components/text";
-import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, DieselBackBtn, DieselRecordsVehicleTypeahead, Grid, VehicleLink, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, StyledAlertTriangleIcon, StyledAlertTriangleIcon2, StyledAlertTriangleIcon3, StyledBadge, StyledBadge2, StyledBadge3, StyledBadge4, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./page.styled";
+import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, DieselRecordsVehicleTypeahead, Grid, VehicleLink, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, StyledAlertTriangleIcon, StyledAlertTriangleIcon2, StyledAlertTriangleIcon3, StyledBadge, StyledBadge2, StyledBadge3, StyledBadge4, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./page.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -202,14 +202,6 @@ export default function DieselRecordsPage() {
 
   return (
     <Box2>
-        <DieselBackBtn
-          data-testid="diesel-back-btn"
-          variant="ghost"
-          onClick={() => router.back()}
-          icon={<ArrowLeftIcon size={16} />}
-        >
-          Back
-        </DieselBackBtn>
         <PageHeader
           title="Diesel Records"
           description="Track fuel consumption, cycles, and efficiency for all vehicles."
@@ -361,19 +353,19 @@ export default function DieselRecordsPage() {
                               <Grid>
                                 <Box>
                                   <Text3>
-                                    Prev Odo:
+                                    Previous odometer:
                                   </Text3>{" "}
                                   {displayVal(record.prev_odo, " km")}
                                 </Box>
                                 <Box>
                                   <Text3>
-                                    Curr Odo:
+                                    Odometer:
                                   </Text3>{" "}
                                   {record.current_odo} km
                                 </Box>
                                 <Box>
                                   <Text3>
-                                    Dist:
+                                    Distance:
                                   </Text3>{" "}
                                   {displayVal(record.distance, " km")}
                                 </Box>
@@ -385,13 +377,13 @@ export default function DieselRecordsPage() {
                                 </Box>
                                 <Box>
                                   <Text3>
-                                    C.Dist:
+                                    Cycle distance:
                                   </Text3>{" "}
                                   {displayVal(record.cycle_distance, " km")}
                                 </Box>
                                 <Box>
                                   <Text3>
-                                    C.Fuel:
+                                    Cycle fuel:
                                   </Text3>{" "}
                                   {displayVal(record.cycle_fuel, " L")}
                                 </Box>
@@ -399,11 +391,11 @@ export default function DieselRecordsPage() {
                                   <Text3>
                                     Amount:
                                   </Text3>{" "}
-                                  ₹{record.amount}
+                                  {formatAmount(record.amount)}
                                 </Box>
                                 <Box>
                                   <Text3>
-                                    Exp:
+                                    Expected:
                                   </Text3>{" "}
                                   {displayVal(record.expected_kml, " km/L")}
                                 </Box>
@@ -412,29 +404,27 @@ export default function DieselRecordsPage() {
                                   $recordDevPct2={Boolean((record.dev_pct !== null && record.dev_pct !== undefined) && (record.dev_pct < 0))}
                                 >
                                   <Text3>
-                                    Dev:
+                                    Vs expected:
                                   </Text3>{" "}
                                   {displayVal(record.dev_pct, "%")}
                                 </Box6>
                                 <Box>
                                   <Text3>
-                                    ₹/km:
+                                    Cost per km:
                                   </Text3>{" "}
-                                  {displayVal(record.cost_per_km)}
+                                  {formatAmount(record.cost_per_km)}
                                 </Box>
                                 <Box>
                                   <Text3>
-                                    Cycle #:
+                                    Cycle no.:
                                   </Text3>{" "}
                                   {record.cycle_id}
                                 </Box>
                                 <Box>
                                   <Text3>
-                                    ₹/L:
+                                    Price per litre:
                                   </Text3>{" "}
-                                  {record.price_per_l != null
-                                    ? `₹${record.price_per_l}`
-                                    : "—"}
+                                  {formatAmount(record.price_per_l)}
                                 </Box>
                                 <Box>
                                   <Text3>
@@ -555,153 +545,96 @@ export default function DieselRecordsPage() {
                               );
                             },
                           },
+                          // Related figures share a column, so the table fits a laptop screen.
                           {
                             key: "driver_name",
                             header: "Driver",
-                            cell: (row) => <TruncatedText text={row.driver_name || "—"} maxWidth="14rem" />,
-                          },
-                          {
-                            key: "prev_odo",
-                            header: "Prev Odo",
-                            cell: (row) => displayVal(row.prev_odo),
-                          },
-                          {
-                            key: "current_odo",
-                            header: "Current Odo",
-                            cell: (row) => row.current_odo,
+                            cell: (row) => (
+                              <Stack2>
+                                <TruncatedText text={row.driver_name || "—"} maxWidth="11rem" />
+                                <Text6>
+                                  <TruncatedText
+                                    text={[row.station, row.payment_method, row.receipt_number, row.verified_by && `✓ ${row.verified_by}`].filter(Boolean).join(" · ")}
+                                    maxWidth="11rem"
+                                  />
+                                </Text6>
+                              </Stack2>
+                            ),
                           },
                           {
                             key: "distance",
-                            header: "Dist (km)",
-                            cell: (row) => displayVal(row.distance),
+                            header: "Distance",
+                            cell: (row) => (
+                              <Stack2>
+                                <Text5>{displayVal(row.distance, " km")}</Text5>
+                                <Text6>
+                                  {row.prev_odo == null ? `at ${row.current_odo}` : `${row.prev_odo} → ${row.current_odo}`}
+                                </Text6>
+                              </Stack2>
+                            ),
                           },
                           {
                             key: "fuel_litres",
-                            header: "Fuel (L)",
-                            cell: (row) => row.fuel_litres,
+                            header: "Fuel",
+                            cell: (row) => (
+                              <Stack2>
+                                <Text5>{row.fuel_litres} L</Text5>
+                                <Text6>{row.fill_type === "full" ? "Full tank" : "Partial"}</Text6>
+                              </Stack2>
+                            ),
                           },
                           {
-                            key: "cycle_distance",
-                            header: "Cycle Dist",
-                            cell: (row) => displayVal(row.cycle_distance),
-                            css: css`
-                              color: var(--muted-foreground);
-                            `,
-                          },
-                          {
-                            key: "cycle_fuel",
-                            header: "Cycle Fuel",
-                            cell: (row) => displayVal(row.cycle_fuel),
-                            css: css`
-                              color: var(--muted-foreground);
-                            `,
+                            key: "amount",
+                            header: "Amount",
+                            cell: (row) => (
+                              <Stack2>
+                                <Text5>{formatAmount(row.amount)}</Text5>
+                                {row.price_per_l != null && <Text6>{formatAmount(row.price_per_l)}/L</Text6>}
+                                {row.cost_per_km != null && <Text6>{formatAmount(row.cost_per_km)}/km</Text6>}
+                              </Stack2>
+                            ),
                           },
                           {
                             key: "kml",
-                            header: "Mileage (Km/L)",
+                            header: "Mileage",
                             cell: (row) => (
-                              <Text7
-                                $rowKml={Boolean(row.kml !== null && row.kml !== undefined)}
-                                $rowExpectedKml={Boolean((row.kml !== null && row.kml !== undefined) && (row.expected_kml))}
-                                $rowExpectedKml2={Boolean((row.kml !== null && row.kml !== undefined) && (row.expected_kml) && (row.kml >= row.expected_kml))}
-                              >
-                                {displayVal(row.kml)}
-                              </Text7>
-                            ),
-                          },
-                          {
-                            key: "expected_kml",
-                            header: "Avg Mileage",
-                            cell: (row) => displayVal(row.expected_kml),
-                          },
-                          {
-                            key: "dev_pct",
-                            header: "Dev %",
-                            cell: (row) => (
-                              <Text8
-                                $rowDevPct={Boolean(row.dev_pct !== null && row.dev_pct !== undefined)}
-                                $rowDevPct2={Boolean((row.dev_pct !== null && row.dev_pct !== undefined) && (row.dev_pct < 0))}
-                              >
-                                {displayVal(row.dev_pct, "%")}
-                              </Text8>
-                            ),
-                          },
-                          {
-                            key: "fill_type",
-                            header: "Fill Type",
-                            cell: (row) => (
-                              <StyledBadge3
-                                variant={
-                                  row.fill_type === "full"
-                                    ? "info"
-                                    : "secondary"
-                                }
-                              >
-                                {row.fill_type === "full" ? "Full" : "Partial"}
-                              </StyledBadge3>
+                              <Stack2>
+                                <Text7
+                                  $rowKml={Boolean(row.kml !== null && row.kml !== undefined)}
+                                  $rowExpectedKml={Boolean((row.kml !== null && row.kml !== undefined) && (row.expected_kml))}
+                                  $rowExpectedKml2={Boolean((row.kml !== null && row.kml !== undefined) && (row.expected_kml) && (row.kml >= row.expected_kml))}
+                                >
+                                  {displayVal(row.kml, " km/L")}
+                                </Text7>
+                                {row.expected_kml != null && <Text6>expected {row.expected_kml}</Text6>}
+                                {row.dev_pct != null && (
+                                  <Text8
+                                    $rowDevPct
+                                    $rowDevPct2={row.dev_pct < 0}
+                                  >
+                                    {row.dev_pct}%
+                                  </Text8>
+                                )}
+                              </Stack2>
                             ),
                           },
                           {
                             key: "cycle_status",
                             header: "Cycle",
                             cell: (row) => (
-                              <StyledBadge4
-                                variant={
-                                  row.cycle_status === "closed"
-                                    ? "success"
-                                    : "warning"
-                                }
-                              >
-                                {row.cycle_status === "closed"
-                                  ? "● Closed"
-                                  : "● Open"}
-                              </StyledBadge4>
+                              <Stack2>
+                                <StyledBadge4
+                                  variant={row.cycle_status === "closed" ? "success" : "warning"}
+                                >
+                                  {row.cycle_status === "closed" ? "● Closed" : "● Open"}
+                                </StyledBadge4>
+                                <Text6>
+                                  no. {row.cycle_id}
+                                  {row.cycle_distance != null && ` · ${row.cycle_distance} km`}
+                                  {row.cycle_fuel != null && ` · ${row.cycle_fuel} L`}
+                                </Text6>
+                              </Stack2>
                             ),
-                          },
-                          {
-                            key: "cycle_id",
-                            header: "Cycle ID",
-                            cell: (row) => row.cycle_id,
-                          },
-                          {
-                            key: "price_per_l",
-                            header: "Price/L",
-                            cell: (row) =>
-                              row.price_per_l != null ? `₹${row.price_per_l}` : "—",
-                          },
-                          {
-                            key: "amount",
-                            header: "Amount (₹)",
-                            cell: (row) => `₹${row.amount}`,
-                          },
-                          {
-                            key: "cost_per_km",
-                            header: "Cost/km",
-                            cell: (row) =>
-                              row.cost_per_km !== null &&
-                              row.cost_per_km !== undefined
-                                ? `₹${row.cost_per_km}`
-                                : "—",
-                          },
-                          {
-                            key: "station",
-                            header: "Station",
-                            cell: (row) => <TruncatedText text={row.station || "—"} maxWidth="14rem" />,
-                          },
-                          {
-                            key: "payment_method",
-                            header: "Payment",
-                            cell: (row) => row.payment_method || "—",
-                          },
-                          {
-                            key: "receipt_number",
-                            header: "Receipt",
-                            cell: (row) => <TruncatedText text={row.receipt_number || "—"} maxWidth="14rem" />,
-                          },
-                          {
-                            key: "verified_by",
-                            header: "Verified",
-                            cell: (row) => <TruncatedText text={row.verified_by || "—"} maxWidth="14rem" />,
                           },
                           {
                             key: "alerts",

@@ -74,21 +74,6 @@ export const Box2 = styled(Box)`
   }
 `;
 
-export const VehiclesBackBtn = styled(Button)`
-  margin-bottom: 0.5rem;
-  margin-left: -0.5rem;
-  width: fit-content;
-  color: var(--muted-foreground);
-  &:hover {
-    @media (hover: hover) {
-      color: var(--foreground);
-    }
-  }
-  @media (width < 48rem) {
-    display: none;
-  }
-`;
-
 export const StyledCardHeader = styled(CardHeader)`
   padding: 1rem;
   @media (width >= 40rem) {
@@ -414,4 +399,17 @@ export const StyledLabel = styled(Label)`
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--foreground);
+`;
+
+export const Stack4 = styled(Box)`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+`;
+
+export const Text8 = styled(Text)`
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
 `;

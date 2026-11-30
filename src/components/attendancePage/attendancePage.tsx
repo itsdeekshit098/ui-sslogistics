@@ -16,7 +16,7 @@ import { Tabs } from "@ui/components/tabs";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { ErrorState } from "@ui/patterns/errorState";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { AttendanceDayList } from "./attendanceDayList";
 import { AttendanceMonthView } from "./attendanceMonthView";
 import { AttendanceRollCall } from "./attendanceRollCall";
@@ -41,7 +41,7 @@ import {
 } from "./attendancePage.utils";
 import { Calendar } from "@ui/components/datePicker";
 import { Popover } from "@ui/components/popover";
-import { DateLabel, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledStepper } from "./attendancePage.styled";
+import { DateLabel, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledStepper } from "./attendancePage.styled";
 
 const ConfirmModal = dynamic(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal), {
   ssr: false,
@@ -54,6 +54,16 @@ const ShiftCountModal = dynamic(
 );
 
 type View = "day" | "month";
+
+const NO_COUNTS = {
+  total: 0,
+  present: 0,
+  absent: 0,
+  leave: 0,
+  holiday: 0,
+  unmarked: 0,
+  shift: { A: 0, B: 0, C: 0 },
+};
 
 const VIEW_TABS = [
   { key: "day", label: "Daily marking" },
@@ -349,7 +359,24 @@ export function AttendancePage() {
     if (monthData?.month !== target) openMonth(target);
   };
 
-  if (authLoading || (dayLoading && !day)) return <PageSkeleton variant="admin" />;
+  // First load: the page's own shape, with placeholders where the counts go.
+  if (authLoading || (dayLoading && !day)) {
+    return (
+      <Box5>
+        <PageHeader title="Attendance" description="Who drove which shift, day by day." />
+        <Box8>
+          <AttendanceRollCall
+            loading
+            compact={isMobile}
+            counts={NO_COUNTS}
+            filter="all"
+            onFilter={() => {}}
+          />
+        </Box8>
+        <RowsSkeleton rows={8} />
+      </Box5>
+    );
+  }
   if (!day) {
     return (
       <ErrorState
@@ -370,14 +397,17 @@ export function AttendancePage() {
     // chip would read as nobody having been marked for it.
     ...SHIFTS.filter((s) => counts.rostered[s] > 0).map((s) => ({
       key: s as AttendanceFilter,
-      label: s,
+      // A phone has no room for the word; a wider screen says what "A" is.
+      label: isMobile ? s : `Shift ${s}`,
       count: counts.shift[s],
     })),
-    { key: "off", label: "Off", count: counts.absent + counts.leave },
+    { key: "off", label: isMobile ? "Off" : "Absent / Leave", count: counts.absent + counts.leave },
     // Dropped entirely when nobody's on holiday — not a chip anyone needs to
     // see "Holiday 0" for on a normal day.
     ...(counts.holiday > 0 ? [{ key: "holiday" as AttendanceFilter, label: "Holiday", count: counts.holiday }] : []),
   ];
+  // No figures from the day being left while the next one loads.
+  const chips = dayLoading ? filterItems.map((item) => ({ ...item, count: undefined })) : filterItems;
 
   const dateStepper = (
     <Row>
@@ -541,9 +571,7 @@ export function AttendancePage() {
       onRetry={() => fetchMonth(activeMonth)}
     />
   ) : !monthData ? (
-    <LoadingOverlay busy label="Loading…">
-      <Box3 />
-    </LoadingOverlay>
+    <RowsSkeleton />
   ) : !visibleMonth || visibleMonth.drivers.length === 0 ? (
     <EmptyState
       title={query ? "No drivers found" : "Nothing marked"}
@@ -649,6 +677,7 @@ export function AttendancePage() {
               <>
                 <AttendanceRollCall
                   compact
+                  loading={dayLoading}
                   counts={counts}
                   filter={filter}
                   onFilter={setFilter}
@@ -661,7 +690,7 @@ export function AttendancePage() {
                     squeezing a label into its neighbour. */}
                 <Row7
                   idPrefix="attendance-filter"
-                  items={filterItems}
+                  items={chips}
                   value={filter}
                   onValueChange={(key) => setFilter(key as AttendanceFilter)}
                   disabled={saving}
@@ -701,6 +730,7 @@ export function AttendancePage() {
           {view === "day" && (
             <Box8>
               <AttendanceRollCall
+                loading={dayLoading}
                 counts={counts}
                 filter={filter}
                 onFilter={setFilter}
@@ -738,7 +768,7 @@ export function AttendancePage() {
                 <Row10>
                   <SegmentedControl
                     idPrefix="attendance-filter"
-                    items={filterItems}
+                    items={chips}
                     value={filter}
                     onValueChange={(key) => setFilter(key as AttendanceFilter)}
                     disabled={saving}

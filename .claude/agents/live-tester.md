@@ -45,7 +45,7 @@ window.J = async (url, method = "GET", body) => {
 ## How you test
 
 - **Flows by clicking**, rules by probing. Every create/edit/delete goes through the real form first; then probe the API for what the UI can't send: `""`, `0`, `-1`, `1e20`, `10.555`, `"1.5"` as an id, `'{bad'` as the body, future and impossible dates (`2026-02-30`), another record's id, the same action twice.
-- **Money:** after every change compare the list row, the detail page, the summary tiles, the CSV export and the dashboard "Needs attention" count. They must agree.
+- **Money:** after every change compare the list row, the detail page, the summary tiles, and the CSV export. They must agree.
 - **Roles:** for each write, the control must be disabled for staff/driver *and* a hand-made request must get 403.
 - **Phone:** check the screen at 390px. Chrome can't make a window that narrow, so use the same-origin iframe method in `docs/mobile-parity-handoff.md` ("How to preview phone widths"), hosted on `/privacy` or `/login`, never `/admin`. Anything that only shows on hover must also work on touch.
 - Keep each `javascript_tool` call under ~45 s; split long loops.

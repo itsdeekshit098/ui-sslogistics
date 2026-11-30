@@ -1,5 +1,6 @@
 "use client";
 
+import { labelFromCode } from "@/lib/format";
 import { Button } from "@ui/components/button";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { FilterButton } from "@ui/patterns/filterButton";
@@ -152,7 +153,7 @@ export function ClientsPage() {
     {
       key: "client_type",
       header: "Type",
-      cell: (client) => <Badge variant="outline">{client.client_type}</Badge>,
+      cell: (client) => <Badge variant="outline">{labelFromCode(client.client_type)}</Badge>,
     },
     {
       key: "vehicles",
@@ -261,20 +262,22 @@ export function ClientsPage() {
         }
       />
 
-      {summary && (
-        <Grid>
+      {(summary || fetching) && (
+        <Grid data-testid="clients-summary">
           <StatCard
             title="Total Clients"
-            value={summary.totalClients}
+            loading={fetching}
+            value={summary?.totalClients}
             icon={<Building2Icon size={18} />}
           />
           <StatCard
             title="Total Outstanding"
-            value={<Money value={summary.totalOutstanding} />}
+            loading={fetching}
+            value={<Money value={summary?.totalOutstanding ?? 0} />}
             icon={<HandCoinsIcon size={18} />}
-            tone={summary.totalOutstanding > 0 ? "critical" : "neutral"}
+            tone={summary && summary.totalOutstanding > 0 ? "critical" : "neutral"}
             onClick={
-              summary.totalOutstanding > 0
+              summary && summary.totalOutstanding > 0
                 ? () => {
                     setHasDues(true);
                     setPage(1);
@@ -284,12 +287,14 @@ export function ClientsPage() {
           />
           <StatCard
             title="Clients with Dues"
-            value={summary.clientsWithDues}
+            loading={fetching}
+            value={summary?.clientsWithDues}
             icon={<AlertTriangleIcon size={18} />}
           />
           <StatCard
             title="Advance Held"
-            value={<Money value={summary.totalAdvance} />}
+            loading={fetching}
+            value={<Money value={summary?.totalAdvance ?? 0} />}
             icon={<CheckCircleIcon size={18} />}
             tone="positive"
           />

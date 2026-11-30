@@ -1,10 +1,10 @@
 "use client";
-import { AlertTriangleIcon, ArrowRightIcon, MenuIcon } from "@ui/icons";
+import { ArrowRightIcon, MenuIcon } from "@ui/icons";
 import { NotificationBell } from "@/components/notificationBell";
 import { useOpenMobileDrawer } from "@/components/layout/mobileDrawer";
 import type { MobileDashboardModule, MobileDashboardProps } from "./mobileDashboard.types";
 import { Box } from "@ui/components/box";
-import { AdminMobileAvatarBtn, Box4, Grid, Heading2, MobileDashboard2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledCheckCircleIcon, StyledChevronRightIcon, StyledLockIcon, Text10, Text11, Text12, Text13, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, IconTile, TileIcon, ArrowTile, StyledBox3, StyledBox2, StyledLink2 } from "./mobileDashboard.styled";
+import { AdminMobileAvatarBtn, Grid, Heading2, MobileDashboard2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, StyledLockIcon, Text13, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, IconTile, TileIcon, ArrowTile, StyledBox3, StyledBox2, StyledLink2 } from "./mobileDashboard.styled";
 
 function greeting(hour: number): string {
   if (hour < 12) return "Good morning";
@@ -80,15 +80,13 @@ function ModuleTile({ item, index }: { item: MobileDashboardModule; index: numbe
 
 /**
  * Phone-width home screen, matching the Flutter app's dashboard: a navy
- * gradient header (menu, notifications, avatar, greeting, role), what needs
- * attention today, then the modules as "Quick Access" tiles.
+ * gradient header (menu, notifications, avatar, greeting, role), then the
+ * modules as "Quick Access" tiles.
  */
 export function MobileDashboard({
   name,
   role,
   loading,
-  alertsLoading,
-  alerts,
   modules,
 }: MobileDashboardProps) {
   const openDrawer = useOpenMobileDrawer();
@@ -137,38 +135,6 @@ export function MobileDashboard({
           </Text9>
         )}
       </StyledBox3>
-
-      <Box as="section" aria-labelledby="mobile-dashboard-attention">
-        <SectionTitle id="mobile-dashboard-attention">Needs attention</SectionTitle>
-        {alerts.length === 0 ? (
-          <Row7>
-            <StyledCheckCircleIcon size={20} />
-            {alertsLoading ? "Checking…" : "All clear — nothing overdue or expiring soon."}
-          </Row7>
-        ) : (
-          <Box4>
-            {alerts.map((alert) => (
-              <Row8
-                key={alert.key}
-                href={alert.href}
-              >
-                <Row9
-                  $toneCritical={Boolean(alert.tone === "critical")}
-                >
-                  <AlertTriangleIcon size={18} />
-                </Row9>
-                <Text10>
-                  <Text11>{alert.title}</Text11>
-                  {alert.detail && (
-                    <Text12>{alert.detail}</Text12>
-                  )}
-                </Text10>
-                <StyledChevronRightIcon size={18} />
-              </Row8>
-            ))}
-          </Box4>
-        )}
-      </Box>
 
       <Box as="section" aria-labelledby="mobile-dashboard-modules">
         <SectionTitle id="mobile-dashboard-modules">Quick Access</SectionTitle>

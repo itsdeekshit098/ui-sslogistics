@@ -1,24 +1,19 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect } from "react";
-import { useLoadData } from "@/hooks/useLoadData";
 import { css } from "styled-components";
-import { Alert } from "@ui/components/alert";
 import { Badge } from "@ui/components/badge";
 import { Skeleton } from "@ui/components/skeleton";
-import { TruckIcon, UsersIcon, Building2Icon, FuelIcon, WrenchIcon, FileTextIcon, BarChart3Icon, ActivityIcon, ShieldIcon, ShieldCheckIcon, UserCogIcon, ClockIcon, UserIcon, SettingsIcon, LandmarkIcon, CalendarIcon, HandCoinsIcon } from "@ui/icons";
+import { TruckIcon, UsersIcon, Building2Icon, FuelIcon, WrenchIcon, ActivityIcon, ShieldIcon, ShieldCheckIcon, UserCogIcon, ClockIcon, UserIcon, SettingsIcon, LandmarkIcon, CalendarIcon, HandCoinsIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { useAppDispatch } from "@/store/hooks";
 import { loadVehicles } from "@/store/vehiclesSlice";
 import { canRoleAccessPage, isAdmin as isAdminRole, type UserRole } from "@/lib/routePermissions";
 import { bankAccountsList, driversList, entitiesList, lendersList } from "@/store/lists";
-import { MobileDashboard, type MobileDashboardAlert } from "@/components/mobileDashboard";
-import { Money } from "@ui/components/money";
+import { MobileDashboard } from "@/components/mobileDashboard";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { matchNavItem } from "@/components/layout/navConfig";
-import { Text } from "@ui/components/text";
-import { AppAdminButton1, AppAdminCard1, AppAdminCard2, Box2, Box3, Box4, Grid, Heading2, Paragraph2, Paragraph3, Row, StyledArrowLeftIcon, StyledArrowRightIcon, StyledCardContent, StyledCardTitle, StyledCardTitle2, StyledLink, StyledLink2 , HoverIcon, MutedIcon, AttentionItem } from "./page.styled";
+import { AppAdminCard1, AppAdminCard2, Box2, Box4, Grid, Heading2, Paragraph2, Paragraph3, Row, StyledArrowRightIcon, StyledCardContent, StyledCardTitle, StyledCardTitle2, StyledLink2, HoverIcon, MutedIcon } from "./page.styled";
 
 // The phone tiles' module colour (`accent`) comes from navConfig, the same
 // place the "+" button reads it, so the two can't drift.
@@ -44,28 +39,6 @@ const menuItems = [
       }
     `,
     enabled: true,
-  },
-  {
-    title: "Trip Sheets",
-    description: "Daily trip entries",
-    href: "/admin/trip-sheets",
-    icon: FileTextIcon,
-    color: css`
-      color: oklch(51.1% 0.262 276.966);
-      &:is(.dark *) {
-        color: oklch(67.3% 0.182 276.935);
-      }
-    `,
-    bgColor: css`
-      background-color: oklch(96.2% 0.018 272.314);
-      &:is(.dark *) {
-        background-color: color-mix(in srgb, oklch(58.5% 0.233 277.117) 10%, transparent);
-        @supports (color: color-mix(in lab, red, red)) {
-          background-color: color-mix(in oklab, oklch(58.5% 0.233 277.117) 10%, transparent);
-        }
-      }
-    `,
-    enabled: false,
   },
   {
     title: "Diesel Records",
@@ -310,28 +283,6 @@ const menuItems = [
     enabled: true,
   },
   {
-    title: "Reports",
-    description: "View analytics",
-    href: "/admin/reports",
-    icon: BarChart3Icon,
-    color: css`
-      color: oklch(60.9% 0.126 221.723);
-      &:is(.dark *) {
-        color: oklch(78.9% 0.154 211.53);
-      }
-    `,
-    bgColor: css`
-      background-color: oklch(98.4% 0.019 200.873);
-      &:is(.dark *) {
-        background-color: color-mix(in srgb, oklch(71.5% 0.143 215.221) 10%, transparent);
-        @supports (color: color-mix(in lab, red, red)) {
-          background-color: color-mix(in oklab, oklch(71.5% 0.143 215.221) 10%, transparent);
-        }
-      }
-    `,
-    enabled: false,
-  },
-  {
     title: "Activity Log",
     description: "Track all actions",
     href: "/admin/activity-log",
@@ -415,37 +366,6 @@ export default function DashboardPage() {
     .sort((a, b) => Number(b.enabled) - Number(a.enabled))
     .map((item) => ({ ...item, accent: matchNavItem(item.href)?.item.accent ?? FALLBACK_ACCENT }));
 
-  const canSeeVehicles =
-    !authLoading && !!userRole && canRoleAccessPage("/admin/vehicles", userRole as UserRole);
-
-  // The same two reads the mobile dashboard makes (see the root CLAUDE.md).
-  const fcExpiring = useLoadData<{ total: number }>(
-    canSeeVehicles ? "/api/vehicles?fcStatus=expiring_soon&pageSize=1" : null,
-  );
-  const insuranceExpiring = useLoadData<{ total: number }>(
-    canSeeVehicles ? "/api/vehicles?insuranceStatus=expiring_soon&pageSize=1" : null,
-  );
-  // Non-critical: a failed read counts as nothing expiring; the tiles still work.
-  const expiringCounts =
-    fcExpiring.loading || insuranceExpiring.loading || !canSeeVehicles
-      ? null
-      : { fc: fcExpiring.data?.total ?? 0, insurance: insuranceExpiring.data?.total ?? 0 };
-
-  const canSeeLoans =
-    !authLoading && !!userRole && canRoleAccessPage("/admin/loans", userRole as UserRole);
-
-  // A failed read says so in the list.
-  const loanSummary = useLoadData<{ summary?: { overdueCount: number; overdueAmount: number } }>(
-    canSeeLoans ? "/api/loans?page=1&page_size=1&include_summary=true" : null,
-  );
-  const overdueLoans =
-    loanSummary.loading || !canSeeLoans
-      ? null
-      : {
-          count: Number(loanSummary.data?.summary?.overdueCount) || 0,
-          amount: Number(loanSummary.data?.summary?.overdueAmount) || 0,
-        };
-
   // Load the shared dropdown lists into the store early, so forms open
   // without waiting. Only the lists this role may read: the money lists are
   // admin-only on the server and would just answer 403. A page reached any
@@ -462,59 +382,6 @@ export default function DashboardPage() {
     void dispatch(lendersList.load());
   }, [authLoading, user, userRole, dispatch]);
 
-  // The "Needs attention" list, shown by both layouts and worded like the app's.
-  // Overdue EMIs come from the summary the Loans page shows, one row of
-  // /api/loans (admin-only, like the page).
-  const alerts: MobileDashboardAlert[] = [];
-  if (overdueLoans && overdueLoans.count > 0) {
-    alerts.push({
-      key: "overdue-emis",
-      href: "/admin/loans",
-      title: `${overdueLoans.count} overdue EMI${overdueLoans.count === 1 ? "" : "s"}`,
-      detail: <Money value={overdueLoans.amount} />,
-      tone: "critical",
-    });
-  }
-  if (expiringCounts && expiringCounts.fc > 0) {
-    alerts.push({
-      key: "fc",
-      href: "/admin/vehicles?fcStatus=expiring_soon",
-      title: `${expiringCounts.fc} FC${expiringCounts.fc === 1 ? "" : "s"} expiring`,
-      detail: "Within the next 30 days",
-      tone: "warning",
-    });
-  }
-  if (expiringCounts && expiringCounts.insurance > 0) {
-    alerts.push({
-      key: "insurance",
-      href: "/admin/vehicles?insuranceStatus=expiring_soon",
-      title: `${expiringCounts.insurance} insurance polic${expiringCounts.insurance === 1 ? "y" : "ies"} expiring`,
-      detail: "Within the next 30 days",
-      tone: "warning",
-    });
-  }
-  // "All clear" is only true if every check actually answered.
-  if (canSeeLoans && !loanSummary.loading && loanSummary.error) {
-    alerts.push({
-      key: "overdue-emis-failed",
-      href: "/admin/loans",
-      title: "Couldn't check overdue EMIs",
-      detail: "Open Loans to see them",
-      tone: "warning",
-    });
-  }
-  if (expiringCounts && (fcExpiring.error || insuranceExpiring.error)) {
-    alerts.push({
-      key: "expiries-failed",
-      href: "/admin/vehicles",
-      title: "Couldn't check FC and insurance expiries",
-      detail: "Open Vehicles to see them",
-      tone: "warning",
-    });
-  }
-  const alertsLoading =
-    authLoading || (canSeeVehicles && !expiringCounts) || (canSeeLoans && !overdueLoans);
-
   return (
     <Box2>
       {isMobile && (
@@ -522,45 +389,14 @@ export default function DashboardPage() {
           name={user?.displayName || user?.email || null}
           role={userRole ?? null}
           loading={authLoading}
-          alertsLoading={alertsLoading}
-          alerts={alerts}
           modules={visibleMenuItems}
         />
       )}
 
-      <Box3>
-        <AppAdminButton1
-          data-testid="app-admin-button-1"
-          variant="ghost"
-          asChild
-        >
-          <Link href="/" data-testid="admin-dashboard-back-link">
-            <StyledArrowLeftIcon size={16} />
-            Back to Home
-          </Link>
-        </AppAdminButton1>
-      </Box3>
       <Box4>
         <Heading2 level={1}>Dashboard</Heading2>
         <Paragraph2>Select a module to manage operations.</Paragraph2>
       </Box4>
-
-      {alerts.length > 0 && (
-        <Box4>
-          <Alert
-            tone={alerts.some((alert) => alert.tone === "critical") ? "danger" : "warning"}
-            title="Needs attention"
-            data-testid="admin-dashboard-attention"
-          >
-            {alerts.map((alert) => (
-              <AttentionItem key={alert.key}>
-                <StyledLink href={alert.href}>{alert.title}</StyledLink>
-                {alert.detail && <Text> · {alert.detail}</Text>}
-              </AttentionItem>
-            ))}
-          </Alert>
-        </Box4>
-      )}
 
       {authLoading ? (
         /* ── Skeleton grid shown while auth resolves ── */

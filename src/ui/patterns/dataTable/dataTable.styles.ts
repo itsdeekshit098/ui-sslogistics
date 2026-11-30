@@ -255,6 +255,8 @@ export const SkeletonCell = styled.td`
 
 export const ActionBtn = styled.button<{ $danger: boolean; $disabled: boolean }>`
   @layer ui {
+    /* A destructive action stands apart, so it is not hit while aiming for its neighbour. */
+    margin-left: ${(p) => (p.$danger ? space[3] : "0")};
     display: inline-flex;
     height: 2.125rem;
     width: 2.125rem;

@@ -1,5 +1,6 @@
 "use client";
 
+import { labelFromCode } from "@/lib/format";
 import { Building2Icon, TruckIcon } from "@ui/icons";
 import { Badge } from "@ui/components/badge";
 import { Money } from "@ui/components/money";
@@ -24,13 +25,13 @@ export function LoanMobileCard({ loan }: { loan: Loan }) {
   const { balance } = loan;
   const overdue = balance.overdue_count > 0;
   const collateral = loan.vehicles?.vehicle_number ?? loan.collateral_description ?? "";
-  const subtitle = [loan.loan_type, loan.loan_number, collateral].filter(Boolean).join(" · ");
+  const subtitle = [labelFromCode(loan.loan_type), loan.loan_number, collateral].filter(Boolean).join(" · ");
 
   return (
     <Box data-testid={`loan-card-${loan.id}`}>
       <Row2>
         <Text3>
-          {loan.lenders?.name ?? loan.loan_type}
+          {loan.lenders?.name ?? labelFromCode(loan.loan_type)}
         </Text3>
         <Badge variant={loan.status === "ACTIVE" ? "secondary" : "outline"}>
           {getLoanStatusLabel(loan.status)}

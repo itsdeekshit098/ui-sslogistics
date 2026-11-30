@@ -284,18 +284,11 @@ export const StyledLabel = styled(Label)`
   color: var(--foreground);
 `;
 
-export const Grid = styled(Box)<{ $recordsLoading?: boolean }>`
+export const Grid = styled(Box)`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(190px, calc(50% - 0.375rem)), 1fr));
   gap: 0.75rem;
   width: 100%;
-  ${(p) => (p.$recordsLoading) && css`
-    opacity: 0.6;
-  `}
-  ${(p) => (!p.$recordsLoading) && css`
-    opacity: 1;
-  `}
-  transition: opacity 0.25s ease;
 `;
 
 export const Row5 = styled(Text)<{ $categoryElectrical?: boolean }>`

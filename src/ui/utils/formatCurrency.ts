@@ -18,3 +18,9 @@ export function formatCurrencyPrecise(value: number | null | undefined): string 
     maximumFractionDigits: 2,
   })}`;
 }
+
+/** An amount as it was entered: Indian grouping, with paise only when there are any. */
+export function formatAmount(value: number | string | null | undefined): string {
+  if (value == null || value === "" || Number.isNaN(Number(value))) return "—";
+  return `₹${Number(value).toLocaleString("en-IN", { maximumFractionDigits: 2 })}`;
+}

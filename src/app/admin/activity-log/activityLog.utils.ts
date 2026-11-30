@@ -32,12 +32,18 @@ const SUBJECT_KEYS = ["vehicle_number", "name", "loan_number", "driver_name", "l
  * What an entry is about, shown beside its title: a vehicle number or a name
  * when one was recorded, otherwise the record's number.
  */
-export function entrySubject(details: Record<string, unknown>, recordId: number | null): string | null {
+export function entrySubject(
+  details: Record<string, unknown>,
+  recordId: number | null,
+  /** The server's current name for the driver, vehicle or client, when it has one. */
+  subjectName?: string | null,
+): string | null {
   const changes = changesOf(details);
   for (const key of SUBJECT_KEYS) {
     const value = details[key] ?? changes[key];
     if (typeof value === "string" && value.trim()) return value.trim();
   }
+  if (subjectName) return subjectName;
   for (const [key, noun] of PARENT_KEYS) {
     const value = details[key];
     if (typeof value === "number" || (typeof value === "string" && value)) return `${noun} #${value}`;

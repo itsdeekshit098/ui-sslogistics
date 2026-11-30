@@ -9,12 +9,14 @@ import {
   Value,
   toneFor,
 } from "./statCard.styles";
+import { Skeleton } from "../../components/skeleton";
 import type { StatCardProps } from "./statCard.types";
 
 export function StatCard({
   title,
   value,
   icon,
+  loading = false,
   subtext,
   tone,
   onClick,
@@ -35,6 +37,7 @@ export function StatCard({
   return (
     <Root
       data-ui="stat-card"
+      aria-busy={loading || undefined}
       id={id}
       role={interactive ? "button" : undefined}
       tabIndex={interactive ? 0 : undefined}
@@ -65,9 +68,11 @@ export function StatCard({
         <Title>{title}</Title>
       </Heading>
 
-      <Value $tone={resolved}>{value}</Value>
+      <Value $tone={resolved}>
+        {loading ? <Skeleton width="4rem" height="1.25rem" /> : value}
+      </Value>
 
-      {subtext && <Subtext>{subtext}</Subtext>}
+      {!loading && subtext && <Subtext>{subtext}</Subtext>}
     </Root>
   );
 }

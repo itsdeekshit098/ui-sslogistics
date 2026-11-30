@@ -1,5 +1,7 @@
 "use client";
 
+import { formatAmount } from "@/lib/format";
+import { PageHeader } from "@ui/patterns/pageHeader";
 import { Alert } from "@ui/components/alert";
 import { partOptionsList, vendorsList } from "@/store/lists";
 import { useStoredList } from "@/hooks/useStoredList";
@@ -23,7 +25,7 @@ import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import type { WarrantyItem, WarrantyStatusFilter } from "./warrantyPage.types";
 import { useVehicles } from "@/hooks/useVehicles";
-import { StyledButton, StyledSelectTrigger, Text2, Row, Row2, SearchRowActions, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledHeading2, StyledInput, StyledLabel, StyledPackageIcon, StyledText2 } from "./warrantyPage.styled";
+import { StyledButton, StyledSelectTrigger, Text2, Row, SearchRowActions, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledInput, StyledLabel, StyledText2 } from "./warrantyPage.styled";
 import { formatDate } from "@/lib/format";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
@@ -83,7 +85,7 @@ const columns: ColumnDef<WarrantyItem>[] = [
     key: "cost",
     header: "Cost (₹)",
     align: "right" as const,
-    cell: (row) => `₹${row.cost.toLocaleString()}`,
+    cell: (row) => formatAmount(row.cost),
   },
   {
     key: "purchase_date",
@@ -100,7 +102,9 @@ const columns: ColumnDef<WarrantyItem>[] = [
   {
     key: "warranty_duration",
     header: "Warranty",
-    cell: (row) => `${row.warranty_duration} ${row.warranty_duration_unit}`,
+    // "1 month", not "1 months": the stored unit is always plural.
+    cell: (row) =>
+      `${row.warranty_duration} ${row.warranty_duration === 1 ? row.warranty_duration_unit.replace(/s$/, "") : row.warranty_duration_unit}`,
   },
   {
     key: "notes",
@@ -238,15 +242,7 @@ export function WarrantyPage() {
 
   return (
     <Stack>
-      {/* Header */}
-      <Row2>
-        <StyledHeading2 level={1}>
-          <StyledPackageIcon
-            size={24}
-          />
-          Warranty Tracking
-        </StyledHeading2>
-      </Row2>
+      <PageHeader title="Warranty Tracking" />
       <FloatingActionButton
         label="Add Part"
         testId="warranty-add-btn-fab"

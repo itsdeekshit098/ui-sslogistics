@@ -27,6 +27,8 @@ Admin and superadmin behave the same here.
 
 Title "Attendance — Who drove which shift, day by day." Two views: **Daily marking** and **Monthly register** (on a phone: a Day / Month switch).
 
+**While loading:** on first load the page keeps its title and roll call, with placeholders for the counts and rows for the list. After a change of day the roll call keeps its labels and shows placeholders until the new day arrives.
+
 ### Desktop (768px and wider)
 
 **Daily marking, top to bottom**

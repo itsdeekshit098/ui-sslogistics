@@ -1,5 +1,6 @@
 "use client";
 
+import { Skeleton } from "@ui/components/skeleton";
 import React from "react";
 import { HandCoinsIcon } from "@ui/icons";
 import { formatCurrency } from "@/lib/format";
@@ -11,35 +12,43 @@ import { Box2, Box3, Box4, Box5, Box6, Grid, Paragraph2, Paragraph3, Paragraph4,
  * and the three things it is made of underneath. Four separate stat cards
  * took a whole screen before the first driver appeared.
  */
-export function SalaryMobileSummary({ sheet }: { sheet: SalarySheet }) {
-  const { totals } = sheet;
+/** Without a sheet, or while one is being fetched, the figures are placeholders. */
+export function SalaryMobileSummary({ sheet, loading }: { sheet?: SalarySheet; loading?: boolean }) {
+  const totals = loading ? undefined : sheet?.totals;
   const parts = [
-    { label: "Salaries", value: totals.monthly_salary, minus: false },
-    { label: "Absence cuts", value: totals.attendance_cut, minus: true },
-    { label: "Advances & other", value: totals.advances + totals.deductions, minus: true },
+    { label: "Salaries", value: totals?.monthly_salary, minus: false },
+    { label: "Absence cuts", value: totals?.attendance_cut, minus: true },
+    { label: "Advances & other", value: totals && totals.advances + totals.deductions, minus: true },
   ];
 
   return (
-    <Box2>
+    <Box2 data-testid="salaries-summary" aria-busy={!totals}>
       <Box3>
         <Paragraph2>
           Net payable
-          {sheet.is_provisional && (
+          {totals && sheet?.is_provisional && (
             <Text2> · so far this month</Text2>
           )}
         </Paragraph2>
-        <StyledMoney
-          value={totals.net_pay}
-          tone={totals.net_pay < 0 ? "negative" : "neutral"}
-        />
+        {totals ? (
+          <StyledMoney value={totals.net_pay} tone={totals.net_pay < 0 ? "negative" : "neutral"} />
+        ) : (
+          <Skeleton block width="9rem" height="2.1875rem" />
+        )}
       </Box3>
       <Grid>
         {parts.map((part) => (
           <Box4 key={part.label}>
             <StyledDescriptionTerm>{part.label}</StyledDescriptionTerm>
             <StyledDescriptionDetails>
-              {part.minus && part.value > 0 ? "− " : ""}
-              {formatCurrency(part.value)}
+              {part.value === undefined ? (
+                <Skeleton width="3.5rem" height="1rem" />
+              ) : (
+                <>
+                  {part.minus && part.value > 0 ? "− " : ""}
+                  {formatCurrency(part.value)}
+                </>
+              )}
             </StyledDescriptionDetails>
           </Box4>
         ))}

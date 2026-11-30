@@ -16,6 +16,18 @@ What changed for a user or an operator, newest first. One line each — the *how
 - **Date pickers:** last service date, document validity dates and the attendance date now use the app's own calendar, which has previous and next year buttons. Document dates are picked rather than typed.
 - **Salaries on phones:** the month in the header opens the app's own month grid instead of the browser's.
 - **Repair export:** the CSV writes dates like "5 Aug 2026".
+- **Typed work is kept:** a form with something typed asks before an outside click, Escape (or, in the app, back or a swipe down) throws it away.
+- **Sidebar (desktop):** starts shrunk to icons and expands only when asked; hovering an icon shows its name. Phones and the app keep their drawer.
+- **Dashboard:** the "Needs attention" list is removed; the dashboard shows only the modules — web and app.
+- **Vehicle page:** clicking a vehicle shows its expiry dates, mileage, repair spend and latest diesel, repairs, trips and loans; the app's vehicle sheet shows the same history.
+- **Tables** fit a laptop screen by sharing columns (loans, vehicles, diesel, trips); trip and driver rows open on click; destructive row buttons stand apart.
+- **Salaries:** set many drivers' salaries at once; one month control; a warning before settling days with no attendance.
+- **Activity log:** filter by person, kind and date; entries show driver, vehicle and client names.
+- **Smaller:** Mark Paid always visible; amounts use Indian grouping everywhere (the app showed ₹345,658); stored codes read as words; "1 month"; forms jump to the first wrong field; quieter attendance rows; "coming soon" entries removed; Settings has a title; "Add Firm or Person".
+- **Page spacing (desktop):** every page starts the same distance below the top bar; the Back buttons on Vehicles, Diesel and Activity Log, the Dashboard's "Back to Home" link and the extra padding on Diesel and Warranty are gone (the sidebar and its logo do that job).
+- **Sessions:** the heading and column headings stay while users load; only the data cells wait.
+- **Loading summaries:** attendance, salaries, repairs, loans, clients, trips and the loan, funding and client pages keep their summary cards on screen while loading, with a placeholder where each figure goes, web and mobile app. The same placeholders replace the dimmed or old figures on a page change or reload.
+- **Salaries (mobile app):** a month that fails to load now says so and offers a retry, instead of loading forever.
 - **Security upgrades:** Next.js 16.4.6 and Sentry 10.78.0.
 - **Fixes from review:** a booking whose stored dates are the wrong way round can be cancelled again; a vehicle owner added or edited from the vehicle form shows in the other dropdowns at once, and a firm or person added from a loan, funding or bank account form shows in the vehicle form; Trips search can be retried after a failure; the old trips API refuses a blank amount received; in the app, scrolling while a list reloads no longer mixes old and new rows.
 - **Warranty:** the page icon sits beside the title instead of on its own line above it, and Filters and Add Part are on the search row.

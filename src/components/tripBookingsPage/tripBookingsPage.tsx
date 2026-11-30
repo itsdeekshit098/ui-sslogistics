@@ -1,5 +1,6 @@
 "use client";
 
+import { getVehicleTypeLabel } from "@/components/vehiclesPage/vehiclesPage.utils";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
@@ -20,10 +21,12 @@ import type {
 } from "./tripBookingsPage.types";
 import { useVehicles } from "@/hooks/useVehicles";
 import dynamic from "next/dynamic";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { Skeleton } from "@ui/components/skeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
@@ -66,6 +69,7 @@ function isToday(booking: TripBookingWithDetails): boolean {
 
 export function TripBookingsPage() {
   const { userRole, loading: authLoading } = useAuth();
+  const isMobile = useIsMobile();
   const canEdit = canEditRole(userRole);
   const canManage = isAdminRole(userRole);
   const searchParams = useSearchParams();
@@ -282,7 +286,7 @@ export function TripBookingsPage() {
       header: "Customer",
       cell: (b) => (
         <Box>
-          <Box2><TruncatedText text={b.customer_name} maxWidth="14rem" /></Box2>
+          <Box2><TruncatedText text={b.customer_name} maxWidth="10rem" /></Box2>
           {b.customer_phone && (
             <Box3>{b.customer_phone}</Box3>
           )}
@@ -295,7 +299,7 @@ export function TripBookingsPage() {
       cell: (b) => {
         const route = [b.from_location, b.to_location].filter(Boolean).join(" → ");
         return (
-          <Text2><TruncatedText text={route || "—"} maxWidth="16rem" /></Text2>
+          <Text2><TruncatedText text={route || "—"} maxWidth="11rem" /></Text2>
         );
       },
     },
@@ -312,21 +316,34 @@ export function TripBookingsPage() {
     },
     {
       key: "vehicle",
-      header: "Vehicle",
+      header: isMobile ? "Vehicle" : "Vehicle / Driver",
       cell: (b) => (
-        <Text4>
-          {b.vehicles?.vehicle_number ||
-            `${b.vehicle_type}${b.seating_capacity ? ` · ${b.seating_capacity} seats` : ""} — not assigned yet`}
-        </Text4>
+        <Box>
+          <Text4>
+            {b.vehicles?.vehicle_number || (
+              <TruncatedText
+                text={`${getVehicleTypeLabel(b.vehicle_type)}${b.seating_capacity ? ` · ${b.seating_capacity} seats` : ""}, not assigned`}
+                maxWidth="10rem"
+              />
+            )}
+          </Text4>
+          {!isMobile && b.drivers?.name && (
+            <Box3><TruncatedText text={b.drivers.name} maxWidth="10rem" /></Box3>
+          )}
+        </Box>
       ),
     },
-    {
-      key: "driver",
-      header: "Driver",
-      cell: (b) => (
-        <Text4><TruncatedText text={b.drivers?.name || "—"} maxWidth="14rem" /></Text4>
-      ),
-    },
+    ...(isMobile
+      ? [
+          {
+            key: "driver",
+            header: "Driver",
+            cell: (b: TripBookingWithDetails) => (
+              <Text4><TruncatedText text={b.drivers?.name || "—"} maxWidth="14rem" /></Text4>
+            ),
+          },
+        ]
+      : []),
     {
       key: "amounts",
       header: "Payment / Result",
@@ -386,6 +403,10 @@ export function TripBookingsPage() {
     },
   ];
 
+  // A placeholder while anything is being fetched; "—" if the totals never came.
+  const total = (value: string | number) =>
+    fetching ? <Skeleton width="4rem" height="1.25rem" /> : summaryLoaded ? value : "—";
+
   if (authLoading) return <PageSkeleton variant="admin" />;
   if (error && bookings.length === 0)
     return (
@@ -422,34 +443,34 @@ export function TripBookingsPage() {
         <Box8>
           <Grid
             className="ss-stat-strip"
-            $fetching={Boolean(fetching)}
+            data-testid="trip-bookings-summary"
           >
             <Stack2>
               <StyledText>Upcoming</StyledText>
-              <StyledText2>{summaryLoaded ? summary.upcomingCount : "—"}</StyledText2>
+              <StyledText2>{total(summary.upcomingCount)}</StyledText2>
             </Stack2>
             <Stack2>
               <StyledText>Overdue</StyledText>
               <StyledText3>
-                {summaryLoaded ? summary.overdueCount : "—"}
+                {total(summary.overdueCount)}
               </StyledText3>
             </Stack2>
             <Stack2>
               <StyledText>Completed</StyledText>
-              <StyledText2>{summaryLoaded ? summary.completedCount : "—"}</StyledText2>
+              <StyledText2>{total(summary.completedCount)}</StyledText2>
             </Stack2>
             <Stack2>
               <StyledText>Cancelled</StyledText>
-              <StyledText2>{summaryLoaded ? summary.cancelledCount : "—"}</StyledText2>
+              <StyledText2>{total(summary.cancelledCount)}</StyledText2>
             </Stack2>
             <Stack2>
               <StyledText>Completed Revenue</StyledText>
-              <StyledText2>{summaryLoaded ? fmtCurrency(summary.totalReceived) : "—"}</StyledText2>
+              <StyledText2>{total(fmtCurrency(summary.totalReceived))}</StyledText2>
             </Stack2>
             <Stack2>
               <StyledText>Completed Profit</StyledText>
               <StyledText4 $summaryTotalProfit={Boolean(summary.totalProfit >= 0)}>
-                {summaryLoaded ? fmtCurrency(summary.totalProfit) : "—"}
+                {total(fmtCurrency(summary.totalProfit))}
               </StyledText4>
             </Stack2>
           </Grid>
@@ -509,6 +530,8 @@ export function TripBookingsPage() {
             <>
               {/* Table — ListTable renders it as cards below md */}
               <ListTable caption="Trip bookings"
+                rowClickable={canManage}
+                onRowClick={canManage ? (b) => b.status !== "cancelled" && handleEdit(b) : undefined}
                 columns={columns}
                 data={displayData}
                 rowKey={(b) => String(b.id)}

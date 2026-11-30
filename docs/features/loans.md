@@ -21,6 +21,10 @@ Loans are locked to admins on every method, **reading included** (`requireStrict
 
 ### List — `/admin/loans`, tab "Loans"
 
+**Columns:** Loan (lender; type, vehicle and number beneath), In Whose Name, EMI, Outstanding, Next EMI, Paid (with the last EMI date) and Status. On a loan, **Mark Paid** is always visible in the schedule.
+
+**While loading,** the summary cards are shown with placeholders for their figures, here and on the loan and funding pages.
+
 Top to bottom on desktop:
 
 1. **Header** "Loans" with a primary button. The button follows the tab: "New Loan" on Loans, "Add Funding" on Private Fundings, "Lend Money" on Lent Out; none on the calendar.
