@@ -1,33 +1,27 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { ErrorState } from "@ui/patterns/errorState";
+import { Alert } from "@ui/components/alert";
+import { useRef, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import JSZip from "jszip";
 import { Button } from "@ui/components/button";
 import { Spinner } from "@ui/components/spinner";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
-import { EmptyState } from "@ui/patterns/emptyState";
-import { Modal, ModalContent } from "@ui/components/modal";
-import {
-  UploadCloudIcon,
-  EyeIcon,
-  DownloadIcon,
-  Trash2Icon,
-  FileTextIcon,
-  CheckIcon,
-  XIcon,
-} from "@ui/icons";
+import { Modal } from "@ui/components/modal";
+import { UploadCloudIcon, EyeIcon, DownloadIcon, Trash2Icon, FileTextIcon, CheckIcon, XIcon } from "@ui/icons";
 import {
   formatFileSize,
   isImageMime,
   type Attachment,
   type AttachmentsPanelProps,
 } from "./attachmentsPanel.types";
+import { Paragraph } from "@ui/components/text";
+import { Box3, Box4, Box5, Grid, Paragraph2, Paragraph3, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAnchor, StyledButton, StyledEmptyState, StyledFileInput, StyledFileTextIcon, StyledImage, Text2, Text3, Text4, Text5, StyledModalContent, StyledFrame2, StyledImage22 } from "./attachmentsPanel.styled";
 
 const VIEW_URL = (id: number, download = false) =>
   `/api/attachments/view?id=${id}${download ? "&download=true" : ""}`;
-
-const ICON_ACTION_CLASS =
-  "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border border-border bg-background/90 text-foreground shadow-sm backdrop-blur-sm transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 export function AttachmentsPanel({
   ownerType,
@@ -36,8 +30,6 @@ export function AttachmentsPanel({
   accept,
   layout,
 }: AttachmentsPanelProps) {
-  const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
@@ -51,31 +43,20 @@ export function AttachmentsPanel({
   const [zipping, setZipping] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch(
-        `/api/attachments?owner_type=${ownerType}&owner_id=${ownerId}`,
-      );
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load attachments");
-      setAttachments(json.data?.data ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load attachments");
-    } finally {
-      setLoading(false);
-    }
-  }, [ownerType, ownerId]);
+  const list = useLoadData<{ data: Attachment[] }>(
+    `/api/attachments?owner_type=${ownerType}&owner_id=${ownerId}`,
+    { fallbackError: "Failed to load attachments" },
+  );
+  const attachments = list.data?.data ?? [];
+  const { loading, error: loadError, reload } = list;
 
-  useEffect(() => {
-    load();
-  }, [load]);
-
-  useEffect(() => {
+  // A newly opened preview starts over: loading, and not failed.
+  const [seenPreviewId, setSeenPreviewId] = useState(preview?.id);
+  if (seenPreviewId !== preview?.id) {
+    setSeenPreviewId(preview?.id);
     setPreviewLoading(true);
     setPreviewError(false);
-  }, [preview?.id]);
+  }
 
   const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -83,27 +64,32 @@ export function AttachmentsPanel({
 
     setUploading(true);
     setError(null);
-    try {
-      for (const file of Array.from(files)) {
-        if (file.size > 10 * 1024 * 1024) {
-          throw new Error(`"${file.name}" exceeds the 10 MB limit`);
-        }
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("owner_type", ownerType);
-        formData.append("owner_id", String(ownerId));
-
-        const res = await fetch("/api/attachments", { method: "POST", body: formData });
-        const json = await res.json();
-        if (!res.ok) throw new Error(json.error || `Failed to upload "${file.name}"`);
+    // One file at a time; the first one that fails stops the rest.
+    let failure: string | null = null;
+    for (const file of Array.from(files)) {
+      if (file.size > 10 * 1024 * 1024) {
+        failure = `"${file.name}" exceeds the 10 MB limit`;
+        break;
       }
-      await load();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Upload failed");
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("owner_type", ownerType);
+      formData.append("owner_id", String(ownerId));
+
+      const result = await callApi("/api/attachments", {
+        method: "POST",
+        body: formData,
+        fallbackError: `Failed to upload "${file.name}"`,
+      });
+      if (!result.ok) {
+        failure = result.error;
+        break;
+      }
     }
+    if (failure) setError(failure);
+    else reload();
+    setUploading(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const exitSelectMode = () => {
@@ -135,6 +121,7 @@ export function AttachmentsPanel({
       const zip = new JSZip();
       const usedNames = new Set<string>();
       for (const a of selected) {
+        // The file itself, not an API reply, so plain fetch.
         const res = await fetch(VIEW_URL(a.id, true));
         if (!res.ok) throw new Error(`Failed to download "${a.file_name}"`);
         const blob = await res.blob();
@@ -166,66 +153,58 @@ export function AttachmentsPanel({
   const executeDelete = async () => {
     if (!deleteTarget) return;
     setDeleting(true);
-    try {
-      const res = await fetch(`/api/attachments?id=${deleteTarget.id}`, { method: "DELETE" });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Delete failed");
-      setAttachments((prev) => prev.filter((a) => a.id !== deleteTarget.id));
+    const result = await callApi(`/api/attachments?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Delete failed",
+    });
+    if (result.ok) {
+      list.updateData((data) => data && { ...data, data: data.data.filter((a) => a.id !== deleteTarget.id) });
       setDeleteTarget(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed");
-    } finally {
-      setDeleting(false);
+    } else {
+      setError(result.error);
     }
+    setDeleting(false);
   };
 
   return (
-    <div className="flex flex-col gap-4">
+    <Stack>
       {error && (
-        <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
-          {error}
-        </div>
-      )}
+          <Alert tone="danger" scrollIntoView>
+            {error}
+          </Alert>
+        )}
 
       {(canManage || (layout === "grid" && attachments.length > 0)) && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <Row>
           {canManage && (
-            <div
-              className={
-                layout === "grid" && attachments.length === 0 && !loading ? "hidden" : undefined
-              }
+            <Box3
+              $attachmentsLoading={Boolean(layout === "grid" && attachments.length === 0 && !loading)}
             >
-              <input
+              <StyledFileInput
                 ref={fileInputRef}
-                type="file"
                 accept={accept}
                 multiple
-                className="hidden"
                 onChange={handleUpload}
                 disabled={uploading}
               />
               <Button
                 variant="outline"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={uploading}
+                loading={uploading}
+                icon={<UploadCloudIcon size={16} />}
               >
-                {uploading ? (
-                  <Spinner size="sm" className="mr-2" />
-                ) : (
-                  <UploadCloudIcon size={16} style={{ marginRight: "0.5rem" }} />
-                )}
                 {uploading ? "Uploading…" : "Upload"}
               </Button>
-            </div>
+            </Box3>
           )}
 
           {layout === "grid" && attachments.length > 0 && !loading && (
-            <div className="flex flex-wrap items-center gap-2">
+            <Row2>
               {selectMode ? (
                 <>
-                  <span className="text-sm text-muted-foreground">
+                  <Text2>
                     {selectedIds.size} selected
-                  </span>
+                  </Text2>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -238,12 +217,9 @@ export function AttachmentsPanel({
                     size="sm"
                     onClick={handleDownloadSelected}
                     disabled={selectedIds.size === 0 || zipping}
+                    loading={zipping}
+                    icon={<DownloadIcon size={14} />}
                   >
-                    {zipping ? (
-                      <Spinner size="sm" className="mr-2" />
-                    ) : (
-                      <DownloadIcon size={14} style={{ marginRight: "0.375rem" }} />
-                    )}
                     {zipping ? "Zipping…" : `Download${selectedIds.size ? ` (${selectedIds.size})` : ""}`}
                   </Button>
                   <Button
@@ -251,8 +227,8 @@ export function AttachmentsPanel({
                     size="sm"
                     onClick={exitSelectMode}
                     disabled={zipping}
+                    icon={<XIcon size={14} />}
                   >
-                    <XIcon size={14} style={{ marginRight: "0.375rem" }} />
                     Cancel
                   </Button>
                 </>
@@ -261,17 +237,19 @@ export function AttachmentsPanel({
                   Select
                 </Button>
               )}
-            </div>
+            </Row2>
           )}
-        </div>
+        </Row>
       )}
 
       {loading ? (
-        <div className="flex justify-center py-8">
+        <Row3>
           <Spinner size="md" />
-        </div>
+        </Row3>
+      ) : loadError ? (
+        <ErrorState title="Couldn't load files" description={loadError} onRetry={reload} />
       ) : attachments.length === 0 ? (
-        <EmptyState
+        <StyledEmptyState
           icon={layout === "grid" ? UploadCloudIcon : FileTextIcon}
           title={layout === "grid" ? "Add your first photo" : "Nothing uploaded yet"}
           description={
@@ -286,135 +264,115 @@ export function AttachmentsPanel({
           actionLabel={layout === "grid" && canManage ? "Choose photos" : undefined}
           onAction={layout === "grid" && canManage ? () => fileInputRef.current?.click() : undefined}
           actionDisabled={uploading}
-          className={
-            layout === "grid"
-              ? "min-h-64 rounded-md border border-dashed border-border bg-muted/20 px-6 py-10 max-md:p-8"
-              : undefined
-          }
+          $layoutGrid={Boolean(layout === "grid")}
         />
       ) : layout === "grid" ? (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <Grid>
           {attachments.map((a) => {
             const isSelected = selectedIds.has(a.id);
             return (
-            <div
+            <Box4
               key={a.id}
-              className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-muted"
+              className="group"
             >
               {isImageMime(a.mime_type) && !failedImages.has(a.id) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <StyledImage
                   src={VIEW_URL(a.id)}
                   alt=""
-                  className="h-full w-full cursor-pointer object-cover"
                   onClick={() => (selectMode ? toggleSelected(a.id) : setPreview(a))}
                   onError={() => {
                     setFailedImages((current) => new Set(current).add(a.id));
                   }}
                 />
               ) : (
-                <button
+                <Stack2
                   type="button"
-                  className="flex h-full w-full min-w-0 flex-col items-center justify-center gap-2 px-3 text-muted-foreground"
                   onClick={() => (selectMode ? toggleSelected(a.id) : setPreview(a))}
                 >
                   <FileTextIcon size={28} />
-                  <span className="block w-full truncate text-center text-xs">{a.file_name}</span>
-                </button>
+                  <Text3>{a.file_name}</Text3>
+                </Stack2>
               )}
               {selectMode && (
-                <button
+                <Pressable
                   type="button"
                   aria-label={isSelected ? "Deselect" : "Select"}
                   onClick={() => toggleSelected(a.id)}
-                  className={`absolute inset-0 ${isSelected ? "bg-primary/20" : ""}`}
+                  $isSelected={Boolean(isSelected)}
                 >
-                  <span
-                    className={`absolute right-2 top-2 flex h-6 w-6 items-center justify-center rounded-sm border-2 shadow-sm ${
-                      isSelected
-                        ? "border-primary bg-primary text-primary-foreground"
-                        : "border-white bg-black/30"
-                    }`}
+                  <Row4
+                    $isSelected={Boolean(isSelected)}
                   >
                     {isSelected && <CheckIcon size={14} />}
-                  </span>
-                </button>
+                  </Row4>
+                </Pressable>
               )}
-              <div
-                className={`absolute inset-x-0 bottom-0 flex justify-end gap-1.5 bg-gradient-to-t from-black/65 via-black/20 to-transparent p-2 pt-8 transition-opacity ${
-                  selectMode
-                    ? "pointer-events-none opacity-0"
-                    : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100"
-                }`}
+              <Row5
+                $selectMode={Boolean(selectMode)}
               >
-                <a
+                <Row6
                   href={VIEW_URL(a.id, true)}
                   download={a.file_name}
-                  className={ICON_ACTION_CLASS}
-                  aria-label="Download"
-                  title="Download"
+                  aria-label="Download file"
+                  title="Download file"
                 >
                   <DownloadIcon size={16} />
-                </a>
+                </Row6>
                 {canManage && (
-                  <button
+                  <Row7
                     type="button"
-                    className={`${ICON_ACTION_CLASS} text-destructive hover:bg-destructive/10`}
-                    aria-label="Delete"
-                    title="Delete"
+                    aria-label="Delete file"
+                    title="Delete file"
                     onClick={() => setDeleteTarget(a)}
                   >
                     <Trash2Icon size={16} />
-                  </button>
+                  </Row7>
                 )}
-              </div>
-            </div>
+              </Row5>
+            </Box4>
             );
           })}
-        </div>
+        </Grid>
       ) : (
-        <div className="flex flex-col divide-y divide-border overflow-hidden rounded-xl border border-border">
+        <Stack3>
           {attachments.map((a) => (
-            <div key={a.id} className="flex items-center gap-3 p-3">
-              <FileTextIcon size={18} className="shrink-0 text-muted-foreground" />
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{a.file_name}</p>
-                <p className="text-xs text-muted-foreground">{formatFileSize(a.size_bytes)}</p>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <button
+            <Row8 key={a.id}>
+              <StyledFileTextIcon size={18} />
+              <Box5>
+                <Paragraph2>{a.file_name}</Paragraph2>
+                <Paragraph3>{formatFileSize(a.size_bytes)}</Paragraph3>
+              </Box5>
+              <Row9>
+                <Row10
                   type="button"
-                  className={ICON_ACTION_CLASS}
                   onClick={() => setPreview(a)}
-                  aria-label="View"
-                  title="View"
+                  aria-label="View file"
+                  title="View file"
                 >
                   <EyeIcon size={16} />
-                </button>
-                <a
+                </Row10>
+                <Row6
                   href={VIEW_URL(a.id, true)}
                   download={a.file_name}
-                  className={ICON_ACTION_CLASS}
-                  aria-label="Download"
-                  title="Download"
+                  aria-label="Download file"
+                  title="Download file"
                 >
                   <DownloadIcon size={16} />
-                </a>
+                </Row6>
                 {canManage && (
-                  <button
+                  <Row7
                     type="button"
-                    className={`${ICON_ACTION_CLASS} text-destructive hover:bg-destructive/10`}
                     onClick={() => setDeleteTarget(a)}
-                    aria-label="Delete"
-                    title="Delete"
+                    aria-label="Delete file"
+                    title="Delete file"
                   >
                     <Trash2Icon size={16} />
-                  </button>
+                  </Row7>
                 )}
-              </div>
-            </div>
+              </Row9>
+            </Row8>
           ))}
-        </div>
+        </Stack3>
       )}
 
       <ConfirmModal
@@ -429,40 +387,36 @@ export function AttachmentsPanel({
 
       {preview && (
         <Modal open={!!preview} onOpenChange={(open) => !open && setPreview(null)} nested>
-          <ModalContent style={{ maxWidth: "48rem", padding: 0 }}>
-            <div className="flex min-w-0 items-center gap-3 border-b border-border p-3 pr-14">
-              <span className="min-w-0 flex-1 truncate text-sm font-medium">
+          <StyledModalContent>
+            <Row11>
+              <Text4>
                 {preview.file_name}
-              </span>
-              <a
+              </Text4>
+              <StyledAnchor
                 href={VIEW_URL(preview.id, true)}
                 download={preview.file_name}
-                className="shrink-0"
               >
-                <Button variant="outline" size="sm" className="h-8">
-                  <DownloadIcon size={14} style={{ marginRight: "0.375rem" }} />
-                  <span className="hidden sm:inline">Download</span>
-                </Button>
-              </a>
-            </div>
-            <div className="relative flex h-[min(70vh,36rem)] min-h-72 items-center justify-center overflow-auto bg-muted/60 p-4">
+                <StyledButton variant="outline" size="sm" icon={<DownloadIcon size={14} />}>
+                  <Text5>Download</Text5>
+                </StyledButton>
+              </StyledAnchor>
+            </Row11>
+            <Row12>
               {previewLoading && !previewError && (
-                <div className="absolute inset-0 flex items-center justify-center bg-muted/60">
+                <Row13>
                   <Spinner size="md" centered label="Loading preview" />
-                </div>
+                </Row13>
               )}
               {previewError && (
-                <div className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-muted-foreground">
-                  <p>Failed to load the file.</p>
-                </div>
+                <Row14>
+                  <Paragraph>Failed to load the file.</Paragraph>
+                </Row14>
               )}
               {isImageMime(preview.mime_type) ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <StyledImage22
                   src={VIEW_URL(preview.id)}
                   alt=""
-                  className="max-h-full max-w-full object-contain"
-                  style={{ display: previewLoading ? "none" : "block" }}
+                  $previewLoadingInline={Boolean(previewLoading)}
                   onLoad={() => setPreviewLoading(false)}
                   onError={() => {
                     setPreviewLoading(false);
@@ -470,11 +424,10 @@ export function AttachmentsPanel({
                   }}
                 />
               ) : (
-                <iframe
+                <StyledFrame2
                   src={VIEW_URL(preview.id)}
                   title={preview.file_name}
-                  className="h-[70vh] w-full"
-                  style={{ display: previewLoading ? "none" : "block" }}
+                  $previewLoadingInline={Boolean(previewLoading)}
                   onLoad={() => setPreviewLoading(false)}
                   onError={() => {
                     setPreviewLoading(false);
@@ -482,11 +435,11 @@ export function AttachmentsPanel({
                   }}
                 />
               )}
-            </div>
-          </ModalContent>
+            </Row12>
+          </StyledModalContent>
         </Modal>
       )}
-    </div>
+    </Stack>
   );
 }
 

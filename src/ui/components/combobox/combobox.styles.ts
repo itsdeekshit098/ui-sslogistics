@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import type { CSSProperties } from "react";
-import { color, fontWeight, radius, space, zIndex } from "../../tokens/tokens";
+import { color, fontWeight, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { colorTransition, onDesktop, text } from "../../styles/mixins";
 import { Button } from "../button";
 import { Input } from "../input";
@@ -47,10 +47,28 @@ export const TrailingIcon = styled(ChevronDownIcon)`
   }
 `;
 
-export const Field = styled(Input)<{ $invalid: boolean }>`
+/** A caller's own `icon`, in the magnifier's place. */
+export const CustomLeadingIcon = styled.span`
+  @layer ui {
+    ${insideField}
+    left: ${space[3]};
+    display: inline-flex;
+  }
+`;
+
+/** The `loading` spinner, in the arrow's place. */
+export const TrailingSpinner = styled.span`
+  @layer ui {
+    ${insideField}
+    right: ${space[3]};
+    display: inline-flex;
+  }
+`;
+
+export const Field = styled(Input)<{ $invalid: boolean; $withIcon: boolean }>`
   @layer ui {
     height: var(--input-height);
-    padding-left: ${space[9]};
+    padding-left: ${(p) => (p.$withIcon ? space[9] : space[3])};
     padding-right: ${space[16]};
 
     ${(p) =>
@@ -135,12 +153,11 @@ export const Listbox = styled.div.attrs<{ $placement: Placement }>((p) => ({
     padding: ${space[1]};
     ${text("sm")}
     color: ${color.foreground};
-    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
-    filter: drop-shadow(0 1px 2px rgb(0 0 0 / 0.15));
+    box-shadow: ${shadow.md};
   }
 `;
 
-export const Option = styled(Button)<{ $highlighted: boolean; $selected: boolean }>`
+export const Option = styled(Button)<{ $highlighted: boolean; $selected: boolean; $disabled?: boolean }>`
   @layer ui {
     display: flex;
     min-height: ${space[11]};
@@ -170,6 +187,28 @@ export const Option = styled(Button)<{ $highlighted: boolean; $selected: boolean
       css`
         font-weight: ${fontWeight.semibold};
       `}
+
+    ${(p) =>
+      p.$disabled &&
+      css`
+        opacity: 50%;
+        cursor: not-allowed;
+      `}
+  }
+`;
+
+/** A heading above a run of options (`getOptionGroup`). */
+export const GroupLabel = styled.div`
+  @layer ui {
+    padding: ${space[2]} ${space[3]} ${space[1]};
+    ${text("xs")}
+    font-weight: ${fontWeight.semibold};
+    color: ${color.mutedForeground};
+
+    &:not(:first-child) {
+      margin-top: ${space[1]};
+      border-top: 1px solid ${color.border};
+    }
   }
 `;
 

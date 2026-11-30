@@ -2,15 +2,13 @@
 
 import { MessageCircleIcon } from "@ui/icons";
 import { useEffect, useState } from "react";
-import Image from "next/image";
 
-import { useIsDarkMode } from "@/hooks/useResolvedTheme";
-
-import * as styles from "./publicFooter.style";
 import {
   PublicFooterContactItem,
   PublicFooterLinkGroup,
 } from "./publicFooter.types";
+import { ListItem } from "@ui/components/list";
+import { Grid, Row, Row2, Row3, Row4, Stack, Stack2, StyledBox, StyledHeading, StyledImage, StyledListItem, StyledParagraph, StyledParagraph2, StyledText, StyledText2, StyledText3, Grid2, StyledBox2 } from "./publicFooter.styled";
 
 const footerGroups: PublicFooterLinkGroup[] = [
   {
@@ -52,77 +50,72 @@ function useCompactFooter() {
 
 export function PublicFooter() {
   const isCompactFooter = useCompactFooter();
-  const isDarkMode = useIsDarkMode();
 
   return (
-    <footer
-      style={{ ...styles.footer, ...styles.publicFooterThemeVars(isDarkMode) }}
+    <StyledBox2 forwardedAs="footer"
     >
-      <div style={styles.gridOverlay} />
-      <div style={styles.container}>
-        <div style={styles.responsiveTopGrid(isCompactFooter)}>
-          <div style={styles.brandPanel}>
-            <div style={styles.brandRow}>
-              <Image
+      <StyledBox>
+        <Grid2 $isCompactFooter={Boolean((isCompactFooter))}>
+          <Stack>
+            <Row>
+              <StyledImage
                 src="/logo/sslogo.png"
                 alt="Sri Srinivasa Logo"
                 width={220}
                 height={40}
-                style={styles.brandLogo}
               />
-            </div>
-            <p style={styles.brandText}>
+            </Row>
+            <StyledParagraph>
               Premium enterprise transport, employee mobility, and auto-parts
               logistics support built for Penukonda Industrial Area.
-            </p>
-            <a
+            </StyledParagraph>
+            <Row2
               href="https://wa.me/919398921370"
               rel="noopener noreferrer"
-              style={styles.contactButton}
               target="_blank"
             >
               <MessageCircleIcon size={18} />
               WhatsApp Operations
-            </a>
-          </div>
+            </Row2>
+          </Stack>
 
           {footerGroups.map((group) => (
-            <div key={group.title} style={styles.group}>
-              <h3 style={styles.groupTitle}>{group.title}</h3>
-              <ul style={styles.linkList}>
+            <Stack2 key={group.title}>
+              <StyledHeading level={3}>{group.title}</StyledHeading>
+              <Grid>
                 {group.links.map((link) => (
-                  <li key={link} style={styles.linkText}>
+                  <StyledListItem key={link}>
                     {link}
-                  </li>
+                  </StyledListItem>
                 ))}
-              </ul>
-            </div>
+              </Grid>
+            </Stack2>
           ))}
 
-          <div style={styles.group}>
-            <h3 style={styles.groupTitle}>Contact</h3>
-            <ul style={styles.linkList}>
+          <Stack2>
+            <StyledHeading level={3}>Contact</StyledHeading>
+            <Grid>
               {contactItems.map((item) => (
-                <li key={item.label}>
-                  <span style={styles.contactLabel}>{item.label}</span>
-                  <span style={styles.contactValue}>{item.value}</span>
-                </li>
+                <ListItem key={item.label}>
+                  <StyledText>{item.label}</StyledText>
+                  <StyledText2>{item.value}</StyledText2>
+                </ListItem>
               ))}
-            </ul>
-          </div>
-        </div>
+            </Grid>
+          </Stack2>
+        </Grid2>
 
-        <div style={styles.bottomBar}>
-          <p style={styles.copyright}>
+        <Row3>
+          <StyledParagraph2>
             © {new Date().getFullYear()} Sri Srinivasa Secure Logistics. All
             rights reserved.
-          </p>
-          <span style={styles.statusPill}>
-            <span style={styles.statusDot} />
+          </StyledParagraph2>
+          <Row4>
+            <StyledText3 />
             Operations-ready transport partner
-          </span>
-        </div>
-      </div>
-    </footer>
+          </Row4>
+        </Row3>
+      </StyledBox>
+    </StyledBox2>
   );
 }

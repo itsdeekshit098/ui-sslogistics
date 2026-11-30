@@ -1,13 +1,14 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireUserAuth } from "@/lib/auth";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 
 // ─── PUT — Mark a single notification read (scoped to the caller) ───
 export async function PUT(req: Request) {
   try {
     const authUser = await requireUserAuth();
 
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
     const { id } = body;
 
     if (id === null || id === undefined) {

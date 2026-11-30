@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import { usePathname } from "next/navigation";
-import { Bar, Rail, Shimmer } from "./navigationProgress.styles";
+import { Bar, Rail } from "./navigationProgress.styles";
 import type { NavigationProgressState } from "./navigationProgress.types";
 
 /**
@@ -125,9 +125,7 @@ export function NavigationProgress() {
 
   return (
     <Rail data-ui="navigation-progress" aria-hidden="true" $visible={state.visible}>
-      <Bar $progress={state.progress} $done={state.progress === 100}>
-        <Shimmer $done={state.progress >= 100} />
-      </Bar>
+      <Bar $progress={state.progress} $done={state.progress === 100}></Bar>
     </Rail>
   );
 }

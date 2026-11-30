@@ -1,4 +1,6 @@
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { textFieldsProblem } from "@/lib/textFields";
+import { parseId } from "@/app/api/loans/loans.utils";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
@@ -6,6 +8,12 @@ import { after } from "next/server";
 import type { CreateTechnicianPayload } from "@/components/techniciansPage";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
+
+/** Longest each free-text field may be. */
+const TEXT_LIMITS = { name: 100, phone: 20, location: 150 };
+
+const isSkillList = (value: unknown): boolean =>
+  Array.isArray(value) && value.length <= 50 && value.every((v) => typeof v === "string" && v.trim() !== "" && v.length <= 100);
 
 export async function GET(req: Request) {
   try {
@@ -57,7 +65,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body: CreateTechnicianPayload = await req.json();
+    const body: CreateTechnicianPayload = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const textError = textFieldsProblem(body, TEXT_LIMITS);
+    if (textError) return textError;
 
     if (!body.name || body.name.trim() === "") {
       return apiError("Name is required", 400);
@@ -68,8 +79,8 @@ export async function POST(req: Request) {
       return apiError("Invalid phone number (must be 10 digits)", 400);
     }
 
-    if (!Array.isArray(body.specializations)) {
-      return apiError("Specializations must be an array", 400);
+    if (!isSkillList(body.specializations)) {
+      return apiError("Specializations must be a list of short names", 400);
     }
 
     const insertPayload = {
@@ -116,10 +127,13 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const textError = textFieldsProblem(body, TEXT_LIMITS);
+    if (textError) return textError;
     const { id, ...fields } = body;
 
-    if (!id) {
+    if (parseId(id) === null) {
       return apiError("Missing technician ID", 400);
     }
 
@@ -147,14 +161,16 @@ export async function PUT(req: Request) {
     }
 
     if (fields.specializations !== undefined) {
-      if (!Array.isArray(fields.specializations)) {
-        return apiError("Specializations must be an array", 400);
+      if (!isSkillList(fields.specializations)) {
+        return apiError("Specializations must be a list of short names", 400);
       }
       updatePayload.specializations = fields.specializations;
     }
 
     if (fields.is_active !== undefined) {
-      updatePayload.is_active = Boolean(fields.is_active);
+      // `Boolean("false")` is true, so only a real boolean is accepted.
+      if (typeof fields.is_active !== "boolean") return apiError("is_active must be true or false", 400);
+      updatePayload.is_active = fields.is_active;
     }
 
     const { data: updatedTech, error } = await supabaseAdmin
@@ -162,11 +178,12 @@ export async function PUT(req: Request) {
       .update(updatePayload)
       .eq("id", Number(id))
       .select("*")
-      .single();
+      .maybeSingle();
 
     if (error) {
       return serverError(error);
     }
+    if (!updatedTech) return apiError("Technician not found", 404);
 
     after(async () => {
       await logActivity({
@@ -193,7 +210,7 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
-    if (!id) {
+    if (!id || parseId(id) === null) {
       return apiError("Missing technician ID", 400);
     }
 

@@ -1,16 +1,16 @@
 "use client";
 
+import { FormField } from "@ui/components/formField";
+import { PasswordInput } from "@ui/components/passwordInput";
 import { Suspense, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import Link from "next/link";
-import Image from "next/image";
-import { ArrowLeftIcon, EyeIcon, EyeOffIcon } from "@ui/icons";
-import { motion, AnimatePresence } from "framer-motion";
+import { EyeIcon, EyeOffIcon } from "@ui/icons";
+import { AnimatePresence } from "framer-motion";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
-import { Button } from "@ui/components/button";
-import { Spinner } from "@ui/components/spinner";
+import { MotionBox } from "@ui/components/motion";
+import { AppLoginLink1, Box2, Box3, Box4, Paragraph2, Row, StyledArrowLeftIcon, StyledButton2, StyledForm, StyledSpinner, StyledImage } from "./page.styled";
 
 function LoginForm() {
   const router = useRouter();
@@ -29,135 +29,105 @@ function LoginForm() {
     return null;
   });
   const [isLoading, setIsLoading] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
 
-    try {
-      const res = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const json = await res.json();
-
-      if (!res.ok || !json.success) {
-        setError(
-          json.error ||
-            "Invalid credentials. Please check your email and password.",
-        );
-        setIsLoading(false);
-        return;
-      }
-
-      await refreshSession();
-      router.push("/admin");
-      router.refresh();
-    } catch {
-      setError("Something went wrong. Please try again.");
+    const result = await callApi("/api/auth/login", {
+      method: "POST",
+      body: { email, password },
+      fallbackError: "Invalid credentials. Please check your email and password.",
+    });
+    if (!result.ok) {
+      setError(result.status === null ? "Something went wrong. Please try again." : result.error);
       setIsLoading(false);
+      return;
     }
+
+    await refreshSession();
+    router.push("/admin");
+    router.refresh();
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-card sm:bg-muted/50 p-4 relative">
-      <Link
+    <Row>
+      <AppLoginLink1
         data-testid="app-login-link-1"
         href="/"
-        className="absolute top-6 left-6 md:top-8 md:left-8 flex items-center text-muted-foreground hover:text-foreground transition-colors text-sm font-medium"
       >
-        <ArrowLeftIcon size={16} className="mr-2" />
+        <StyledArrowLeftIcon size={16} />
         Back to Home
-      </Link>
+      </AppLoginLink1>
 
-      <div className="w-full max-w-md bg-card rounded-[var(--modal-radius)] sm:shadow-[var(--card-shadow)] sm:border border-border px-2 py-8 sm:p-8">
-        <div className="text-center mb-8">
-          <Image
+      <Box2>
+        <Box3>
+          <StyledImage
             src="/logo/sslogo.png"
             alt="Sri Srinivasa Logo"
             width={280}
             height={50}
-            style={{ margin: "0 auto 1rem", objectFit: "contain" }}
             priority
           />
-          <p className="text-muted-foreground text-sm">Operations Portal</p>
-        </div>
+          <Paragraph2>Operations Portal</Paragraph2>
+        </Box3>
 
         {error && (
-          <div className="mb-6 p-4 text-sm text-destructive bg-destructive/10 rounded-[var(--input-radius)] border border-destructive/20">
+          <Box4>
             {error}
-          </div>
+          </Box4>
         )}
 
-        <form onSubmit={handleLogin} className="space-y-6">
-          <div className="space-y-2">
-            <Label htmlFor="email">Email address</Label>
-            <Input
-              id="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              disabled={isLoading}
-              placeholder="name@example.com"
-            />
-          </div>
+        <StyledForm onSubmit={handleLogin}>
+          <FormField label="Email address" htmlFor="email">
+            {(control) => (
+              <Input {...control}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+                disabled={isLoading}
+                placeholder="name@example.com"
+              />
+            )}
+          </FormField>
 
-          <div className="space-y-2">
-            <Label htmlFor="password">Password</Label>
-            <div className="relative">
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
+          <FormField label="Password" htmlFor="password">
+            {(control) => (
+              <PasswordInput {...control}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 disabled={isLoading}
                 placeholder="••••••••"
-                className="pr-10"
+                renderToggleIcon={(shown) => (
+                  <AnimatePresence mode="wait" initial={false}>
+                    <MotionBox
+                      key={shown ? "hide" : "show"}
+                      initial={{ opacity: 0, scale: 0.5, rotate: -45 }}
+                      animate={{ opacity: 1, scale: 1, rotate: 0 }}
+                      exit={{ opacity: 0, scale: 0.5, rotate: 45 }}
+                      transition={{ duration: 0.15, ease: "easeOut" }}
+                    >
+                      {shown ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
+                    </MotionBox>
+                  </AnimatePresence>
+                )}
               />
-              <Button
-                type="button"
-                variant="ghost"
-                disabled={isLoading}
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 text-muted-foreground hover:text-foreground rounded-sm"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.div
-                    key={showPassword ? "hide" : "show"}
-                    initial={{ opacity: 0, scale: 0.5, rotate: -45 }}
-                    animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                    exit={{ opacity: 0, scale: 0.5, rotate: 45 }}
-                    transition={{ duration: 0.15, ease: "easeOut" }}
-                  >
-                    {showPassword ? (
-                      <EyeOffIcon size={16} />
-                    ) : (
-                      <EyeIcon size={16} />
-                    )}
-                  </motion.div>
-                </AnimatePresence>
-              </Button>
-            </div>
-          </div>
+            )}
+          </FormField>
 
-          <Button
+          <StyledButton2
             type="submit"
             disabled={isLoading}
-            className="w-full py-2.5 h-auto"
           >
-            {isLoading && <Spinner size="sm" className="mr-2" />}
+            {isLoading && <StyledSpinner size="sm" />}
             {isLoading ? "Signing in..." : "Sign in to Operations Portal"}
-          </Button>
-        </form>
-      </div>
-    </div>
+          </StyledButton2>
+        </StyledForm>
+      </Box2>
+    </Row>
   );
 }
 

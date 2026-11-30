@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import { color, palette, radius, space } from "../../tokens/tokens";
+import { color, radius, space } from "../../tokens/tokens";
 import { colorTransition, text } from "../../styles/mixins";
 
 export const Wrapper = styled.label<{ $disabled: boolean }>`
@@ -14,10 +14,10 @@ export const Wrapper = styled.label<{ $disabled: boolean }>`
   }
 `;
 
-const BOX: Record<"sm" | "md", string> = { sm: "1rem", md: "1.25rem" };
+const BOX: Record<"sm" | "md" | "lg", string> = { sm: "1rem", md: "1.25rem", lg: "1.5rem" };
 
 /** The real <input>, drawn as a box: focus, keyboard and forms all keep working natively. */
-export const Box = styled.input<{ $size: "sm" | "md" }>`
+export const Box = styled.input<{ $size: "sm" | "md" | "lg" }>`
   @layer ui {
     appearance: none;
     position: relative;
@@ -32,6 +32,10 @@ export const Box = styled.input<{ $size: "sm" | "md" }>`
     background-color: ${color.background};
     cursor: inherit;
     ${colorTransition}
+
+    &[aria-invalid="true"]:not(:checked) {
+      border-color: ${color.destructive};
+    }
 
     &:focus-visible {
       outline-style: none;
@@ -54,7 +58,7 @@ export const Box = styled.input<{ $size: "sm" | "md" }>`
       top: 14%;
       width: 28%;
       height: 54%;
-      border: solid ${palette.white};
+      border: solid ${color.primaryForeground};
       border-width: 0 2px 2px 0;
       transform: rotate(45deg);
     }
@@ -67,8 +71,18 @@ export const Box = styled.input<{ $size: "sm" | "md" }>`
       right: 22%;
       top: calc(50% - 1px);
       height: 2px;
-      background-color: ${palette.white};
+      background-color: ${color.primaryForeground};
     }
   }
 `;
 
+
+export const Choices = styled.div<{ $horizontal: boolean }>`
+  @layer ui {
+    display: flex;
+    flex-direction: ${(p) => (p.$horizontal ? "row" : "column")};
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: ${space[3]};
+  }
+`;

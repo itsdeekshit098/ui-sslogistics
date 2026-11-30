@@ -1,2 +1,3 @@
 export { Checkbox } from "./checkbox";
-export type { CheckboxProps } from "./checkbox.types";
+export { CheckboxGroup } from "./checkboxGroup";
+export type { CheckboxProps, CheckboxGroupProps, CheckboxGroupItem } from "./checkbox.types";

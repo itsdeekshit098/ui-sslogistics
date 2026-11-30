@@ -219,6 +219,10 @@ export async function installVehiclesMocks(page: Page): Promise<MockApi> {
     }
 
     // ── Vehicles ─────────────────────────────────────────────────────────
+    if (path === "/api/vehicles/all" && method === "GET") {
+      return route.fulfill(json(200, successfulJson([...vehicles.values()])));
+    }
+
     if (path === "/api/vehicles" && method === "GET") {
       const search = (url.searchParams.get("search") ?? "").toLowerCase();
       const rows = [...vehicles.values()]

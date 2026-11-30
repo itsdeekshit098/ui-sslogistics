@@ -1,11 +1,16 @@
 "use client";
 
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
+import { FilterButton } from "@ui/patterns/filterButton";
 import React, { useState, useEffect, useCallback } from "react";
+import { useLatestOnly } from "@/hooks/useLatestOnly";
+import { callApi } from "@/lib/callApi";
+import { useChangeData } from "@/hooks/useChangeData";
 import {
   PencilIcon,
   Trash2Icon,
   TruckIcon,
-  SlidersHorizontalIcon,
 } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
@@ -19,30 +24,21 @@ import type {
   ExternalTripFilters,
   ExternalTripSummary,
 } from "./externalTripsPage.types";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
 import dynamic from "next/dynamic";
-import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
-import { Badge } from "@ui/components/badge";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Combobox } from "@ui/components/combobox";
-import { FilterDrawer, fieldGroup as filterFieldGroup, fieldLabel as filterFieldLabel } from "@ui/patterns/filterDrawer";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
-import * as styles from "./externalTripsPage.style";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
+import { Box2, Box3, Box4, Box5, Row, Stack, StyledBadge, StyledButton, StyledDatePicker, StyledSelectTrigger, Text2, Text3, Text4, Stack2, Stack3, StyledLabel, StyledText, StyledText2, Grid, StyledText3, StyledText5 } from "./externalTripsPage.styled";
+import { todayInIndia } from "@/lib/dateOnly";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -57,13 +53,15 @@ const ConfirmModal = dynamic(
 );
 
 export function ExternalTripsPage() {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const { userRole, loading: authLoading } = useAuth();
   const canEdit = canEditRole(userRole);
   // Edit/delete are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
 
   const [trips, setTrips] = useState<ExternalTripWithDetails[]>([]);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  const { vehicles } = useVehicles();
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -90,8 +88,7 @@ export function ExternalTripsPage() {
   );
   const [deleteTarget, setDeleteTarget] =
     useState<ExternalTripWithDetails | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
 
   // ─── API URL builder ───
   const buildApiUrl = useCallback(
@@ -110,52 +107,47 @@ export function ExternalTripsPage() {
   );
 
   // ─── Fetch trips ───
-  const fetchTrips = useCallback(
-    async (
+  const startRequest = useLatestOnly();
+  // Sets state only once the answer is in, so the first load can run from an effect.
+  const loadTrips = useCallback(
+    (
       f: ExternalTripFilters,
       opts: { includeSummary?: boolean } = {}
     ) => {
       const { includeSummary = true } = opts;
-      try {
-        setFetching(true);
-        setError(null);
-        const res = await fetch(buildApiUrl(f, includeSummary));
-        if (!res.ok) throw new Error("Failed to fetch trips");
-        const json = await res.json();
-        const result = json.data ?? {};
-        setTrips(result.data || []);
-        setTotalRecords(result.total ?? 0);
-        if (result.summary) {
-          setSummary(result.summary);
+      const isLatest = startRequest();
+      return callApi<{ data: ExternalTripWithDetails[]; total: number; summary?: ExternalTripSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trips" }).then((result) => {
+        if (!isLatest()) return;
+        if (result.ok) {
+          setTrips(result.data.data || []);
+          setTotalRecords(result.data.total ?? 0);
+          if (result.data.summary) {
+            setSummary(result.data.summary);
+          }
+          setFilters(f);
+        } else {
+          setError(result.error);
+          setTrips([]);
+          setTotalRecords(0);
         }
-        setFilters(f);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
-        setTrips([]);
-        setTotalRecords(0);
-      } finally {
         setFetching(false);
-      }
+      });
     },
-    [buildApiUrl]
+    [buildApiUrl, startRequest]
   );
 
-  const fetchVehicles = useCallback(async () => {
-    try {
-      const res = await fetch("/api/vehicles");
-      if (res.ok) {
-        const json = await res.json();
-        setVehicles(json.data?.data ?? []);
-      }
-    } catch {
-      /* non-fatal */
-    }
-  }, []);
+  const fetchTrips = useCallback(
+    (f: ExternalTripFilters, opts?: { includeSummary?: boolean }) => {
+      setFetching(true);
+      setError(null);
+      return loadTrips(f, opts);
+    },
+    [loadTrips]
+  );
 
   useEffect(() => {
     if (!authLoading) {
-      fetchTrips(filters);
-      fetchVehicles();
+      void loadTrips(filters);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading]);
@@ -206,24 +198,11 @@ export function ExternalTripsPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/external-trips?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        setDeleteError(d.error || "Failed to delete");
-      } else {
-        await fetchTrips(filters);
-        setDeleteTarget(null);
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/external-trips?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
+    if (!result.ok) return;
+    toast({ title: "Trip deleted", tone: "success" });
+    await fetchTrips(filters);
+    setDeleteTarget(null);
   };
 
   const displayData = trips;
@@ -238,12 +217,6 @@ export function ExternalTripsPage() {
   const hasActiveFilters = activeFilterCount > 0;
 
   const fmtCurrency = (v: number) => `₹${Number(v).toLocaleString("en-IN")}`;
-  const profitStyle = (p: number) =>
-    p > 0
-      ? styles.profitPositive
-      : p < 0
-        ? styles.profitNegative
-        : styles.profitNeutral;
 
   // DataTable columns definition
   const columns: ColumnDef<ExternalTripWithDetails>[] = [
@@ -251,9 +224,9 @@ export function ExternalTripsPage() {
       key: "vehicle",
       header: "Vehicle",
       cell: (trip) => (
-        <span className="font-medium text-foreground whitespace-nowrap">
+        <Text2>
           {trip.vehicles?.vehicle_number || "—"}
-        </span>
+        </Text2>
       ),
     },
     {
@@ -261,12 +234,11 @@ export function ExternalTripsPage() {
       header: "Trip Type",
       mobile: "trailing",
       cell: (trip) => (
-        <Badge
+        <StyledBadge
           variant={trip.trip_type === "company_oncall" ? "info-subtle" : "secondary"}
-          className="whitespace-nowrap"
         >
           {TRIP_TYPE_LABELS[trip.trip_type]}
-        </Badge>
+        </StyledBadge>
       ),
     },
     {
@@ -277,9 +249,7 @@ export function ExternalTripsPage() {
           .filter(Boolean)
           .join(" → ");
         return (
-          <span className="text-muted-foreground max-w-[180px] truncate block" title={route}>
-            {route || "—"}
-          </span>
+          <Text3><TruncatedText text={route || "—"} maxWidth="16rem" /></Text3>
         );
       },
     },
@@ -287,18 +257,18 @@ export function ExternalTripsPage() {
       key: "driver",
       header: "Driver",
       cell: (trip) => (
-        <span className="text-muted-foreground whitespace-nowrap">
-          {trip.drivers?.name || "—"}
-        </span>
+        <Text4>
+          <TruncatedText text={trip.drivers?.name || "—"} maxWidth="14rem" />
+        </Text4>
       ),
     },
     {
       key: "start_date",
       header: "Start Date",
       cell: (trip) => (
-        <span className="text-muted-foreground whitespace-nowrap">
+        <Text4>
           {trip.start_date || "—"}
-        </span>
+        </Text4>
       ),
     },
     {
@@ -306,9 +276,9 @@ export function ExternalTripsPage() {
       header: "Cost",
       align: "right",
       cell: (trip) => (
-        <span className="font-medium text-foreground whitespace-nowrap">
+        <Text2>
           {fmtCurrency(trip.total_cost)}
-        </span>
+        </Text2>
       ),
     },
     {
@@ -316,9 +286,9 @@ export function ExternalTripsPage() {
       header: "Received",
       align: "right",
       cell: (trip) => (
-        <span className="font-medium text-foreground whitespace-nowrap">
+        <Text2>
           {fmtCurrency(trip.amount_received || 0)}
-        </span>
+        </Text2>
       ),
     },
     {
@@ -328,10 +298,10 @@ export function ExternalTripsPage() {
       cell: (trip) => {
         const profit = (trip.amount_received || 0) - (trip.total_cost || 0);
         return (
-          <span className="font-semibold whitespace-nowrap" style={profitStyle(profit)}>
+          <StyledText5 $profitInline={Boolean((profit) > 0)} $profitInline2={Boolean(!((profit) > 0) && ((profit) < 0))}>
             {profit >= 0 ? "+" : ""}
             {fmtCurrency(profit)}
-          </span>
+          </StyledText5>
         );
       },
     },
@@ -340,7 +310,7 @@ export function ExternalTripsPage() {
   const rowActions: RowAction<ExternalTripWithDetails>[] = [
     {
       key: "edit",
-      label: "Edit",
+      label: "Edit trip",
       icon: <PencilIcon size={14} />,
       hidden: () => !canManage,
       onClick: handleEdit,
@@ -348,7 +318,7 @@ export function ExternalTripsPage() {
     },
     {
       key: "delete",
-      label: "Delete",
+      label: "Delete trip",
       icon: <Trash2Icon size={14} />,
       variant: "danger",
       hidden: () => !canManage,
@@ -368,7 +338,7 @@ export function ExternalTripsPage() {
     );
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8 animate-in fade-in duration-200">
+    <Box2>
       <PageHeader
         title="External Trips"
         description="Track every vehicle trip, expenses, and revenue"
@@ -379,75 +349,60 @@ export function ExternalTripsPage() {
         }
       />
 
-      <div className="ss-panel bg-card rounded-xl border shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+      <Stack className="ss-panel">
 
         {/* ── Summary Strip ── */}
         {summary.count > 0 && (
-          <div className="px-4 sm:px-6 pt-4">
-            <div
+          <Box3>
+            <Grid
               className="ss-stat-strip"
-              style={{
-                ...styles.summaryStrip,
-                opacity: fetching ? 0.5 : 1,
-                transition: "opacity 0.2s ease",
-              }}
+              $fetching={Boolean(fetching)}
             >
-              <div style={styles.summaryCard}>
-                <span style={styles.summaryLabel}>Trips</span>
-                <span style={styles.summaryValue}>{summary.count}</span>
-              </div>
-              <div style={styles.summaryCard}>
-                <span style={styles.summaryLabel}>Total Cost</span>
-                <span style={styles.summaryValue}>
+              <Stack2>
+                <StyledText>Trips</StyledText>
+                <StyledText2>{summary.count}</StyledText2>
+              </Stack2>
+              <Stack2>
+                <StyledText>Total Cost</StyledText>
+                <StyledText2>
                   {fmtCurrency(summary.totalCost)}
-                </span>
-              </div>
-              <div style={styles.summaryCard}>
-                <span style={styles.summaryLabel}>Total Received</span>
-                <span style={styles.summaryValue}>
+                </StyledText2>
+              </Stack2>
+              <Stack2>
+                <StyledText>Total Received</StyledText>
+                <StyledText2>
                   {fmtCurrency(summary.totalReceived)}
-                </span>
-              </div>
-              <div style={styles.summaryCard}>
-                <span style={styles.summaryLabel}>Profit</span>
-                <span
-                  style={{
-                    ...styles.summaryValue,
-                    ...profitStyle(summary.totalProfit),
-                  }}
+                </StyledText2>
+              </Stack2>
+              <Stack2>
+                <StyledText>Profit</StyledText>
+                <StyledText3
+                  $summaryTotalProfit={Boolean((summary.totalProfit) > 0)}
+                  $summaryTotalProfit2={Boolean(!((summary.totalProfit) > 0) && ((summary.totalProfit) < 0))}
                 >
                   {summary.totalProfit >= 0 ? "+" : ""}
                   {fmtCurrency(summary.totalProfit)}
-                </span>
-              </div>
-            </div>
-          </div>
+                </StyledText3>
+              </Stack2>
+            </Grid>
+          </Box3>
         )}
 
         {/* ── Content ── */}
-        <div className="flex-1 p-4 sm:p-6">
+        <Box4>
           {/* Filter Button — right-aligned above table */}
-          <div className="flex items-center justify-end gap-2 mb-4">
+          <Row>
             {hasActiveFilters && (
-              <Button
+              <StyledButton
                 variant="ghost"
                 size="sm"
                 onClick={clearAllFilters}
-                className="text-primary"
               >
                 Clear all
-              </Button>
+              </StyledButton>
             )}
-            <Button variant="outline" onClick={openDrawer} className="gap-2">
-              <SlidersHorizontalIcon size={16} />
-              Filters
-              {activeFilterCount > 0 && (
-                <span style={styles.activeFilterBadge}>
-                  {activeFilterCount}
-                </span>
-              )}
-            </Button>
-          </div>
+            <FilterButton onClick={openDrawer} count={activeFilterCount} />
+          </Row>
 
           {error ? (
             <ErrorState
@@ -477,8 +432,8 @@ export function ExternalTripsPage() {
             />
           ) : (
             <>
-              {/* Table — DataTable renders it as cards below md */}
-              <DataTable
+              {/* Table — ListTable renders it as cards below md */}
+              <ListTable caption="External trips"
                 columns={columns}
                 data={displayData}
                 rowKey={(t) => String(t.id)}
@@ -492,7 +447,7 @@ export function ExternalTripsPage() {
           )}
 
           {totalRecords > 0 && (
-            <div className="mt-4">
+            <Box5>
               <Pagination
                 page={filters.page}
                 totalCount={totalRecords}
@@ -501,10 +456,10 @@ export function ExternalTripsPage() {
                 onPageChange={handlePageChange}
                 onPageSizeChange={handlePageSizeChange}
               />
-            </div>
+            </Box5>
           )}
-        </div>
-      </div>
+        </Box4>
+      </Stack>
 
       {/* ── Filter Drawer ── */}
       <FilterDrawer
@@ -513,8 +468,8 @@ export function ExternalTripsPage() {
         onApply={applyDrawerFilters}
       >
         {/* Trip Type — Radix Select */}
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>Trip Type</Label>
+        <Stack3>
+          <StyledLabel>Trip Type</StyledLabel>
           <Select
             value={drawerFilters.tripType}
             onValueChange={(v) =>
@@ -524,9 +479,9 @@ export function ExternalTripsPage() {
               }))
             }
           >
-            <SelectTrigger className="bg-background">
+            <StyledSelectTrigger>
               <SelectValue placeholder="All Trip Types" />
-            </SelectTrigger>
+            </StyledSelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Trip Types</SelectItem>
               {(
@@ -538,11 +493,11 @@ export function ExternalTripsPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Stack3>
 
         {/* Vehicle — Combobox */}
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>Vehicle</Label>
+        <Stack3>
+          <StyledLabel>Vehicle</StyledLabel>
           <Combobox
             options={vehicles}
             value={drawerFilters.vehicleId}
@@ -556,47 +511,35 @@ export function ExternalTripsPage() {
             getOptionLabel={(v) =>
               vehicleLabel(v)
             }
-            getOptionKeywords={(v) => [
-              v.vehicle_number,
-              v.company,
-              v.model,
-            ]}
+            getOptionKeywords={vehicleKeywords}
             placeholder="Search vehicle..."
-            emptyMessage="No vehicles found."
+            emptyMessage={vehicleEmptyMessage}
           />
-        </div>
+        </Stack3>
 
         {/* From Date */}
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>From Date</Label>
-          <Input
-            type="date"
-            value={drawerFilters.fromDate}
-            onChange={(e) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                fromDate: e.target.value,
-              }))
-            }
-            className="bg-background max-md:bg-card"
+        <Stack3>
+          <StyledLabel htmlFor="trip-filter-from-date">From Date</StyledLabel>
+          <StyledDatePicker
+            id="trip-filter-from-date"
+            today={todayInIndia()}
+            clearable
+            value={drawerFilters.fromDate || null}
+            onValueChange={(v) => setDrawerFilters((p) => ({ ...p, fromDate: v ?? "" }))}
           />
-        </div>
+        </Stack3>
 
         {/* To Date */}
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>To Date</Label>
-          <Input
-            type="date"
-            value={drawerFilters.toDate}
-            onChange={(e) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                toDate: e.target.value,
-              }))
-            }
-            className="bg-background max-md:bg-card"
+        <Stack3>
+          <StyledLabel htmlFor="trip-filter-to-date">To Date</StyledLabel>
+          <StyledDatePicker
+            id="trip-filter-to-date"
+            today={todayInIndia()}
+            clearable
+            value={drawerFilters.toDate || null}
+            onValueChange={(v) => setDrawerFilters((p) => ({ ...p, toDate: v ?? "" }))}
           />
-        </div>
+        </Stack3>
       </FilterDrawer>
 
       {/* ── Modals ── */}
@@ -626,15 +569,15 @@ export function ExternalTripsPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Trip"
         description={`Are you sure you want to delete this trip for ${deleteTarget?.vehicles?.vehicle_number || "this vehicle"}? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
-    </div>
+    </Box2>
   );
 }

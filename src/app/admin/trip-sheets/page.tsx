@@ -1,29 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { Button } from "@ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@ui/components/card";
+import { Card } from "@ui/components/card";
 import { Badge } from "@ui/components/badge";
-import { PlusIcon, SearchIcon, EyeIcon } from "@ui/icons";
-import { Input } from "@ui/components/input";
+import { EyeIcon } from "@ui/icons";
 import { useState, useEffect } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
-import { DataTable } from "@ui/patterns/dataTable";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { useAuth } from "@/context/AuthContext";
-
-interface MockVehicle {
-  id: number;
-  vehicle_number: string;
-  company?: string;
-  model?: string;
-}
+import { useVehicles } from "@/hooks/useVehicles";
+import { Box } from "@ui/components/box";
+import { AppAdminTripSheetsButton1, AppAdminTripSheetsButton2, AppAdminTripSheetsInput1, Box2, Box3, Box4, Box5, Box6, Box7, Heading2, Paragraph2, Paragraph3, Row, Row2, Row3, Stack, Stack2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledSearchIcon, StyledSelectTrigger, Text2, Text3, StyledPlusIcon } from "./page.styled";
 
 interface TripSheet {
   id: string;
@@ -76,22 +64,7 @@ export default function TripSheetsPage() {
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>("");
   const [records, setRecords] = useState<TripSheet[]>([]);
   const [loading, setLoading] = useState(false);
-  const [vehicles, setVehicles] = useState<MockVehicle[]>([]);
-
-  useEffect(() => {
-    const fetchVehicles = async () => {
-      try {
-        const res = await fetch("/api/vehicles");
-        if (res.ok) {
-          const json = await res.json();
-          setVehicles(json.data?.data ?? []);
-        }
-      } catch {
-        /* non-fatal */
-      }
-    };
-    fetchVehicles();
-  }, []);
+  const { vehicles } = useVehicles();
 
   useEffect(() => {
     let timeoutId: NodeJS.Timeout;
@@ -122,40 +95,39 @@ export default function TripSheetsPage() {
   if (authLoading) return <PageSkeleton variant="admin" />;
 
   return (
-    <div className="container mx-auto md:p-6 space-y-6 md:space-y-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+    <Box2>
+      <Stack>
+        <Box>
           {/* The mobile top bar already names the page. */}
-          <h1 className="text-2xl md:text-3xl font-bold tracking-tight max-md:hidden">
+          <Heading2 level={1}>
             Trip Sheets
-          </h1>
-          <p className="text-sm md:text-base text-muted-foreground">
+          </Heading2>
+          <Paragraph2>
             Manage and track all vehicle trips and assignments.
-          </p>
-        </div>
-        <Button
+          </Paragraph2>
+        </Box>
+        <AppAdminTripSheetsButton1
           data-testid="app-admin-trip-sheets-button-1"
-          className="w-full md:w-auto"
           asChild
         >
           <Link
             data-testid="app-admin-trip-sheets-link-1"
             href="/admin/trip-sheets/new"
           >
-            <PlusIcon size={16} style={{ marginRight: "0.5rem" }} /> Create Trip Sheet
+            <StyledPlusIcon size={16} /> Create Trip Sheet
           </Link>
-        </Button>
-      </div>
+        </AppAdminTripSheetsButton1>
+      </Stack>
 
-      <div className="flex items-center gap-4">
+      <Row>
         <Select
           data-testid="app-admin-trip-sheets-select-1"
           value={selectedVehicleId}
           onValueChange={handleVehicleChange}
         >
-          <SelectTrigger className="w-full sm:w-[280px]">
+          <StyledSelectTrigger>
             <SelectValue placeholder="Select Vehicle" />
-          </SelectTrigger>
+          </StyledSelectTrigger>
           <SelectContent>
             {vehicles.map((v) => (
               <SelectItem key={v.id} value={v.id.toString()}>
@@ -164,82 +136,79 @@ export default function TripSheetsPage() {
             ))}
           </SelectContent>
         </Select>
-      </div>
+      </Row>
 
       {selectedVehicleId && (
         <Card data-testid="app-admin-trip-sheets-card-1">
-          <CardHeader className="p-4 md:p-6 sm:p-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-lg md:text-xl">
+          <StyledCardHeader>
+            <Stack2>
+              <StyledCardTitle>
                 Trips for{" "}
                 {
                   vehicles.find((v) => v.id.toString() === selectedVehicleId)
                     ?.vehicle_number
                 }
-              </CardTitle>
-              <div className="relative w-full sm:w-64">
-                <SearchIcon size={16} className="absolute left-2 top-2.5 text-muted-foreground" />
-                <Input
+              </StyledCardTitle>
+              <Box3>
+                <StyledSearchIcon size={16} />
+                <AppAdminTripSheetsInput1
                   data-testid="app-admin-trip-sheets-input-1"
                   placeholder="Search trips..."
-                  className="pl-8"
                 />
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 md:p-6 pt-0 md:pt-0 sm:p-6 sm:pt-0">
+              </Box3>
+            </Stack2>
+          </StyledCardHeader>
+          <StyledCardContent>
             {/* Mobile Card View */}
-            <div className="block md:hidden space-y-3">
+            <Box4>
               {loading ? (
-                <p className="text-center text-muted-foreground py-8">
+                <Paragraph3>
                   Loading...
-                </p>
+                </Paragraph3>
               ) : records.length === 0 ? (
-                <p className="text-center text-muted-foreground py-8">
+                <Paragraph3>
                   No trips found.
-                </p>
+                </Paragraph3>
               ) : (
                 records.map((trip) => (
-                  <div
+                  <Box5
                     key={trip.id}
-                    className="border rounded-lg p-3 space-y-2"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-semibold text-sm">{trip.id}</span>
+                    <Row2>
+                      <Text2>{trip.id}</Text2>
                       <Badge variant={getTripStatusVariant(trip.status)}>
                         {trip.status}
                       </Badge>
-                    </div>
-                    <div className="text-xs text-muted-foreground space-y-0.5">
-                      <div>Date: {trip.date}</div>
-                      <div>Driver: {trip.driver}</div>
-                      <div>Client: {trip.client}</div>
-                    </div>
-                    <div className="flex justify-end">
-                      <Button
+                    </Row2>
+                    <Box6>
+                      <Box>Date: {trip.date}</Box>
+                      <Box>Driver: {trip.driver}</Box>
+                      <Box>Client: {trip.client}</Box>
+                    </Box6>
+                    <Row3>
+                      <AppAdminTripSheetsButton2
                         data-testid="app-admin-trip-sheets-button-2"
                         variant="ghost"
                         size="sm"
-                        className="text-xs h-7"
                         disabled
                         title="Coming soon"
                       >
                         View
-                      </Button>
-                    </div>
-                  </div>
+                      </AppAdminTripSheetsButton2>
+                    </Row3>
+                  </Box5>
                 ))
               )}
-            </div>
+            </Box4>
 
             {/* Desktop Table View */}
-            <div className="hidden md:block">
-              <DataTable<TripSheet>
+            <Box7>
+              <ListTable<TripSheet> caption="Trip sheets"
                 columns={[
                   {
                     key: "id",
                     header: "Trip ID",
-                    cell: (row) => <span className="font-medium">{row.id}</span>,
+                    cell: (row) => <Text3>{row.id}</Text3>,
                   },
                   {
                     key: "date",
@@ -270,14 +239,14 @@ export default function TripSheetsPage() {
                 rowKey={(row) => row.id}
                 loading={loading}
                 emptyNode={
-                  <p className="text-center text-muted-foreground py-8">
+                  <Paragraph3>
                     No trips found.
-                  </p>
+                  </Paragraph3>
                 }
                 rowActions={[
                   {
                     key: "view",
-                    label: "View",
+                    label: "View trip sheet",
                     icon: <EyeIcon size={14} />,
                     onClick: () => {},
                     disabled: () => true,
@@ -285,11 +254,11 @@ export default function TripSheetsPage() {
                   },
                 ]}
               />
-            </div>
-          </CardContent>
+            </Box7>
+          </StyledCardContent>
         </Card>
       )}
-    </div>
+    </Box2>
   );
 }
 

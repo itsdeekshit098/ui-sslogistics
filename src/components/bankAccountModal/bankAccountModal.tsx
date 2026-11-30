@@ -1,14 +1,18 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { SaveIcon, PlusIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
+import { entitiesList } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { bankAccountsList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
+import React, { useCallback, useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { PlusIcon, SaveIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
 import { Combobox, ComboboxFooterAction } from "@ui/components/combobox";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
 import { EntityModal } from "@/components/entityModal";
 import {
   Select,
@@ -17,15 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import {
   ACCOUNT_TYPES,
@@ -34,6 +30,7 @@ import {
   type BankAccount,
 } from "@/components/bankAccountsPage/bankAccountsPage.types";
 import type { BankAccountModalProps } from "./bankAccountModal.types";
+import { Grid, StyledModalContent, FieldStack, StyledError } from "./bankAccountModal.styled";
 
 interface FormState {
   holderEntityId: string;
@@ -64,30 +61,16 @@ const BankAccountForm: React.FC<{
   onClose: () => void;
   onSuccess: (account: BankAccount) => void;
 }> = ({ accountToEdit, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = !!accountToEdit;
 
   const [form, setForm] = useState<FormState>(() => initialState(accountToEdit));
-  const [entities, setEntities] = useState<Entity[]>([]);
-  const [entitiesLoading, setEntitiesLoading] = useState(true);
+  const { list: entities, loading: entitiesLoading, error: entitiesFailed } = useStoredList(entitiesList);
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showAddEntity, setShowAddEntity] = useState(false);
-
-  const loadEntities = useCallback(async () => {
-    setEntitiesLoading(true);
-    try {
-      const res = await fetch("/api/entities?is_active=true");
-      const payload = await res.json();
-      if (res.ok) setEntities(payload.data?.data ?? []);
-    } finally {
-      setEntitiesLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadEntities();
-  }, [loadEntities]);
 
   const setField = useCallback(
     <K extends keyof FormState>(key: K, value: FormState[K]) => {
@@ -96,10 +79,6 @@ const BankAccountForm: React.FC<{
     },
     [],
   );
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
@@ -132,32 +111,23 @@ const BankAccountForm: React.FC<{
     };
     if (isEdit) payload.id = accountToEdit!.id;
 
-    try {
-      const response = await fetch("/api/bank-accounts", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess(data.data.bank_account);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save bank account");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi<{ bank_account: BankAccount }>("/api/bank-accounts", {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save bank account",
+    });
+    if (result.ok) {
+      toast({ title: isEdit ? "Changes saved" : "Bank account added", tone: "success" });
+      // Every dropdown that offers this list shows the change: a new record is
+      // added to the stored list; an edit clears it so it loads again.
+      dispatch(isEdit ? bankAccountsList.clear() : bankAccountsList.add(result.data.bank_account));
+      onSuccess(result.data.bank_account);
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
-
-  const errorClass = (key: string) => (fieldErrors[key] ? "border-destructive" : "");
-  const FieldError = ({ name }: { name: string }) =>
-    fieldErrors[name] ? (
-      <span className="text-xs text-destructive">{fieldErrors[name]}</span>
-    ) : null;
 
   return (
     <>
@@ -170,11 +140,8 @@ const BankAccountForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div className="mt-2 grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-2 sm:col-span-2">
-            <Label htmlFor="bank-account-holder">
-              Held By <span className="text-destructive">*</span>
-            </Label>
+        <Grid>
+          <FieldStack label="Held By" required htmlFor="bank-account-holder" error={fieldErrors.holderEntityId}>
             <Combobox<Entity>
               id="bank-account-holder"
               options={entities}
@@ -184,7 +151,7 @@ const BankAccountForm: React.FC<{
               getOptionValue={(e) => String(e.id)}
               getOptionDescription={(e) => (e.entity_kind === "FIRM" ? "Firm" : "Person")}
               placeholder={entitiesLoading ? "Loading…" : "Search firms and people..."}
-              emptyMessage="No entities found."
+              emptyMessage={listEmptyMessage(entitiesFailed, "No entities found.")}
               disabled={loading || entitiesLoading}
               invalid={!!fieldErrors.holderEntityId}
               footer={
@@ -197,13 +164,9 @@ const BankAccountForm: React.FC<{
                 </ComboboxFooterAction>
               }
             />
-            <FieldError name="holderEntityId" />
-          </div>
+          </FieldStack>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="bank-account-bank">
-              Bank <span className="text-destructive">*</span>
-            </Label>
+          <FormField label="Bank" required htmlFor="bank-account-bank" error={fieldErrors.bankName}>
             <LookupSelect
               id="bank-account-bank"
               category="bank_name"
@@ -214,121 +177,100 @@ const BankAccountForm: React.FC<{
               disabled={loading}
               invalid={!!fieldErrors.bankName}
             />
-            <FieldError name="bankName" />
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="bank-account-type">Account Type</Label>
-            <Select
-              disabled={loading}
-              value={form.accountType}
-              onValueChange={(val) => setField("accountType", val as AccountType)}
-            >
-              <SelectTrigger id="bank-account-type">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ACCOUNT_TYPES.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <FormField label="Account Type" htmlFor="bank-account-type">
+            {(control) => (
+              <Select
+                disabled={loading}
+                value={form.accountType}
+                onValueChange={(val) => setField("accountType", val as AccountType)}
+              >
+                <SelectTrigger {...control}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ACCOUNT_TYPES.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="bank-account-number">
-              Account Number <span className="text-destructive">*</span>
-            </Label>
-            <Input
+          <FormField label="Account Number" required htmlFor="bank-account-number" error={fieldErrors.accountNumber}>
+            <Input aria-invalid={Boolean(fieldErrors.accountNumber) || undefined}
               id="bank-account-number"
               inputMode="numeric"
               disabled={loading}
               value={form.accountNumber}
               onChange={(e) => setField("accountNumber", e.target.value)}
-              className={errorClass("accountNumber")}
             />
-            <FieldError name="accountNumber" />
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="bank-account-ifsc">IFSC</Label>
-            <Input
+          <FormField label="IFSC" htmlFor="bank-account-ifsc" error={fieldErrors.ifsc}>
+            <Input aria-invalid={Boolean(fieldErrors.ifsc) || undefined}
               id="bank-account-ifsc"
               disabled={loading}
               placeholder="e.g. UTIB0001234"
               value={form.ifsc}
               onChange={(e) => setField("ifsc", e.target.value.toUpperCase())}
-              className={errorClass("ifsc")}
             />
-            <FieldError name="ifsc" />
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="bank-account-branch">Branch</Label>
-            <Input
-              id="bank-account-branch"
-              disabled={loading}
-              value={form.branch}
-              onChange={(e) => setField("branch", e.target.value)}
-            />
-          </div>
+          <FormField label="Branch" htmlFor="bank-account-branch">
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                value={form.branch}
+                onChange={(e) => setField("branch", e.target.value)}
+              />
+            )}
+          </FormField>
 
-          <div className="flex flex-col gap-2 sm:col-span-2">
-            <Label htmlFor="bank-account-nickname">Nickname</Label>
-            <Input
-              id="bank-account-nickname"
-              disabled={loading}
-              placeholder="e.g. Salary account — overrides the derived label when set"
-              value={form.nickname}
-              onChange={(e) => setField("nickname", e.target.value)}
-            />
-          </div>
+          <FieldStack label="Nickname" htmlFor="bank-account-nickname">
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                placeholder="e.g. Salary account — overrides the derived label when set"
+                value={form.nickname}
+                onChange={(e) => setField("nickname", e.target.value)}
+              />
+            )}
+          </FieldStack>
 
-          <div className="flex flex-col gap-2 sm:col-span-2">
-            <Label htmlFor="bank-account-notes">Notes</Label>
-            <Textarea
-              id="bank-account-notes"
-              rows={3}
-              disabled={loading}
-              maxLength={BANK_ACCOUNT_NOTES_MAX_LENGTH}
-              value={form.notes}
-              onChange={(e) => setField("notes", e.target.value)}
-            />
-            <span className="self-end text-xs text-muted-foreground">
-              {form.notes.length}/{BANK_ACCOUNT_NOTES_MAX_LENGTH}
-            </span>
-          </div>
-        </div>
+          <FieldStack label="Notes" htmlFor="bank-account-notes" hint={<>{form.notes.length}/{BANK_ACCOUNT_NOTES_MAX_LENGTH}</>}>
+            {(control) => (
+              <Textarea {...control}
+                rows={3}
+                disabled={loading}
+                maxLength={BANK_ACCOUNT_NOTES_MAX_LENGTH}
+                value={form.notes}
+                onChange={(e) => setField("notes", e.target.value)}
+              />
+            )}
+          </FieldStack>
+        </Grid>
 
         {submitError && (
-          <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </div>
+          </StyledError>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-          )}
-          {loading ? "Saving..." : isEdit ? "Update" : "Add"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update" : "Add", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       <EntityModal
         nested
         isOpen={showAddEntity}
         onClose={() => setShowAddEntity(false)}
         onSuccess={(entity) => {
-          setEntities((prev) => [...prev, entity]);
           setField("holderEntityId", String(entity.id));
         }}
       />
@@ -344,7 +286,7 @@ const BankAccountModal: React.FC<BankAccountModalProps> = ({
   nested = false,
 }) => (
   <Modal nested={nested} open={isOpen} onOpenChange={(open) => !open && onClose()}>
-    <ModalContent style={{ maxWidth: "40rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && (
         <BankAccountForm
           accountToEdit={accountToEdit}
@@ -352,7 +294,7 @@ const BankAccountModal: React.FC<BankAccountModalProps> = ({
           onSuccess={onSuccess}
         />
       )}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

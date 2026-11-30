@@ -1,16 +1,17 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { vehicleKeywords, vehicleLabel } from "@/lib/vehicleLabel";
+import { useOptionalToast } from "@ui/components/toast";
 import { SaveIcon } from "@ui/icons";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Button } from "@ui/components/button";
 import { FormField } from "@ui/components/formField";
 import { FormGrid } from "@ui/components/formGrid";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { Combobox } from "@ui/components/combobox";
-import { Spinner } from "@ui/components/spinner";
 import {
   Select,
   SelectContent,
@@ -18,15 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import {
   AXLE_TYPES,
   CONTAINER_BODY_TYPES,
@@ -35,9 +28,11 @@ import {
   TRUCK_TYPES,
   VEHICLE_TYPES,
   type VehicleType,
-} from "@/app/admin/vehicles/vehicles.types";
+} from "@/components/vehiclesPage/vehiclesPage.types";
 import type { ClientDeployment } from "@/components/clientsPage/clientsPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
+import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
+import { Row, StyledAlert, StyledFormField, StyledModalContent } from "./deploymentModal.styled";
 
 export interface DeploymentModalProps {
   isOpen: boolean;
@@ -63,6 +58,8 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const isEdit = !!deploymentToEdit;
 
   // Two ways to describe what runs for a client: pick one of our vehicles, or
@@ -96,30 +93,13 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
   // The business day in India, for the calendar's "Today" and highlight.
   const today = todayInIndia();
 
-  const [vehicles, setVehicles] = useState<FleetVehicle[]>([]);
-  const [vehiclesLoading, setVehiclesLoading] = useState(false);
+  // The fleet comes from the shared store. Until it arrives the picker says
+  // so — an empty list otherwise reads as "we have no vehicles".
+  const { vehicles, loading: vehiclesLoading, error: vehiclesFailed } = useVehicles();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  // The fleet is fetched the first time "Pick from our fleet" is chosen. Until
-  // it arrives the picker says so — an empty list otherwise reads as "we have
-  // no vehicles".
-  useEffect(() => {
-    if (mode !== "linked" || vehicles.length > 0) return;
-    (async () => {
-      setVehiclesLoading(true);
-      try {
-        const res = await fetch("/api/vehicles?page=1&pageSize=500");
-        const json = await res.json();
-        if (res.ok) setVehicles(json.data?.data ?? json.data ?? []);
-        else setError(json.error || "Couldn't load the vehicle list");
-      } catch {
-        setError("Couldn't load the vehicle list");
-      } finally {
-        setVehiclesLoading(false);
-      }
-    })();
-  }, [mode, vehicles.length]);
+  const [saveError, setError] = useState<string | null>(null);
+  const error =
+    saveError ?? (mode === "linked" && vehiclesFailed ? "Couldn't load the vehicle list" : null);
 
   const needsSeating = (SEATING_CAPACITY_TYPES as string[]).includes(vehicleType);
   const isTruck = vehicleType === "TRUCK";
@@ -174,25 +154,19 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
 
     if (isEdit) payload.id = deploymentToEdit!.id;
 
-    try {
-      const res = await fetch(`/api/clients/${clientId}/deployments`, {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-
-      if (res.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(json.error || "Failed to save");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi(`/api/clients/${clientId}/deployments`, {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save",
+    });
+    if (result.ok) {
+      toast({ title: isEdit ? "Deployment updated" : "Deployment added", tone: "success" });
+      onSuccess();
+      onClose();
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   };
 
   return (
@@ -206,7 +180,7 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
       </ModalHeader>
 
       <ModalBody>
-        <div className="mb-4 flex gap-2">
+        <Row>
           <Button
             type="button"
             variant={mode === "linked" ? "default" : "outline"}
@@ -225,12 +199,11 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
           >
             Describe by type
           </Button>
-        </div>
+        </Row>
 
         <FormGrid>
           {mode === "linked" ? (
-            <FormField
-              className="sm:col-span-2"
+            <StyledFormField
               label="Vehicle"
               required
               htmlFor="deployment-vehicle"
@@ -244,17 +217,18 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
                   setVehicleId(val);
                   setError(null);
                 }}
-                getOptionLabel={(v) => v.vehicle_number}
+                getOptionLabel={(v) => vehicleLabel(v)}
+                getOptionKeywords={vehicleKeywords}
                 getOptionValue={(v) => String(v.id)}
                 getOptionDescription={(v) =>
                   [v.company, v.model].filter(Boolean).join(" ")
                 }
                 placeholder={vehiclesLoading ? "Loading…" : "Search vehicles..."}
-                emptyMessage="No vehicles found."
+                emptyMessage={vehicleEmptyMessage}
                 disabled={loading || vehiclesLoading}
                 clearable
               />
-            </FormField>
+            </StyledFormField>
           ) : (
             <>
               <FormField label="Vehicle Type" required htmlFor="deployment-type">
@@ -421,34 +395,25 @@ const DeploymentForm: React.FC<Omit<DeploymentModalProps, "isOpen">> = ({
         </FormGrid>
 
         {error && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert tone="danger" scrollIntoView>
             {error}
-          </Alert>
+          </StyledAlert>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-          )}
-          {loading ? "Saving..." : isEdit ? "Update" : "Add"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update" : "Add", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };
 
 export const DeploymentModal: React.FC<DeploymentModalProps> = ({ isOpen, ...rest }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && rest.onClose()}>
-    <ModalContent style={{ maxWidth: "40rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && <DeploymentForm {...rest} />}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

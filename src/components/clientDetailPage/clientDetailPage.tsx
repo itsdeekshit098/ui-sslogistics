@@ -1,24 +1,17 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import { css } from "styled-components";
+import React, { useState } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import {
-  PlusIcon,
-  PencilIcon,
-  Trash2Icon,
-  UndoIcon,
-  ReceiptIcon,
-  HandCoinsIcon,
-  CheckCircleIcon,
-  PhoneIcon,
-  TruckIcon,
-  FileTextIcon,
-} from "@ui/icons";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { PencilIcon, Trash2Icon, UndoIcon, ReceiptIcon, HandCoinsIcon, CheckCircleIcon, PhoneIcon, TruckIcon, PlusIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
-import { Tabs } from "@ui/components/tabs";
+import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
@@ -29,7 +22,7 @@ import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
-import { Modal, ModalBody, ModalContent, ModalHeader, ModalTitle, ModalDescription } from "@ui/components/modal";
+import { Modal, ModalTitle, ModalDescription } from "@ui/components/modal";
 import { AttachmentsPanel } from "@/components/attachmentsPanel";
 import { LedgerEntryModal } from "./ledgerEntryModal";
 import { ContactModal } from "./contactModal";
@@ -44,6 +37,8 @@ import type {
 import { describeDeployment, describeFleetMix } from "@/components/clientsPage/clientsPage.utils";
 import { formatBankAccountLabel } from "@/components/bankAccountsPage/bankAccountsPage.types";
 import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
+import { Text } from "@ui/components/text";
+import { Box10, Box11, Box2, Box3, Box4, Box5, Box7, Box8, Box9, Grid, Grid2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, StyledAnchor, StyledAnchor2, StyledButton, StyledModalBody, StyledModalHeader, Text2, Text3, Text4, Text5, StyledModalContent, StyledFileTextIcon, StyledError } from "./clientDetailPage.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -62,21 +57,34 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
 
-  const [client, setClient] = useState<ClientProfile | null>(null);
-  const [balance, setBalance] = useState<ClientBalance | null>(null);
-  const [contacts, setContacts] = useState<ClientContact[]>([]);
-  const [deployments, setDeployments] = useState<ClientDeployment[]>([]);
-  const [fleetMix, setFleetMix] = useState<Record<string, number>>({});
+  const clientData = useLoadData<{
+    client: ClientProfile;
+    balance: ClientBalance;
+    contacts: ClientContact[];
+    deployments: ClientDeployment[];
+    fleet_mix: Record<string, number>;
+  }>(authLoading ? null : `/api/clients/${clientId}`, { fallbackError: "Failed to load client" });
+  const client = clientData.data?.client ?? null;
+  const balance = clientData.data?.balance ?? null;
+  const contacts = clientData.data?.contacts ?? [];
+  const deployments = clientData.data?.deployments ?? [];
+  const fleetMix = clientData.data?.fleet_mix ?? {};
+  const { loading: fetching, reload: fetchClient } = clientData;
 
-  const [entries, setEntries] = useState<LedgerEntry[]>([]);
-  const [entriesTotal, setEntriesTotal] = useState(0);
   const [entriesPage, setEntriesPage] = useState(1);
   const [entriesPageSize, setEntriesPageSize] = useState(10);
+  const entriesParams = new URLSearchParams({ page: String(entriesPage), page_size: String(entriesPageSize) });
+  const entryList = useLoadData<{ data: LedgerEntry[]; total: number }>(
+    authLoading ? null : `/api/clients/${clientId}/entries?${entriesParams}`,
+    { fallbackError: "Failed to load statement" },
+  );
+  const entries = entryList.data?.data ?? [];
+  const entriesTotal = entryList.data?.total ?? 0;
+  const { loading: entriesFetching, reload: fetchEntries } = entryList;
 
   const [activeTab, setActiveTab] = useState("statement");
-  const [fetching, setFetching] = useState(true);
-  const [entriesFetching, setEntriesFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // Either load failing shows above the statement.
+  const error = clientData.error ?? entryList.error;
 
   const [ledgerModal, setLedgerModal] = useState<"BILL" | "PAYMENT" | null>(null);
   const [contactModal, setContactModal] = useState<{ contact: ClientContact | null } | null>(
@@ -93,104 +101,35 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
     | { kind: "deployment"; deployment: ClientDeployment }
     | null
   >(null);
-  const [confirmLoading, setConfirmLoading] = useState(false);
-  const [confirmError, setConfirmError] = useState<string | null>(null);
-
-  const fetchClient = useCallback(async () => {
-    try {
-      setFetching(true);
-      setError(null);
-      const res = await fetch(`/api/clients/${clientId}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load client");
-
-      setClient(json.data.client);
-      setBalance(json.data.balance);
-      setContacts(json.data.contacts ?? []);
-      setDeployments(json.data.deployments ?? []);
-      setFleetMix(json.data.fleet_mix ?? {});
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setFetching(false);
-    }
-  }, [clientId]);
-
-  const fetchEntries = useCallback(async () => {
-    try {
-      setEntriesFetching(true);
-      const params = new URLSearchParams({
-        page: String(entriesPage),
-        page_size: String(entriesPageSize),
-      });
-      const res = await fetch(`/api/clients/${clientId}/entries?${params}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load statement");
-
-      setEntries(json.data.data ?? []);
-      setEntriesTotal(json.data.total ?? 0);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setEntriesFetching(false);
-    }
-  }, [clientId, entriesPage, entriesPageSize]);
-
-  useEffect(() => {
-    if (!authLoading) void fetchClient();
-  }, [authLoading, fetchClient]);
-
-  useEffect(() => {
-    if (!authLoading) void fetchEntries();
-  }, [authLoading, fetchEntries]);
+  const confirmAction = useChangeData();
 
   /** Any money change alters the balance as well as the list it happened in. */
   const refreshAll = () => {
-    void fetchClient();
-    void fetchEntries();
+    fetchClient();
+    fetchEntries();
   };
 
   const handleConfirm = async () => {
     if (!confirm) return;
-    setConfirmLoading(true);
-    setConfirmError(null);
-
-    try {
-      let res: Response;
-      if (confirm.kind === "reverse") {
-        res = await fetch(
-          `/api/clients/${clientId}/entries/${confirm.entry.id}/reverse`,
-          {
+    const result =
+      confirm.kind === "reverse"
+        ? await confirmAction.send(`/api/clients/${clientId}/entries/${confirm.entry.id}/reverse`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({}),
-          },
-        );
-      } else if (confirm.kind === "contact") {
-        res = await fetch(
-          `/api/clients/${clientId}/contacts?contact_id=${confirm.contact.id}`,
-          { method: "DELETE" },
-        );
-      } else {
-        res = await fetch(
-          `/api/clients/${clientId}/deployments?deployment_id=${confirm.deployment.id}`,
-          { method: "DELETE" },
-        );
-      }
-
-      if (!res.ok) {
-        const json = await res.json();
-        setConfirmError(json.error || "Failed");
-        return;
-      }
-
-      setConfirm(null);
-      refreshAll();
-    } catch {
-      setConfirmError("Network error");
-    } finally {
-      setConfirmLoading(false);
-    }
+            body: {},
+            fallbackError: "Failed",
+          })
+        : confirm.kind === "contact"
+          ? await confirmAction.send(`/api/clients/${clientId}/contacts?contact_id=${confirm.contact.id}`, {
+              method: "DELETE",
+              fallbackError: "Failed",
+            })
+          : await confirmAction.send(
+              `/api/clients/${clientId}/deployments?deployment_id=${confirm.deployment.id}`,
+              { method: "DELETE", fallbackError: "Failed" },
+            );
+    if (!result.ok) return;
+    setConfirm(null);
+    refreshAll();
   };
 
   if (authLoading || (fetching && !client)) {
@@ -228,19 +167,24 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
       key: "description",
       header: "Description",
       cell: (entry) => (
-        <div className="flex flex-col">
-          <span>{entry.description ?? "—"}</span>
-          <span className="text-xs text-muted-foreground">
-            {[
-              entry.invoice_no && `Inv ${entry.invoice_no}`,
-              entry.period_month && formatMonth(entry.period_month),
-              entry.reference,
-              entry.payment_method,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </span>
-        </div>
+        <Stack>
+          <Text>
+            <TruncatedText text={entry.description || "—"} maxWidth="20rem" />
+          </Text>
+          <Text2>
+            <TruncatedText
+              text={[
+                entry.invoice_no && `Inv ${entry.invoice_no}`,
+                entry.period_month && formatMonth(entry.period_month),
+                entry.reference,
+                entry.payment_method,
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+              maxWidth="20rem"
+            />
+          </Text2>
+        </Stack>
       ),
     },
     {
@@ -252,7 +196,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         entry.direction === "DEBIT" ? (
           <Money value={entry.amount} />
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <Text3>—</Text3>
         ),
     },
     {
@@ -264,7 +208,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         entry.direction === "CREDIT" ? (
           <Money value={entry.amount} tone="positive" />
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <Text3>—</Text3>
         ),
     },
     {
@@ -272,9 +216,9 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
       header: "Balance",
       align: "right",
       cell: (entry) => (
-        <span className="font-semibold">
+        <Text4>
           <Money value={entry.running_balance} />
-        </span>
+        </Text4>
       ),
     },
     {
@@ -287,8 +231,9 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
           variant="ghost"
           onClick={() => setAttachmentsEntry(entry)}
           aria-label="Payment proof"
+          title="Payment proof"
         >
-          <FileTextIcon size={14} style={{ marginRight: entry.attachment_count > 0 ? "0.375rem" : 0 }} />
+          <StyledFileTextIcon size={14} $entryAttachmentCount={Boolean(entry.attachment_count > 0)} />
           {entry.attachment_count > 0 && entry.attachment_count}
         </Button>
       ),
@@ -302,16 +247,17 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
             // Reversals can't be reversed, nor can anything already undone.
             cell: (entry: LedgerEntry) =>
               !entry.is_reversed && !entry.is_reversal ? (
-                <div className="flex justify-end opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
+                <Row>
                   <Button
                     size="sm"
                     variant="outline"
                     onClick={() => setConfirm({ kind: "reverse", entry })}
                     aria-label="Reverse entry"
+                    title="Reverse entry"
                   >
                     <UndoIcon size={14} />
                   </Button>
-                </div>
+                </Row>
               ) : null,
           },
         ]
@@ -341,11 +287,15 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
   // An individual has no separate points of contact — they are their own
   // contact — so the Contacts tab only makes sense for a company.
   const isIndividual = client.party_kind === "INDIVIDUAL";
-  const tabs = isIndividual ? ALL_TABS.filter((t) => t.key !== "contacts") : ALL_TABS;
+  const counts: Record<string, number> = { contacts: contacts.length, vehicles: deployments.length };
+  const tabs = (isIndividual ? ALL_TABS.filter((t) => t.key !== "contacts") : ALL_TABS).map((tab) => ({
+    ...tab,
+    badge: counts[tab.key],
+  }));
   const effectiveTab = isIndividual && activeTab === "contacts" ? "statement" : activeTab;
 
   return (
-    <div className="container mx-auto animate-in space-y-6 fade-in duration-200">
+    <Box2>
       <PageHeader
         backHref="/admin/clients"
         backLabel="Back to clients"
@@ -371,12 +321,10 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         actions={
           canManage ? (
             <>
-              <Button disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("BILL")}>
-                <PlusIcon size={16} style={{ marginRight: "0.5rem" }} />
+              <Button disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("BILL")} icon={<PlusIcon size={16} />}>
                 Add Bill
               </Button>
-              <Button variant="outline" disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("PAYMENT")}>
-                <ReceiptIcon size={16} style={{ marginRight: "0.5rem" }} />
+              <Button variant="outline" disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("PAYMENT")} icon={<ReceiptIcon size={16} />}>
                 Record Payment
               </Button>
             </>
@@ -384,12 +332,8 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         }
       />
 
-      <div
-        className={
-          refreshing
-            ? "grid grid-cols-2 gap-3 opacity-60 transition-opacity duration-200 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2"
-            : "grid grid-cols-2 gap-3 transition-opacity duration-200 sm:grid-cols-3 sm:gap-4 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2"
-        }
+      <Grid
+        $refreshing={Boolean(refreshing)}
       >
         <StatCard
           title={advance > 0 ? "Advance Held" : "Outstanding"}
@@ -408,35 +352,33 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
           icon={<CheckCircleIcon size={18} />}
           tone="positive"
         />
-      </div>
+      </Grid>
 
-      <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="border-b border-border p-4 sm:p-6">
+      <Box3 className="ss-panel">
+        <Box4>
           <Tabs
             idPrefix="client-detail"
+            divider={false}
             items={tabs}
             value={effectiveTab}
             onValueChange={setActiveTab}
           />
-        </div>
+        </Box4>
 
-        <div
-          className="p-4 sm:p-6"
-          role="tabpanel"
-          id={`client-detail-panel-${effectiveTab}`}
-          aria-labelledby={`client-detail-tab-${effectiveTab}`}
+        <Box5
+          {...tabPanelProps(effectiveTab, "client-detail")}
         >
           {error && (
-            <div className="mb-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
-              {error}
-            </div>
-          )}
+          <StyledError tone="danger" scrollIntoView>
+            {error}
+          </StyledError>
+        )}
 
           {effectiveTab === "statement" ? (
             <LoadingOverlay busy={entriesFetching}>
               {/* The empty state waits for the fetch to settle, so a freshly
                   added bill never flashes "nothing here yet" on its way in. */}
-              {!entriesFetching && entries.length === 0 ? (
+              {!entriesFetching && !entryList.error && entries.length === 0 ? (
               <EmptyState
                 title="Nothing on the statement yet"
                 description="Add a bill or record a payment to start this client's account."
@@ -449,9 +391,17 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                 <DataTable
                   columns={entryColumns}
                   data={entries}
+                  loading={entriesFetching && !entryList.data}
                   rowKey={(entry) => entry.id}
                   showActions={false}
-                  rowClassName={(entry) => (entry.is_reversed ? "opacity-50 line-through" : "")}
+                  rowCss={(entry) =>
+                    entry.is_reversed
+                      ? css`
+                          text-decoration-line: line-through;
+                          opacity: 50%;
+                        `
+                      : undefined
+                  }
                   mobileLayout="timeline"
                 />
 
@@ -470,14 +420,14 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
               )}
             </LoadingOverlay>
           ) : effectiveTab === "contacts" ? (
-            <div className="space-y-4">
+            <Box7>
               {canManage && (
                 <Button
                   variant="outline"
                   size="sm"
                   onClick={() => setContactModal({ contact: null })}
+                  icon={<PlusIcon size={16} />}
                 >
-                  <PlusIcon size={16} style={{ marginRight: "0.5rem" }} />
                   Add Contact
                 </Button>
               )}
@@ -490,95 +440,94 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                   icon={PhoneIcon}
                 />
               ) : (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Grid2>
                   {contacts.map((contact) => (
-                    <div key={contact.id} className="rounded-xl border bg-card p-4">
-                      <div className="mb-2 flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium text-foreground">
+                    <Box8 key={contact.id}>
+                      <Row2>
+                        <Box9>
+                          <Row3>
+                            <Text5>
                               {contact.name}
-                            </span>
+                            </Text5>
                             {contact.is_primary && (
                               <Badge variant="secondary">Primary</Badge>
                             )}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
+                          </Row3>
+                          <Box10>
                             {[contact.role, contact.designation]
                               .filter(Boolean)
                               .join(" · ") || "—"}
-                          </div>
-                        </div>
+                          </Box10>
+                        </Box9>
                         {canManage && (
-                          <div className="flex shrink-0 gap-1">
+                          <Row4>
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => setContactModal({ contact })}
                               aria-label={`Edit ${contact.name}`}
+                              title={`Edit ${contact.name}`}
                             >
                               <PencilIcon size={14} />
                             </Button>
-                            <Button
+                            <StyledButton
                               size="sm"
                               variant="outline"
-                              className="text-destructive hover:bg-destructive/10"
                               onClick={() => setConfirm({ kind: "contact", contact })}
                               aria-label={`Remove ${contact.name}`}
+                              title={`Remove ${contact.name}`}
                             >
                               <Trash2Icon size={14} />
-                            </Button>
-                          </div>
+                            </StyledButton>
+                          </Row4>
                         )}
-                      </div>
+                      </Row2>
 
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                      <Row5>
                         {contact.phone && (
-                          <a
+                          <StyledAnchor
                             href={`tel:${contact.phone}`}
-                            className="hover:text-foreground"
                           >
                             {contact.phone}
-                          </a>
+                          </StyledAnchor>
                         )}
-                        {contact.alt_phone && <span>{contact.alt_phone}</span>}
+                        {contact.alt_phone && <Text>{contact.alt_phone}</Text>}
                         {contact.email && (
-                          <a
+                          <StyledAnchor2
                             href={`mailto:${contact.email}`}
-                            className="truncate hover:text-foreground"
                           >
                             {contact.email}
-                          </a>
+                          </StyledAnchor2>
                         )}
-                      </div>
-                    </div>
+                      </Row5>
+                    </Box8>
                   ))}
-                </div>
+                </Grid2>
               )}
               </LoadingOverlay>
-            </div>
+            </Box7>
           ) : (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
+            <Box7>
+              <Row6>
                 {fleetSummary ? (
-                  <p className="text-sm">
-                    <span className="text-muted-foreground">Running here: </span>
-                    <span className="font-medium text-foreground">{fleetSummary}</span>
-                  </p>
+                  <Paragraph2>
+                    <Text3>Running here: </Text3>
+                    <Text5>{fleetSummary}</Text5>
+                  </Paragraph2>
                 ) : (
-                  <span />
+                  <Text />
                 )}
                 {canManage && (
                   <Button
                     variant="outline"
                     size="sm"
                     onClick={() => setDeploymentModal({ deployment: null })}
+                    icon={<PlusIcon size={16} />}
                   >
-                    <PlusIcon size={16} style={{ marginRight: "0.5rem" }} />
                     Add Vehicle
                   </Button>
                 )}
-              </div>
+              </Row6>
 
               <LoadingOverlay busy={refreshing}>
                 {!refreshing && deployments.length === 0 ? (
@@ -588,77 +537,74 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                   icon={TruckIcon}
                 />
               ) : (
-                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <Grid2>
                   {deployments.map((deployment) => (
-                    <div
+                    <Box11
                       key={deployment.id}
-                      className={
-                        deployment.is_active
-                          ? "rounded-xl border bg-card p-4"
-                          : "rounded-xl border bg-muted/30 p-4 opacity-70"
-                      }
+                      $deploymentIsActive={Boolean(deployment.is_active)}
                     >
-                      <div className="mb-2 flex items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-foreground">
+                      <Row2>
+                        <Box9>
+                          <Row7>
+                            <Text5>
                               {deployment.vehicles?.vehicle_number ??
                                 `${deployment.quantity} × ${describeDeployment(deployment).split(" · ")[0]}`}
-                            </span>
+                            </Text5>
                             {!deployment.vehicle_id && (
                               <Badge variant="outline">Not in fleet</Badge>
                             )}
                             {!deployment.is_active && (
                               <Badge variant="secondary">Ended</Badge>
                             )}
-                          </div>
-                          <div className="text-xs text-muted-foreground">
+                          </Row7>
+                          <Box10>
                             {describeDeployment(deployment)}
-                          </div>
-                        </div>
+                          </Box10>
+                        </Box9>
                         {canManage && (
-                          <div className="flex shrink-0 gap-1">
+                          <Row4>
                             <Button
                               size="sm"
                               variant="outline"
                               onClick={() => setDeploymentModal({ deployment })}
                               aria-label="Edit deployment"
+                              title="Edit deployment"
                             >
                               <PencilIcon size={14} />
                             </Button>
-                            <Button
+                            <StyledButton
                               size="sm"
                               variant="outline"
-                              className="text-destructive hover:bg-destructive/10"
                               onClick={() => setConfirm({ kind: "deployment", deployment })}
                               aria-label="Remove deployment"
+                              title="Remove deployment"
                             >
                               <Trash2Icon size={14} />
-                            </Button>
-                          </div>
+                            </StyledButton>
+                          </Row4>
                         )}
-                      </div>
+                      </Row2>
 
-                      <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                      <Row5>
                         {deployment.monthly_rate != null && (
-                          <span>{formatCurrency(deployment.monthly_rate)}/month</span>
+                          <Text>{formatCurrency(deployment.monthly_rate)}/month</Text>
                         )}
                         {deployment.start_date && (
-                          <span>from {formatDate(deployment.start_date)}</span>
+                          <Text>from {formatDate(deployment.start_date)}</Text>
                         )}
                         {deployment.end_date && (
-                          <span>to {formatDate(deployment.end_date)}</span>
+                          <Text>to {formatDate(deployment.end_date)}</Text>
                         )}
-                      </div>
-                    </div>
+                      </Row5>
+                    </Box11>
                   ))}
-                </div>
+                </Grid2>
               )}
               </LoadingOverlay>
-            </div>
+            </Box7>
           )}
-        </div>
-      </div>
+        </Box5>
+      </Box3>
 
       {ledgerModal && (
         <LedgerEntryModal
@@ -677,7 +623,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
           clientId={clientId}
           contactToEdit={contactModal.contact}
           onClose={() => setContactModal(null)}
-          onSuccess={() => void fetchClient()}
+          onSuccess={() => fetchClient()}
         />
       )}
 
@@ -687,7 +633,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
           clientId={clientId}
           deploymentToEdit={deploymentModal.deployment}
           onClose={() => setDeploymentModal(null)}
-          onSuccess={() => void fetchClient()}
+          onSuccess={() => fetchClient()}
         />
       )}
 
@@ -698,18 +644,18 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
             if (open) return;
             setAttachmentsEntry(null);
             // The row's attachment_count badge only refreshes with the list.
-            void fetchEntries();
+            fetchEntries();
           }}
         >
 
-          <ModalContent style={{ maxWidth: "32rem" }}>
-            <ModalHeader className="border-b border-border !px-5 !py-4 sm:!px-6">
+          <StyledModalContent>
+            <StyledModalHeader>
               <ModalTitle>Payment Proof</ModalTitle>
               <ModalDescription>
                 {attachmentsEntry.entry_type} · {formatDate(attachmentsEntry.entry_date)}
               </ModalDescription>
-            </ModalHeader>
-            <ModalBody className="!p-4 sm:!p-6">
+            </StyledModalHeader>
+            <StyledModalBody>
               <AttachmentsPanel
                 ownerType="client_entry"
                 ownerId={attachmentsEntry.id}
@@ -717,8 +663,8 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                 accept="image/*,application/pdf,text/plain"
                 layout="list"
               />
-            </ModalBody>
-          </ModalContent>
+            </StyledModalBody>
+          </StyledModalContent>
         </Modal>
       )}
 
@@ -726,15 +672,15 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         isOpen={!!confirm}
         onClose={() => {
           setConfirm(null);
-          setConfirmError(null);
+          confirmAction.clearError();
         }}
         onConfirm={handleConfirm}
         title={confirmCopy().title}
         description={confirmCopy().description}
         confirmText={confirm?.kind === "reverse" ? "Reverse" : "Remove"}
-        isLoading={confirmLoading}
-        error={confirmError}
+        isLoading={confirmAction.loading}
+        error={confirmAction.error}
       />
-    </div>
+    </Box2>
   );
 }

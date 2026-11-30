@@ -1,7 +1,9 @@
+import type { CSSProperties } from "react";
 import styled, { css } from "styled-components";
 import { keyframes } from "styled-components";
-import { color, fontWeight, radius, shadow, space, zIndex } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, motion, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
+import { toneColors, type Tone } from "../../styles/tone";
 import { locked } from "../../styles/mixins";
 
 /*
@@ -17,39 +19,52 @@ const fadeIn = keyframes`
   to { opacity: 1; transform: scale(1); }
 `;
 
+const slideIn = keyframes`
+  from { transform: translate3d(100%, 0, 0); }
+`;
+
+const slideInLeft = keyframes`
+  from { transform: translate3d(-100%, 0, 0); }
+`;
+
 const sheetUp = keyframes`
   from { transform: translate3d(0, 100%, 0); }
 `;
 
-export const Overlay = styled.div<{ $nested: boolean }>`
+export const Overlay = styled.div<{ $nested: boolean; $placement: "center" | "right" | "left" }>`
   ${(p) => locked(css`
     position: fixed;
     inset: 0;
     z-index: ${p.$nested ? zIndex.modalNestedOverlay : zIndex.modalOverlay};
     display: flex;
     align-items: center;
-    justify-content: center;
+    justify-content: ${{ center: "center", right: "flex-end", left: "flex-start" }[p.$placement]};
     /* Dark mode uses a darker overlay (0.75 vs 0.6) — dimming an already-dark
        page by the light-mode amount barely reads as "this is now background." */
     background-color: ${color.overlay};
     backdrop-filter: blur(4px);
     /* Keeps the modal off the screen edges on small screens. */
-    padding: ${space[4]};
+    padding: ${p.$placement === "center" ? space[4] : "0"};
 
     /* Phone widths turn the dialog into a bottom sheet. */
     ${media.narrow} {
       align-items: flex-end !important;
+      justify-content: center !important;
       padding: 0 !important;
     }
   `)}
 `;
 
-export const Content = styled.div`
+export const Content = styled.div.attrs<{ $maxWidth?: string; $height?: string; style?: CSSProperties }>((p) => ({
+  // Width and height reach the CSS through custom properties; a caller's own `style` still wins.
+  style: { "--modal-max-width": p.$maxWidth, "--modal-height": p.$height, ...p.style } as unknown as CSSProperties,
+}))`
   ${locked(css`
     position: relative;
     z-index: 50;
     width: 100%;
     max-width: var(--modal-max-width, 512px);
+    height: var(--modal-height, auto);
     max-height: 85vh;
     display: flex;
     flex-direction: column;
@@ -59,13 +74,38 @@ export const Content = styled.div`
     color: ${color.cardForeground};
     box-shadow: ${shadow.modal};
     overflow: hidden;
-    animation: ${fadeIn} 0.2s ease-out;
+    animation: ${fadeIn} ${motion.durationBase} ${motion.easing};
+
+    /* The full-size dialog fills the screen, leaving the overlay's edge padding. */
+    &[data-size="full"] {
+      height: 100%;
+      max-height: 100%;
+    }
+
+    /* A side panel: full height, square on the edge it is attached to. */
+    &[data-placement="right"] {
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+      border-width: 0 0 0 1px;
+      animation: ${slideIn} 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    &[data-placement="left"] {
+      height: 100dvh;
+      max-height: 100dvh;
+      border-radius: 0;
+      border-width: 0 1px 0 0;
+      animation: ${slideInLeft} 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+    }
 
     ${media.narrow} {
       max-width: 100% !important;
       max-height: 92dvh !important;
       border-radius: ${radius.phoneSheet} ${radius.phoneSheet} 0 0 !important;
       border-bottom: 0 !important;
+      border-width: 1px 0 0 !important;
+      height: var(--modal-height, auto) !important;
       padding-bottom: env(safe-area-inset-bottom);
       animation: ${sheetUp} 0.28s cubic-bezier(0.32, 0.72, 0, 1) !important;
 
@@ -83,8 +123,8 @@ export const Content = styled.div`
 
       /* Header: the Flutter sheet's 17px heavy title over a divider. */
       & [data-ui="modal-title"] {
-        font-size: 17px !important;
-        font-weight: 800 !important;
+        font-size: ${fontSize.phoneTitle} !important;
+        font-weight: ${fontWeight.semibold} !important;
         line-height: 1.3 !important;
       }
       & > div:has(> [data-ui="modal-title"]) {
@@ -122,7 +162,7 @@ export const CloseButton = styled.button`
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: opacity 0.15s;
+    transition: opacity ${motion.duration} ${motion.easing};
     z-index: 10;
 
     &:hover {
@@ -153,7 +193,10 @@ export const Header = styled.div`
 
 export const Title = styled.h2`
   ${locked(css`
-    font-size: 18px;
+    display: flex;
+    align-items: center;
+    gap: ${space[2]};
+    font-size: ${fontSize.xl};
     font-weight: ${fontWeight.semibold};
     letter-spacing: -0.01em;
     line-height: 1;
@@ -162,9 +205,18 @@ export const Title = styled.h2`
   `)}
 `;
 
+/** The icon before a title, in the colour of the modal's tone. */
+export const TitleIcon = styled.span<{ $tone: Tone }>`
+  ${(p) => locked(css`
+    display: inline-flex;
+    flex-shrink: 0;
+    color: ${toneColors[p.$tone].accent};
+  `)}
+`;
+
 export const Description = styled.p`
   ${locked(css`
-    font-size: 14px;
+    font-size: ${fontSize.sm};
     color: ${color.mutedForeground};
     margin: 0;
   `)}
@@ -184,10 +236,15 @@ export const Footer = styled.div`
   ${locked(css`
     display: flex;
     flex-direction: row;
+    align-items: center;
     justify-content: flex-end;
     gap: ${space[3]};
-    padding: ${space[4]} ${space[3]} ${space[3]};
+    padding: ${space[3]};
     flex-shrink: 0;
+    flex-wrap: wrap;
+    /* A shelf for the actions, apart from the body. */
+    background-color: ${color.muted};
+    border-top: 1px solid ${color.border};
 
     /* Full-width, thumb-sized footer buttons */
     ${media.narrow} {
@@ -198,10 +255,43 @@ export const Footer = styled.div`
       & > a {
         flex: 1 1 0;
         min-height: 3rem;
-        font-size: 15px;
+        font-size: ${fontSize.phoneBody};
         font-weight: ${fontWeight.semibold};
       }
     }
   `)}
 `;
 
+
+export const FooterStart = styled.div`
+  ${locked(css`
+    display: flex;
+    align-items: center;
+    gap: ${space[2]};
+    margin-right: auto;
+  `)}
+`;
+
+/** The right-hand group of footer buttons. */
+export const FooterEnd = styled.div`
+  ${locked(css`
+    display: flex;
+    gap: ${space[3]};
+    margin-left: auto;
+
+    ${media.narrow} {
+      flex: 1 1 100%;
+      & > button,
+      & > a {
+        flex: 1 1 0;
+      }
+    }
+  `)}
+`;
+
+/** Space under the error banner that sits above the body's content. */
+export const ErrorSlot = styled.div`
+  ${locked(css`
+    margin-bottom: ${space[3]};
+  `)}
+`;

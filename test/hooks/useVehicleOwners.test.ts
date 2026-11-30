@@ -20,7 +20,7 @@ describe("useVehicleOwners", () => {
     const owners = [{ id: 1, name: "Owner A" }];
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ json: async () => ({ success: true, data: owners }) }),
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: owners }) }),
     );
 
     const { result } = renderHook(() => useVehicleOwners());
@@ -31,7 +31,7 @@ describe("useVehicleOwners", () => {
   it("returns an empty list and does not cache on a failed response", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ json: async () => ({ success: false }) }),
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: false }) }),
     );
 
     const { result } = renderHook(() => useVehicleOwners());
@@ -42,7 +42,7 @@ describe("useVehicleOwners", () => {
   it("appends a locally-added owner without refetching", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ json: async () => ({ success: true, data: [] }) }),
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true, data: [] }) }),
     );
 
     const { result } = renderHook(() => useVehicleOwners());
@@ -56,7 +56,7 @@ describe("useVehicleOwners", () => {
   it("shares one in-flight request across concurrent mounts", async () => {
     const fetchMock = vi
       .fn()
-      .mockResolvedValue({ json: async () => ({ success: true, data: [] }) });
+      .mockResolvedValue({ ok: true, json: async () => ({ success: true, data: [] }) });
     vi.stubGlobal("fetch", fetchMock);
 
     const a = renderHook(() => useVehicleOwners());

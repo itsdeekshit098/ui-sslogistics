@@ -230,8 +230,6 @@ const SHOTS: Shot[] = [
     "/admin/activity-log",
     "/admin/sessions",
     "/admin/settings",
-    "/admin/reports",
-    "/admin/trip-sheets",
   ].map(smoke),
 ];
 

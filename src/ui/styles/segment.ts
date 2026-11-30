@@ -3,8 +3,8 @@ import { color, fontWeight, palette, radius, shadow, space } from "../tokens/tok
 import { colorTransition, onHover, onPhone, text } from "./mixins";
 
 /*
- * The "pick one" look shared by Tabs and SegmentedControl: a grey track with a
- * raised card for the active segment. On phones the track disappears and each
+ * The look of SegmentedControl: a grey track with a raised card for the active
+ * segment. On phones the track disappears and each
  * segment becomes a selectable chip (the Flutter app's filter chips).
  */
 
@@ -69,7 +69,7 @@ export const segment = css<{ $active: boolean }>`
         ? css`
             border-color: ${color.primary};
             background-color: ${color.primary};
-            font-weight: ${fontWeight.bold};
+            font-weight: ${fontWeight.semibold};
             color: ${palette.white};
             box-shadow: none;
           `
@@ -78,4 +78,39 @@ export const segment = css<{ $active: boolean }>`
             font-weight: ${fontWeight.semibold};
           `}
   `)}
+`;
+
+export type SegmentSize = "sm" | "default" | "lg";
+
+/** Added only when asked for, after the phone rules, so the default look is untouched. */
+export const segmentSize = css<{ $size?: SegmentSize; $fullWidth?: boolean }>`
+  ${(p) =>
+    p.$size === "sm" &&
+    css`
+      padding-inline: ${space[2]};
+      padding-block: ${space[0.5]};
+      ${text("xs")}
+    `}
+  ${(p) =>
+    p.$size === "lg" &&
+    css`
+      padding-inline: ${space[4]};
+      padding-block: ${space[2.5]};
+      ${text("base")}
+    `}
+  ${(p) =>
+    p.$fullWidth &&
+    css`
+      flex: 1;
+      justify-content: center;
+    `}
+`;
+
+export const fullWidthTrack = css<{ $fullWidth?: boolean }>`
+  ${(p) =>
+    p.$fullWidth &&
+    css`
+      display: flex;
+      width: 100%;
+    `}
 `;

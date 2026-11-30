@@ -1,5 +1,5 @@
 import type { InstallmentStatus } from "./loansPage.types";
-import { todayString } from "@/lib/format";
+import { todayInIndia } from "@/lib/dateOnly";
 
 // Loan-specific display helpers — due-date proximity and installment-status
 // badges, used by the loans list, the two detail pages and the EMI calendar.
@@ -23,7 +23,7 @@ export function shiftMonth(from: string, delta: number): string {
 
 /** Signed day count from today; negative means the date has passed. */
 export function daysFromToday(dateStr: string): number {
-  const today = new Date(todayString());
+  const today = new Date(todayInIndia());
   const target = new Date(dateStr.slice(0, 10));
   return Math.round((target.getTime() - today.getTime()) / 86_400_000);
 }
@@ -137,3 +137,21 @@ export const LOAN_SORT_OPTIONS: { value: LoanSortKey; label: string }[] = [
   { value: "ending_soon", label: "Ending soonest" },
   { value: "newest", label: "Newest first" },
 ];
+
+/** The calendar request for the month that starts on `monthStart` (YYYY-MM-01). */
+export function calendarUrl(monthStart: string): string {
+  const [year, month] = monthStart.slice(0, 7).split("-").map(Number);
+  const to = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
+  return `/api/loans/calendar?from=${monthStart}&to=${to}`;
+}
+
+/** The Private Fundings or Lent Out request. The API orders and filters every funding, not just the 50 returned. */
+export function fundingsUrl(
+  direction: "BORROWED" | "LENT",
+  { status, funder, sort }: { status: string; funder: string; sort: FundingSortKey },
+): string {
+  const params = new URLSearchParams({ page_size: "50", direction, sort });
+  if (status) params.set("status", status);
+  if (funder) params.set("funder_id", funder);
+  return `/api/fundings?${params}`;
+}

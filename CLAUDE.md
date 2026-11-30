@@ -45,7 +45,7 @@ Next.js (App Router, TypeScript, React 19) operations portal for SS Logistics, b
 - Folders and file names are camelCase; React component exports are PascalCase.
 - Keep business logic out of route handlers where practical (`src/services/`, `src/lib/`).
 
-**Note on styling:** shared UI is the in-house library in `src/ui`, styled with styled-components (no Tailwind, no inline `style`, no app imports; see `docs/ui/README.md` and decision 0009). Feature components in `src/components` still use Tailwind 4 and `cn()`, plus ~24 older ones that use a `componentName.style.ts` file of plain `CSSProperties` objects (`import * as styles from "./componentName.style"`). Those are live code, not dead leftovers: don't delete them on sight. Migrating a screen onto the library's components is a deliberate change with its own live test, not a drive-by cleanup. `agents.md` describes an older plan and is out of date on this.
+**Note on styling:** there is no Tailwind and no inline `style`. Shared UI is the in-house library in `src/ui` (styled-components in `*.styles.ts`, inside `@layer ui`, no app imports). Feature screens (`src/components`, `src/app`) are built from library components and from styled-components in a `componentName.styled.ts` file beside the component (unlayered, so they beat the library); they never write a bare HTML element, a Tailwind class or `style=` (ESLint enforces all three). A value that changes at run time (a progress width, an animation delay) is a `$prop` that the styled component turns into a CSS variable with `.attrs`. See `docs/ui/README.md` and decisions 0009, 0013 and 0014.
 
 ## Project knowledge in `.claude/`
 

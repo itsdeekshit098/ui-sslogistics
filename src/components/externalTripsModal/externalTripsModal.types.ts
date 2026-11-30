@@ -1,5 +1,6 @@
 import type { ExternalTripWithDetails } from "@/components/externalTripsPage/externalTripsPage.types";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import type { TripBookingWithDetails } from "@/components/tripBookingsPage/tripBookingsPage.types";
+import type { VehicleSummary } from "@/store/vehiclesSlice";
 
 /** Values carried over from a confirmed trip booking being completed into a trip. */
 export interface ExternalTripPrefill {
@@ -22,21 +23,36 @@ export type ExternalTripsModalProps =
       isOpen: boolean;
       onClose: () => void;
       onSuccess: () => Promise<void>;
-      vehicles: Vehicle[];
+      vehicles: VehicleSummary[];
       record?: undefined;
       /** When set, the created trip completes this booking (see /api/external-trips `booking_id`). */
       bookingId?: number;
       prefill?: ExternalTripPrefill;
       /** Creates a completed unified trip without an advance booking. */
       unifiedTrip?: boolean;
+      saveTo?: undefined;
     }
   | {
       mode: "edit";
       record: ExternalTripWithDetails;
+      saveTo?: undefined;
       isOpen: boolean;
       onClose: () => void;
       onSuccess: () => Promise<void>;
-      vehicles: Vehicle[];
+      vehicles: VehicleSummary[];
+      bookingId?: undefined;
+      prefill?: undefined;
+      unifiedTrip?: undefined;
+    }
+  | {
+      mode: "edit";
+      record: TripBookingWithDetails;
+      /** The record is a completed booking: every field can change and it is saved to /api/trip-bookings. */
+      saveTo: "booking";
+      isOpen: boolean;
+      onClose: () => void;
+      onSuccess: () => Promise<void>;
+      vehicles: VehicleSummary[];
       bookingId?: undefined;
       prefill?: undefined;
       unifiedTrip?: undefined;

@@ -1,22 +1,17 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import { specializationsList } from "@/store/lists";
+import { techniciansList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { XIcon, SaveIcon, PlusIcon } from "@ui/icons";
 import type { AddTechnicianModalProps } from "./addTechnicianModal.types";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
-import * as styles from "./addTechnicianModal.style";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
+import { Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledInput3, StyledLabel, StyledModalContent, StyledError } from "./addTechnicianModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -33,14 +28,18 @@ const AddTechnicianForm: React.FC<{
   onSpecializationAdded,
   technicianToEdit,
 }) => {
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = !!technicianToEdit;
   const [localSpecializations, setLocalSpecializations] = useState(
     initialSpecializations,
   );
 
-  useEffect(() => {
+  const [seenSpecializations, setSeenSpecializations] = useState(initialSpecializations);
+  if (seenSpecializations !== initialSpecializations) {
+    setSeenSpecializations(initialSpecializations);
     setLocalSpecializations(initialSpecializations);
-  }, [initialSpecializations]);
+  }
 
   const [formData, setFormData] = useState({
     name: technicianToEdit?.name || "",
@@ -55,10 +54,6 @@ const AddTechnicianForm: React.FC<{
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [customSpec, setCustomSpec] = useState("");
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const toggleSpecialization = (specName: string) => {
     setFormData((prev) => ({
@@ -78,23 +73,17 @@ const AddTechnicianForm: React.FC<{
       return;
     }
 
-    try {
-      const res = await fetch("/api/specializations", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: trimmed }),
-      });
-
-      if (res.ok) {
-        const json = await res.json();
-        const newSpec = json.data?.specialization;
-        if (newSpec && !localSpecializations.find((s) => s.id === newSpec.id)) {
-          setLocalSpecializations((prev) => [...prev, newSpec]);
-          onSpecializationAdded?.(newSpec);
-        }
-      }
-    } catch {
-      // specialization save failed silently
+    // If saving the new name fails, it is still added to this technician;
+    // it just won't be offered as a choice next time.
+    const result = await callApi<{ specialization?: AddTechnicianModalProps["specializations"][number] }>("/api/specializations", {
+      method: "POST",
+      body: { name: trimmed },
+    });
+    const newSpec = result.ok ? result.data?.specialization : undefined;
+    if (newSpec && !localSpecializations.find((s) => s.id === newSpec.id)) {
+      setLocalSpecializations((prev) => [...prev, newSpec]);
+      onSpecializationAdded?.(newSpec);
+      dispatch(specializationsList.add(newSpec));
     }
 
     setFormData((prev) => ({
@@ -130,46 +119,29 @@ const AddTechnicianForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      let res;
-      if (isEdit && technicianToEdit) {
-        res = await fetch("/api/technicians", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: technicianToEdit.id,
-            name: formData.name.trim(),
-            phone: formData.phone.trim() || undefined,
-            location: formData.location.trim() || undefined,
-            specializations: formData.specializations,
-          }),
-        });
-      } else {
-        res = await fetch("/api/technicians", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            name: formData.name.trim(),
-            phone: formData.phone.trim() || undefined,
-            location: formData.location.trim() || undefined,
-            specializations: formData.specializations,
-          }),
-        });
-      }
+    const fields = {
+      name: formData.name.trim(),
+      phone: formData.phone.trim() || undefined,
+      location: formData.location.trim() || undefined,
+      specializations: formData.specializations,
+    };
+    const editing = isEdit && technicianToEdit;
+    const result = await callApi<{ technician: Parameters<AddTechnicianModalProps["onSuccess"]>[0] }>("/api/technicians", {
+      method: editing ? "PUT" : "POST",
+      body: editing ? { id: technicianToEdit.id, ...fields } : fields,
+      fallbackError: "Failed to save technician",
+    });
+    setLoading(false);
 
-      const data = await res.json();
-
-      if (res.ok) {
-        onSuccess(data.data.technician);
-        setLoading(false);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save technician");
-        setLoading(false);
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-      setLoading(false);
+    if (result.ok) {
+      toast({ title: "Technician saved", tone: "success" });
+      // Every dropdown that offers this list shows the change: a new record is
+      // added to the stored list; an edit clears it so it loads again.
+      dispatch(isEdit ? techniciansList.clear() : techniciansList.add(result.data.technician));
+      onSuccess(result.data.technician);
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
   };
 
@@ -185,69 +157,52 @@ const AddTechnicianForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div style={styles.formSection}>
-        <div style={styles.fieldGroup}>
-          <Label htmlFor="name">
-            Name <span style={styles.requiredStar}>*</span>
-          </Label>
-          <Input disabled={loading}
-            id="name"
-            placeholder="Technician name"
-            value={formData.name}
-            onChange={handleChange}
-            style={
-              fieldErrors.name ? { borderColor: "var(--destructive)" } : undefined
-            }
-          />
-          {fieldErrors.name && (
-            <span style={styles.fieldError}>{fieldErrors.name}</span>
+        <Stack>
+        <FormField label="Name" required htmlFor="name" error={fieldErrors.name}>
+          {(control) => (
+            <Input {...control} disabled={loading}
+              placeholder="Technician name"
+              value={formData.name}
+              onChange={handleChange}
+            />
           )}
-        </div>
+        </FormField>
 
-        <div style={styles.fieldGroup}>
-          <Label htmlFor="phone">Phone Number</Label>
-          <Input disabled={loading}
-            id="phone"
-            type="tel"
-            autoComplete="tel"
-            placeholder="10-digit mobile number"
-            value={formData.phone}
-            onChange={handleChange}
-            style={
-              fieldErrors.phone ? { borderColor: "var(--destructive)" } : undefined
-            }
-          />
-          {fieldErrors.phone && (
-            <span style={styles.fieldError}>{fieldErrors.phone}</span>
+        <FormField label="Phone Number" htmlFor="phone" error={fieldErrors.phone}>
+          {(control) => (
+            <Input {...control} disabled={loading}
+              type="tel"
+              autoComplete="tel"
+              placeholder="10-digit mobile number"
+              value={formData.phone}
+              onChange={handleChange}
+            />
           )}
-        </div>
+        </FormField>
 
-        <div style={styles.fieldGroup}>
-          <Label htmlFor="location">Location / Address</Label>
-          <Input disabled={loading}
-            id="location"
-            placeholder="Workshop location"
-            value={formData.location}
-            onChange={handleChange}
-          />
-        </div>
+        <FormField label="Location / Address" htmlFor="location">
+          {(control) => (
+            <Input {...control} disabled={loading}
+              placeholder="Workshop location"
+              value={formData.location}
+              onChange={handleChange}
+            />
+          )}
+        </FormField>
 
-        <div style={styles.fieldGroup}>
-          <Label style={styles.fieldLabel}>Specializations</Label>
-          <div style={styles.issueGrid}>
+        <Stack2>
+          <StyledLabel>Specializations</StyledLabel>
+          <Row>
             {localSpecializations.map((spec) => {
               const selected = formData.specializations.includes(spec.name);
               return (
-                <div
+                <Row2
                   key={spec.id}
-                  style={{
-                    ...styles.issueChipBase,
-                    ...(selected ? styles.issueChipSelected : {}),
-                  }}
+                  $selected={Boolean(selected)}
                   onClick={() => toggleSpecialization(spec.name)}
                 >
                   {spec.name}
-                </div>
+                </Row2>
               );
             })}
             {/* Custom specializations not in the db options yet */}
@@ -256,23 +211,20 @@ const AddTechnicianForm: React.FC<{
                 (s) => !localSpecializations.find((opt) => opt.name === s),
               )
               .map((custom) => (
-                <div
+                <Row3
                   key={custom}
-                  style={{
-                    ...styles.issueChipBase,
-                    ...styles.issueChipSelected,
-                  }}
                   onClick={() => toggleSpecialization(custom)}
                 >
                   {custom}
-                  <span style={styles.customChipRemove}>
+                  <Row4>
                     <XIcon size={12} />
-                  </span>
-                </div>
+                  </Row4>
+                </Row3>
               ))}
-          </div>
-          <div style={styles.customIssueRow}>
-            <Input disabled={loading}
+          </Row>
+          <Row5>
+            <StyledInput3 disabled={loading}
+              aria-label="Custom specialization"
               placeholder="Custom specialization..."
               value={customSpec}
               onChange={(e) => setCustomSpec(e.target.value)}
@@ -282,48 +234,31 @@ const AddTechnicianForm: React.FC<{
                   addCustomSpecialization();
                 }
               }}
-              style={{ flex: 1 }}
             />
-            <Button
+            <StyledButton
               type="button"
               variant="outline"
               onClick={addCustomSpecialization}
               disabled={!customSpec.trim()}
-              style={{ flexShrink: 0 }}
+              icon={<PlusIcon size={16} />}
             >
-              <PlusIcon
-                size={16}
-                style={{ marginRight: "0.25rem" }}
-              />
               Add
-            </Button>
-          </div>
-        </div>
+            </StyledButton>
+          </Row5>
+        </Stack2>
 
         {submitError && (
-          <div style={{ ...styles.errorBanner, marginTop: "1rem" }}>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </div>
+          </StyledError>
         )}
-        </div>
+        </Stack>
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon
-              size={16}
-              style={{ marginRight: "0.5rem" }}
-            />
-          )}
-          {isEdit ? "Update Technician" : "Save Technician"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: isEdit ? "Update Technician" : "Save Technician", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };
@@ -341,7 +276,7 @@ const AddTechnicianModal: React.FC<AddTechnicianModalProps> = (props) => {
 
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()} nested={mode === "nested"}>
-      <ModalContent style={{ maxWidth: "32rem", padding: 0 }}>
+      <StyledModalContent>
         {isOpen && (
           <AddTechnicianForm
             onClose={onClose}
@@ -351,7 +286,7 @@ const AddTechnicianModal: React.FC<AddTechnicianModalProps> = (props) => {
             technicianToEdit={technicianToEdit}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

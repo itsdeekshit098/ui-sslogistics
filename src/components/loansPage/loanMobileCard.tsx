@@ -4,16 +4,18 @@ import { Building2Icon, TruckIcon } from "@ui/icons";
 import { Badge } from "@ui/components/badge";
 import { Money } from "@ui/components/money";
 import { formatDateCompact } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import { getLoanStatusLabel, type Loan } from "./loansPage.types";
 import { progressPercent, relativeDueLabel } from "./loansPage.utils";
+import { Box } from "@ui/components/box";
+import { Text } from "@ui/components/text";
+import { Box2, Box3, Box4, Box5, Box6, Box7, Box8, Row, Row2, Row3, Row4, Text2, Text3, InfoIcon, StyledBox9 } from "./loanMobileCard.styled";
 
 function InfoRow({ icon: Icon, label }: { icon: typeof TruckIcon; label: string }) {
   return (
-    <div className="mt-0.5 flex items-center gap-1.5 text-[12.5px] text-muted-foreground">
-      <Icon size={13} className="shrink-0" />
-      <span className="truncate">{label}</span>
-    </div>
+    <Row>
+      <InfoIcon as={Icon} size={13} />
+      <Text2>{label}</Text2>
+    </Row>
   );
 }
 
@@ -25,62 +27,56 @@ export function LoanMobileCard({ loan }: { loan: Loan }) {
   const subtitle = [loan.loan_type, loan.loan_number, collateral].filter(Boolean).join(" · ");
 
   return (
-    <div data-testid={`loan-card-${loan.id}`}>
-      <div className="flex items-center gap-2">
-        <span className="min-w-0 flex-1 truncate text-[15px] font-extrabold text-foreground">
+    <Box data-testid={`loan-card-${loan.id}`}>
+      <Row2>
+        <Text3>
           {loan.lenders?.name ?? loan.loan_type}
-        </span>
+        </Text3>
         <Badge variant={loan.status === "ACTIVE" ? "secondary" : "outline"}>
           {getLoanStatusLabel(loan.status)}
         </Badge>
-      </div>
+      </Row2>
       {loan.entities && <InfoRow icon={Building2Icon} label={loan.entities.name} />}
       {subtitle && <InfoRow icon={TruckIcon} label={subtitle} />}
 
-      <div className="mt-2 flex items-end gap-3">
-        <div className="min-w-0 flex-1">
-          <div className="text-[10.5px] text-muted-foreground">Outstanding</div>
-          <div
-            className={cn(
-              "text-[15px] font-extrabold",
-              overdue ? "text-destructive" : "text-foreground",
-            )}
+      <Row3>
+        <Box2>
+          <Box3>Outstanding</Box3>
+          <Box4
+            $overdue={Boolean(overdue)}
           >
             <Money value={balance.outstanding} />
-          </div>
-        </div>
-        <div className="text-right">
-          <div className={cn("text-[10.5px]", overdue ? "text-destructive" : "text-muted-foreground")}>
+          </Box4>
+        </Box2>
+        <Box5>
+          <Box6 $overdue={Boolean(overdue)}>
             {overdue ? "Overdue" : "Next EMI"}
-          </div>
-          <div
-            className={cn(
-              "text-xs font-bold",
-              overdue ? "text-destructive" : "text-muted-foreground",
-            )}
+          </Box6>
+          <Box7
+            $overdue={Boolean(overdue)}
           >
             {balance.next_due_date
               ? `${formatDateCompact(balance.next_due_date)} · ${
                   overdue ? `${balance.overdue_count} overdue` : relativeDueLabel(balance.next_due_date)
                 }`
               : "Fully paid"}
-          </div>
-        </div>
-      </div>
+          </Box7>
+        </Box5>
+      </Row3>
 
-      <div className="mt-2 h-[5px] overflow-hidden rounded bg-border">
-        <div
-          className={cn("h-full rounded", overdue ? "bg-destructive" : "bg-primary")}
-          style={{ width: `${progressPercent(balance.installments_paid, loan.total_installments)}%` }}
+      <Box8>
+        <StyledBox9
+          $overdue={Boolean(overdue)}
+          $width={`${progressPercent(balance.installments_paid, loan.total_installments)}%`}
         />
-      </div>
-      <div className="mt-[3px] flex justify-between gap-2 text-[10.5px] text-muted-foreground">
-        <span>
+      </Box8>
+      <Row4>
+        <Text>
           {balance.installments_paid}/{loan.total_installments}
           {balance.installments_left > 0 && ` - ${balance.installments_left} rem`}
-        </span>
-        {balance.final_due_date && <span>Last EMI {formatDateCompact(balance.final_due_date)}</span>}
-      </div>
-    </div>
+        </Text>
+        {balance.final_due_date && <Text>Last EMI {formatDateCompact(balance.final_due_date)}</Text>}
+      </Row4>
+    </Box>
   );
 }

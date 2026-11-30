@@ -4,7 +4,7 @@ import {
   CONTAINER_LENGTHS,
   TRUCK_TYPES,
   VEHICLE_TYPES,
-} from "@/app/admin/vehicles/vehicles.types";
+} from "@/components/vehiclesPage/vehiclesPage.types";
 import type { ClientDeployment } from "./clientsPage.types";
 
 // Deployment specs reuse the vehicles module's enums and labels, so a

@@ -1,21 +1,20 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import { Skeleton } from "@ui/components/skeleton";
+import { clearLookups } from "@/store/lookupsSlice";
+import { useAppDispatch } from "@/store/hooks";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
 import dynamic from "next/dynamic";
-import { PlusIcon, Trash2Icon, SlidersIcon } from "@ui/icons";
+import { Trash2Icon, SlidersIcon, PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Badge } from "@ui/components/badge";
-import { Tabs } from "@ui/components/tabs";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@ui/components/card";
+import { Tabs, tabPanelProps } from "@ui/components/tabs";
+import { Card, CardDescription, CardHeader } from "@ui/components/card";
 import type { LookupOption } from "@/components/lookupSelect";
+import { Box2, Box3, Box4, Row, Row2, Row3, Row4, Row5, StyledButton, StyledCardContent, StyledList, Text2, LoadingRows } from "./listSettings.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -30,46 +29,33 @@ const CATEGORIES = [
   { key: "client_type", label: "Client Types" },
   { key: "contact_role", label: "Contact Roles" },
   { key: "payment_method", label: "Payment Methods" },
+  { key: "bank_name", label: "Bank Names" },
 ];
 
 export function ListSettings() {
   const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].key);
-  const [options, setOptions] = useState<LookupOption[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  // include_inactive so switched-off options remain manageable here, even
+  // though the pickers elsewhere hide them.
+  const optionList = useLoadData<{ data: LookupOption[] }>(
+    `/api/lookups?category=${encodeURIComponent(activeCategory)}&include_inactive=true`,
+    { fallbackError: "Failed to load list" },
+  );
+  const options = optionList.data?.data ?? [];
+  const loading = optionList.loading;
+  // A failed add or switch shows here too, under the load's own error.
+  const [actionError, setError] = useState<string | null>(null);
+  const error = optionList.error ?? actionError;
+  const setOptions = (change: (list: LookupOption[]) => LookupOption[]) =>
+    optionList.updateData((current) => ({ data: change(current?.data ?? []) }));
 
   const [newLabel, setNewLabel] = useState("");
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
 
+  const dispatch = useAppDispatch();
   const [deleteTarget, setDeleteTarget] = useState<LookupOption | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  const fetchOptions = useCallback(async (category: string) => {
-    setLoading(true);
-    setError(null);
-    try {
-      // include_inactive so switched-off options remain manageable here, even
-      // though the pickers elsewhere hide them.
-      const res = await fetch(
-        `/api/lookups?category=${encodeURIComponent(category)}&include_inactive=true`,
-      );
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to load list");
-      }
-      setOptions(json.data.data ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load list");
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void fetchOptions(activeCategory);
-  }, [activeCategory, fetchOptions]);
 
   const handleAdd = async () => {
     const label = newLabel.trim();
@@ -77,77 +63,67 @@ export function ListSettings() {
 
     setAdding(true);
     setError(null);
-    try {
-      const res = await fetch("/api/lookups", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ category: activeCategory, label }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to add option");
-      }
-      setOptions((prev) => [...prev, json.data.option]);
+    const result = await callApi<{ option: LookupOption }>("/api/lookups", {
+      method: "POST",
+      body: { category: activeCategory, label },
+      fallbackError: "Failed to add option",
+    });
+    if (result.ok) {
+      setOptions((prev) => [...prev, result.data.option]);
+      // Dropdowns using this list load it again.
+      dispatch(clearLookups(activeCategory));
       setNewLabel("");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add option");
-    } finally {
-      setAdding(false);
+    } else {
+      setError(result.error);
     }
+    setAdding(false);
   };
 
   const handleToggleActive = async (option: LookupOption) => {
     setBusyId(option.id);
     setError(null);
-    try {
-      const res = await fetch("/api/lookups", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: option.id, is_active: !option.is_active }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to update option");
-      }
-      setOptions((prev) =>
-        prev.map((o) => (o.id === option.id ? json.data.option : o)),
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update option");
-    } finally {
-      setBusyId(null);
+    const result = await callApi<{ option: LookupOption }>("/api/lookups", {
+      method: "PUT",
+      body: { id: option.id, is_active: !option.is_active },
+      fallbackError: "Failed to update option",
+    });
+    if (result.ok) {
+      const updated = result.data.option;
+      setOptions((prev) => prev.map((o) => (o.id === option.id ? updated : o)));
+      // Dropdowns using this list load it again.
+      dispatch(clearLookups(activeCategory));
+    } else {
+      setError(result.error);
     }
+    setBusyId(null);
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
     setDeleteLoading(true);
     setDeleteError(null);
-    try {
-      const res = await fetch(`/api/lookups?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const json = await res.json();
-        setDeleteError(json.error || "Failed to delete");
-        return;
-      }
-      setOptions((prev) => prev.filter((o) => o.id !== deleteTarget.id));
-      setDeleteTarget(null);
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
+    const result = await callApi(`/api/lookups?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete",
+    });
+    setDeleteLoading(false);
+    if (!result.ok) {
+      setDeleteError(result.error);
+      return;
     }
+    setOptions((prev) => prev.filter((o) => o.id !== deleteTarget.id));
+    // Dropdowns using this list load it again.
+    dispatch(clearLookups(activeCategory));
+    setDeleteTarget(null);
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg sm:text-2xl">
+        <Row>
           <SlidersIcon size={18} />
           Dropdown Lists
-        </CardTitle>
+        </Row>
         <CardDescription>
           Options behind the app&rsquo;s configurable dropdowns. New options can
           also be added directly from any dropdown that uses them. Built-in
@@ -156,7 +132,7 @@ export function ListSettings() {
         </CardDescription>
       </CardHeader>
 
-      <CardContent className="space-y-4">
+      <StyledCardContent>
         <Tabs
           idPrefix="lists"
           items={CATEGORIES}
@@ -164,13 +140,10 @@ export function ListSettings() {
           onValueChange={setActiveCategory}
         />
 
-        <div
-          role="tabpanel"
-          id={`lists-panel-${activeCategory}`}
-          aria-labelledby={`lists-tab-${activeCategory}`}
-          className="space-y-4"
+        <Box2
+          {...tabPanelProps(activeCategory, "lists")}
         >
-          <div className="flex gap-2">
+          <Row2>
             <Input
               value={newLabel}
               disabled={adding}
@@ -183,51 +156,47 @@ export function ListSettings() {
                 }
               }}
             />
-            <Button onClick={handleAdd} disabled={adding || !newLabel.trim()}>
-              {adding ? (
-                <Spinner size="sm" className="mr-2" />
-              ) : (
-                <PlusIcon size={16} style={{ marginRight: "0.5rem" }} />
-              )}
+            <Button onClick={handleAdd} disabled={adding || !newLabel.trim()} loading={adding} icon={<PlusIcon size={16} />}>
               Add
             </Button>
-          </div>
+          </Row2>
 
           {error && (
-            <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+            <Box3>
               {error}
-            </div>
+            </Box3>
           )}
 
           {loading ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
-              Loading…
-            </div>
+            <LoadingRows aria-busy="true" aria-label="Loading options">
+              {[60, 45, 70, 50].map((width) => (
+                <Skeleton key={width} block width={`${width}%`} height="1.25rem" />
+              ))}
+            </LoadingRows>
+          ) : optionList.error ? (
+            <Button variant="outline" size="sm" onClick={optionList.reload}>
+              Try again
+            </Button>
           ) : options.length === 0 ? (
-            <div className="py-6 text-center text-sm text-muted-foreground">
+            <Box4>
               No options in this list yet.
-            </div>
+            </Box4>
           ) : (
-            <ul className="divide-y divide-border rounded-xl border">
+            <StyledList>
               {options.map((option) => (
-                <li
+                <Row3
                   key={option.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3"
                 >
-                  <div className="flex min-w-0 items-center gap-2">
-                    <span
-                      className={
-                        option.is_active
-                          ? "truncate font-medium text-foreground"
-                          : "truncate text-muted-foreground line-through"
-                      }
+                  <Row4>
+                    <Text2
+                      $optionIsActive={Boolean(option.is_active)}
                     >
                       {option.label}
-                    </span>
+                    </Text2>
                     {option.is_system && <Badge variant="outline">Built-in</Badge>}
-                  </div>
+                  </Row4>
 
-                  <div className="flex shrink-0 items-center gap-2">
+                  <Row5>
                     <Button
                       variant="outline"
                       size="sm"
@@ -237,23 +206,23 @@ export function ListSettings() {
                       {option.is_active ? "Turn off" : "Turn on"}
                     </Button>
                     {!option.is_system && (
-                      <Button
+                      <StyledButton
                         variant="outline"
                         size="sm"
-                        className="text-destructive hover:bg-destructive/10"
                         onClick={() => setDeleteTarget(option)}
                         aria-label={`Delete ${option.label}`}
+                        title={`Delete ${option.label}`}
                       >
                         <Trash2Icon size={14} />
-                      </Button>
+                      </StyledButton>
                     )}
-                  </div>
-                </li>
+                  </Row5>
+                </Row3>
               ))}
-            </ul>
+            </StyledList>
           )}
-        </div>
-      </CardContent>
+        </Box2>
+      </StyledCardContent>
 
       <ConfirmModal
         isOpen={!!deleteTarget}

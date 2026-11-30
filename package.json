@@ -21,23 +21,23 @@
   },
   "dependencies": {
     "@radix-ui/react-select": "^2.2.6",
-    "@sentry/nextjs": "^10.63.0",
+    "@reduxjs/toolkit": "^2.15.0",
+    "@sentry/nextjs": "^10.78.0",
     "@supabase/ssr": "^0.10.2",
     "@supabase/supabase-js": "^2.103.0",
+    "@tanstack/react-table": "^8.21.3",
     "@wrksz/themes": "^0.8.3",
-    "clsx": "^2.1.1",
     "firebase-admin": "^14.1.0",
     "framer-motion": "^12.24.11",
     "jszip": "^3.10.1",
-    "next": "^16.2.6",
+    "next": "^16.4.6",
     "react": "19.2.3",
     "react-dom": "19.2.3",
-    "styled-components": "^6.6.0",
-    "tailwind-merge": "^3.4.0"
+    "react-redux": "^9.3.1",
+    "styled-components": "^6.6.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.62.1",
-    "@tailwindcss/postcss": "^4",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^20",
@@ -47,11 +47,10 @@
     "@vitest/coverage-v8": "^4.1.10",
     "dotenv": "^17.4.2",
     "eslint": "^9",
-    "eslint-config-next": "^16.2.6",
+    "eslint-config-next": "^16.4.6",
     "husky": "^9.1.7",
     "jest-styled-components": "^7.4.1",
     "jsdom": "^29.1.1",
-    "tailwindcss": "^4",
     "typescript": "^5",
     "vitest": "^4.1.10"
   }

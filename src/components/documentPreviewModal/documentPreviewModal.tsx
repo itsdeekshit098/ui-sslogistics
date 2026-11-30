@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Modal, ModalContent } from "@ui/components/modal";
+import { Modal } from "@ui/components/modal";
 import { Button } from "@ui/components/button";
 import { DownloadIcon } from "@ui/icons";
 import { Spinner } from "@ui/components/spinner";
 import type { DocumentPreviewModalProps } from "./documentPreviewModal.types";
-import * as styles from "./documentPreviewModal.style";
+import { Paragraph } from "@ui/components/text";
+import { Box2, Heading2, Row, Row2, Text2, Row3, Row4, Stack, Stack2, StyledFrame, StyledImage } from "./documentPreviewModal.styled";
 
 /** Check whether a file path represents an image (vs. PDF/other). */
 function isImageFile(filePath: string): boolean {
@@ -56,52 +57,48 @@ export function DocumentPreviewModal({
 
   return (
     <Modal open={isOpen} onOpenChange={handleOpenChange} nested>
-      <ModalContent style={styles.previewContainer}>
+      <Stack>
         {/* ── Header ── */}
-        <div className={styles.headerWrapper}>
-          <h3 className={styles.headerTitle}>{label}</h3>
-          <div className={styles.downloadButtonWrapper}>
-            <a
+        <Row>
+          <Heading2 level={3}>{label}</Heading2>
+          <Box2>
+            <Row2
               href={downloadUrl}
               download
-              className={styles.downloadLink}
               aria-label="Download document"
               title="Download"
             >
               <DownloadIcon size={14} />
-              <span className={styles.downloadLabel}>Download</span>
-            </a>
-          </div>
-        </div>
+              <Text2>Download</Text2>
+            </Row2>
+          </Box2>
+        </Row>
 
         {/* ── Content area ── */}
-        <div style={styles.contentArea}>
+        <Row3>
           {/* Loading overlay (shown while iframe/image is loading) */}
           {isLoading && !hasError && (
-            <div style={styles.loadingContainer}>
+            <Row4>
               <Spinner size="md" centered label="Loading preview" />
-            </div>
+            </Row4>
           )}
 
           {/* Error state */}
           {hasError && (
-            <div style={styles.errorContainer}>
-              <p>Failed to load the document.</p>
+            <Stack2>
+              <Paragraph>Failed to load the document.</Paragraph>
               <Button variant="outline" size="sm" onClick={() => onClose()}>
                 Close
               </Button>
-            </div>
+            </Stack2>
           )}
 
           {/* PDF preview via iframe */}
           {!isImage && !hasError && (
-            <iframe
+            <StyledFrame
               src={proxyUrl}
               title={`Preview: ${label}`}
-              style={{
-                ...styles.iframe,
-                display: isLoading ? "none" : "block",
-              }}
+              $isLoading={Boolean(isLoading)}
               onLoad={handleLoad}
               onError={handleError}
             />
@@ -109,20 +106,16 @@ export function DocumentPreviewModal({
 
           {/* Image preview */}
           {isImage && !hasError && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
+            <StyledImage
               src={proxyUrl}
               alt={label}
-              style={{
-                ...styles.previewImage,
-                display: isLoading ? "none" : "block",
-              }}
+              $isLoading={Boolean(isLoading)}
               onLoad={handleLoad}
               onError={handleError}
             />
           )}
-        </div>
-      </ModalContent>
+        </Row3>
+      </Stack>
     </Modal>
   );
 }

@@ -3,12 +3,10 @@
 import { forwardRef, useState } from "react";
 import { composeRefs } from "../../utils/composeRefs";
 import { useControllableState } from "../../hooks/useControllableState";
-import { ChevronLeftIcon, ChevronRightIcon } from "../../icons";
 import { Popover } from "../popover";
-import { Footer, FooterButton, Header, NavButton, Title } from "../datePicker/calendar.styles";
 import { Trigger, TrailingIcon, Value, Wrapper } from "../datePicker/datePicker.styles";
-import { formatMonthShort, monthName, parseISOMonth, toISOMonth } from "../datePicker/datePicker.utils";
-import { MonthButton, MonthGrid, Panel } from "./monthPicker.styles";
+import { formatMonthShort, parseISOMonth } from "../datePicker/datePicker.utils";
+import { MonthCalendar } from "./monthCalendar";
 import type { MonthPickerProps } from "./monthPicker.types";
 
 /**
@@ -41,9 +39,7 @@ export const MonthPicker = forwardRef<HTMLButtonElement, MonthPickerProps>(funct
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const selected = parseISOMonth(month) ? month : null;
-  const [year, setYear] = useState(() => (parseISOMonth(selected) ?? parseISOMonth(currentMonth))?.y ?? 1970);
 
-  const outOfRange = (iso: string) => (!!min && iso < min) || (!!max && iso > max);
   const choose = (iso: string | null) => {
     setMonth(iso);
     setOpen(false);
@@ -64,9 +60,7 @@ export const MonthPicker = forwardRef<HTMLButtonElement, MonthPickerProps>(funct
         $invalid={invalid}
         onClick={(event) => {
           onClick?.(event);
-          if (event.defaultPrevented) return;
-          if (!open) setYear((parseISOMonth(selected) ?? parseISOMonth(currentMonth) ?? { y: year }).y);
-          setOpen((o) => !o);
+          if (!event.defaultPrevented) setOpen((o) => !o);
         }}
       >
         <Value>{selected ? formatMonthShort(selected) : placeholder}</Value>
@@ -74,46 +68,14 @@ export const MonthPicker = forwardRef<HTMLButtonElement, MonthPickerProps>(funct
       </Trigger>
 
       <Popover open={open && !disabled} onOpenChange={setOpen} anchor={anchor} width={288}>
-        <Panel data-ui="month-panel">
-          <Header>
-            <NavButton type="button" aria-label="Previous year" onClick={() => setYear((y) => y - 1)}>
-              <ChevronLeftIcon size={16} />
-            </NavButton>
-            <Title aria-live="polite">{year}</Title>
-            <NavButton type="button" aria-label="Next year" onClick={() => setYear((y) => y + 1)}>
-              <ChevronRightIcon size={16} />
-            </NavButton>
-          </Header>
-          <MonthGrid role="group" aria-label={`Months of ${year}`}>
-            {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
-              const iso = toISOMonth(year, m);
-              return (
-                <MonthButton
-                  key={iso}
-                  type="button"
-                  aria-pressed={iso === selected}
-                  aria-label={`${monthName(m)} ${year}`}
-                  disabled={outOfRange(iso)}
-                  $selected={iso === selected}
-                  $current={iso === currentMonth}
-                  onClick={() => choose(iso)}
-                >
-                  {monthName(m)}
-                </MonthButton>
-              );
-            })}
-          </MonthGrid>
-          <Footer>
-            <FooterButton type="button" disabled={outOfRange(currentMonth)} onClick={() => choose(currentMonth)}>
-              This month
-            </FooterButton>
-            {clearable && (
-              <FooterButton type="button" disabled={!selected} onClick={() => choose(null)}>
-                Clear
-              </FooterButton>
-            )}
-          </Footer>
-        </Panel>
+        <MonthCalendar
+          value={selected}
+          currentMonth={currentMonth}
+          min={min}
+          max={max}
+          clearable={clearable}
+          onSelect={choose}
+        />
       </Popover>
     </Wrapper>
   );

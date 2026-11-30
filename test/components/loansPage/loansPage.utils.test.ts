@@ -50,6 +50,13 @@ describe("daysFromtoday / relativeDueLabel", () => {
     expect(relativeDueLabel("2026-08-16")).toBe("today");
   });
 
+  it("counts from the day in India, not the UTC day", () => {
+    vi.useFakeTimers();
+    // 01:30 on 17 Aug in India, still 16 Aug in UTC.
+    vi.setSystemTime(new Date("2026-08-16T20:00:00Z"));
+    expect(relativeDueLabel("2026-08-17")).toBe("today");
+  });
+
   it("says 'tomorrow' / 'yesterday' at the ±1 day boundary", () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-08-16T09:00:00Z"));

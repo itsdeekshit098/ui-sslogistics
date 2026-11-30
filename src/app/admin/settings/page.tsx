@@ -1,13 +1,14 @@
 import { MaintenanceSettings } from "@/components/maintenanceSettings";
 import { AppVersionSettings } from "@/components/appVersionSettings";
 import { ListSettings } from "@/components/listSettings";
+import { Box2 } from "./page.styled";
 
 export default function AdminSettingsPage() {
   return (
-    <div className="space-y-6">
+    <Box2>
       <MaintenanceSettings />
       <AppVersionSettings />
       <ListSettings />
-    </div>
+    </Box2>
   );
 }

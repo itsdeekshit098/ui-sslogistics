@@ -1,37 +1,28 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import {
-  ShieldIcon,
-  ShieldOffIcon,
-  ShieldCheckIcon,
-  ChevronDownIcon,
-  ChevronRightIcon,
-  MonitorIcon,
-  LogOutIcon,
-  KeyRoundIcon,
-  EyeIcon,
-  EyeOffIcon,
-} from "@ui/icons";
+import { LoadingOverlay } from "@ui/components/loadingOverlay";
+import { PasswordInput } from "@ui/components/passwordInput";
+import React, { useState, useEffect } from "react";
+import { callApi, type ApiResult } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
+import { ShieldOffIcon, ShieldCheckIcon, ChevronDownIcon, ChevronRightIcon, LogOutIcon, KeyRoundIcon } from "@ui/icons";
 import dynamic from "next/dynamic";
 import { useAuth } from "@/context/AuthContext";
 import { isSuperAdmin } from "@/lib/routePermissions";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { SessionsPageSkeleton } from "./sessionsPageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import type { SessionUser } from "./sessionsPage.types";
 import { Button } from "@ui/components/button";
-import { Label } from "@ui/components/label";
-import { Input } from "@ui/components/input";
-import * as styles from "./sessionsPage.style";
+import { Badge, type BadgeVariant } from "@ui/components/badge";
+import { StatusDot } from "@ui/components/statusDot";
+import { PlainTableBody, PlainTableHead } from "@ui/components/plainTable";
+import { Box2, Box3, Heading2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Stack, Stack2, Stack3, Stack4, Stack5, Stack6, Stack7, StyledButton, StyledButton2, StyledButton3, StyledKeyRoundIcon, StyledLogOutIcon, StyledMonitorIcon, StyledPlainTable, StyledPlainTableCell, StyledPlainTableCell2, StyledPlainTableCell3, StyledPlainTableHeaderCell, StyledPlainTableHeaderCell2, StyledPlainTableRow, StyledPlainTableRow2, StyledPlainTableRow3, StyledShieldCheckIcon, StyledShieldIcon, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./sessionsPage.styled";
 
 // Lazy-loaded: only needed once a user opens it, so it shouldn't bloat the
 // initial page chunk that has to load before anything (including the
 // skeleton) can paint.
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const ConfirmModal = dynamic(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal), { ssr: false });
 
 /** Format a date string to a short, readable form. */
 function formatDate(dateStr: string | null): string {
@@ -39,7 +30,7 @@ function formatDate(dateStr: string | null): string {
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return "Invalid";
   return d.toLocaleString("en-IN", {
-    day: "2-digit",
+    day: "numeric",
     month: "short",
     year: "numeric",
     hour: "2-digit",
@@ -48,17 +39,16 @@ function formatDate(dateStr: string | null): string {
   });
 }
 
-/** Pick the right role badge style. */
-function getRoleBadgeStyle(role: string | null): React.CSSProperties {
+/** The badge variant for a role: the admin roles stand out, the rest stay quiet. */
+function getRoleBadgeVariant(role: string | null): BadgeVariant {
   switch (role) {
     case "admin":
-      return styles.roleBadgeAdmin;
+    case "superadmin":
+      return "info-subtle";
     case "staff":
-      return styles.roleBadgeStaff;
-    case "driver":
-      return styles.roleBadgeDriver;
+      return "secondary";
     default:
-      return styles.roleBadgeDefault;
+      return "outline";
   }
 }
 
@@ -68,14 +58,23 @@ export function SessionsPage() {
   const { userRole, loading: authLoading } = useAuth();
   const isAdmin = isSuperAdmin(userRole);
 
-  const [users, setUsers] = useState<SessionUser[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   // Pagination state
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
   const perPage = 20;
+
+  const list = useLoadData<{ users: SessionUser[]; total: number }>(
+    !authLoading && isAdmin ? `/api/admin/sessions?page=${page}&perPage=${perPage}` : null,
+    { fallbackError: "Failed to load users" },
+  );
+  const users = list.data?.users ?? [];
+  const total = list.data?.total ?? 0;
+  const { reload: fetchUsers } = list;
+  // Past the last page (users were removed meanwhile): the effect below goes
+  // back to page 1, and the skeleton stays up so nothing flashes.
+  const pastLastPage = !list.loading && list.data !== undefined && users.length === 0 && page > 1;
+  const loading = list.loading || pastLastPage;
+  const error =
+    !authLoading && !isAdmin ? "You do not have permission to view this page" : list.error;
 
   // Expanded user rows (to show sessions)
   const [expandedUsers, setExpandedUsers] = useState<Set<string>>(new Set());
@@ -87,50 +86,12 @@ export function SessionsPage() {
 
   // Password reset state
   const [newPassword, setNewPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const fetchUsers = useCallback(async () => {
-    let shouldClearLoading = true;
-    try {
-      setLoading(true);
-      setError(null);
-      const res = await fetch(`/api/admin/sessions?page=${page}&perPage=${perPage}`);
-      const json = await res.json();
-
-      if (!res.ok || !json.success) {
-        setError(json.error || "Failed to load users");
-        return;
-      }
-
-      const fetchedUsers = json.data?.users ?? [];
-      const fetchedTotal = json.data?.total ?? 0;
-
-      // If we're on a page beyond results (e.g. users were deleted), reset to page 1
-      // Keep loading=true so there's no flash before the re-fetch
-      if (fetchedUsers.length === 0 && page > 1) {
-        shouldClearLoading = false;
-        setPage(1);
-        return;
-      }
-
-      setUsers(fetchedUsers);
-      setTotal(fetchedTotal);
-    } catch {
-      setError("Failed to load users");
-    } finally {
-      if (shouldClearLoading) setLoading(false);
-    }
-  }, [page, perPage]);
-
   useEffect(() => {
-    if (!authLoading && isAdmin) {
-      fetchUsers();
-    } else if (!authLoading && !isAdmin) {
-      setLoading(false);
-      setError("You do not have permission to view this page");
-    }
-  }, [authLoading, isAdmin, fetchUsers]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- one step back, only when a page came back empty
+    if (pastLastPage) setPage(1);
+  }, [pastLastPage]);
 
   const toggleExpand = (userId: string) => {
     setExpandedUsers((prev) => {
@@ -154,7 +115,6 @@ export function SessionsPage() {
     setActionTarget(null);
     setActionError(null);
     setNewPassword("");
-    setShowPassword(false);
   };
 
   const handleConfirmAction = async () => {
@@ -162,55 +122,39 @@ export function SessionsPage() {
     setActionLoading(true);
     setActionError(null);
 
-    try {
-      let res: Response;
-
-      if (actionType === "resetPassword") {
-        if (!newPassword || newPassword.length < 6) {
-          setActionError("Password must be at least 6 characters");
-          setActionLoading(false);
-          return;
-        }
-
-        res = await fetch("/api/admin/sessions", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: actionTarget.id,
-            newPassword,
-          }),
-        });
-      } else if (actionType === "revoke") {
-        res = await fetch(
-          `/api/admin/sessions?userId=${actionTarget.id}`,
-          { method: "DELETE" },
-        );
-      } else {
-        res = await fetch("/api/admin/sessions", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId: actionTarget.id,
-            action: actionType,
-          }),
-        });
-      }
-
-      const json = await res.json();
-
-      if (!res.ok || !json.success) {
-        setActionError(json.error || "Action failed");
-        setActionLoading(false);
-        return;
-      }
-
-      await fetchUsers();
-      closeAction();
-    } catch {
-      setActionError("Something went wrong");
-    } finally {
+    if (actionType === "resetPassword" && (!newPassword || newPassword.length < 6)) {
+      setActionError("Password must be at least 6 characters");
       setActionLoading(false);
+      return;
     }
+
+    let result: ApiResult<unknown>;
+    if (actionType === "resetPassword") {
+      result = await callApi("/api/admin/sessions", {
+        method: "PATCH",
+        body: { userId: actionTarget.id, newPassword },
+        fallbackError: "Action failed",
+      });
+    } else if (actionType === "revoke") {
+      result = await callApi(`/api/admin/sessions?userId=${actionTarget.id}`, {
+        method: "DELETE",
+        fallbackError: "Action failed",
+      });
+    } else {
+      result = await callApi("/api/admin/sessions", {
+        method: "PUT",
+        body: { userId: actionTarget.id, action: actionType },
+        fallbackError: "Action failed",
+      });
+    }
+    setActionLoading(false);
+
+    if (!result.ok) {
+      setActionError(result.error);
+      return;
+    }
+    fetchUsers();
+    closeAction();
   };
 
   const getModalConfig = () => {
@@ -225,35 +169,37 @@ export function SessionsPage() {
           title: "Ban User",
           description: `Are you sure you want to ban ${identity}? They will be unable to log in until unbanned.`,
           confirmText: "Ban User",
-          icon: <ShieldIcon size={24} className="text-destructive" />,
+          icon: <StyledShieldIcon size={24} />,
         };
       case "unban":
         return {
           title: "Unban User",
           description: `Are you sure you want to unban ${identity}? They will regain access to the portal.`,
           confirmText: "Unban User",
-          icon: <ShieldCheckIcon size={24} className="text-emerald-500" />,
+          icon: <StyledShieldCheckIcon size={24} />,
         };
       case "revoke":
         return {
           title: "Revoke All Sessions",
           description: `Are you sure you want to force sign out ${identity} from all devices? They will need to log in again.`,
           confirmText: "Revoke Sessions",
-          icon: <LogOutIcon size={24} className="text-amber-500" />,
+          icon: <StyledLogOutIcon size={24} />,
         };
       case "resetPassword":
         return {
           title: "Reset Password",
           description: `Set a new password for ${identity}. They will be signed out from all devices and must log in with the new password.`,
           confirmText: "Reset Password",
-          icon: <KeyRoundIcon size={24} className="text-indigo-500" />,
+          icon: <StyledKeyRoundIcon size={24} />,
         };
     }
   };
 
   // ── Loading / Error / Auth states ──
-  if (authLoading || loading) {
-    return <PageSkeleton variant="admin" />;
+  // The whole page is a skeleton only the first time; turning a page keeps the
+  // heading and rows on screen, dimmed.
+  if (authLoading || (loading && !list.data)) {
+    return <SessionsPageSkeleton />;
   }
 
   if (error) {
@@ -261,368 +207,219 @@ export function SessionsPage() {
   }
 
   if (!isAdmin) {
-    return (
-      <ErrorState description="You do not have permission to view this page" />
-    );
+    return <ErrorState description="You do not have permission to view this page" />;
   }
 
   const modalConfig = getModalConfig();
 
-  return (
-    <div style={styles.pageContainer}>
-      {/* Header */}
-      <div style={styles.headerRow} className="max-md:!hidden">
-        <h1 style={styles.pageTitle}>Session Management</h1>
-        <p style={styles.pageDescription}>
-          View all registered users, their active sessions, and manage access.
-        </p>
-      </div>
+  const renderSessions = (user: SessionUser, full?: boolean) => (
+    <Stack $full={Boolean(full)}>
+      {user.sessions.map((s) => (
+        <Row key={s.id}>
+          <StyledMonitorIcon size={14} />
+          <Stack2>
+            <Text2>{s.device}</Text2>
+            <Text3>
+              IP: {s.ip} · Active: {formatDate(s.lastActiveAt)}
+            </Text3>
+          </Stack2>
+        </Row>
+      ))}
+    </Stack>
+  );
 
-      {users.length === 0 ? (
+  const renderActions = (user: SessionUser, sessionCount: number, stretch?: boolean) => {
+    return (
+      <>
+        <StyledButton variant="outline" size="sm" $stretch={Boolean(stretch)} onClick={() => openAction(user, "resetPassword")}>
+          <KeyRoundIcon size={14} />
+          Password
+        </StyledButton>
+        {sessionCount > 0 && (
+          <StyledButton variant="outline" size="sm" $stretch={Boolean(stretch)} onClick={() => openAction(user, "revoke")}>
+            <LogOutIcon size={14} />
+            Revoke
+          </StyledButton>
+        )}
+        {user.isBanned ? (
+          <StyledButton variant="outline" size="sm" $stretch={Boolean(stretch)} onClick={() => openAction(user, "unban")}>
+            <ShieldCheckIcon size={14} />
+            Unban
+          </StyledButton>
+        ) : (
+          <StyledButton2
+            variant="outline"
+            size="sm"
+            $stretch={Boolean(stretch)}
+            onClick={() => openAction(user, "ban")}
+          >
+            <ShieldOffIcon size={14} />
+            Ban
+          </StyledButton2>
+        )}
+      </>
+    );
+  };
+
+  return (
+    <Stack3>
+      {/* Header */}
+      <Box2>
+        <Heading2 level={1}>Session management</Heading2>
+        <Paragraph2>
+          View all registered users, their active sessions, and manage access.
+        </Paragraph2>
+      </Box2>
+
+      <LoadingOverlay busy={loading}>
+      {users.length === 0 && !loading ? (
         <EmptyState title="No users found" />
       ) : (
         <>
-          {/* ── Desktop Table ── */}
-          <div className="hidden md:block" style={styles.tableWrapper}>
-            <div style={{ width: "100%", overflowX: "auto" }}>
-              <table style={styles.table}>
-                <thead>
-                  <tr>
-                    <th style={styles.th}>User</th>
-                    <th style={styles.th}>Role</th>
-                    <th style={styles.th}>Status</th>
-                    <th style={styles.th}>Sessions</th>
-                    <th style={styles.th}>Last Sign In</th>
-                    <th style={{ ...styles.th, textAlign: "right" }}>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((user) => {
-                    const isExpanded = expandedUsers.has(user.id);
-                    const sessionCount = user.sessions?.length || 0;
+          {/* ── Desktop table ── */}
+          <Box3>
+            <StyledPlainTable>
+              <PlainTableHead>
+                <StyledPlainTableRow>
+                  <StyledPlainTableHeaderCell>User</StyledPlainTableHeaderCell>
+                  <StyledPlainTableHeaderCell>Role</StyledPlainTableHeaderCell>
+                  <StyledPlainTableHeaderCell>Status</StyledPlainTableHeaderCell>
+                  <StyledPlainTableHeaderCell>Sessions</StyledPlainTableHeaderCell>
+                  <StyledPlainTableHeaderCell>Last sign in</StyledPlainTableHeaderCell>
+                  <StyledPlainTableHeaderCell2>Actions</StyledPlainTableHeaderCell2>
+                </StyledPlainTableRow>
+              </PlainTableHead>
+              <PlainTableBody>
+                {users.map((user) => {
+                  const isExpanded = expandedUsers.has(user.id);
+                  const sessionCount = user.sessions?.length || 0;
 
-                    return (
-                      <React.Fragment key={user.id}>
-                        {/* User row */}
-                        <tr>
-                          <td style={{ ...styles.td, ...styles.emailCell }}>
-                            {user.displayName || user.email}
-                            {user.displayName && user.displayName !== user.email && (
-                              <span style={styles.emailCellSecondary}>
-                                {user.email}
-                              </span>
-                            )}
-                          </td>
-                          <td style={styles.td}>
-                            <span style={getRoleBadgeStyle(user.role)}>
-                              {user.role || "none"}
-                            </span>
-                          </td>
-                          <td style={styles.td}>
-                            <span
-                              style={
-                                user.isBanned
-                                  ? styles.statusBanned
-                                  : styles.statusActive
-                              }
-                            >
-                              {user.isBanned ? "Banned" : "Active"}
-                            </span>
-                          </td>
-                          <td style={styles.td}>
-                            {sessionCount > 0 ? (
-                              <Button
-                                style={styles.expandBtn}
-                                className="hover:bg-muted transition-colors"
-                                onClick={() => toggleExpand(user.id)}
-                              >
-                                {isExpanded ? (
-                                  <ChevronDownIcon size={12} />
-                                ) : (
-                                  <ChevronRightIcon size={12} />
-                                )}
-                                {sessionCount} active
-                              </Button>
-                            ) : (
-                              <span style={styles.sessionChipMeta}>
-                                No sessions
-                              </span>
-                            )}
-                          </td>
-                          <td style={{ ...styles.td, ...styles.timeCell }}>
-                            {formatDate(user.lastSignInAt)}
-                          </td>
-                          <td style={styles.td}>
-                            <div style={styles.actionsCell}>
-                              <Button
-                                style={styles.resetPasswordBtn}
-                                className="hover:opacity-80 transition-opacity"
-                                onClick={() => openAction(user, "resetPassword")}
-                              >
-                                <KeyRoundIcon size={14} style={{ marginRight: "0.25rem" }} />
-                                Password
-                              </Button>
-                              {sessionCount > 0 && (
-                                <Button
-                                  style={styles.revokeBtn}
-                                  className="hover:opacity-80 transition-opacity"
-                                  onClick={() => openAction(user, "revoke")}
-                                >
-                                  <LogOutIcon size={14} style={{ marginRight: "0.25rem" }} />
-                                  Revoke
-                                </Button>
-                              )}
-                              {user.isBanned ? (
-                                <Button
-                                  style={styles.unbanBtn}
-                                  className="hover:opacity-80 transition-opacity"
-                                  onClick={() => openAction(user, "unban")}
-                                >
-                                  <ShieldCheckIcon size={14} style={{ marginRight: "0.25rem" }} />
-                                  Unban
-                                </Button>
-                              ) : (
-                                <Button
-                                  style={styles.banBtn}
-                                  className="hover:opacity-80 transition-opacity"
-                                  onClick={() => openAction(user, "ban")}
-                                >
-                                  <ShieldOffIcon size={14} style={{ marginRight: "0.25rem" }} />
-                                  Ban
-                                </Button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
+                  return (
+                    <React.Fragment key={user.id}>
+                      <StyledPlainTableRow2>
+                        <StyledPlainTableCell>
+                          <Text4>{user.displayName || user.email}</Text4>
+                          {user.displayName && user.displayName !== user.email && (
+                            <Text5>{user.email}</Text5>
+                          )}
+                        </StyledPlainTableCell>
+                        <StyledPlainTableCell>
+                          <Badge variant={getRoleBadgeVariant(user.role)}>{user.role || "none"}</Badge>
+                        </StyledPlainTableCell>
+                        <StyledPlainTableCell>
+                          <StatusDot tone={user.isBanned ? "danger" : "success"}>
+                            {user.isBanned ? "Banned" : "Active"}
+                          </StatusDot>
+                        </StyledPlainTableCell>
+                        <StyledPlainTableCell>
+                          {sessionCount > 0 ? (
+                            <StyledButton3 variant="ghost" size="sm" onClick={() => toggleExpand(user.id)} icon={isExpanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}>
+                              {sessionCount} active
+                            </StyledButton3>
+                          ) : (
+                            <Text6>No sessions</Text6>
+                          )}
+                        </StyledPlainTableCell>
+                        <StyledPlainTableCell2>
+                          {formatDate(user.lastSignInAt)}
+                        </StyledPlainTableCell2>
+                        <StyledPlainTableCell>
+                          <Row2>{renderActions(user, sessionCount)}</Row2>
+                        </StyledPlainTableCell>
+                      </StyledPlainTableRow2>
 
-                        {/* Expanded sessions row */}
-                        {isExpanded && sessionCount > 0 && (
-                          <tr style={styles.sessionRow}>
-                            <td
-                              colSpan={6}
-                              style={styles.sessionCell}
-                            >
-                              <div style={styles.sessionGrid}>
-                                {user.sessions.map((s) => (
-                                  <div key={s.id} style={styles.sessionChip}>
-                                    <MonitorIcon size={14} className="shrink-0 text-muted-foreground" />
-                                    <div
-                                      style={{
-                                        display: "flex",
-                                        flexDirection: "column",
-                                        gap: "0.125rem",
-                                      }}
-                                    >
-                                      <span style={styles.sessionChipLabel}>
-                                        {s.device}
-                                      </span>
-                                      <span style={styles.sessionChipMeta}>
-                                        IP: {s.ip} · Active:{" "}
-                                        {formatDate(s.lastActiveAt)}
-                                      </span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </React.Fragment>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </div>
+                      {isExpanded && sessionCount > 0 && (
+                        <StyledPlainTableRow3>
+                          <StyledPlainTableCell3 colSpan={6}>
+                            {renderSessions(user)}
+                          </StyledPlainTableCell3>
+                        </StyledPlainTableRow3>
+                      )}
+                    </React.Fragment>
+                  );
+                })}
+              </PlainTableBody>
+            </StyledPlainTable>
+          </Box3>
 
-          {/* ── Mobile Cards ── */}
-          <div className="flex flex-col gap-3 md:hidden">
+          {/* ── Phone cards ── */}
+          <Stack4>
             {users.map((user) => {
               const sessionCount = user.sessions?.length || 0;
               const isExpanded = expandedUsers.has(user.id);
 
               return (
-                <div key={user.id} style={styles.mobileCard}>
-                  <div style={styles.mobileCardRow}>
-                    <span style={{ display: "flex", flexDirection: "column" }}>
-                      <span style={{ ...styles.mobileValue, fontWeight: 600 }}>
-                        {user.displayName || user.email}
-                      </span>
+                <Stack5 key={user.id}>
+                  <Row3>
+                    <Stack6>
+                      <Text7>{user.displayName || user.email}</Text7>
                       {user.displayName && user.displayName !== user.email && (
-                        <span style={styles.emailCellSecondary}>
-                          {user.email}
-                        </span>
+                        <Text8>{user.email}</Text8>
                       )}
-                    </span>
-                    <span
-                      style={
-                        user.isBanned
-                          ? styles.statusBanned
-                          : styles.statusActive
-                      }
-                    >
+                    </Stack6>
+                    <StatusDot tone={user.isBanned ? "danger" : "success"}>
                       {user.isBanned ? "Banned" : "Active"}
-                    </span>
-                  </div>
+                    </StatusDot>
+                  </Row3>
 
-                  <div style={styles.mobileCardRow}>
-                    <span style={styles.mobileLabel}>Role</span>
-                    <span style={getRoleBadgeStyle(user.role)}>
-                      {user.role || "none"}
-                    </span>
-                  </div>
+                  <Row4>
+                    <Text9>Role</Text9>
+                    <Badge variant={getRoleBadgeVariant(user.role)}>{user.role || "none"}</Badge>
+                  </Row4>
 
-                  <div style={styles.mobileCardRow}>
-                    <span style={styles.mobileLabel}>Sessions</span>
+                  <Row4>
+                    <Text9>Sessions</Text9>
                     {sessionCount > 0 ? (
-                      <Button
-                        style={styles.expandBtn}
-                        className="hover:bg-muted transition-colors"
-                        onClick={() => toggleExpand(user.id)}
-                      >
-                        {isExpanded ? (
-                          <ChevronDownIcon size={12} />
-                        ) : (
-                          <ChevronRightIcon size={12} />
-                        )}
+                      <StyledButton3 variant="ghost" size="sm" onClick={() => toggleExpand(user.id)} icon={isExpanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}>
                         {sessionCount} active
-                      </Button>
+                      </StyledButton3>
                     ) : (
-                      <span style={styles.sessionChipMeta}>None</span>
+                      <Text9>None</Text9>
                     )}
-                  </div>
+                  </Row4>
 
-                  {/* Expanded sessions on mobile */}
-                  {isExpanded && sessionCount > 0 && (
-                    <div style={styles.sessionGrid}>
-                      {user.sessions.map((s) => (
-                        <div
-                          key={s.id}
-                          style={{ ...styles.sessionChip, width: "100%" }}
-                        >
-                          <MonitorIcon size={14} className="shrink-0 text-muted-foreground" />
-                          <div
-                            style={{
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: "0.125rem",
-                            }}
-                          >
-                            <span style={styles.sessionChipLabel}>
-                              {s.device}
-                            </span>
-                            <span style={styles.sessionChipMeta}>
-                              IP: {s.ip} · Active: {formatDate(s.lastActiveAt)}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  )}
+                  {isExpanded && sessionCount > 0 && renderSessions(user, true)}
 
-                  <div style={styles.mobileCardRow}>
-                    <span style={styles.mobileLabel}>Last Sign In</span>
-                    <span style={styles.mobileValue}>
-                      {formatDate(user.lastSignInAt)}
-                    </span>
-                  </div>
+                  <Row4>
+                    <Text9>Last sign in</Text9>
+                    <Text10>{formatDate(user.lastSignInAt)}</Text10>
+                  </Row4>
 
-                  {/* Mobile actions */}
-                  <div
-                    style={{
-                      display: "flex",
-                      flexWrap: "wrap",
-                      gap: "0.5rem",
-                      marginTop: "0.25rem",
-                    }}
-                  >
-                    <Button
-                      style={{
-                        ...styles.resetPasswordBtn,
-                        flex: 1,
-                        justifyContent: "center",
-                      }}
-                      className="hover:opacity-80 transition-opacity"
-                      onClick={() => openAction(user, "resetPassword")}
-                    >
-                      <KeyRoundIcon size={14} style={{ marginRight: "0.25rem" }} />
-                      Password
-                    </Button>
-                    {sessionCount > 0 && (
-                      <Button
-                        style={{
-                          ...styles.revokeBtn,
-                          flex: 1,
-                          justifyContent: "center",
-                        }}
-                        className="hover:opacity-80 transition-opacity"
-                        onClick={() => openAction(user, "revoke")}
-                      >
-                        <LogOutIcon size={14} style={{ marginRight: "0.25rem" }} />
-                        Revoke
-                      </Button>
-                    )}
-                    {user.isBanned ? (
-                      <Button
-                        style={{
-                          ...styles.unbanBtn,
-                          flex: 1,
-                          justifyContent: "center",
-                        }}
-                        className="hover:opacity-80 transition-opacity"
-                        onClick={() => openAction(user, "unban")}
-                      >
-                        <ShieldCheckIcon size={14} style={{ marginRight: "0.25rem" }} />
-                        Unban
-                      </Button>
-                    ) : (
-                      <Button
-                        style={{
-                          ...styles.banBtn,
-                          flex: 1,
-                          justifyContent: "center",
-                        }}
-                        className="hover:opacity-80 transition-opacity"
-                        onClick={() => openAction(user, "ban")}
-                      >
-                        <ShieldOffIcon size={14} style={{ marginRight: "0.25rem" }} />
-                        Ban
-                      </Button>
-                    )}
-                  </div>
-                </div>
+                  <Row5>{renderActions(user, sessionCount, true)}</Row5>
+                </Stack5>
               );
             })}
-          </div>
+          </Stack4>
 
           {/* ── Pagination ── */}
           {total > perPage && (
-            <div style={styles.paginationContainer}>
+            <Row6>
               <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                style={styles.paginationButton}
-                className="hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Previous
               </Button>
-              <span style={styles.paginationInfo}>
+              <Text9>
                 Page {page} of {Math.ceil(total / perPage)}
-              </span>
+              </Text9>
               <Button
+                variant="outline"
+                size="sm"
                 onClick={() => setPage((p) => p + 1)}
                 disabled={page >= Math.ceil(total / perPage)}
-                style={styles.paginationButton}
-                className="hover:bg-muted transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Next
               </Button>
-            </div>
+            </Row6>
           )}
         </>
       )}
+      </LoadingOverlay>
 
-      {/* ── Confirm Modal ── */}
+      {/* ── Confirm modal ── */}
       {modalConfig && (
         <ConfirmModal
           isOpen={!!actionTarget}
@@ -636,17 +433,14 @@ export function SessionsPage() {
           icon={modalConfig.icon}
         >
           {actionType === "resetPassword" && (
-            <div style={styles.passwordInputWrapper}>
-              <Label htmlFor="reset-password-input" style={styles.passwordInputLabel}>New Password</Label>
-              <div style={{ position: "relative" }}>
-                <Input disabled={loading}
-                  id="reset-password-input"
-                  type={showPassword ? "text" : "password"}
+            <Stack7 label="New password" htmlFor="reset-password-input" hint="Minimum 6 characters">
+              {(control) => (
+                <PasswordInput {...control}
+                  disabled={loading}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Enter new password"
                   autoComplete="new-password"
-                  style={styles.passwordInput}
                   onKeyDown={(e) => {
                     if (e.key !== "Enter") return;
                     if (e.repeat || actionLoading || newPassword.length < 6) return;
@@ -654,32 +448,11 @@ export function SessionsPage() {
                     handleConfirmAction();
                   }}
                 />
-                <Button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  style={{
-                    position: "absolute",
-                    right: "0.5rem",
-                    top: "50%",
-                    transform: "translateY(-50%)",
-                    background: "none",
-                    border: "none",
-                    cursor: "pointer",
-                    color: "var(--muted-foreground)",
-                    padding: "0.25rem",
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                >
-                  {showPassword ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
-                </Button>
-              </div>
-              <span style={styles.passwordHint}>Minimum 6 characters</span>
-            </div>
+              )}
+            </Stack7>
           )}
         </ConfirmModal>
       )}
-    </div>
+    </Stack3>
   );
 }

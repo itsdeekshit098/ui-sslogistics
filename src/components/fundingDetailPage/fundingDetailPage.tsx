@@ -1,20 +1,17 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import { css } from "styled-components";
+import React, { useState } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import {
-  UndoIcon,
-  HandCoinsIcon,
-  ReceiptIcon,
-  PlusIcon,
-  PencilIcon,
-  CheckCircleIcon,
-} from "@ui/icons";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { HandCoinsIcon, ReceiptIcon, CheckCircleIcon, PencilIcon, PlusIcon, UndoIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
-import { Tabs } from "@ui/components/tabs";
+import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
@@ -36,6 +33,8 @@ import {
   type MonthlyBreakdownRow,
 } from "@/components/loansPage/loansPage.types";
 import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
+import { Text } from "@ui/components/text";
+import { Box2, Box3, Box4, Box5, Grid, Paragraph2, Row, Row2, Stack, Text2, Text3, Text4, Text5, Text6 } from "./fundingDetailPage.styled";
 
 const ConfirmModal = dynamic(
   () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
@@ -52,13 +51,18 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
 
-  const [funding, setFunding] = useState<Funding | null>(null);
-  const [computed, setComputed] = useState<FundingComputation | null>(null);
-  const [entries, setEntries] = useState<FundingEntry[]>([]);
-  const [rates, setRates] = useState<FundingRate[]>([]);
+  const fundingData = useLoadData<{
+    funding: Funding;
+    computed: FundingComputation;
+    entries: FundingEntry[];
+    rates: FundingRate[];
+  }>(authLoading ? null : `/api/fundings/${fundingId}`, { fallbackError: "Failed to load funding" });
+  const funding = fundingData.data?.funding ?? null;
+  const computed = fundingData.data?.computed ?? null;
+  const entries = fundingData.data?.entries ?? [];
+  const rates = fundingData.data?.rates ?? [];
+  const { loading: fetching, error, reload: fetchFunding } = fundingData;
   const [activeTab, setActiveTab] = useState("interest");
-  const [fetching, setFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
 
   const [entryModal, setEntryModal] = useState<{
     type: FundingEntryType;
@@ -67,58 +71,18 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
   const [showRateModal, setShowRateModal] = useState(false);
 
   const [reverseTarget, setReverseTarget] = useState<FundingEntry | null>(null);
-  const [reverseLoading, setReverseLoading] = useState(false);
-  const [reverseError, setReverseError] = useState<string | null>(null);
-
-  const fetchFunding = useCallback(async () => {
-    try {
-      setFetching(true);
-      setError(null);
-
-      const res = await fetch(`/api/fundings/${fundingId}`);
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to load funding");
-
-      setFunding(json.data.funding);
-      setComputed(json.data.computed);
-      setEntries(json.data.entries ?? []);
-      setRates(json.data.rates ?? []);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setFetching(false);
-    }
-  }, [fundingId]);
-
-  useEffect(() => {
-    if (!authLoading) void fetchFunding();
-  }, [authLoading, fetchFunding]);
+  const reverse = useChangeData();
 
   const handleReverse = async () => {
     if (!reverseTarget) return;
-    setReverseLoading(true);
-    setReverseError(null);
-    try {
-      const res = await fetch(
-        `/api/fundings/${fundingId}/entries/${reverseTarget.id}/reverse`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({}),
-        },
-      );
-      if (!res.ok) {
-        const json = await res.json();
-        setReverseError(json.error || "Failed to reverse");
-        return;
-      }
-      setReverseTarget(null);
-      await fetchFunding();
-    } catch {
-      setReverseError("Network error");
-    } finally {
-      setReverseLoading(false);
-    }
+    const result = await reverse.send(`/api/fundings/${fundingId}/entries/${reverseTarget.id}/reverse`, {
+      method: "POST",
+      body: {},
+      fallbackError: "Failed to reverse",
+    });
+    if (!result.ok) return;
+    setReverseTarget(null);
+    fetchFunding();
   };
 
   if (authLoading || (fetching && !funding)) {
@@ -147,13 +111,13 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
     {
       key: "month",
       header: "Month",
-      cell: (row) => <span className="font-medium">{formatMonth(row.month)}</span>,
+      cell: (row) => <Text2>{formatMonth(row.month)}</Text2>,
     },
     {
       key: "days",
       header: "Days",
       align: "right",
-      cell: (row) => <span className="text-muted-foreground">{row.days}</span>,
+      cell: (row) => <Text3>{row.days}</Text3>,
     },
     {
       key: "principal",
@@ -166,9 +130,9 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
       header: "Rate",
       align: "right",
       cell: (row) => (
-        <span className="text-muted-foreground">
+        <Text3>
           {row.monthly_rate != null ? `${row.monthly_rate}%` : "fixed"}
-        </span>
+        </Text3>
       ),
     },
     {
@@ -183,11 +147,11 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
       align: "right",
       cell: (row) =>
         row.interest_paid > 0 ? (
-          <span className="text-muted-foreground">
+          <Text3>
             <Money value={row.interest_paid} precise />
-          </span>
+          </Text3>
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <Text3>—</Text3>
         ),
     },
     {
@@ -195,9 +159,9 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
       header: "Balance",
       align: "right",
       cell: (row) => (
-        <span className="font-semibold">
+        <Text4>
           <Money value={row.interest_balance} precise />
-        </span>
+        </Text4>
       ),
     },
   ];
@@ -209,17 +173,15 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
       header: "Type",
       mobile: "subtitle",
       cell: (entry) => (
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <span>{getFundingEntryTypeLabel(entry.entry_type, funding.direction)}</span>
+        <Stack>
+          <Row>
+            <Text>{getFundingEntryTypeLabel(entry.entry_type, funding.direction)}</Text>
             {entry.is_reversal && <Badge variant="outline">Reversal</Badge>}
-          </div>
+          </Row>
           {entry.description && (
-            <span className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
-              {entry.description}
-            </span>
+            <Text5><TruncatedText text={entry.description} maxWidth="16rem" /></Text5>
           )}
-        </div>
+        </Stack>
       ),
     },
     {
@@ -228,18 +190,18 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
       mobile: "trailing",
       align: "right",
       cell: (entry) => (
-        <span className="font-medium">
+        <Text2>
           <Money value={entry.amount} />
-        </span>
+        </Text2>
       ),
     },
     {
       key: "reference",
       header: "Reference",
       cell: (entry) => (
-        <span className="text-muted-foreground [overflow-wrap:anywhere]">
-          {entry.reference ?? entry.payment_method ?? "—"}
-        </span>
+        <Text6>
+          <TruncatedText text={entry.reference ?? entry.payment_method ?? "—"} maxWidth="14rem" />
+        </Text6>
       ),
     },
     ...(canManage
@@ -250,12 +212,11 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
             align: "right" as const,
             cell: (entry: FundingEntry) =>
               !entry.is_reversed && !entry.is_reversal ? (
-                <div className="flex justify-end opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100 [@media(hover:none)]:opacity-100">
-                  <Button size="sm" variant="outline" onClick={() => setReverseTarget(entry)}>
-                    <UndoIcon size={14} style={{ marginRight: "0.35rem" }} />
+                <Row2>
+                  <Button size="sm" variant="outline" onClick={() => setReverseTarget(entry)} icon={<UndoIcon size={14} />}>
                     Reverse
                   </Button>
-                </div>
+                </Row2>
               ) : null,
           },
         ]
@@ -267,10 +228,10 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
       key: "effective_from",
       header: "Effective From",
       cell: (rate, index) => (
-        <div className="flex items-center gap-2">
+        <Row>
           {formatDate(rate.effective_from)}
           {index === rates.length - 1 && <Badge variant="secondary">Current</Badge>}
-        </div>
+        </Row>
       ),
     },
     {
@@ -285,12 +246,16 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
     {
       key: "note",
       header: "Note",
-      cell: (rate) => <span className="text-muted-foreground">{rate.note ?? "—"}</span>,
+      cell: (rate) => (
+        <Text3>
+          <TruncatedText text={rate.note || "—"} maxWidth="16rem" />
+        </Text3>
+      ),
     },
   ];
 
   return (
-    <div className="container mx-auto animate-in space-y-6 fade-in duration-200">
+    <Box2>
       <PageHeader
         backHref="/admin/loans"
         backLabel="Back to loans"
@@ -324,8 +289,8 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
                     suggested: computed.interest_due,
                   })
                 }
+                icon={<ReceiptIcon size={16} />}
               >
-                <ReceiptIcon size={16} style={{ marginRight: "0.5rem" }} />
                 {funding.direction === "LENT" ? "Receive Interest" : "Pay Interest"}
               </Button>
               <Button
@@ -336,19 +301,18 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
                     suggested: computed.principal_outstanding,
                   })
                 }
+                icon={<HandCoinsIcon size={16} />}
               >
-                <HandCoinsIcon size={16} style={{ marginRight: "0.5rem" }} />
                 {funding.direction === "LENT" ? "Recover Principal" : "Repay Principal"}
               </Button>
               <Button
                 variant="outline"
                 onClick={() => setEntryModal({ type: "PRINCIPAL_TAKEN", suggested: null })}
+                icon={<PlusIcon size={16} />}
               >
-                <PlusIcon size={16} style={{ marginRight: "0.5rem" }} />
                 {funding.direction === "LENT" ? "Lend More" : "Borrow More"}
               </Button>
-              <Button variant="outline" onClick={() => setShowRateModal(true)}>
-                <PencilIcon size={16} style={{ marginRight: "0.5rem" }} />
+              <Button variant="outline" onClick={() => setShowRateModal(true)} icon={<PencilIcon size={16} />}>
                 Change Rate
               </Button>
             </>
@@ -356,12 +320,8 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
         }
       />
 
-      <div
-        className={
-          refreshing
-            ? "grid grid-cols-2 gap-3 opacity-60 transition-opacity duration-200 sm:gap-4 xl:grid-cols-4"
-            : "grid grid-cols-2 gap-3 transition-opacity duration-200 sm:gap-4 xl:grid-cols-4"
-        }
+      <Grid
+        $refreshing={Boolean(refreshing)}
       >
         <StatCard
           title="Principal Outstanding"
@@ -384,32 +344,32 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
           value={<Money value={computed.total_due} />}
           icon={<CheckCircleIcon size={18} />}
         />
-      </div>
+      </Grid>
 
-      <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="border-b border-border p-4 sm:p-6">
+      <Box3 className="ss-panel">
+        <Box4>
           <Tabs
             idPrefix="funding-detail"
-            items={TABS}
+            divider={false}
+            items={TABS.map((tab) =>
+              tab.key === "entries" ? { ...tab, badge: entries.length } : tab.key === "rates" ? { ...tab, badge: rates.length } : tab,
+            )}
             value={activeTab}
             onValueChange={setActiveTab}
           />
-        </div>
+        </Box4>
 
-        <div
-          className="p-4 sm:p-6"
-          role="tabpanel"
-          id={`funding-detail-panel-${activeTab}`}
-          aria-labelledby={`funding-detail-tab-${activeTab}`}
+        <Box5
+          {...tabPanelProps(activeTab, "funding-detail")}
         >
           <LoadingOverlay busy={refreshing}>
             {activeTab === "interest" ? (
               <>
-                <p className="mb-4 text-sm text-muted-foreground">
+                <Paragraph2>
                   Interest is simple and never compounds — each month is charged on
                   the principal actually outstanding across its days, at whatever
                   rate was in force, pro-rated for part months.
-                </p>
+                </Paragraph2>
                 <DataTable
                   columns={breakdownColumns}
                   data={computed.monthly_breakdown}
@@ -426,7 +386,14 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
                 showActions={false}
                 emptyMessage="No entries yet."
                 mobileLayout="timeline"
-                rowClassName={(entry) => (entry.is_reversed ? "opacity-50 line-through" : "")}
+                rowCss={(entry) =>
+                    entry.is_reversed
+                      ? css`
+                          text-decoration-line: line-through;
+                          opacity: 50%;
+                        `
+                      : undefined
+                  }
               />
             ) : (
               <DataTable
@@ -439,8 +406,8 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
               />
             )}
           </LoadingOverlay>
-        </div>
-      </div>
+        </Box5>
+      </Box3>
 
       {entryModal && (
         <FundingEntryModal
@@ -466,15 +433,15 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
         isOpen={!!reverseTarget}
         onClose={() => {
           setReverseTarget(null);
-          setReverseError(null);
+          reverse.clearError();
         }}
         onConfirm={handleReverse}
         title="Reverse Entry"
         description={`This cancels ${formatCurrency(reverseTarget?.amount ?? 0)} recorded on ${formatDate(reverseTarget?.entry_date)}. Interest is recalculated as if it had never been entered.`}
         confirmText="Reverse"
-        isLoading={reverseLoading}
-        error={reverseError}
+        isLoading={reverse.loading}
+        error={reverse.error}
       />
-    </div>
+    </Box2>
   );
 }

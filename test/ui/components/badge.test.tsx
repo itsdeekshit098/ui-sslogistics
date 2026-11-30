@@ -48,7 +48,7 @@ describe("Badge styles", () => {
     render(<Badge>x</Badge>);
     const phone = styleOf(screen.getByText("x"), { media: "(max-width: 767.98px)" });
     expect(phone["border-radius"]).toBe("9999px");
-    expect(phone["font-size"]).toBe("11px");
+    expect(phone["font-size"]).toBe("0.75rem");
   });
 
   it.each([

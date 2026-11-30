@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import { Badge } from "@ui/components/badge";
 import { CheckIcon, MoreHorizontalIcon, SettingsIcon, XIcon } from "@ui/icons";
-import { cn } from "@/lib/utils";
 import {
   type AttendanceDayDriver,
   type AttendanceMark,
@@ -21,6 +20,8 @@ import {
   shiftsToShow,
   toggleShift,
 } from "./attendancePage.utils";
+import { Text } from "@ui/components/text";
+import { Box2, Box3, Box4, Box5, Box6, Box7, Pressable, Pressable2, Pressable3, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, StyledList, Row18 } from "./attendanceDayList.styled";
 
 export interface AttendanceDayListProps {
   drivers: AttendanceDayDriver[];
@@ -78,30 +79,6 @@ export function AttendanceDayList(props: AttendanceDayListProps) {
   return props.isMobile ? <PhoneList {...props} /> : <DesktopList {...props} />;
 }
 
-/**
- * A coloured edge down the left of every row, so the day can be read by
- * scanning one column: green worked, red absent, amber leave/holiday, and a
- * paler amber (with a tinted row) for a driver who still has to be marked.
- */
-function statusEdge(mark: AttendanceMark): string {
-  if (mark.status === "ABSENT") return "border-l-destructive";
-  if (mark.status === "LEAVE" || mark.status === "HOLIDAY") return "border-l-warning";
-  if (mark.shifts.length > 0 || mark.status === "PRESENT") {
-    return "border-l-success-subtle-foreground/70";
-  }
-  return "border-l-warning/70";
-}
-
-// ─── Desktop ───
-
-// The choices sit in joined groups (worked · off) rather than separate
-// chips, and every cell has a fixed width so A, B and C line up as columns
-// down the page.
-const groupBase = "inline-flex overflow-hidden rounded-lg border border-border bg-card";
-const cellBase =
-  "inline-flex h-9 items-center justify-center border-l border-border px-3 text-sm font-semibold transition-colors first:border-l-0 focus-visible:relative focus-visible:z-10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60";
-const cellIdle = "text-muted-foreground enabled:hover:bg-muted enabled:hover:text-foreground";
-
 function DesktopList({
   drivers,
   marks,
@@ -110,7 +87,7 @@ function DesktopList({
   onEditShiftCount,
 }: AttendanceDayListProps) {
   return (
-    <ul className="divide-y divide-border">
+    <StyledList>
       {drivers.map((driver) => {
         const mark = marks[driver.driver_id] ?? EMPTY_MARK;
         const set = (next: AttendanceMark) => onChange(driver.driver_id, next);
@@ -121,24 +98,21 @@ function DesktopList({
         const full = isFullDay(mark, driver.shift_count);
         const present = tripBased ? isShiftlessPresent(mark) : full;
         return (
-          <li
+          <Row18
             key={driver.driver_id}
             data-testid={`attendance-row-${driver.driver_id}`}
-            className={cn(
-              // Wraps below ~1100px of content: at tablet width the controls
-              // would otherwise squeeze the name to nothing.
-              "flex flex-wrap items-center gap-x-3 gap-y-2 border-l-4 py-2.5 pl-3 pr-4 sm:pl-5 sm:pr-6",
-              statusEdge(mark),
-              !isMarked(mark) && "bg-warning-subtle/30",
-            )}
+            $statusABSENT={Boolean((mark).status === "ABSENT")}
+            $statusHOLIDAY={Boolean(!((mark).status === "ABSENT") && ((mark).status === "LEAVE" || (mark).status === "HOLIDAY"))}
+            $statusPRESENT={Boolean(!((mark).status === "ABSENT") && !((mark).status === "LEAVE" || (mark).status === "HOLIDAY") && ((mark).shifts.length > 0 || (mark).status === "PRESENT"))}
+            $notIsMarkedMark={Boolean(!isMarked(mark))}
           >
-            <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-semibold text-muted-foreground">
+            <Row>
               {initials(driver.name)}
-            </span>
-            <div className="min-w-40 flex-1">
-              <div className="truncate font-semibold text-foreground">{driver.name}</div>
-              <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                {driver.place && <span>{driver.place}</span>}
+            </Row>
+            <Box2>
+              <Box3>{driver.name}</Box3>
+              <Row2>
+                {driver.place && <Text>{driver.place}</Text>}
                 {!driver.is_active && <Badge variant="outline">Inactive</Badge>}
                 {tripBased ? (
                   <Badge variant="outline">Per trip</Badge>
@@ -165,103 +139,81 @@ function DesktopList({
                 ) : !isMarked(mark) ? (
                   <Badge variant="warning-subtle">Not marked</Badge>
                 ) : null}
-              </div>
-            </div>
+              </Row2>
+            </Box2>
 
-            <div className="flex shrink-0 items-center gap-3" role="group" aria-label={driver.name}>
+            <Row3 role="group" aria-label={driver.name}>
               {tripBased ? (
-                <button
+                <Row4
                   type="button"
                   disabled={!editable}
                   aria-pressed={present}
                   onClick={() => set(withShiftlessPresent(mark))}
-                  className={cn(
-                    cellBase,
-                    groupBase,
-                    "w-24",
-                    present ? "bg-success text-success-foreground" : cellIdle,
-                  )}
+                  $present={Boolean(present)}
                 >
                   Present
-                </button>
+                </Row4>
               ) : (
-                <div className={groupBase}>
-                  <button
+                <Row5>
+                  <Row6
                     type="button"
                     disabled={!editable}
                     aria-pressed={full}
                     onClick={() => set(withFullDay(mark, driver.shift_count))}
-                    className={cn(
-                      cellBase,
-                      "w-24",
-                      full ? "bg-success text-success-foreground" : cellIdle,
-                    )}
+                    $full={Boolean(full)}
                   >
                     Full day
-                  </button>
+                  </Row6>
                   {shifts.map((shift) => {
                     const on = mark.shifts.includes(shift);
                     return (
-                      <button
+                      <Row7
                         key={shift}
                         type="button"
                         disabled={!editable}
                         aria-pressed={on}
                         aria-label={`Shift ${shift}`}
                         onClick={() => set(toggleShift(mark, shift))}
-                        className={cn(
-                          cellBase,
-                          "w-11 px-0",
-                          // Tinted, not solid: "Full day" beside it is the solid
-                          // one, so a full roster isn't a wall of colour.
-                          on ? "bg-success-subtle text-success-subtle-foreground" : cellIdle,
-                        )}
+                        $on={Boolean(on)}
                       >
                         {shift}
-                      </button>
+                      </Row7>
                     );
                   })}
-                </div>
+                </Row5>
               )}
               {onEditShiftCount && !tripBased && (
-                <button
+                <Row8
                   type="button"
                   disabled={!editable}
                   title={`Shifts per day for ${driver.name}`}
                   aria-label={`Shifts per day for ${driver.name}`}
                   onClick={() => onEditShiftCount(driver)}
-                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-40"
                 >
                   <SettingsIcon size={16} />
-                </button>
+                </Row8>
               )}
-              <div className={groupBase}>
+              <Row5>
                 {OFF_STATUSES.map((status) => (
-                  <button
+                  <Row9
                     key={status}
                     type="button"
                     disabled={!editable}
                     aria-pressed={mark.status === status}
                     onClick={() => set(withOff(mark, status))}
-                    className={cn(
-                      cellBase,
-                      status === "HOLIDAY" ? "w-[5.5rem]" : "w-[4.5rem]",
-                      mark.status === status
-                        ? status === "ABSENT"
-                          ? "bg-destructive-subtle text-destructive-subtle-foreground"
-                          : "bg-warning-subtle text-warning-subtle-foreground"
-                        : cellIdle,
-                    )}
+                    $statusHOLIDAY={Boolean(status === "HOLIDAY")}
+                    $statusStatus={Boolean(mark.status === status)}
+                    $statusABSENT={Boolean((mark.status === status) && (status === "ABSENT"))}
                   >
                     {OFF_LABEL[status]}
-                  </button>
+                  </Row9>
                 ))}
-              </div>
-            </div>
-          </li>
+              </Row5>
+            </Row3>
+          </Row18>
         );
       })}
-    </ul>
+    </StyledList>
   );
 }
 
@@ -280,7 +232,7 @@ function PhoneList({
   return (
     // One card per driver, as in the Flutter app; an unmarked driver's card
     // carries an amber edge so the gaps stand out.
-    <ul className="flex flex-col gap-1.5">
+    <Stack>
       {drivers.map((driver) => {
         const mark = marks[driver.driver_id] ?? EMPTY_MARK;
         const set = (next: AttendanceMark) => {
@@ -295,18 +247,15 @@ function PhoneList({
         const menuOpen = menuFor === driver.driver_id;
 
         return (
-          <li
+          <Row10
             key={driver.driver_id}
             data-testid={`attendance-row-${driver.driver_id}`}
-            className={cn(
-              "flex flex-wrap items-center gap-1 rounded-[var(--m-radius-card)] border bg-card py-1 pl-0.5 pr-1",
-              isMarked(mark) ? "border-border" : "border-warning/55",
-            )}
+            $isMarkedMark={Boolean(isMarked(mark))}
           >
             {/* The tick is the one-tap "present all day"; for a shift-based
                 driver it reads as a tri-state checkbox over the shifts
                 beside it, for a PER_TRIP driver it's simply Present. */}
-            <button
+            <Row11
               type="button"
               disabled={!editable}
               aria-pressed={present}
@@ -314,30 +263,21 @@ function PhoneList({
               onClick={() =>
                 set(tripBased ? withShiftlessPresent(mark) : withFullDay(mark, driver.shift_count))
               }
-              className="flex h-[46px] w-[46px] shrink-0 items-center justify-center disabled:opacity-60"
             >
-              <span
-                className={cn(
-                  "flex h-[26px] w-[26px] items-center justify-center rounded-full border-2 text-sm font-bold leading-none transition-colors",
-                  present && "border-success bg-success text-success-foreground",
-                  partial && "border-success text-success-subtle-foreground",
-                  !present && !partial && "border-muted-foreground/45 text-transparent",
-                  mark.status && mark.status !== "PRESENT" && "border-dashed",
-                )}
+              <Row12
+                $statusPRESENT={Boolean(mark.status && mark.status !== "PRESENT")}
+                $notPresentPartial={Boolean(!present && !partial)}
+                $present={Boolean(present)}
+                $partial={Boolean(partial)}
               >
                 {partial ? "–" : <CheckIcon size={15} />}
-              </span>
-            </button>
+              </Row12>
+            </Row11>
 
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[15px] font-bold text-foreground">{driver.name}</div>
-              <div
-                className={cn(
-                  "truncate text-[12.5px]",
-                  isMarked(mark)
-                    ? "text-muted-foreground"
-                    : "font-semibold text-warning-subtle-foreground",
-                )}
+            <Box4>
+              <Box5>{driver.name}</Box5>
+              <Box6
+                $isMarkedMark={Boolean(isMarked(mark))}
               >
                 {markLabel(mark, driver.shift_count)}
                 {!tripBased &&
@@ -346,101 +286,81 @@ function PhoneList({
                   ` · ${driver.shift_count === 1 ? "1 shift" : `${driver.shift_count} shifts`}`}
                 {tripBased && !isMarked(mark) && " · Per trip"}
                 {!driver.is_active && " · Inactive"}
-              </div>
-            </div>
+              </Box6>
+            </Box4>
 
             {mark.status && mark.status !== "PRESENT" ? (
-              <button
+              <Row13
                 type="button"
                 disabled={!editable}
                 aria-label={`Clear ${OFF_LABEL[mark.status]}, ${driver.name}`}
                 onClick={() => set(EMPTY_MARK)}
-                className={cn(
-                  "inline-flex h-10 w-[7.125rem] shrink-0 items-center justify-center gap-2 rounded-[10px] border text-[13.5px] font-bold disabled:opacity-60",
-                  mark.status === "ABSENT"
-                    ? "border-destructive/35 bg-destructive-subtle text-destructive-subtle-foreground"
-                    : "border-warning/45 bg-warning-subtle text-warning-subtle-foreground",
-                )}
+                $statusABSENT={Boolean(mark.status === "ABSENT")}
               >
                 {OFF_LABEL[mark.status]}
                 {editable && <XIcon size={14} />}
-              </button>
+              </Row13>
             ) : tripBased ? (
               // A PER_TRIP driver has no shift cells to show in this slot —
               // the tick on the left already is their only "present" control,
               // so this space stays empty rather than showing an empty group.
-              <div className="w-0 shrink-0" />
+              <Box7 />
             ) : (
-              <div
+              <Row14
                 role="group"
                 aria-label={`Shifts, ${driver.name}`}
-                className={cn(
-                  "flex shrink-0 overflow-hidden rounded-[10px] border",
-                  // The solid tick says "present all day"; the cells only
-                  // tint, so a full roster isn't a wall of colour.
-                  mark.shifts.length > 0 ? "border-success/30" : "border-border",
-                )}
+                $markShifts={Boolean(mark.shifts.length > 0)}
               >
                 {shifts.map((shift) => {
                   const on = mark.shifts.includes(shift);
                   return (
-                    <button
+                    <Pressable
                       key={shift}
                       type="button"
                       disabled={!editable}
                       aria-pressed={on}
                       aria-label={`Shift ${shift}`}
                       onClick={() => set(toggleShift(mark, shift))}
-                      className={cn(
-                        "h-10 w-[38px] border-l border-border text-[13.5px] font-extrabold first:border-l-0 disabled:opacity-60",
-                        on
-                          ? "border-l-success/30 bg-success-subtle text-success"
-                          : "bg-card text-muted-foreground",
-                      )}
+                      $on={Boolean(on)}
                     >
                       {shift}
-                    </button>
+                    </Pressable>
                   );
                 })}
-              </div>
+              </Row14>
             )}
 
-            <button
+            <Row15
               type="button"
               disabled={!editable}
               aria-expanded={menuOpen}
               aria-label={`More for ${driver.name}`}
               onClick={() => setMenuFor(menuOpen ? null : driver.driver_id)}
-              className={cn(
-                "flex h-11 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground disabled:opacity-40",
-                menuOpen && "bg-muted text-foreground",
-              )}
+              $menuOpen={Boolean(menuOpen)}
             >
               <MoreHorizontalIcon size={18} />
-            </button>
+            </Row15>
 
             {menuOpen && (
-              <div className="flex w-full flex-wrap gap-1.5 pb-1.5 pl-11 pr-1">
+              <Row16>
                 {OFF_STATUSES.map((status) => (
-                  <button
+                  <Pressable2
                     key={status}
                     type="button"
                     onClick={() => set({ shifts: [], status })}
-                    className="h-9 flex-1 rounded-lg border border-border bg-card text-sm font-medium text-foreground active:bg-muted"
                   >
                     {OFF_LABEL[status]}
-                  </button>
+                  </Pressable2>
                 ))}
-                <button
+                <Pressable3
                   type="button"
                   disabled={!isMarked(mark)}
                   onClick={() => set(EMPTY_MARK)}
-                  className="h-9 flex-1 rounded-lg border border-border bg-card text-sm font-medium text-foreground active:bg-muted disabled:opacity-50"
                 >
                   Clear
-                </button>
+                </Pressable3>
                 {onEditShiftCount && !tripBased && (
-                  <button
+                  <Row17
                     type="button"
                     disabled={!editable}
                     aria-label={`Shifts per day for ${driver.name}`}
@@ -448,16 +368,15 @@ function PhoneList({
                       setMenuFor(null);
                       onEditShiftCount(driver);
                     }}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground active:bg-muted disabled:opacity-50"
                   >
                     <SettingsIcon size={16} />
-                  </button>
+                  </Row17>
                 )}
-              </div>
+              </Row16>
             )}
-          </li>
+          </Row10>
         );
       })}
-    </ul>
+    </Stack>
   );
 }

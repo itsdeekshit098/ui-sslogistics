@@ -1,15 +1,13 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import {
-  XIcon,
-  SaveIcon,
-  PlusIcon,
-  UserPlusIcon,
-  Building2Icon,
-  UserIcon,
-  ArrowUpDownIcon,
-} from "@ui/icons";
+import { driversList as storedDrivers } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
+import React, { useState } from "react";
+import { callApi, type ApiResult } from "@/lib/callApi";
+import { XIcon, Building2Icon, UserIcon, ArrowUpDownIcon, PlusIcon, SaveIcon, UserPlusIcon } from "@ui/icons";
 import type { ExternalTripsModalProps, ExternalTripPrefill } from "./externalTripsModal.types";
 import {
   getDefaultExternalTripFormData,
@@ -22,26 +20,20 @@ import type {
   ExternalTripFormData,
   ExternalTripWithDetails,
 } from "../externalTripsPage/externalTripsPage.types";
+import type { TripBookingWithDetails } from "../tripBookingsPage/tripBookingsPage.types";
 import type { Driver } from "@/components/driversPage/driversPage.types";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import type { VehicleSummary } from "@/store/vehiclesSlice";
 import { Combobox } from "@ui/components/combobox";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
-import { Textarea } from "@ui/components/textarea";
-import { Spinner } from "@ui/components/spinner";
 import { AddDriverModal } from "@/components/addDriverModal";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
-import * as styles from "./externalTripsModal.style";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
+import { DatePicker } from "@ui/components/datePicker";
+import { MoneyInput } from "@ui/components/moneyInput";
+import { todayInIndia } from "@/lib/dateOnly";
+import { Box } from "@ui/components/box";
+import { Text } from "@ui/components/text";
+import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon, StyledError } from "./externalTripsModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -49,25 +41,32 @@ const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 const ExternalTripsForm: React.FC<{
   mode: "create" | "edit";
-  record?: ExternalTripWithDetails;
+  record?: ExternalTripWithDetails | TripBookingWithDetails;
+  /** The record is a completed booking rather than a legacy external trip. */
+  editsBooking?: boolean;
   onClose: () => void;
   onSuccess: () => Promise<void>;
-  vehicles: Vehicle[];
+  vehicles: VehicleSummary[];
   bookingId?: number;
   prefill?: ExternalTripPrefill;
   unifiedTrip?: boolean;
-}> = ({ mode, record, onClose, onSuccess, vehicles, bookingId, prefill, unifiedTrip }) => {
+}> = ({ mode, record, editsBooking, onClose, onSuccess, vehicles, bookingId, prefill, unifiedTrip }) => {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const isEdit = mode === "edit";
 
   // ─── Drivers state ───
-  const [driversList, setDriversList] = useState<Driver[]>([]);
+  // Drivers for the picker. A failed load just leaves it empty.
+  // Every driver, inactive included, from the store; the picker filters what it offers.
+  const driverList = useStoredList(storedDrivers);
+  const driversList = driverList.list;
   const [showAddDriver, setShowAddDriver] = useState(false);
 
   // ─── Form state ───
   const [formData, setFormData] = useState<ExternalTripFormData>(() => {
     if (isEdit && record) {
       return {
-        vehicleId: String(record.vehicle_id),
+        vehicleId: record.vehicle_id ? String(record.vehicle_id) : "",
         tripType: record.trip_type,
         customerName: record.customer_name || "",
         customerPhone: record.customer_phone || "",
@@ -121,28 +120,9 @@ const ExternalTripsForm: React.FC<{
   };
 
   // ─── Fetch drivers ───
-  const fetchDrivers = () => {
-    fetch("/api/drivers?include_inactive=true")
-      .then((res) => res.json())
-      .then((json) => {
-        const arr = json.data?.data ?? json.data;
-        if (Array.isArray(arr)) setDriversList(arr);
-      })
-      .catch(() => {});
-  };
-
-  useEffect(() => {
-    fetchDrivers();
-  }, []);
-
   // ─── Close handler ───
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
-
   // ─── Driver add callback ───
   const handleDriverAdded = (newDriver: Driver) => {
-    setDriversList((prev) => [...prev, newDriver]);
     setFormData((prev) => ({ ...prev, driverId: String(newDriver.id) }));
     setShowAddDriver(false);
   };
@@ -254,6 +234,13 @@ const ExternalTripsForm: React.FC<{
       }
     });
 
+    if (editsBooking) {
+      if (!formData.customerName.trim()) errors.customerName = "Customer name is required";
+      if (!formData.fromLocation.trim()) errors.fromLocation = "From location is required";
+      if (!formData.toLocation.trim()) errors.toLocation = "To location is required";
+      if (!formData.startDate) errors.startDate = "Start date is required";
+    }
+
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -262,76 +249,88 @@ const ExternalTripsForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const costItems = formData.costItems
-        .filter((item) => item.label.trim() && item.amount.trim())
-        .map((item) => ({
-          label: item.label.trim(),
-          amount: Number(item.amount),
-        }));
+    const costItems = formData.costItems
+      .filter((item) => item.label.trim() && item.amount.trim())
+      .map((item) => ({
+        label: item.label.trim(),
+        amount: Number(item.amount),
+      }));
 
-      let response: Response;
+    let result: ApiResult<unknown>;
 
-      if (isEdit && record) {
-        response = await fetch("/api/external-trips", {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: record.id,
-            customer_name: formData.customerName.trim() || undefined,
-            customer_phone: formData.customerPhone.trim() || undefined,
-            from_location: formData.fromLocation.trim() || undefined,
-            to_location: formData.toLocation.trim() || undefined,
-            start_date: formData.startDate || undefined,
-            end_date: formData.endDate || null,
-            driver_id: formData.driverId ? parseInt(formData.driverId) : null,
-            notes: formData.notes.trim() || undefined,
-            cost_items: costItems,
-            amount_received: Number(formData.amountReceived),
-          }),
-        });
-      } else {
-        response = await fetch(
-          bookingId || unifiedTrip
-            ? "/api/trip-bookings/complete"
-            : "/api/external-trips",
-          {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            vehicle_id: parseInt(formData.vehicleId),
-            trip_type: formData.tripType,
-            customer_name: formData.customerName.trim() || undefined,
-            customer_phone: formData.customerPhone.trim() || undefined,
-            from_location: formData.fromLocation.trim() || undefined,
-            to_location: formData.toLocation.trim() || undefined,
-            start_date: formData.startDate || undefined,
-            end_date: formData.endDate || undefined,
-            driver_id: formData.driverId
-              ? parseInt(formData.driverId)
-              : undefined,
-            notes: formData.notes.trim() || undefined,
-            cost_items: costItems,
-            amount_received:
-              Number(formData.amountReceived) + (prefill?.advanceAmount ?? 0),
-            booking_id: bookingId,
-          }),
-          },
-        );
-      }
+    if (editsBooking && record) {
+      // Every field is sent, so a cleared phone, driver or note is really cleared.
+      result = await callApi("/api/trip-bookings", {
+        method: "PUT",
+        body: {
+          id: record.id,
+          vehicle_id: parseInt(formData.vehicleId),
+          trip_type: formData.tripType,
+          customer_name: formData.customerName.trim(),
+          customer_phone: formData.customerPhone.trim(),
+          from_location: formData.fromLocation.trim(),
+          to_location: formData.toLocation.trim(),
+          start_date: formData.startDate,
+          end_date: formData.endDate || null,
+          driver_id: formData.driverId ? parseInt(formData.driverId) : null,
+          notes: formData.notes.trim(),
+          cost_items: costItems,
+          amount_received: Number(formData.amountReceived),
+        },
+        fallbackError: "Failed to save trip",
+      });
+    } else if (isEdit && record) {
+      result = await callApi("/api/external-trips", {
+        method: "PUT",
+        body: {
+          id: record.id,
+          customer_name: formData.customerName.trim() || undefined,
+          customer_phone: formData.customerPhone.trim() || undefined,
+          from_location: formData.fromLocation.trim() || undefined,
+          to_location: formData.toLocation.trim() || undefined,
+          start_date: formData.startDate || undefined,
+          end_date: formData.endDate || null,
+          driver_id: formData.driverId ? parseInt(formData.driverId) : null,
+          notes: formData.notes.trim() || undefined,
+          cost_items: costItems,
+          amount_received: Number(formData.amountReceived),
+        },
+        fallbackError: "Failed to save trip",
+      });
+    } else {
+      result = await callApi(bookingId || unifiedTrip
+          ? "/api/trip-bookings/complete"
+          : "/api/external-trips", {
+        method: "POST",
+        body: {
+          vehicle_id: parseInt(formData.vehicleId),
+          trip_type: formData.tripType,
+          customer_name: formData.customerName.trim() || undefined,
+          customer_phone: formData.customerPhone.trim() || undefined,
+          from_location: formData.fromLocation.trim() || undefined,
+          to_location: formData.toLocation.trim() || undefined,
+          start_date: formData.startDate || undefined,
+          end_date: formData.endDate || undefined,
+          driver_id: formData.driverId
+            ? parseInt(formData.driverId)
+            : undefined,
+          notes: formData.notes.trim() || undefined,
+          cost_items: costItems,
+          amount_received:
+            Number(formData.amountReceived) + (prefill?.advanceAmount ?? 0),
+          booking_id: bookingId,
+        },
+        fallbackError: "Failed to save trip",
+      });
+    }
 
-      const data = await response.json();
-
-      if (response.ok) {
-        await onSuccess();
-        setLoading(false);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save trip");
-        setLoading(false);
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
+    if (result.ok) {
+      toast({ title: "Trip saved", tone: "success" });
+      await onSuccess();
+      setLoading(false);
+      onClose();
+    } else {
+      setSubmitError(result.error);
       setLoading(false);
     }
   };
@@ -348,21 +347,11 @@ const ExternalTripsForm: React.FC<{
   );
   const profit = totalReceived - totalCost;
 
-  // Helper to apply error styling consistently and avoid React shorthand conflicts
-  const getErrorStyle = (errorKey: string, extra?: React.CSSProperties) => {
-    const hasError = !!fieldErrors[errorKey];
-    return {
-      ...(extra || {}),
-      // Use shorthand to avoid mixing with class shorthand
-      border: hasError ? "1px solid var(--destructive)" : "1px solid var(--border)",
-    };
-  };
-
   return (
     <>
       <ModalHeader>
         <ModalTitle>
-          {isEdit ? "Edit Trip" : bookingId ? "Complete Trip Booking" : unifiedTrip ? "Record Completed Trip" : "New External Trip"}
+          {editsBooking ? "Edit Completed Trip" : isEdit ? "Edit Trip" : bookingId ? "Complete Trip Booking" : unifiedTrip ? "Record Completed Trip" : "New External Trip"}
         </ModalTitle>
         <ModalDescription>
           {isEdit
@@ -377,7 +366,7 @@ const ExternalTripsForm: React.FC<{
 
       <ModalBody>
         {bookingId && (prefill?.quotedAmount != null || prefill?.advanceAmount) && (
-          <div style={styles.readOnlyBadge}>
+          <Row>
             {prefill?.quotedAmount != null && (
               <>Quoted: ₹{Number(prefill.quotedAmount).toLocaleString("en-IN")}</>
             )}
@@ -385,74 +374,62 @@ const ExternalTripsForm: React.FC<{
             {!!prefill?.advanceAmount && (
               <>Advance received: ₹{Number(prefill.advanceAmount).toLocaleString("en-IN")}</>
             )}
-          </div>
+          </Row>
         )}
-        <div style={styles.formSection}>
+        <Stack>
             {/* ── Vehicle ── */}
-            <div style={styles.fieldGroup}>
-              <Label style={styles.fieldLabel}>
-                Vehicle
-                <span style={styles.requiredStar}>*</span>
-              </Label>
-              {isEdit && selectedVehicle ? (
-                <div style={styles.readOnlyBadge}>
-                  {selectedVehicle.vehicle_number} — {selectedVehicle.company}{" "}
-                  {selectedVehicle.model}
-                </div>
-              ) : (
-                <Combobox disabled={loading}
-                  id="vehicleId"
-                  options={vehicles}
-                  value={formData.vehicleId}
-                  onValueChange={(val) => {
-                    setFormData((prev) => ({ ...prev, vehicleId: val }));
-                    setFieldErrors((prev) => ({ ...prev, vehicleId: "" }));
-                  }}
-                  getOptionValue={(v) => v.id.toString()}
-                  getOptionLabel={(v) =>
-                    vehicleLabel(v)
-                  }
-                  getOptionKeywords={(v) => [
-                    v.vehicle_number,
-                    v.company,
-                    v.model,
-                  ]}
-                  placeholder="Search vehicles..."
-                  emptyMessage="No vehicles found."
-                  invalid={Boolean(fieldErrors.vehicleId)}
-                />
-              )}
-              {fieldErrors.vehicleId && (
-                <span style={styles.fieldError}>{fieldErrors.vehicleId}</span>
-              )}
-            </div>
+            <FormField label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId}>
+              <>
+                {isEdit && !editsBooking && selectedVehicle ? (
+                  <Row>
+                    {selectedVehicle.vehicle_number} — {selectedVehicle.company}{" "}
+                    {selectedVehicle.model}
+                  </Row>
+                ) : (
+                  <Combobox disabled={loading}
+                    id="vehicleId"
+                    options={vehicles}
+                    value={formData.vehicleId}
+                    onValueChange={(val) => {
+                      setFormData((prev) => ({ ...prev, vehicleId: val }));
+                      setFieldErrors((prev) => ({ ...prev, vehicleId: "" }));
+                    }}
+                    getOptionValue={(v) => v.id.toString()}
+                    getOptionLabel={(v) =>
+                      vehicleLabel(v)
+                    }
+                    getOptionKeywords={vehicleKeywords}
+                    placeholder="Search vehicles..."
+                    emptyMessage={vehicleEmptyMessage}
+                    invalid={Boolean(fieldErrors.vehicleId)}
+                  />
+                )}
+              </>
+            </FormField>
 
             {/* ── Trip Type ── */}
-            <div style={styles.fieldGroup}>
-              <Label style={styles.fieldLabel}>
+            <Stack2>
+              <StyledLabel>
                 Trip Type
-                <span style={styles.requiredStar}>*</span>
-              </Label>
-              {isEdit ? (
-                <div style={styles.readOnlyBadge}>
+                <StyledText>*</StyledText>
+              </StyledLabel>
+              {isEdit && !editsBooking ? (
+                <Row>
                   {formData.tripType
                     ? TRIP_TYPE_LABELS[formData.tripType]
                     : "—"}
-                </div>
+                </Row>
               ) : (
-                <div style={styles.categoryGrid}>
+                <Grid>
                   {(
                     Object.entries(TRIP_TYPE_LABELS) as [TripType, string][]
                   ).map(([key, label]) => {
                     const selected = formData.tripType === key;
                     const Icon = key === "company_oncall" ? Building2Icon : UserIcon;
                     return (
-                      <div
+                      <Row2
                         key={key}
-                        style={{
-                          ...styles.categoryCardBase,
-                          ...(selected ? styles.categoryCardSelected : {}),
-                        }}
+                        $selected={Boolean(selected)}
                         onClick={() => {
                           setFormData((prev) => ({
                             ...prev,
@@ -464,155 +441,137 @@ const ExternalTripsForm: React.FC<{
                           }));
                         }}
                       >
-                        <div>
-                          <Icon
-                            size={20}
-                            style={{
-                              marginBottom: "0.25rem",
-                              margin: "0 auto 0.25rem",
-                            }}
-                          />
-                          <span style={styles.categoryLabel}>{label}</span>
-                        </div>
-                      </div>
+                        <Box>
+                          <TripTypeIcon as={Icon} size={20} />
+                          <StyledText3>{label}</StyledText3>
+                        </Box>
+                      </Row2>
                     );
                   })}
-                </div>
+                </Grid>
               )}
               {fieldErrors.tripType && (
-                <span style={styles.fieldError}>{fieldErrors.tripType}</span>
+                <StyledText2 role="alert">{fieldErrors.tripType}</StyledText2>
               )}
-            </div>
+            </Stack2>
 
             {/* ── Customer ── */}
-            <div style={styles.formGrid}>
-              <div style={styles.fieldGroup}>
-                <Label htmlFor="customerName">Customer Name</Label>
-                <Input disabled={loading}
-                  id="customerName"
-                  placeholder="Company or person name"
-                  value={formData.customerName}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      customerName: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-              <div style={styles.fieldGroup}>
-                <Label htmlFor="customerPhone">Customer Phone</Label>
-                <Input disabled={loading}
-                  id="customerPhone"
-                  placeholder="10-digit mobile"
-                  value={formData.customerPhone}
-                  onChange={(e) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      customerPhone: e.target.value,
-                    }));
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      customerPhone: "",
-                    }));
-                  }}
-                  style={getErrorStyle("customerPhone")}
-                />
-                {fieldErrors.customerPhone && (
-                  <span style={styles.fieldError}>
-                    {fieldErrors.customerPhone}
-                  </span>
+            <Grid2>
+              <FormField label="Customer Name" htmlFor="customerName" required={editsBooking} error={fieldErrors.customerName}>
+                {(control) => (
+                  <Input {...control} disabled={loading}
+                    placeholder="Company or person name"
+                    value={formData.customerName}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        customerName: e.target.value,
+                      }))
+                    }
+                  />
                 )}
-              </div>
-            </div>
+              </FormField>
+              <FormField label="Customer Phone" htmlFor="customerPhone" error={fieldErrors.customerPhone}>
+                {(control) => (
+                  <StyledInput {...control} disabled={loading}
+                    placeholder="10-digit mobile"
+                    value={formData.customerPhone}
+                    onChange={(e) => {
+                      setFormData((prev) => ({
+                        ...prev,
+                        customerPhone: e.target.value,
+                      }));
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        customerPhone: "",
+                      }));
+                    }}
+                  />
+                )}
+              </FormField>
+            </Grid2>
 
             {/* ── Route ── */}
-            <div style={styles.routeSection}>
-              <div style={styles.fieldGroup}>
-                <Label htmlFor="fromLocation">From Location</Label>
-                <Input
-                  disabled={loading}
-                  id="fromLocation"
-                  placeholder="Origin"
-                  value={formData.fromLocation}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      fromLocation: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-              <div style={styles.routeSwapRow}>
-                <button
+            <Stack3>
+              <FormField label="From Location" htmlFor="fromLocation" required={editsBooking} error={fieldErrors.fromLocation}>
+                {(control) => (
+                  <Input {...control}
+                    disabled={loading}
+                    placeholder="Origin"
+                    value={formData.fromLocation}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        fromLocation: e.target.value,
+                      }))
+                    }
+                  />
+                )}
+              </FormField>
+              <Row3>
+                <Row4
                   type="button"
                   onClick={swapLocations}
                   disabled={loading}
-                  style={styles.routeSwapButton}
-                  className="max-md:!h-9 max-md:!w-9"
                   title="Swap From/To"
                   aria-label="Swap From and To locations"
                 >
                   <ArrowUpDownIcon size={14} />
-                </button>
-              </div>
-              <div style={styles.fieldGroup}>
-                <Label htmlFor="toLocation">To Location</Label>
-                <Input
-                  disabled={loading}
-                  id="toLocation"
-                  placeholder="Destination"
-                  value={formData.toLocation}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      toLocation: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-            </div>
+                </Row4>
+              </Row3>
+              <FormField label="To Location" htmlFor="toLocation" required={editsBooking} error={fieldErrors.toLocation}>
+                {(control) => (
+                  <Input {...control}
+                    disabled={loading}
+                    placeholder="Destination"
+                    value={formData.toLocation}
+                    onChange={(e) =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        toLocation: e.target.value,
+                      }))
+                    }
+                  />
+                )}
+              </FormField>
+            </Stack3>
 
             {/* ── Dates ── */}
-            <div style={styles.formGrid}>
-              <div style={styles.fieldGroup}>
-                <Label htmlFor="startDate">Start Date</Label>
-                <Input disabled={loading}
-                  id="startDate"
-                  type="date"
-                  value={formData.startDate}
-                  onChange={(e) =>
+            <Grid2>
+              <FormField label="Start Date" htmlFor="startDate" required={editsBooking} error={fieldErrors.startDate}>
+                {(control) => (
+                  <DatePicker {...control}
+                  disabled={loading}
+                  today={todayInIndia()}
+                  value={formData.startDate || null}
+                  onValueChange={(value) => setFormData((prev) => ({
+                    ...prev,
+                    startDate: (value ?? ""),
+                  }))}
+                  />
+                )}
+              </FormField>
+              <FormField label="End Date" htmlFor="endDate" error={fieldErrors.endDate}>
+                {(control) => (
+                  <DatePicker {...control}
+                  disabled={loading}
+                  today={todayInIndia()}
+                  value={formData.endDate || null}
+                  onValueChange={(value) => {
                     setFormData((prev) => ({
                       ...prev,
-                      startDate: e.target.value,
-                    }))
-                  }
-                />
-              </div>
-              <div style={styles.fieldGroup}>
-                <Label htmlFor="endDate">End Date</Label>
-                <Input disabled={loading}
-                  id="endDate"
-                  type="date"
-                  value={formData.endDate}
-                  onChange={(e) => {
-                    setFormData((prev) => ({
-                      ...prev,
-                      endDate: e.target.value,
+                      endDate: (value ?? ""),
                     }));
                     setFieldErrors((prev) => ({ ...prev, endDate: "" }));
                   }}
-                  style={getErrorStyle("endDate")}
-                />
-                {fieldErrors.endDate && (
-                  <span style={styles.fieldError}>{fieldErrors.endDate}</span>
+                  invalid={!!fieldErrors.endDate}
+                  />
                 )}
-              </div>
-            </div>
+              </FormField>
+            </Grid2>
 
             {/* ── Driver ── */}
-            <div style={styles.fieldGroup}>
-              <Label style={styles.fieldLabel}>Driver</Label>
+            <FormField label="Driver" htmlFor="driverId">
               <Combobox disabled={loading}
                 id="driverId"
                 options={driversList}
@@ -637,216 +596,178 @@ const ExternalTripsForm: React.FC<{
                   d.place || "",
                 ]}
                 placeholder="Search drivers..."
-                emptyMessage="No drivers found."
+                loading={driverList.loading}
+              loadingMessage="Loading drivers…"
+              emptyMessage={listEmptyMessage(driverList.error, "No drivers found.")}
                 footer={
-                  <Button
+                  <StyledButton
                     type="button"
                     variant="ghost"
                     size="sm"
-                    className="w-full justify-start text-muted-foreground mt-1"
                     onPointerDown={(e) => e.stopPropagation()}
                     onClick={() => setShowAddDriver(true)}
+                    icon={<UserPlusIcon size={14} />}
                   >
-                    <UserPlusIcon size={14} className="mr-2" />
                     Add New Driver
-                  </Button>
+                  </StyledButton>
                 }
               />
-            </div>
+            </FormField>
 
             {/* ── Notes ── */}
-            <div style={styles.fieldGroup}>
-              <Label htmlFor="notes">Notes</Label>
-              <Textarea disabled={loading}
-                id="notes"
-                placeholder="Any additional details..."
-                value={formData.notes}
-                onChange={(e) => {
-                  if (e.target.value.length <= NOTES_MAX_LENGTH) {
-                    setFormData((prev) => ({
-                      ...prev,
-                      notes: e.target.value,
-                    }));
-                  }
-                  setFieldErrors((prev) => ({ ...prev, notes: "" }));
-                }}
-                rows={2}
-                style={getErrorStyle("notes")}
-              />
-              <div style={styles.charCounter}>
-                {fieldErrors.notes && (
-                  <span style={styles.fieldError}>{fieldErrors.notes}</span>
-                )}
-                <span
-                  style={{
-                    marginLeft: "auto",
-                    fontSize: "0.75rem",
-                    color:
-                      formData.notes.length > NOTES_MAX_LENGTH * 0.9
-                        ? "var(--destructive)"
-                        : "var(--muted-foreground)",
+            <FormField label="Notes" htmlFor="notes" error={fieldErrors.notes}>
+              <>
+                <StyledTextarea aria-invalid={Boolean(fieldErrors.notes) || undefined} disabled={loading}
+                  id="notes"
+                  placeholder="Any additional details..."
+                  value={formData.notes}
+                  onChange={(e) => {
+                    if (e.target.value.length <= NOTES_MAX_LENGTH) {
+                      setFormData((prev) => ({
+                        ...prev,
+                        notes: e.target.value,
+                      }));
+                    }
+                    setFieldErrors((prev) => ({ ...prev, notes: "" }));
                   }}
-                >
-                  {formData.notes.length}/{NOTES_MAX_LENGTH}
-                </span>
-              </div>
-            </div>
+                  rows={2}
+                />
+                <Row5>
+                  <Text />
+                  <StyledText4
+                    $notesNOTESMAXLENGTH={Boolean(formData.notes.length > NOTES_MAX_LENGTH * 0.9)}
+                  >
+                    {formData.notes.length}/{NOTES_MAX_LENGTH}
+                  </StyledText4>
+                </Row5>
+              </>
+            </FormField>
 
             {bookingId && (
-              <div style={styles.fieldGroup}>
-                <Label style={styles.fieldLabel}>Advance Received (₹)</Label>
-                <div style={styles.readOnlyBadge}>
+              <Stack2>
+                <StyledLabel>Advance Received (₹)</StyledLabel>
+                <Row>
                   ₹{advanceReceived.toLocaleString("en-IN")}
-                </div>
-              </div>
+                </Row>
+              </Stack2>
             )}
 
             {/* ── Receipt ── */}
-            <div style={styles.fieldGroup}>
-              <Label style={styles.fieldLabel}>
-                {bookingId ? "Balance Received Now (₹)" : "Amount Received (₹)"}
-                <span style={styles.requiredStar}>*</span>
-              </Label>
-              <Input disabled={loading}
-                id="amountReceived"
-                placeholder={bookingId ? "Balance collected now" : "Amount received from customer"}
-                type="number"
-                min="0"
-                value={formData.amountReceived}
-                onChange={(e) => {
-                  setFormData((prev) => ({
-                    ...prev,
-                    amountReceived: e.target.value,
-                  }));
-                  setFieldErrors((prev) => ({
-                    ...prev,
-                    amountReceived: "",
-                  }));
-                }}
-                style={getErrorStyle("amountReceived")}
+            <FormField label={bookingId ? "Balance Received Now (₹)" : editsBooking ? "Total Amount Received (₹)" : "Amount Received (₹)"} required htmlFor="amountReceived" error={fieldErrors.amountReceived}>
+              <MoneyInput
+              disabled={loading}
+              id="amountReceived"
+              placeholder={bookingId ? "Balance collected now" : "Amount received from customer"}
+              value={formData.amountReceived === "" || formData.amountReceived === undefined ? null : Number(formData.amountReceived)}
+              onValueChange={(n) => {
+                setFormData((prev) => ({
+                  ...prev,
+                  amountReceived: (n === null ? "" : String(n)),
+                }));
+                setFieldErrors((prev) => ({
+                  ...prev,
+                  amountReceived: "",
+                }));
+              }}
+              aria-invalid={!!fieldErrors.amountReceived || undefined}
               />
-              {fieldErrors.amountReceived && (
-                <span style={styles.fieldError}>
-                  {fieldErrors.amountReceived}
-                </span>
-              )}
-            </div>
+            </FormField>
 
             {bookingId && (
-              <div style={styles.receiptSummary}>
-                <div>
-                  <span>Total Received for Trip</span>
-                  <strong>₹{totalReceived.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong>
-                </div>
-                <div>
-                  <span>Profit</span>
-                  <strong style={{ color: profit >= 0 ? "var(--success, #16a34a)" : "var(--destructive)" }}>
+              <Grid3>
+                <Box>
+                  <Text>Total Received for Trip</Text>
+                  <Text as="strong">₹{totalReceived.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                </Box>
+                <Box>
+                  <Text>Profit</Text>
+                  <StyledText5 forwardedAs="strong" $profit={Boolean(profit >= 0)}>
                     {profit >= 0 ? "+" : "-"}₹{Math.abs(profit).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </strong>
-                </div>
-              </div>
+                  </StyledText5>
+                </Box>
+              </Grid3>
             )}
 
             {/* ── Cost Items ── */}
-            <div style={styles.costSection}>
-              <div style={styles.costSectionTitle}>Cost Breakdown</div>
+            <StyledBox>
+              <StyledBox2>Cost Breakdown</StyledBox2>
 
               {formData.costItems.map((item, index) => (
-                <div key={index} style={styles.costRow}>
+                <Grid4 key={index}>
                   {item.isPreset ? (
-                    <div style={styles.costPresetLabel}>
+                    <Row6>
                       {item.label}
-                      <span style={styles.requiredStar}>*</span>
-                    </div>
+                      <StyledText>*</StyledText>
+                    </Row6>
                   ) : (
-                    <Input disabled={loading}
+                    <StyledInput2 disabled={loading}
+                      aria-label="Cost label"
                       placeholder="Label (e.g. Toll)"
                       value={item.label}
                       onChange={(e) =>
                         updateCostItem(index, "label", e.target.value)
                       }
-                      style={getErrorStyle(`costItem_${index}`)}
+                      $costItemIndex={Boolean(fieldErrors[(`costItem_${index}`)])}
                     />
                   )}
-                  <Input disabled={loading}
-                    placeholder="₹ Amount"
-                    type="number"
-                    min="0"
-                    value={item.amount}
-                    onChange={(e) =>
-                      updateCostItem(index, "amount", e.target.value)
-                    }
-                    style={getErrorStyle(`costItem_${index}`)}
-                  />
+                  <MoneyInput
+ disabled={loading}
+ placeholder="₹ Amount"
+aria-label={`${item.label || "Cost"} amount`}
+ value={item.amount === "" || item.amount === undefined ? null : Number(item.amount)}
+ onValueChange={(n) => updateCostItem(index, "amount", (n === null ? "" : String(n)))}
+ aria-invalid={!!fieldErrors[`costItem_${index}`] || undefined}
+/>
                   {item.isPreset ? (
-                    <div style={{ width: "2rem" }} />
+                    <StyledBox3 />
                   ) : (
-                    <Button
+                    <StyledButton2
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="text-muted-foreground hover:text-destructive w-8 h-8 shrink-0"
                       onClick={() => removeCostItem(index)}
                     >
                       <XIcon size={16} />
-                    </Button>
+                    </StyledButton2>
                   )}
                   {fieldErrors[`costItem_${index}`] && (
-                    <div
-                      style={{
-                        ...styles.fieldError,
-                        gridColumn: "1 / -1",
-                        marginTop: "-0.25rem",
-                      }}
+                    <StyledBox4
                     >
                       {fieldErrors[`costItem_${index}`]}
-                    </div>
+                    </StyledBox4>
                   )}
-                </div>
+                </Grid4>
               ))}
 
-              <Button
+              <StyledButton3
                 type="button"
                 variant="outline"
-                className="w-full justify-center border-dashed text-muted-foreground hover:text-foreground hover:border-primary mt-2"
                 onClick={addCostItem}
+                icon={<PlusIcon size={14} />}
               >
-                <PlusIcon size={14} className="mr-2" />
                 Add Cost Item
-              </Button>
+              </StyledButton3>
 
-              <div style={styles.costTotalRow}>
-                <span>Total</span>
-                <span>₹{runningTotal.toLocaleString("en-IN")}</span>
-              </div>
-            </div>
-        </div>
+              <Row7>
+                <Text>Total</Text>
+                <Text>₹{runningTotal.toLocaleString("en-IN")}</Text>
+              </Row7>
+            </StyledBox>
+        </Stack>
 
         {/* ── Error Banner ── */}
         {submitError && (
-          <div style={{ ...styles.errorBanner, marginTop: "1rem" }}>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </div>
+          </StyledError>
         )}
       </ModalBody>
 
       {/* ── Footer ── */}
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon
-              size={16}
-              style={{ marginRight: "0.5rem" }}
-            />
-          )}
-          {isEdit ? "Update Trip" : unifiedTrip ? "Record Completed Trip" : "Save Trip"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: isEdit ? "Update Trip" : unifiedTrip ? "Record Completed Trip" : "Save Trip", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       {/* ── Stacked Add Driver Modal ── */}
       <AddDriverModal
@@ -864,11 +785,12 @@ export const ExternalTripsModal: React.FC<ExternalTripsModalProps> = (
 ) => {
   return (
     <Modal open={props.isOpen} onOpenChange={(open) => !open && props.onClose()}>
-      <ModalContent style={{ maxWidth: "48rem", padding: 0 }}>
+      <StyledModalContent>
         {props.isOpen && (
           <ExternalTripsForm
             mode={props.mode}
             record={props.record}
+            editsBooking={props.saveTo === "booking"}
             onClose={props.onClose}
             onSuccess={props.onSuccess}
             vehicles={props.vehicles}
@@ -877,7 +799,7 @@ export const ExternalTripsModal: React.FC<ExternalTripsModalProps> = (
             unifiedTrip={props.unifiedTrip}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

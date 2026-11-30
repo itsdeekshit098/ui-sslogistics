@@ -22,7 +22,7 @@ describe("PageSkeleton", () => {
       "repeat(4, minmax(0, 1fr))",
     );
     expect(grid!.children).toHaveLength(4);
-    // Every placeholder block pulses with the theme's skeleton fill.
+    // Every placeholder block shimmers over the theme's skeleton fill.
     const filled = all.filter((el) => styleOf(el)["background-color"] === "var(--skeleton)");
     expect(filled.length).toBe(1 + 4 + 1);
   });

@@ -1,7 +1,6 @@
 import { PublicFooter } from "@/components/publicFooter";
 import { PublicNavbar } from "@/components/publicNavbar";
-
-import { publicLayoutMain, publicLayoutShell } from "./publicLayout.style";
+import { Stack, StyledBox } from "./layout.styled";
 
 export default function PublicLayout({
   children,
@@ -9,10 +8,10 @@ export default function PublicLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div style={publicLayoutShell}>
+    <Stack>
       <PublicNavbar />
-      <main style={publicLayoutMain}>{children}</main>
+      <StyledBox forwardedAs="main">{children}</StyledBox>
       <PublicFooter />
-    </div>
+    </Stack>
   );
 }

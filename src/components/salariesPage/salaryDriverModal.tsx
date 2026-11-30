@@ -1,20 +1,15 @@
 "use client";
 
+import { Alert } from "@ui/components/alert";
+import { useOptionalToast } from "@ui/components/toast";
 import React, { useCallback, useEffect, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Badge } from "@ui/components/badge";
 import { Button } from "@ui/components/button";
-import { AlertTriangleIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Money } from "@ui/components/money";
-import {
-  Modal,
-  ModalBody,
-  ModalContent,
-  ModalDescription,
-  ModalHeader,
-  ModalTitle,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle } from "@ui/components/modal";
 import { Spinner } from "@ui/components/spinner";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
@@ -23,7 +18,6 @@ import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { addMonths, todayInIndia } from "@/lib/dateOnly";
 import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
-import { cn } from "@/lib/utils";
 import {
   PAY_TYPES,
   SALARY_DESCRIPTION_MAX_LENGTH,
@@ -37,6 +31,7 @@ import {
   type SetSalaryPayload,
   type SetTripCountPayload,
 } from "./salariesPage.types";
+import { Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Grid2, Heading2, Paragraph10, Paragraph11, Paragraph12, Paragraph13, Paragraph14, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Paragraph6, Paragraph7, Paragraph8, Paragraph9, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAlertTriangleIcon, StyledBadge, StyledButton, StyledButton2, StyledButton3, StyledButton4, StyledDisclosure, StyledList, StyledList2, StyledMoney, StyledMoney2, StyledMoney3, Text10, Text11, Text12, Text13, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledModalContent } from "./salaryDriverModal.styled";
 
 export interface SalaryDriverModalProps {
   /** Null closes the modal. */
@@ -54,30 +49,21 @@ const ENTRY_LABEL: Record<SalaryEntryType, string> = {
 };
 
 async function send(url: string, body: unknown): Promise<string | null> {
-  try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const json = await res.json().catch(() => null);
-    return res.ok ? null : json?.error || "Failed to save";
-  } catch {
-    return "Network error";
-  }
+  const result = await callApi(url, { method: "POST", body, fallbackError: "Failed to save" });
+  return result.ok ? null : result.error;
 }
 
 const SectionTitle = ({ children }: { children: React.ReactNode }) => (
-  <h3 className="text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+  <Heading2 level={3}>
     {children}
-  </h3>
+  </Heading2>
 );
 
 const ErrorNote = ({ message }: { message: string | null }) =>
   message ? (
-    <p role="alert" className="text-sm text-destructive">
+    <Paragraph2 role="alert">
       {message}
-    </p>
+    </Paragraph2>
   ) : null;
 
 /**
@@ -97,18 +83,20 @@ const SalaryDriverBody: React.FC<
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const load = useCallback(
-    async (signal?: AbortSignal) => {
-      try {
-        const res = await fetch(`/api/driver-salaries/${driverId}?month=${month}`, { signal });
-        const json = await res.json().catch(() => null);
-        if (!res.ok || !json?.success) throw new Error(json?.error || "Failed to load");
-        setDetail(json.data as SalaryDriverDetail);
-        setLoadError(null);
-      } catch (err) {
+    (signal?: AbortSignal) => {
+      return callApi<SalaryDriverDetail>(`/api/driver-salaries/${driverId}?month=${month}`, {
+        signal,
+        fallbackError: "Failed to load",
+      }).then((result) => {
         // Cancelled because the modal closed or moved to another driver.
         if (signal?.aborted) return;
-        setLoadError(err instanceof Error ? err.message : "Network error");
-      }
+        if (result.ok) {
+          setDetail(result.data);
+          setLoadError(null);
+        } else {
+          setLoadError(result.error);
+        }
+      });
     },
     [driverId, month],
   );
@@ -121,7 +109,10 @@ const SalaryDriverBody: React.FC<
     return () => controller.abort();
   }, [load]);
 
+  const { toast } = useOptionalToast();
+  // Every section calls this once the server has accepted its change.
   const afterChange = async () => {
+    toast({ title: "Saved", tone: "success" });
     await load();
     onChanged();
   };
@@ -129,12 +120,12 @@ const SalaryDriverBody: React.FC<
   if (loadError && !detail) {
     return (
       <ModalBody>
-        <div className="flex flex-col items-center gap-3 py-8 text-center">
-          <p className="text-sm text-destructive">{loadError}</p>
+        <Stack>
+          <Paragraph2>{loadError}</Paragraph2>
           <Button variant="outline" size="sm" onClick={() => void load()}>
             Try again
           </Button>
-        </div>
+        </Stack>
       </ModalBody>
     );
   }
@@ -142,9 +133,9 @@ const SalaryDriverBody: React.FC<
   if (!detail) {
     return (
       <ModalBody>
-        <div className="flex items-center justify-center py-12">
+        <Row>
           <Spinner />
-        </div>
+        </Row>
       </ModalBody>
     );
   }
@@ -153,6 +144,19 @@ const SalaryDriverBody: React.FC<
 
   return (
     <>
+      {loadError && (
+        <Alert
+          tone="danger"
+          size="sm"
+          action={
+            <Button variant="outline" size="sm" onClick={() => void load()}>
+              Try again
+            </Button>
+          }
+        >
+          These figures may be out of date. {loadError}
+        </Alert>
+      )}
       <ModalHeader>
         <ModalTitle>{row.name}</ModalTitle>
         <ModalDescription>{formatMonth(month)}</ModalDescription>
@@ -161,7 +165,7 @@ const SalaryDriverBody: React.FC<
       <PayHero detail={detail} />
 
       <ModalBody>
-        <div className="flex flex-col gap-5">
+        <Stack2>
           <SettlementSection
             detail={detail}
             driverId={driverId}
@@ -197,7 +201,7 @@ const SalaryDriverBody: React.FC<
             busy={busy}
             onBusyChange={onBusyChange}
           />
-        </div>
+        </Stack2>
       </ModalBody>
     </>
   );
@@ -222,47 +226,46 @@ function PayHero({ detail }: { detail: SalaryDriverDetail }) {
     settlement != null && row.net_pay != null && row.net_pay !== settlement.net_pay_computed;
 
   return (
-    <div className="border-b border-border bg-gradient-to-b from-primary/[0.06] to-transparent px-6 pb-5 pt-1">
+    <Box2>
       {settlement ? (
-        <p className="text-sm text-muted-foreground">
+        <Paragraph3>
           Settled on {formatDate(settlement.created_at)}
-        </p>
+        </Paragraph3>
       ) : null}
-      <p className="mt-2 text-[0.6875rem] font-semibold uppercase tracking-wider text-muted-foreground">
+      <Paragraph4>
         {settlement ? "Paid" : "Net pay"}
-      </p>
-      <div className="mt-1 flex items-baseline gap-3">
+      </Paragraph4>
+      <Row2>
         {hasBasis ? (
-          <Money
+          <StyledMoney
             value={settlement ? settlement.amount_paid : row.net_pay}
             tone={!settlement && (row.net_pay ?? 0) < 0 ? "negative" : "neutral"}
-            className="text-[2.25rem] font-extrabold leading-none tracking-tight"
           />
         ) : (
-          <span className="text-[1.5rem] font-semibold text-muted-foreground">
+          <Text2>
             {row.pay_type === "PER_TRIP" ? "Rate not set" : "Salary not set"}
-          </span>
+          </Text2>
         )}
         {hasBasis && (
-          <Badge variant={settlement ? "success-subtle" : "warning-subtle"} className="mb-1">
+          <StyledBadge variant={settlement ? "success-subtle" : "warning-subtle"}>
             {settlement ? "✓ Paid" : "Unsettled"}
-          </Badge>
+          </StyledBadge>
         )}
-      </div>
+      </Row2>
       {driftedSinceSettled && (
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-warning-subtle-foreground">
-          <AlertTriangleIcon size={13} className="shrink-0" />
+        <Row3>
+          <StyledAlertTriangleIcon size={13} />
           Attendance has changed since this was settled — now computes to{" "}
-          <Money value={row.net_pay} className="font-medium" />
-        </p>
+          <StyledMoney2 value={row.net_pay} />
+        </Row3>
       )}
       {detail.is_provisional && (
-        <p className="mt-2 flex items-center gap-1.5 text-xs text-warning-subtle-foreground">
-          <AlertTriangleIcon size={13} className="shrink-0" />
+        <Row3>
+          <StyledAlertTriangleIcon size={13} />
           Month isn&apos;t over — absences or advances can still change this
-        </p>
+        </Row3>
       )}
-    </div>
+    </Box2>
   );
 }
 
@@ -274,21 +277,21 @@ function PayBreakdown({ detail }: { detail: SalaryDriverDetail }) {
   const hasBasis = isPerTrip ? row.rate_per_trip != null : row.monthly_salary != null;
 
   const line = (label: React.ReactNode, value: React.ReactNode) => (
-    <div className="flex items-baseline justify-between gap-4 py-1.5 text-sm">
-      <span className="text-muted-foreground">{label}</span>
-      <span className="shrink-0">{value}</span>
-    </div>
+    <Row4>
+      <Text3>{label}</Text3>
+      <Text4>{value}</Text4>
+    </Row4>
   );
 
   return (
-    <details className="group rounded-xl border border-border" open={!settlement}>
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-2.5 text-sm font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+    <StyledDisclosure className="group" open={!settlement}>
+      <Row5>
         How this was calculated
-        <span className="text-xs text-muted-foreground transition-transform group-open:rotate-180">
+        <Text5>
           ▾
-        </span>
-      </summary>
-      <div className="border-t border-border px-4 py-1">
+        </Text5>
+      </Row5>
+      <Box3>
         {isPerTrip ? (
           <>
             {line(
@@ -296,7 +299,7 @@ function PayBreakdown({ detail }: { detail: SalaryDriverDetail }) {
               row.rate_per_trip != null ? (
                 <Money value={row.rate_per_trip} />
               ) : (
-                <span className="text-muted-foreground">Not set</span>
+                <Text3>Not set</Text3>
               ),
             )}
             {line(
@@ -304,7 +307,7 @@ function PayBreakdown({ detail }: { detail: SalaryDriverDetail }) {
               row.trip_count != null ? (
                 row.trip_count
               ) : (
-                <span className="text-muted-foreground">Not entered</span>
+                <Text3>Not entered</Text3>
               ),
             )}
           </>
@@ -312,15 +315,15 @@ function PayBreakdown({ detail }: { detail: SalaryDriverDetail }) {
           <>
             {line(
               "Monthly salary",
-              hasBasis ? <Money value={row.monthly_salary} /> : <span className="text-muted-foreground">Not set</span>,
+              hasBasis ? <Money value={row.monthly_salary} /> : <Text3>Not set</Text3>,
             )}
             {line(
               <>
                 Attendance cut
-                <span className="block text-xs">
+                <Text6>
                   {row.unpaid_days} unpaid {row.unpaid_days === 1 ? "day" : "days"} of{" "}
                   {detail.days_in_month} ({row.absent_days} absent, {row.leave_days} leave)
-                </span>
+                </Text6>
               </>,
               hasBasis ? <>− <Money value={row.attendance_cut} /></> : "—",
             )}
@@ -330,34 +333,33 @@ function PayBreakdown({ detail }: { detail: SalaryDriverDetail }) {
         {line("Other deductions", <>− <Money value={row.deductions} /></>)}
         {row.carry_forward_in !== 0 &&
           line(
-            <span className="text-warning-subtle-foreground">
+            <Text7>
               {row.carry_forward_in > 0 ? "Carried from last month" : "Owed from last month"}
-              <span className="block text-xs opacity-80">
+              <Text8>
                 {row.carry_forward_in > 0
                   ? "Last month's overpayment, already counted in advances above"
                   : "Last month's shortfall, already counted in deductions above"}
-              </span>
-            </span>,
-            <Money
+              </Text8>
+            </Text7>,
+            <StyledMoney3
               value={Math.abs(row.carry_forward_in)}
-              className="text-warning-subtle-foreground"
             />,
           )}
-      </div>
+      </Box3>
       {!isPerTrip && (
-        <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
+        <Paragraph5>
           {row.days_present} {row.days_present === 1 ? "day" : "days"} present
           {row.unmarked_days > 0 && (
             <>
               {" · "}
-              <span className="font-medium text-warning-subtle-foreground">
+              <Text9>
                 {row.unmarked_days} not marked (paid, not cut)
-              </span>
+              </Text9>
             </>
           )}
-        </p>
+        </Paragraph5>
       )}
-    </details>
+    </StyledDisclosure>
   );
 }
 
@@ -429,23 +431,15 @@ function SettlementSection({
     setSaving(true);
     onBusyChange(true);
     setUndoError(null);
-    try {
-      const res = await fetch(`/api/driver-salaries/${driverId}/settle/${settlement.id}`, {
-        method: "DELETE",
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) {
-        setSaving(false);
-        onBusyChange(false);
-        setConfirmUndo(false);
-        setUndoError(json?.error || "Failed to undo");
-        return;
-      }
-    } catch {
+    const result = await callApi(`/api/driver-salaries/${driverId}/settle/${settlement.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to undo",
+    });
+    if (!result.ok) {
       setSaving(false);
       onBusyChange(false);
       setConfirmUndo(false);
-      setUndoError("Network error");
+      setUndoError(result.error);
       return;
     }
     setConfirmUndo(false);
@@ -459,116 +453,104 @@ function SettlementSection({
     // carry-forward explanation (when there is one) and the one way back out.
     if (settlement.carry_forward === 0 && !settlement.note) {
       return (
-        <div className="flex justify-end">
+        <Row6>
           <ErrorNote message={undoError} />
           {confirmUndo ? (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">Undo this settlement?</span>
+            <Row7>
+              <Text10>Undo this settlement?</Text10>
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmUndo(false)}>
                 Keep
               </Button>
-              <Button
+              <StyledButton
                 variant="outline"
                 size="sm"
                 disabled={busy}
-                className="text-destructive"
                 onClick={() => void undo()}
               >
                 {saving ? "Undoing…" : "Undo"}
-              </Button>
-            </div>
+              </StyledButton>
+            </Row7>
           ) : (
-            <Button
+            <StyledButton2
               variant="ghost"
               size="sm"
               disabled={busy}
-              className="text-muted-foreground"
               onClick={() => setConfirmUndo(true)}
             >
               Undo settlement
-            </Button>
+            </StyledButton2>
           )}
-        </div>
+        </Row6>
       );
     }
     return (
-      <section className="space-y-2">
-        <div
-          className={cn(
-            "rounded-xl border px-4 py-3 text-sm",
-            settlement.carry_forward !== 0
-              ? "border-warning/40 bg-warning-subtle"
-              : "border-border bg-muted/40",
-          )}
+      <Box4 forwardedAs="section">
+        <Box5
+          $settlementCarryForward={Boolean(settlement.carry_forward !== 0)}
         >
           {settlement.carry_forward !== 0 && (
-            <p className="font-medium text-warning-subtle-foreground">
+            <Paragraph6>
               {settlement.carry_forward > 0
                 ? `Overpaid by ${formatCurrency(Math.abs(settlement.carry_forward))}`
                 : `Paid ${formatCurrency(Math.abs(settlement.carry_forward))} short`}
-            </p>
+            </Paragraph6>
           )}
           {settlement.carry_forward !== 0 && (
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <Paragraph7>
               {settlement.carry_forward > 0
                 ? `Carried forward to ${formatMonth(addMonths(month, 1))} as an advance against next month's pay.`
                 : `Carried forward to ${formatMonth(addMonths(month, 1))} as a deduction from next month's pay.`}
-            </p>
+            </Paragraph7>
           )}
           {settlement.note && (
-            <p
-              className={cn(
-                "text-xs text-muted-foreground",
-                settlement.carry_forward !== 0 && "mt-1.5 border-t border-warning/30 pt-1.5",
-              )}
+            <Paragraph8
+              $settlementCarryForward={Boolean(settlement.carry_forward !== 0)}
             >
               {settlement.note}
-            </p>
+            </Paragraph8>
           )}
-        </div>
+        </Box5>
         <ErrorNote message={undoError} />
-        <div className="flex justify-end">
+        <Row6>
           {confirmUndo ? (
-            <div className="flex items-center gap-2">
-              <span className="text-xs text-muted-foreground">
+            <Row7>
+              <Text10>
                 Undo this settlement and any carry-forward it created?
-              </span>
+              </Text10>
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => setConfirmUndo(false)}>
                 Keep
               </Button>
-              <Button
+              <StyledButton
                 variant="outline"
                 size="sm"
                 disabled={busy}
-                className="text-destructive"
                 onClick={() => void undo()}
               >
                 {saving ? "Undoing…" : "Undo"}
-              </Button>
-            </div>
+              </StyledButton>
+            </Row7>
           ) : (
-            <Button
+            <StyledButton2
               variant="ghost"
               size="sm"
               disabled={busy}
-              className="text-muted-foreground"
               onClick={() => setConfirmUndo(true)}
             >
               Undo settlement
-            </Button>
+            </StyledButton2>
           )}
-        </div>
-      </section>
+        </Row6>
+      </Box4>
     );
   }
 
   return (
-    <section className="space-y-2.5">
+    <Box6 forwardedAs="section">
       {open ? (
-        <div className="space-y-3 rounded-xl border border-border p-3">
-          <p className="text-sm font-medium text-foreground">
+        <Box7>
+          <Paragraph9>
             Settle {formatMonth(month)}&apos;s pay
-          </p>
+          </Paragraph9>
           <FormField label="Amount actually paid (₹)">
             {(control) => (
               <MoneyInput
@@ -585,18 +567,13 @@ function SettlementSection({
             )}
           </FormField>
           {gap != null && gap !== 0 && (
-            <p
-              className={cn(
-                "rounded-lg px-2.5 py-2 text-xs",
-                gap > 0
-                  ? "bg-warning-subtle text-warning-subtle-foreground"
-                  : "bg-muted text-muted-foreground",
-              )}
+            <Paragraph10
+              $gap={Boolean(gap > 0)}
             >
               {gap > 0
                 ? `You're paying ${formatCurrency(gap)} more than owed — that will carry forward to ${formatMonth(addMonths(month, 1))} as an advance against next month's pay.`
                 : `You're paying ${formatCurrency(Math.abs(gap))} less than owed — that will carry forward to ${formatMonth(addMonths(month, 1))} as a deduction from next month's pay.`}
-            </p>
+            </Paragraph10>
           )}
           <FormField label="Note (optional)">
             {(control) => (
@@ -611,25 +588,24 @@ function SettlementSection({
             )}
           </FormField>
           <ErrorNote message={error} />
-          <div className="flex justify-end gap-2">
+          <Row8>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => setOpen(false)}>
               Cancel
             </Button>
             <Button size="sm" disabled={busy} onClick={save}>
               {saving ? "Saving…" : "Confirm paid"}
             </Button>
-          </div>
-        </div>
+          </Row8>
+        </Box7>
       ) : (
         <>
-          <Button
-            className="w-full"
+          <StyledButton3
             disabled={busy || row.net_pay == null || detail.is_provisional}
             onClick={startSettling}
           >
             Mark paid
-          </Button>
-          <p className="text-center text-xs text-muted-foreground">
+          </StyledButton3>
+          <Paragraph11>
             {detail.is_provisional
               ? "You can settle this month once it is over."
               : row.net_pay == null
@@ -637,10 +613,10 @@ function SettlementSection({
                   ? "Set a rate and enter this month's trips before settling."
                   : "Set a salary before settling this month."
                 : "Record what was actually handed over — any gap carries to next month automatically."}
-          </p>
+          </Paragraph11>
         </>
       )}
-    </section>
+    </Box6>
   );
 }
 
@@ -759,48 +735,43 @@ function PaySetupSection({
   };
 
   return (
-    <section className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
+    <Box4 forwardedAs="section">
+      <Row9>
         <SectionTitle>Pay</SectionTitle>
         {!editing && (
-          <div className="flex items-center gap-2">
+          <Row7>
             <Badge variant="outline">{PAY_TYPE_LABEL[row.pay_type]}</Badge>
             <Button variant="outline" size="sm" disabled={busy} onClick={startEditing}>
               Change
             </Button>
-          </div>
+          </Row7>
         )}
-      </div>
+      </Row9>
 
       {editing && (
-        <div className="space-y-3 rounded-xl border border-border p-3">
-          <div className="flex flex-col gap-1.5">
+        <Box7>
+          <Stack3>
             <Label>Paid</Label>
-            <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Pay type">
+            <Grid role="radiogroup" aria-label="Pay type">
               {PAY_TYPES.map((option) => {
                 const active = payType === option;
                 return (
-                  <button
+                  <Pressable
                     key={option}
                     type="button"
                     role="radio"
                     aria-checked={active}
                     disabled={busy}
                     onClick={() => setPayType(option)}
-                    className={cn(
-                      "rounded-xl border px-3 py-2 text-sm font-semibold transition-colors disabled:opacity-60",
-                      active
-                        ? "border-primary bg-primary/10 text-foreground"
-                        : "border-border text-muted-foreground hover:bg-muted",
-                    )}
+                    $active={Boolean(active)}
                   >
                     {PAY_TYPE_LABEL[option]}
-                  </button>
+                  </Pressable>
                 );
               })}
-            </div>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
+            </Grid>
+          </Stack3>
+          <Grid2>
             <FormField label={payType === "PER_TRIP" ? "Rate (₹ per trip)" : "Salary (₹ per month)"}>
               {(control) => (
                 <MoneyInput
@@ -826,14 +797,14 @@ function PaySetupSection({
                 />
               )}
             </FormField>
-          </div>
-          <p className="text-xs text-muted-foreground">
+          </Grid2>
+          <Paragraph12>
             {payType !== row.pay_type
               ? `Switches this driver to ${PAY_TYPE_LABEL[payType].toLowerCase()} from that month onward. Earlier months keep how they were paid.`
               : "Applies from that month onward. Earlier months keep the figure they had."}
-          </p>
+          </Paragraph12>
           <ErrorNote message={error} />
-          <div className="flex justify-end gap-2">
+          <Row8>
             {hasAnyBasis && (
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditing(false)}>
                 Cancel
@@ -842,42 +813,42 @@ function PaySetupSection({
             <Button size="sm" disabled={busy} onClick={save}>
               {saving ? "Saving…" : "Save"}
             </Button>
-          </div>
-        </div>
+          </Row8>
+        </Box7>
       )}
 
       {!editing && row.pay_type === "MONTHLY" && detail.rates.length > 0 && (
-        <ul className="divide-y divide-border rounded-xl border border-border text-sm">
+        <StyledList>
           {detail.rates.map((rate) => (
-            <li key={rate.id} className="flex items-center justify-between gap-3 px-3 py-2">
-              <span className="text-muted-foreground">
+            <Row10 key={rate.id}>
+              <Text3>
                 From {formatMonth(rate.effective_from)}
-              </span>
-              <Money value={rate.monthly_salary} className="font-medium" />
-            </li>
+              </Text3>
+              <StyledMoney2 value={rate.monthly_salary} />
+            </Row10>
           ))}
-        </ul>
+        </StyledList>
       )}
 
       {!editing && row.pay_type === "PER_TRIP" && detail.payTypes.length > 0 && (
-        <ul className="divide-y divide-border rounded-xl border border-border text-sm">
+        <StyledList>
           {detail.payTypes
             .filter((pt) => pt.pay_type === "PER_TRIP")
             .map((pt) => (
-              <li key={pt.id} className="flex items-center justify-between gap-3 px-3 py-2">
-                <span className="text-muted-foreground">
+              <Row10 key={pt.id}>
+                <Text3>
                   From {formatMonth(pt.effective_from)}
-                </span>
+                </Text3>
                 {pt.rate_per_trip != null && (
-                  <span className="font-medium">
+                  <Text11>
                     <Money value={pt.rate_per_trip} />/trip
-                  </span>
+                  </Text11>
                 )}
-              </li>
+              </Row10>
             ))}
-        </ul>
+        </StyledList>
       )}
-    </section>
+    </Box4>
   );
 }
 
@@ -930,8 +901,8 @@ function TripCountSection({
   };
 
   return (
-    <section className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
+    <Box4 forwardedAs="section">
+      <Row9>
         <SectionTitle>Trips · {formatMonth(month)}</SectionTitle>
         {!editing && (
           <Button
@@ -947,10 +918,10 @@ function TripCountSection({
             {current == null ? "Enter trips" : "Change"}
           </Button>
         )}
-      </div>
+      </Row9>
 
       {editing ? (
-        <div className="space-y-3 rounded-xl border border-border p-3">
+        <Box7>
           <FormField label="Trips this month">
             {(control) => (
               <NumberInput
@@ -967,7 +938,7 @@ function TripCountSection({
             )}
           </FormField>
           <ErrorNote message={error} />
-          <div className="flex justify-end gap-2">
+          <Row8>
             {current != null && (
               <Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditing(false)}>
                 Cancel
@@ -976,17 +947,17 @@ function TripCountSection({
             <Button size="sm" disabled={busy} onClick={save}>
               {saving ? "Saving…" : "Save trips"}
             </Button>
-          </div>
-        </div>
+          </Row8>
+        </Box7>
       ) : (
         current != null && (
-          <p className="rounded-xl border border-border px-3 py-2 text-sm">
-            <span className="font-semibold">{current}</span>{" "}
-            <span className="text-muted-foreground">{current === 1 ? "trip" : "trips"} entered</span>
-          </p>
+          <Paragraph13>
+            <Text12>{current}</Text12>{" "}
+            <Text3>{current === 1 ? "trip" : "trips"} entered</Text3>
+          </Paragraph13>
         )
       )}
-    </section>
+    </Box4>
   );
 }
 
@@ -1078,11 +1049,11 @@ function EntriesSection({
   };
 
   return (
-    <section className="space-y-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <Box4 forwardedAs="section">
+      <Row11>
         <SectionTitle>Advances &amp; deductions · {formatMonth(month)}</SectionTitle>
         {!adding && (
-          <div className="flex gap-2">
+          <Row12>
             <Button
               variant="outline"
               size="sm"
@@ -1099,18 +1070,18 @@ function EntriesSection({
             >
               Add deduction
             </Button>
-          </div>
+          </Row12>
         )}
-      </div>
+      </Row11>
 
       {adding && (
-        <div className="space-y-3 rounded-xl border border-border p-3">
-          <p className="text-sm font-medium text-foreground">
+        <Box7>
+          <Paragraph9>
             {adding === "ADVANCE"
               ? `Advance against ${formatMonth(month)}'s salary`
               : `Deduction from ${formatMonth(month)}'s salary`}
-          </p>
-          <div className="grid grid-cols-2 gap-3">
+          </Paragraph9>
+          <Grid2>
             <FormField label="Amount (₹)">
               {(control) => (
                 <MoneyInput
@@ -1138,7 +1109,7 @@ function EntriesSection({
                 />
               )}
             </FormField>
-          </div>
+          </Grid2>
           <FormField label="Note (optional)">
             {(control) => (
               <Input
@@ -1152,25 +1123,25 @@ function EntriesSection({
             )}
           </FormField>
           <ErrorNote message={error} />
-          <div className="flex justify-end gap-2">
+          <Row8>
             <Button variant="ghost" size="sm" disabled={busy} onClick={() => setAdding(null)}>
               Cancel
             </Button>
             <Button size="sm" disabled={busy} onClick={save}>
               {saving ? "Saving…" : adding === "ADVANCE" ? "Record advance" : "Record deduction"}
             </Button>
-          </div>
-        </div>
+          </Row8>
+        </Box7>
       )}
 
       <ErrorNote message={reverseError} />
 
       {detail.entries.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground">
+        <Paragraph14>
           Nothing taken off this month&apos;s salary.
-        </p>
+        </Paragraph14>
       ) : (
-        <ul className="divide-y divide-border rounded-xl border border-border">
+        <StyledList2>
           {detail.entries.map((entry) => {
             // A cancelled entry and the row that cancelled it both stay on
             // record, struck through, and neither counts.
@@ -1181,32 +1152,29 @@ function EntriesSection({
             // click round-trip into that 400.
             const canReverse = !dead && !entry.is_carry_forward;
             return (
-              <li
+              <Row13
                 key={entry.id}
-                className={cn(
-                  "flex items-start gap-3 px-3 py-2.5 text-sm",
-                  entry.is_carry_forward && !dead && "bg-warning-subtle/40",
-                )}
+                $isCarryForwardDead={Boolean(entry.is_carry_forward && !dead)}
               >
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className={cn("font-medium", dead && "text-muted-foreground line-through")}>
+                <Box8>
+                  <Row14>
+                    <Text13 $dead={Boolean(dead)}>
                       {ENTRY_LABEL[entry.entry_type]} · {formatCurrency(entry.amount)}
-                    </span>
+                    </Text13>
                     {entry.is_carry_forward && (
                       <Badge variant="warning-subtle">Carried in</Badge>
                     )}
                     {entry.is_reversed && <Badge variant="outline">Reversed</Badge>}
                     {entry.is_reversal && <Badge variant="outline">Reversal</Badge>}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
+                  </Row14>
+                  <Box9>
                     {formatDate(entry.entry_date)}
                     {entry.description && ` · ${entry.description}`}
-                  </div>
-                </div>
+                  </Box9>
+                </Box8>
                 {canReverse &&
                   (confirmReverse === entry.id ? (
-                    <div className="flex shrink-0 gap-1.5">
+                    <Row15>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -1215,33 +1183,31 @@ function EntriesSection({
                       >
                         Keep
                       </Button>
-                      <Button
+                      <StyledButton
                         variant="outline"
                         size="sm"
                         disabled={busy}
-                        className="text-destructive"
                         onClick={() => void reverse(entry)}
                       >
                         Reverse
-                      </Button>
-                    </div>
+                      </StyledButton>
+                    </Row15>
                   ) : (
-                    <Button
+                    <StyledButton4
                       variant="ghost"
                       size="sm"
                       disabled={busy}
-                      className="shrink-0 text-muted-foreground"
                       onClick={() => setConfirmReverse(entry.id)}
                     >
                       Reverse
-                    </Button>
+                    </StyledButton4>
                   ))}
-              </li>
+              </Row13>
             );
           })}
-        </ul>
+        </StyledList2>
       )}
-    </section>
+    </Box4>
   );
 }
 
@@ -1257,7 +1223,7 @@ export const SalaryDriverModal: React.FC<SalaryDriverModalProps> = ({
       // screen to say whether it worked, so X, Esc and a click outside wait.
       onOpenChange={(open) => !open && !busy && rest.onClose()}
     >
-      <ModalContent style={{ maxWidth: "34rem", padding: 0 }}>
+      <StyledModalContent>
         {/* Keyed so a different driver starts from a clean, loading state. */}
         {driverId !== null && (
           <SalaryDriverBody
@@ -1268,7 +1234,7 @@ export const SalaryDriverModal: React.FC<SalaryDriverModalProps> = ({
             {...rest}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

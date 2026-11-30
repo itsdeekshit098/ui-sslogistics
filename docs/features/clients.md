@@ -1,5 +1,7 @@
 # Clients (companies and people we supply vehicles to)
 
+On a client's page the Contacts and Vehicles tabs show how many each holds (web and app).
+
 ## Purpose
 
 A client is who our vehicles run for, and what they owe. Each has a **statement** (a ledger of bills and payments), contacts, and the vehicles deployed to them. What a client owes is never stored: it is worked out from the statement (`client_balances`).
@@ -14,7 +16,7 @@ A client is who our vehicles run for, and what they owe. Each has a **statement*
 
 ## The screen
 
-**List** (`/admin/clients`): summary tiles (total clients, total outstanding, clients with dues, advance held), a search (name, location, GST), filters for All / Companies / Individuals and "Owes money", and one row or card per client with type, vehicles, outstanding and last payment. Hover a row for Edit and Delete. The "Owes money" filter counts and pages only the clients that owe.
+**List** (`/admin/clients`): summary tiles (total clients, total outstanding, clients with dues, advance held), a search (name, location, GST), a Filters button (client type, "Owes money") that opens a drawer, with a count and "Clear all", and one row or card per client with type, vehicles, outstanding and last payment. Hover a row for Edit and Delete. The "Owes money" filter counts and pages only the clients that owe.
 
 **Detail** (`/admin/clients/<id>`): name and type, "Add Bill" and "Record Payment", tiles for outstanding, total billed and total received, then tabs **Statement** (every entry with a running balance, newest first; a reversed entry is struck through), **Contacts** (not shown for an individual) and **Vehicles** (deployments).
 
@@ -53,3 +55,7 @@ Open questions are in [0011](../decisions/0011-open-client-product-questions.md)
 ## Not built / open questions
 
 Answered in [0011](../decisions/0011-open-client-product-questions.md). Entries cannot be dated in the future, and only one opening balance stands per client (reverse it to enter another).
+
+## Live test, 29 Nov 2026
+
+The vehicle dropdown in the deployment form searches by number, company and model. Saving and deleting show a short message.

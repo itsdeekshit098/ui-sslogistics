@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { renderWithStore } from "../../support/renderWithStore";
 import { ClientModal } from "@/components/clientModal/clientModal";
 import type { Client } from "@/components/clientsPage/clientsPage.types";
 
@@ -53,7 +54,7 @@ const putBody = () => {
 
 describe("ClientModal active switch", () => {
   it("is on for an active client and is sent as false once switched off", async () => {
-    render(<ClientModal isOpen clientToEdit={client} onClose={vi.fn()} onSuccess={vi.fn()} />);
+    renderWithStore(<ClientModal isOpen clientToEdit={client} onClose={vi.fn()} onSuccess={vi.fn()} />);
     const toggle = screen.getByRole("switch", { name: "Active" });
     expect(toggle).toHaveAttribute("aria-checked", "true");
     fireEvent.click(toggle);
@@ -64,14 +65,14 @@ describe("ClientModal active switch", () => {
   });
 
   it("starts off for an inactive client", () => {
-    render(
+    renderWithStore(
       <ClientModal isOpen clientToEdit={{ ...client, is_active: false }} onClose={vi.fn()} onSuccess={vi.fn()} />,
     );
     expect(screen.getByRole("switch", { name: "Active" })).toHaveAttribute("aria-checked", "false");
   });
 
   it("is not shown when adding a new client", () => {
-    render(<ClientModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    renderWithStore(<ClientModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
     expect(screen.queryByRole("switch", { name: "Active" })).not.toBeInTheDocument();
   });
 });

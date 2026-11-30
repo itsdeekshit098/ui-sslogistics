@@ -1,7 +1,7 @@
-import Image from "next/image";
 
-import * as styles from "./partnerLogo.style";
+
 import { PartnerLogoProps } from "./partnerLogo.types";
+import { Row, StyledImage } from "./partnerLogo.styled";
 
 interface PartnerAsset {
   src: string;
@@ -43,21 +43,18 @@ export function PartnerLogo({ name }: PartnerLogoProps) {
   const logo = partnerLogoAssets[name];
 
   if (!logo) {
-    return <span style={styles.fallbackLogo}>{name}</span>;
+    return <Row>{name}</Row>;
   }
 
-  const imageStyle = logo.scale
-    ? { ...styles.logoImage, transform: `scale(${logo.scale})` }
-    : styles.logoImage;
-
   return (
-    <Image
+    <StyledImage
       alt={logo.alt}
       fill
       priority={false}
       sizes="(max-width: 640px) 90vw, (max-width: 1024px) 44vw, 240px"
       src={logo.src}
-      style={imageStyle}
+      $transform={`scale(${logo.scale})`}
+      $logoScale={Boolean(logo.scale)}
     />
   );
 }

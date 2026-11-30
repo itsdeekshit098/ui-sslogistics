@@ -110,7 +110,7 @@ async function sendPushToUsers(userIds, { title, body, data = {} }) {
 
 function formatDate(dateStr) {
   const d = new Date(dateStr);
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 }
 
 async function notifyBooking({ booking, thresholdDays, userIds }) {

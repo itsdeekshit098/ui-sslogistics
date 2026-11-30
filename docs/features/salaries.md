@@ -29,7 +29,7 @@ Money here is admin-only on every method, GET included. The Flutter app hides it
 - Below `lg` (tablet widths) the table becomes the same slim list as on a phone, because seven columns don't fit beside the sidebar.
 
 **Phone (390px)**
-- One top row: previous / next month arrows, the month (tap it for the native month picker), a search icon and a download icon. Search replaces the row until Cancel.
+- One top row: previous / next month arrows, the month (tap it to choose from a grid of months), a search icon and a download icon. Search replaces the row until Cancel.
 - One summary card: big **Net payable** (and "so far this month"), then three small figures — Salaries, Absence cuts, Advances & other. Hidden while a search is active.
 - A slim list: name, place / "Inactive" / "N not marked" / "No trips entered", a second line only when something was taken off ("2 unpaid days − ₹2,000", "Advance ₹5,000"; per-trip shows "22 trips × ₹800"). On the right a hand-coin button for Add advance, then net pay ("of ₹30,000" when it differs from the salary, or a green "Paid"), or a blue "Set salary" / "Set rate" / "Enter trips".
 

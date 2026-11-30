@@ -1,17 +1,17 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { SaveIcon, PlusIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
+import { entitiesList, lendersList } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { useOptionalToast } from "@ui/components/toast";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { PlusIcon, SaveIcon } from "@ui/icons";
 import { FormField } from "@ui/components/formField";
-import { FormGrid } from "@ui/components/formGrid";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { Textarea } from "@ui/components/textarea";
 import { Combobox, ComboboxFooterAction } from "@ui/components/combobox";
-import { Spinner } from "@ui/components/spinner";
 import { LenderModal } from "@/components/lenderModal";
 import { EntityModal } from "@/components/entityModal";
 import {
@@ -21,15 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import {
   INTEREST_MODES,
@@ -40,6 +32,7 @@ import {
 import { formatCurrency } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
 import type { FundingDirection, FundingModalProps } from "./fundingModal.types";
+import { StyledAlert, StyledAlert2, StyledFormField, StyledFormGrid, Text2, StyledModalContent } from "./fundingModal.styled";
 
 /** Copy that changes with direction; the arithmetic (fundings.utils.ts)
  * doesn't care which way the money moved. */
@@ -95,6 +88,7 @@ const FundingForm: React.FC<{
   onClose: () => void;
   onSuccess: () => void;
 }> = ({ direction, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
   const copy = DIRECTION_COPY[direction];
   const isLent = direction === "LENT";
 
@@ -111,35 +105,18 @@ const FundingForm: React.FC<{
   const [startDate, setStartDate] = useState<string | null>(today);
   const [notes, setNotes] = useState("");
 
-  const [funders, setFunders] = useState<Lender[]>([]);
-  const [entities, setEntities] = useState<Entity[]>([]);
-  const [optionsLoading, setOptionsLoading] = useState(true);
+  // Private funders only — a bank doesn't lend on these terms, and mixing
+  // them into the list is how duplicate "HDFC" rows get created.
+  const funderList = useStoredList(lendersList, { filter: (l) => l.lender_kind === "PRIVATE" });
+  const entityList = useStoredList(entitiesList);
+  const funders = funderList.list;
+  const entities = entityList.list;
+  const optionsLoading = funderList.loading || entityList.loading;
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [showAddFunder, setShowAddFunder] = useState(false);
   const [showAddEntity, setShowAddEntity] = useState(false);
-
-  useEffect(() => {
-    (async () => {
-      // Private funders only — a bank doesn't lend on these terms, and mixing
-      // them into the list is how duplicate "HDFC" rows get created.
-      const [funderRes, entityRes] = await Promise.all([
-        fetch("/api/lenders?lender_kind=PRIVATE"),
-        fetch("/api/entities?is_active=true"),
-      ]);
-      const [funderJson, entityJson] = await Promise.all([
-        funderRes.json(),
-        entityRes.json(),
-      ]);
-      if (funderRes.ok) setFunders(funderJson.data?.data ?? []);
-      if (entityRes.ok) setEntities(entityJson.data?.data ?? []);
-    })().finally(() => setOptionsLoading(false));
-  }, []);
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const isPercent = interestMode === "PERCENT";
 
@@ -178,38 +155,32 @@ const FundingForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const response = await fetch("/api/fundings", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          direction,
-          funder_id: isLent ? null : Number(counterpartyId),
-          counterparty_entity_id: isLent ? Number(counterpartyId) : null,
-          borrower_entity_id: borrowerEntityId ? Number(borrowerEntityId) : null,
-          amount,
-          interest_mode: interestMode,
-          roi: isPercent ? roi : null,
-          roi_basis: isPercent ? roiBasis : null,
-          fixed_interest_amount: isPercent ? null : fixedAmount,
-          interest_due_day: interestDueDay,
-          start_date: startDate ?? today,
-          notes: notes.trim() || null,
-        }),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save funding");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi("/api/fundings", {
+      method: "POST",
+      body: {
+        direction,
+        funder_id: isLent ? null : Number(counterpartyId),
+        counterparty_entity_id: isLent ? Number(counterpartyId) : null,
+        borrower_entity_id: borrowerEntityId ? Number(borrowerEntityId) : null,
+        amount,
+        interest_mode: interestMode,
+        roi: isPercent ? roi : null,
+        roi_basis: isPercent ? roiBasis : null,
+        fixed_interest_amount: isPercent ? null : fixedAmount,
+        interest_due_day: interestDueDay,
+        start_date: startDate ?? today,
+        notes: notes.trim() || null,
+      },
+      fallbackError: "Failed to save funding",
+    });
+    if (result.ok) {
+      toast({ title: "Funding saved", tone: "success" });
+      onSuccess();
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   const clearError = (name: string) => setFieldErrors((p) => ({ ...p, [name]: "" }));
@@ -222,7 +193,7 @@ const FundingForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <FormGrid className="mt-2">
+        <StyledFormGrid>
           <FormField
             label={copy.counterpartyLabel}
             required
@@ -242,7 +213,7 @@ const FundingForm: React.FC<{
                 getOptionValue={(e) => String(e.id)}
                 getOptionDescription={(e) => (e.entity_kind === "FIRM" ? "Firm" : "Person")}
                 placeholder={optionsLoading ? "Loading…" : copy.counterpartyPlaceholder}
-                emptyMessage={copy.counterpartyEmpty}
+                emptyMessage={listEmptyMessage(entityList.error, copy.counterpartyEmpty)}
                 disabled={loading || optionsLoading}
                 invalid={!!fieldErrors.counterpartyId}
                 footer={
@@ -268,7 +239,7 @@ const FundingForm: React.FC<{
                 getOptionValue={(l) => String(l.id)}
                 getOptionDescription={(l) => l.phone ?? ""}
                 placeholder={optionsLoading ? "Loading…" : copy.counterpartyPlaceholder}
-                emptyMessage={copy.counterpartyEmpty}
+                emptyMessage={listEmptyMessage(funderList.error, copy.counterpartyEmpty)}
                 disabled={loading || optionsLoading}
                 invalid={!!fieldErrors.counterpartyId}
                 footer={
@@ -293,7 +264,7 @@ const FundingForm: React.FC<{
               getOptionLabel={(e) => e.name}
               getOptionValue={(e) => String(e.id)}
               placeholder={optionsLoading ? "Loading…" : "Search firms and people..."}
-              emptyMessage="No entities found."
+              emptyMessage={listEmptyMessage(entityList.error, "No entities found.")}
               disabled={loading || optionsLoading}
               clearable
             />
@@ -330,7 +301,7 @@ const FundingForm: React.FC<{
             )}
           </FormField>
 
-          <FormField className="sm:col-span-2" label="How is interest agreed?" htmlFor="funding-mode">
+          <StyledFormField label="How is interest agreed?" htmlFor="funding-mode">
             <Select disabled={loading} value={interestMode} onValueChange={setInterestMode}>
               <SelectTrigger id="funding-mode">
                 <SelectValue />
@@ -343,7 +314,7 @@ const FundingForm: React.FC<{
                 ))}
               </SelectContent>
             </Select>
-          </FormField>
+          </StyledFormField>
 
           {isPercent ? (
             <>
@@ -413,16 +384,16 @@ const FundingForm: React.FC<{
           </FormField>
 
           {monthlyPreview != null && (
-            <Alert tone="info" icon={null} className="sm:col-span-2">
+            <StyledAlert tone="info" icon={null}>
               At this rate, a full month costs{" "}
-              <span className="font-semibold text-foreground">
+              <Text2>
                 {formatCurrency(monthlyPreview)}
-              </span>
+              </Text2>
               . A part month is charged proportionally.
-            </Alert>
+            </StyledAlert>
           )}
 
-          <FormField className="sm:col-span-2" label="Notes">
+          <StyledFormField label="Notes">
             {(control) => (
               <Textarea
                 {...control}
@@ -433,29 +404,20 @@ const FundingForm: React.FC<{
                 onChange={(e) => setNotes(e.target.value)}
               />
             )}
-          </FormField>
-        </FormGrid>
+          </StyledFormField>
+        </StyledFormGrid>
 
         {submitError && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert2 tone="danger" scrollIntoView>
             {submitError}
-          </Alert>
+          </StyledAlert2>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-          )}
-          {loading ? "Saving..." : copy.submitLabel}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : copy.submitLabel, onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       <LenderModal
         nested
@@ -463,7 +425,6 @@ const FundingForm: React.FC<{
         defaultKind="PRIVATE"
         onClose={() => setShowAddFunder(false)}
         onSuccess={(lender) => {
-          setFunders((prev) => [...prev, lender]);
           setCounterpartyId(String(lender.id));
         }}
       />
@@ -473,7 +434,6 @@ const FundingForm: React.FC<{
         isOpen={showAddEntity}
         onClose={() => setShowAddEntity(false)}
         onSuccess={(entity) => {
-          setEntities((prev) => [...prev, entity]);
           setCounterpartyId(String(entity.id));
         }}
       />
@@ -488,11 +448,11 @@ const FundingModal: React.FC<FundingModalProps> = ({
   onSuccess,
 }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-    <ModalContent style={{ maxWidth: "44rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && (
         <FundingForm direction={direction} onClose={onClose} onSuccess={onSuccess} />
       )}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

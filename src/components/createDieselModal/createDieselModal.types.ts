@@ -6,8 +6,8 @@ export interface CreateDieselModalProps {
   vehicles: {
     id: number;
     vehicle_number: string;
-    company: string;
-    model: string;
+    company: string | null;
+    model: string | null;
     expected_kml: number | null;
     tank_capacity: number | null;
   }[];

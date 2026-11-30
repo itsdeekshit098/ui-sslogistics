@@ -1,34 +1,26 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { SaveIcon, PlusIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
+import { bankAccountsList, entitiesList } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { useOptionalToast } from "@ui/components/toast";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
+import { PlusIcon, SaveIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { FormField } from "@ui/components/formField";
-import { FormGrid } from "@ui/components/formGrid";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { Textarea } from "@ui/components/textarea";
 import { Switch } from "@ui/components/switch";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { Combobox, ComboboxFooterAction } from "@ui/components/combobox";
 import { EntityModal } from "@/components/entityModal";
 import { BankAccountModal } from "@/components/bankAccountModal";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import { formatBankAccountLabel, type BankAccount } from "@/components/bankAccountsPage/bankAccountsPage.types";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import {
   CLIENT_NOTES_MAX_LENGTH,
   PARTY_KINDS,
@@ -37,12 +29,14 @@ import {
 } from "@/components/clientsPage/clientsPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
 import type { ClientModalProps } from "./clientModal.types";
+import { Stack, StyledAlert, StyledFormField, StyledFormGrid, Text2, StyledModalContent } from "./clientModal.styled";
 
 const ClientForm: React.FC<{
   clientToEdit?: Client | null;
   onClose: () => void;
   onSuccess: () => void;
 }> = ({ clientToEdit, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
   const isEdit = !!clientToEdit;
 
   const [partyKind, setPartyKind] = useState<PartyKind>(clientToEdit?.party_kind ?? "COMPANY");
@@ -50,14 +44,12 @@ const ClientForm: React.FC<{
   const [entityId, setEntityId] = useState(
     clientToEdit?.entity_id ? String(clientToEdit.entity_id) : "",
   );
-  const [entities, setEntities] = useState<Entity[]>([]);
-  const [entitiesLoading, setEntitiesLoading] = useState(false);
   const [showAddEntity, setShowAddEntity] = useState(false);
   const [receivingAccountId, setReceivingAccountId] = useState(
     clientToEdit?.receiving_account_id ? String(clientToEdit.receiving_account_id) : "",
   );
-  const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
-  const [bankAccountsLoading, setBankAccountsLoading] = useState(false);
+  // Both party kinds can pay into one of our accounts, so this loads always.
+  const { list: bankAccounts, loading: bankAccountsLoading, error: bankAccountsFailed } = useStoredList(bankAccountsList);
   const [showAddBankAccount, setShowAddBankAccount] = useState(false);
   const [clientType, setClientType] = useState(clientToEdit?.client_type ?? "VENDOR");
   const [location, setLocation] = useState(clientToEdit?.location ?? "");
@@ -75,30 +67,8 @@ const ClientForm: React.FC<{
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const isIndividual = partyKind === "INDIVIDUAL";
-
-  useEffect(() => {
-    if (!isIndividual || entities.length > 0) return;
-    setEntitiesLoading(true);
-    fetch("/api/entities?is_active=true")
-      .then((res) => res.json())
-      .then((payload) => setEntities(payload.data?.data ?? []))
-      .finally(() => setEntitiesLoading(false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isIndividual]);
-
-  useEffect(() => {
-    // Both party kinds can pay into one of our accounts, so this loads
-    // unconditionally rather than gating on isIndividual like the entity list.
-    setBankAccountsLoading(true);
-    fetch("/api/bank-accounts?is_active=true")
-      .then((res) => res.json())
-      .then((payload) => setBankAccounts(payload.data?.data ?? []))
-      .finally(() => setBankAccountsLoading(false));
-  }, []);
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
+  // Only an individual is linked to a person or firm, so that list loads only then.
+  const { list: entities, loading: entitiesLoading, error: entitiesFailed } = useStoredList(isIndividual ? entitiesList : null);
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
@@ -147,25 +117,19 @@ const ClientForm: React.FC<{
       payload.opening_date = openingDate ?? today;
     }
 
-    try {
-      const response = await fetch("/api/clients", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save client");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi("/api/clients", {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save client",
+    });
+    if (result.ok) {
+      toast({ title: isEdit ? "Client updated" : "Client added", tone: "success" });
+      onSuccess();
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   return (
@@ -180,22 +144,21 @@ const ClientForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <FormGrid className="mt-2">
+        <StyledFormGrid>
           {!isEdit && (
-            <div className="flex flex-col gap-2 sm:col-span-2">
+            <Stack>
               <Label>Who is this?</Label>
               <SegmentedControl
-                idPrefix="client-party-kind"
+                idPrefix="client-form-party-kind"
                 items={PARTY_KINDS.map((k) => ({ key: k.value, label: k.label }))}
                 value={partyKind}
                 onValueChange={(key) => setPartyKind(key as PartyKind)}
               />
-            </div>
+            </Stack>
           )}
 
           {isIndividual ? (
-            <FormField
-              className="sm:col-span-2"
+            <StyledFormField
               label="Person"
               required
               htmlFor="client-entity"
@@ -213,7 +176,7 @@ const ClientForm: React.FC<{
                 getOptionValue={(e) => String(e.id)}
                 getOptionDescription={(e) => (e.entity_kind === "FIRM" ? "Firm" : "Person")}
                 placeholder={entitiesLoading ? "Loading…" : "Search firms and people..."}
-                emptyMessage="No entities found."
+                emptyMessage={listEmptyMessage(entitiesFailed, "No entities found.")}
                 disabled={loading || entitiesLoading}
                 invalid={!!fieldErrors.entityId}
                 footer={
@@ -226,10 +189,9 @@ const ClientForm: React.FC<{
                   </ComboboxFooterAction>
                 }
               />
-            </FormField>
+            </StyledFormField>
           ) : (
-            <FormField
-              className="sm:col-span-2"
+            <StyledFormField
               label="Company Name"
               required
               error={fieldErrors.name}
@@ -246,7 +208,7 @@ const ClientForm: React.FC<{
                   }}
                 />
               )}
-            </FormField>
+            </StyledFormField>
           )}
 
           <FormField label="Type" htmlFor="client-type">
@@ -273,7 +235,7 @@ const ClientForm: React.FC<{
             )}
           </FormField>
 
-          <FormField className="sm:col-span-2" label="Address">
+          <StyledFormField label="Address">
             {(control) => (
               <Input
                 {...control}
@@ -283,7 +245,7 @@ const ClientForm: React.FC<{
                 onChange={(e) => setAddress(e.target.value)}
               />
             )}
-          </FormField>
+          </StyledFormField>
 
           {!isIndividual && (
             <FormField label="GST Number">
@@ -299,7 +261,7 @@ const ClientForm: React.FC<{
             </FormField>
           )}
 
-          <FormField className="sm:col-span-2" label="Pays into" htmlFor="client-receiving-account">
+          <StyledFormField label="Pays into" htmlFor="client-receiving-account">
             <Combobox<BankAccount>
               id="client-receiving-account"
               options={bankAccounts}
@@ -309,7 +271,7 @@ const ClientForm: React.FC<{
               getOptionValue={(a) => String(a.id)}
               getOptionDescription={(a) => [a.ifsc, a.branch].filter(Boolean).join(" · ")}
               placeholder={bankAccountsLoading ? "Loading…" : "Which account do they pay into?"}
-              emptyMessage="No bank accounts found."
+              emptyMessage={listEmptyMessage(bankAccountsFailed, "No bank accounts found.")}
               disabled={loading || bankAccountsLoading}
               clearable
               footer={
@@ -322,11 +284,10 @@ const ClientForm: React.FC<{
                 </ComboboxFooterAction>
               }
             />
-          </FormField>
+          </StyledFormField>
 
           {isEdit && (
-            <FormField
-              className="sm:col-span-2"
+            <StyledFormField
               label="Active"
               hint="An inactive client keeps its statement but no bills or payments can be added until it is made active again."
             >
@@ -340,7 +301,7 @@ const ClientForm: React.FC<{
                   onCheckedChange={setIsActive}
                 />
               )}
-            </FormField>
+            </StyledFormField>
           )}
 
           {!isEdit && (
@@ -377,7 +338,7 @@ const ClientForm: React.FC<{
             </>
           )}
 
-          <FormField className="sm:col-span-2" label="Notes" error={fieldErrors.notes}>
+          <StyledFormField label="Notes" error={fieldErrors.notes}>
             {(control) => (
               <>
                 <Textarea
@@ -388,41 +349,31 @@ const ClientForm: React.FC<{
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                 />
-                <span className="self-end text-xs text-muted-foreground">
+                <Text2>
                   {notes.length}/{CLIENT_NOTES_MAX_LENGTH}
-                </span>
+                </Text2>
               </>
             )}
-          </FormField>
-        </FormGrid>
+          </StyledFormField>
+        </StyledFormGrid>
 
         {submitError && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert tone="danger" scrollIntoView>
             {submitError}
-          </Alert>
+          </StyledAlert>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-          )}
-          {loading ? "Saving..." : isEdit ? "Update Client" : "Save Client"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update Client" : "Save Client", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       <EntityModal
         nested
         isOpen={showAddEntity}
         onClose={() => setShowAddEntity(false)}
         onSuccess={(entity) => {
-          setEntities((prev) => [...prev, entity]);
           setEntityId(String(entity.id));
           setFieldErrors((p) => ({ ...p, entityId: "" }));
         }}
@@ -433,7 +384,6 @@ const ClientForm: React.FC<{
         isOpen={showAddBankAccount}
         onClose={() => setShowAddBankAccount(false)}
         onSuccess={(account) => {
-          setBankAccounts((prev) => [...prev, account]);
           setReceivingAccountId(String(account.id));
         }}
       />
@@ -453,7 +403,7 @@ const ClientModal: React.FC<ClientModalProps> = ({
     onOpenChange={(open) => !open && onClose()}
     nested={mode === "nested"}
   >
-    <ModalContent style={{ maxWidth: "42rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && (
         <ClientForm
           clientToEdit={clientToEdit}
@@ -461,7 +411,7 @@ const ClientModal: React.FC<ClientModalProps> = ({
           onSuccess={onSuccess}
         />
       )}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

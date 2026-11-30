@@ -44,7 +44,6 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
 
   // The parent changed the value from outside (not by typing): show it.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     setText((current) => (parseNumber(current) === number ? current : formatNumber(number)));
   }, [number]);
 

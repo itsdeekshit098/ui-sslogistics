@@ -1,27 +1,17 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { callApi, downloadFile } from "@/lib/callApi";
 import dynamic from "next/dynamic";
-import {
-  AlertTriangleIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  DownloadIcon,
-  HandCoinsIcon,
-  SearchIcon,
-  WalletIcon,
-  XIcon,
-} from "@ui/icons";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { AlertTriangleIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, HandCoinsIcon, SearchIcon, WalletIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { addMonths } from "@/lib/dateOnly";
 import { formatMonth } from "@/lib/format";
-import { Badge } from "@ui/components/badge";
 import { Button } from "@ui/components/button";
 import { DataTable } from "@ui/patterns/dataTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
-import { Input } from "@ui/components/input";
-import { MonthPicker } from "@ui/components/monthPicker";
 import { Money } from "@ui/components/money";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { StatCard } from "@ui/patterns/statCard";
@@ -32,6 +22,10 @@ import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { formatMonthShort } from "@/components/attendancePage/attendancePage.utils";
 import { SalaryMobileList, SalaryMobileSummary } from "./salaryMobileList";
 import type { SalaryRow, SalarySheet } from "./salariesPage.types";
+import { Text } from "@ui/components/text";
+import { MonthCalendar } from "@ui/components/monthPicker";
+import { Popover } from "@ui/components/popover";
+import { Box10, Box2, Box3, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row3, Row4, Row5, Row6, Row7, Row8, Row9, MonthLabel, SalariesMonthInput2, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, Text7, Text8, StyledStepper } from "./salariesPage.styled";
 
 // Lazy-loaded: only needed once a driver is opened.
 const SalaryDriverModal = dynamic(
@@ -59,6 +53,9 @@ export function SalariesPage() {
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  // The phone header's month grid.
+  const [monthsOpen, setMonthsOpen] = useState(false);
+  const [monthAnchor, setMonthAnchor] = useState<HTMLButtonElement | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [openDriverId, setOpenDriverId] = useState<number | null>(null);
   const [advanceDriver, setAdvanceDriver] = useState<SalaryRow | null>(null);
@@ -68,31 +65,39 @@ export function SalariesPage() {
   // Stepping months quickly overlaps requests; only the newest may land.
   const ticket = useRef(0);
 
-  const fetchSheet = useCallback(async (month?: string) => {
+  // Sends the request and fills the screen when it answers. It sets no state
+  // before that, so the first load can run from an effect.
+  const requestSheet = useCallback((month?: string) => {
     const mine = ++ticket.current;
-    try {
-      setFetching(true);
-      setError(null);
-      const res = await fetch(`/api/driver-salaries${month ? `?month=${month}` : ""}`);
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.success) throw new Error(json?.error || "Failed to load salaries");
-      if (mine === ticket.current) setSheet(json.data as SalarySheet);
-    } catch (err) {
-      if (mine === ticket.current) {
-        setError(err instanceof Error ? err.message : "Network error");
-      }
-    } finally {
-      if (mine === ticket.current) setFetching(false);
-    }
+    return callApi<SalarySheet>(`/api/driver-salaries${month ? `?month=${month}` : ""}`, {
+      fallbackError: "Failed to load salaries",
+    }).then((result) => {
+      // A newer load was started meanwhile: let that one fill the screen.
+      if (mine !== ticket.current) return;
+      if (result.ok) setSheet(result.data);
+      else setError(result.error);
+      setFetching(false);
+    });
   }, []);
 
+  // Every later load (another month, a retry, after a change) shows the spinner first.
+  const fetchSheet = useCallback(
+    (month?: string) => {
+      setFetching(true);
+      setError(null);
+      return requestSheet(month);
+    },
+    [requestSheet],
+  );
+
+  // The first load uses the initial state (fetching, no error).
   const initialFetchDone = useRef(false);
   useEffect(() => {
     if (!authLoading && !initialFetchDone.current) {
       initialFetchDone.current = true;
-      void fetchSheet();
+      void requestSheet();
     }
-  }, [authLoading, fetchSheet]);
+  }, [authLoading, requestSheet]);
 
   const query = search.trim().toLowerCase();
   const rows = useMemo(
@@ -110,22 +115,12 @@ export function SalariesPage() {
     if (!sheet) return;
     setExporting(true);
     setExportError(null);
-    try {
-      const res = await fetch(`/api/driver-salaries/export?month=${sheet.month}`);
-      if (!res.ok) throw new Error("Export failed");
-      const url = window.URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `driver_salaries_${sheet.month}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch {
-      setExportError("Couldn't download the export. Try again.");
-    } finally {
-      setExporting(false);
-    }
+    const result = await downloadFile(
+      `/api/driver-salaries/export?month=${sheet.month}`,
+      `driver_salaries_${sheet.month}.csv`,
+    );
+    if (!result.ok) setExportError("Couldn't download the export. Try again.");
+    setExporting(false);
   };
 
   if (authLoading || (fetching && !sheet)) return <PageSkeleton variant="admin" />;
@@ -147,14 +142,14 @@ export function SalariesPage() {
       key: "driver",
       header: "Driver",
       cell: (row) => (
-        <div className="flex flex-col">
-          <span className="font-medium text-foreground">{row.name}</span>
+        <Stack>
+          <Text2><TruncatedText text={row.name} maxWidth="14rem" /></Text2>
           {(row.place || !row.is_active) && (
-            <span className="text-xs text-muted-foreground">
-              {[row.place, !row.is_active && "Inactive"].filter(Boolean).join(" · ")}
-            </span>
+            <Text3>
+              <TruncatedText text={[row.place, !row.is_active && "Inactive"].filter(Boolean).join(" · ")} maxWidth="14rem" />
+            </Text3>
           )}
-        </div>
+        </Stack>
       ),
     },
     {
@@ -167,17 +162,17 @@ export function SalariesPage() {
       cell: (row) => {
         if (row.pay_type === "PER_TRIP") {
           return row.rate_per_trip == null ? (
-            <span className="font-medium text-primary">Set rate</span>
+            <Text4>Set rate</Text4>
           ) : (
-            <span>
+            <Text>
               <Money value={row.rate_per_trip} />
-              <span className="text-muted-foreground">/trip</span>
-            </span>
+              <Text5>/trip</Text5>
+            </Text>
           );
         }
         return row.monthly_salary == null ? (
           // Reads as the thing to do next; the whole row opens the driver.
-          <span className="font-medium text-primary">Set salary</span>
+          <Text4>Set salary</Text4>
         ) : (
           <Money value={row.monthly_salary} />
         );
@@ -190,31 +185,31 @@ export function SalariesPage() {
         if (row.pay_type === "PER_TRIP") {
           return row.trip_count == null ? (
             row.rate_per_trip == null ? (
-              <span className="text-muted-foreground">—</span>
+              <Text5>—</Text5>
             ) : (
-              <span className="text-xs font-medium text-primary">Enter trips</span>
+              <Text6>Enter trips</Text6>
             )
           ) : (
-            <span>{row.trip_count} trips</span>
+            <Text>{row.trip_count} trips</Text>
           );
         }
         return (
-          <div className="flex flex-col gap-0.5">
-            <span>
+          <Stack2>
+            <Text>
               {row.unpaid_days}
-              <span className="text-muted-foreground"> of {sheet.days_in_month}</span>
-            </span>
+              <Text5> of {sheet.days_in_month}</Text5>
+            </Text>
             {row.unpaid_days > 0 && (
-              <span className="text-xs text-muted-foreground">
+              <Text3>
                 {row.absent_days} absent · {row.leave_days} leave
-              </span>
+              </Text3>
             )}
             {row.unmarked_days > 0 && (
-              <Badge variant="warning-subtle" className="self-start">
+              <StyledBadge variant="warning-subtle">
                 {row.unmarked_days} not marked
-              </Badge>
+              </StyledBadge>
             )}
-          </div>
+          </Stack2>
         );
       },
     },
@@ -226,7 +221,7 @@ export function SalariesPage() {
         // No per-day cut applies to a PER_TRIP driver at all — the trip
         // count already reflects however much they drove.
         row.pay_type === "PER_TRIP" || row.monthly_salary == null || row.attendance_cut === 0 ? (
-          <span className="text-muted-foreground">—</span>
+          <Text5>—</Text5>
         ) : (
           <Money value={row.attendance_cut} />
         ),
@@ -237,7 +232,7 @@ export function SalariesPage() {
       align: "right",
       cell: (row) =>
         row.advances === 0 ? (
-          <span className="text-muted-foreground">—</span>
+          <Text5>—</Text5>
         ) : (
           <Money value={row.advances} />
         ),
@@ -248,7 +243,7 @@ export function SalariesPage() {
       align: "right",
       cell: (row) =>
         row.deductions === 0 ? (
-          <span className="text-muted-foreground">—</span>
+          <Text5>—</Text5>
         ) : (
           <Money value={row.deductions} />
         ),
@@ -260,20 +255,19 @@ export function SalariesPage() {
       mobile: "trailing",
       cell: (row) =>
         row.net_pay == null ? (
-          <span className="text-muted-foreground">—</span>
+          <Text5>—</Text5>
         ) : (
-          <div className="flex flex-col items-end gap-1">
-            <Money
+          <Stack3>
+            <StyledMoney
               value={row.net_pay}
               tone={row.net_pay < 0 ? "negative" : "neutral"}
-              className="font-semibold"
             />
             {row.is_settled && (
-              <Badge variant="success-subtle" className="self-end">
+              <StyledBadge2 variant="success-subtle">
                 Paid
-              </Badge>
+              </StyledBadge2>
             )}
-          </div>
+          </Stack3>
         ),
     },
   ];
@@ -315,123 +309,113 @@ export function SalariesPage() {
   );
 
   if (isMobile) {
-    const iconButton =
-      "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-muted-foreground disabled:opacity-40";
 
     return (
-      <div className="space-y-3 md:hidden">
+      <Box2>
         {/* One row: the month on the left, search and export as icons on the
             right. Search opens in place of the row, as on Attendance, so
             nothing below it jumps. */}
         {searchOpen ? (
-          <div className="flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
-              <SearchIcon
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
+          <Row>
+            <Box3>
+              <SalariesSearchInput
                 data-testid="salaries-search-input"
                 placeholder="Search driver or place..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 autoFocus
-                className="h-9 border-transparent bg-muted pl-9 pr-9 focus-visible:ring-1 focus-visible:ring-offset-0 max-md:bg-card md:h-10"
+                icon={<SearchIcon size={16} />}
+                clearable
+                clearLabel="Clear search"
               />
-              {search && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearch("")}
-                  className="absolute right-0 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-muted-foreground"
-                >
-                  <XIcon size={16} />
-                </button>
-              )}
-            </div>
-            <button
+            </Box3>
+            <Pressable
               type="button"
               onClick={() => {
                 setSearch("");
                 setSearchOpen(false);
               }}
-              className="h-9 shrink-0 px-1 text-sm font-medium text-primary"
             >
               Cancel
-            </button>
-          </div>
+            </Pressable>
+          </Row>
         ) : (
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex min-w-0 items-center gap-1">
-              <button
+          <Row3>
+            <Row4>
+              <Row5
                 type="button"
                 aria-label="Previous month"
                 onClick={() => fetchSheet(addMonths(sheet.month, -1))}
                 disabled={fetching}
-                className={iconButton}
               >
                 <ChevronLeftIcon size={18} />
-              </button>
-              {/* The label doubles as the month picker: a transparent native
-                  input sits over it. */}
-              <label className="relative min-w-[5.5rem] cursor-pointer text-center text-base font-semibold text-foreground">
-                <span className="whitespace-nowrap">{formatMonthShort(sheet.month)}</span>
-                <input
-                  type="month"
-                  data-testid="salaries-month-input"
-                  aria-label="Choose month"
-                  disabled={fetching}
-                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
+              </Row5>
+              {/* The label doubles as the month picker: tapping it opens the months. */}
+              <MonthLabel
+                type="button"
+                ref={setMonthAnchor}
+                data-testid="salaries-month-input"
+                aria-label={`Choose month, ${formatMonthShort(sheet.month)} selected`}
+                aria-haspopup="dialog"
+                aria-expanded={monthsOpen}
+                disabled={fetching}
+                onClick={() => setMonthsOpen((open) => !open)}
+              >
+                <Text7>{formatMonthShort(sheet.month)}</Text7>
+              </MonthLabel>
+              <Popover open={monthsOpen && !fetching} onOpenChange={setMonthsOpen} anchor={monthAnchor} width={288}>
+                <MonthCalendar
                   value={sheet.month}
+                  currentMonth={currentMonth}
                   max={currentMonth}
-                  onChange={(e) => e.target.value && fetchSheet(e.target.value)}
+                  onSelect={(month) => {
+                    setMonthsOpen(false);
+                    if (month) void fetchSheet(month);
+                  }}
                 />
-              </label>
-              <button
+              </Popover>
+              <Row5
                 type="button"
                 aria-label="Next month"
                 onClick={() => fetchSheet(addMonths(sheet.month, 1))}
                 disabled={fetching || sheet.month >= currentMonth}
-                className={iconButton}
               >
                 <ChevronRightIcon size={18} />
-              </button>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              <button
+              </Row5>
+            </Row4>
+            <Row6>
+              <Row5
                 type="button"
                 aria-label="Search drivers"
                 onClick={() => setSearchOpen(true)}
                 disabled={fetching}
-                className={iconButton}
               >
                 <SearchIcon size={18} />
-              </button>
-              <button
+              </Row5>
+              <Row5
                 type="button"
                 data-testid="salaries-export-btn"
                 aria-label={exporting ? "Preparing export" : "Export this month"}
                 disabled={fetching || exporting || sheet.drivers.length === 0}
                 onClick={exportSheet}
-                className={iconButton}
               >
                 <DownloadIcon size={18} />
-              </button>
-            </div>
-          </div>
+              </Row5>
+            </Row6>
+          </Row3>
         )}
 
-        {exportError && <p className="text-sm text-destructive">{exportError}</p>}
-        {error && <p className="text-sm text-destructive">{error}</p>}
+        {exportError && <Paragraph2>{exportError}</Paragraph2>}
+        {error && <Paragraph2>{error}</Paragraph2>}
 
         <LoadingOverlay busy={fetching}>
           {!query && <SalaryMobileSummary sheet={sheet} />}
 
           {!query && withoutSalary > 0 && (
-            <p className="px-1 text-xs text-muted-foreground">
+            <Paragraph3>
               {withoutSalary} {withoutSalary === 1 ? "driver has" : "drivers have"} no salary set
               yet and {withoutSalary === 1 ? "is" : "are"} not in these totals.
-            </p>
+            </Paragraph3>
           )}
 
           {emptyState ?? (
@@ -449,19 +433,19 @@ export function SalariesPage() {
             onSaved={() => fetchSheet(sheet.month)}
           />
         )}
-      </div>
+      </Box2>
     );
   }
 
   return (
-    <div className="container mx-auto space-y-6 max-md:hidden md:space-y-8">
+    <Box5>
       <PageHeader
         title="Salaries"
         description="Each driver's monthly pay, worked out from attendance, advances and deductions."
       />
 
       <LoadingOverlay busy={fetching}>
-        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <Grid>
           <StatCard
             title="Monthly Salaries"
             value={<Money value={totals.monthly_salary} />}
@@ -489,99 +473,77 @@ export function SalariesPage() {
             icon={<WalletIcon size={18} />}
             tone="positive"
           />
-        </div>
+        </Grid>
       </LoadingOverlay>
 
-      <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border p-4 sm:px-6">
-          <div className="flex items-center gap-1 md:gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fetchSheet(addMonths(sheet.month, -1))}
+      <Box6 className="ss-panel">
+        <Row7>
+          <Row8>
+            <StyledStepper
+              previousLabel="Previous month"
+              nextLabel="Next month"
+              onPrevious={() => fetchSheet(addMonths(sheet.month, -1))}
+              onNext={() => fetchSheet(addMonths(sheet.month, 1))}
+              nextDisabled={sheet.month >= currentMonth}
               disabled={fetching}
-              aria-label="Previous month"
             >
-              <ChevronLeftIcon size={16} />
-            </Button>
-            <span className="min-w-[8.5rem] text-center font-semibold text-foreground">
-              {formatMonth(sheet.month)}
-            </span>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => fetchSheet(addMonths(sheet.month, 1))}
-              disabled={fetching || sheet.month >= currentMonth}
-              aria-label="Next month"
-            >
-              <ChevronRightIcon size={16} />
-            </Button>
-            <MonthPicker
+              <Text8>
+                {formatMonth(sheet.month)}
+              </Text8>
+            </StyledStepper>
+            <SalariesMonthInput2
               data-testid="salaries-month-input"
               aria-label="Choose month"
               disabled={fetching}
-              className="ml-1 max-sm:hidden"
               currentMonth={currentMonth}
               value={sheet.month}
               max={currentMonth}
               onValueChange={(month) => month && fetchSheet(month)}
             />
-          </div>
+          </Row8>
 
-          <div className="flex flex-1 flex-wrap items-center justify-end gap-3">
-            <div className="relative w-full sm:max-w-xs">
-              <SearchIcon
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
+          <Row9>
+            <Box7>
+              <SalariesSearchInput2
                 data-testid="salaries-search-input"
                 placeholder="Search driver or place..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 disabled={fetching}
-                className="bg-background pl-9 pr-9 max-md:bg-card"
+                icon={<SearchIcon size={16} />}
+                clearable
+                clearLabel="Clear search"
               />
-              {search && (
-                <button
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={() => setSearch("")}
-                  className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground"
-                >
-                  <XIcon size={16} />
-                </button>
-              )}
-            </div>
+            </Box7>
             <Button
               variant="outline"
               size="sm"
               data-testid="salaries-export-btn"
               disabled={fetching || exporting || sheet.drivers.length === 0}
               onClick={exportSheet}
+              icon={<DownloadIcon size={16} />}
             >
-              <DownloadIcon size={16} className="mr-2" />
               {exporting ? "Preparing…" : "Export"}
             </Button>
-          </div>
-        </div>
+          </Row9>
+        </Row7>
 
-        <div className="space-y-3 p-4 sm:p-6">
-          {exportError && <p className="text-sm text-destructive">{exportError}</p>}
-          {error && <p className="text-sm text-destructive">{error}</p>}
+        <Box8>
+          {exportError && <Paragraph2>{exportError}</Paragraph2>}
+          {error && <Paragraph2>{error}</Paragraph2>}
 
           {sheet.is_provisional && (
-            <p className="rounded-xl border border-warning/40 bg-warning-subtle px-3 py-2 text-sm text-warning-subtle-foreground">
+            <Paragraph4>
               {`${formatMonth(sheet.month)} isn't over yet. Absences and advances recorded later this month will change these figures.`}
-            </p>
+            </Paragraph4>
           )}
           {totals.drivers_without_salary > 0 && (
-            <p className="rounded-xl border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground">
+            <Paragraph5>
               {totals.drivers_without_salary}{" "}
               {totals.drivers_without_salary === 1 ? "driver has" : "drivers have"} no salary set and{" "}
               {totals.drivers_without_salary === 1 ? "is" : "are"} left out of the totals. Open a
               driver to set one.
-            </p>
+            </Paragraph5>
           )}
 
           {emptyState ?? (
@@ -589,14 +551,14 @@ export function SalariesPage() {
               {/* Seven columns need more room than a tablet leaves beside the
                   sidebar, so below lg the sheet is the same slim list as on a
                   phone rather than a table that scrolls sideways. */}
-              <div className="lg:hidden">
+              <Box9>
                 <SalaryMobileList
                   rows={rows}
                   onOpen={setOpenDriverId}
                   onAddAdvance={setAdvanceDriver}
                 />
-              </div>
-              <div className="max-lg:hidden">
+              </Box9>
+              <Box10>
                 <DataTable
                   columns={columns}
                   data={rows}
@@ -606,11 +568,11 @@ export function SalariesPage() {
                   onRowClick={(row) => setOpenDriverId(row.driver_id)}
                   rowActions={rowActions}
                 />
-              </div>
+              </Box10>
             </>
           )}
-        </div>
-      </div>
+        </Box8>
+      </Box6>
 
       {driverModal}
       {advanceDriver && (
@@ -622,6 +584,6 @@ export function SalariesPage() {
           onSaved={() => fetchSheet(sheet.month)}
         />
       )}
-    </div>
+    </Box5>
   );
 }

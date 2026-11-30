@@ -1,5 +1,6 @@
+import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
@@ -95,13 +96,21 @@ function validateEntityFields(
 
   for (const key of ["pan", "gst_number", "address"] as const) {
     if (body[key] !== undefined) {
-      const value = body[key] === null ? "" : String(body[key]).trim();
-      payload[key] = value || null;
+      if (body[key] !== null && typeof body[key] !== "string") {
+        errors[key] = `${key} must be text`;
+        continue;
+      }
+      const value = body[key] === null ? "" : (body[key] as string).trim();
+      const max = key === "address" ? 500 : 20;
+      if (value.length > max) errors[key] = `${key} can be at most ${max} characters`;
+      else payload[key] = value || null;
     }
   }
 
   if (body.is_active !== undefined) {
-    payload.is_active = Boolean(body.is_active);
+    // `Boolean("false")` is true, so only a real boolean is accepted.
+    if (typeof body.is_active !== "boolean") errors.is_active = "is_active must be true or false";
+    else payload.is_active = body.is_active;
   }
 
   return errors;
@@ -283,7 +292,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body = (await req.json()) as Record<string, unknown>;
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
 
     const payload: Record<string, unknown> = { relationship: "INTERNAL" };
     const fieldErrors = validateEntityFields(body, payload, { partial: false });
@@ -357,9 +367,10 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = (await req.json()) as Record<string, unknown>;
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
 
-    const id = Number(body.id);
+    const id = parseId(body.id) ?? Number.NaN;
     if (!body.id || !Number.isFinite(id)) {
       return apiError("Missing entity ID", 400);
     }
@@ -463,7 +474,7 @@ export async function DELETE(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const idParam = searchParams.get("id");
-    const id = Number(idParam);
+    const id = parseId(idParam) ?? Number.NaN;
 
     if (!idParam || !Number.isFinite(id)) {
       return apiError("Missing entity ID", 400);

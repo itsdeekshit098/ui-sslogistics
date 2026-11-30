@@ -1,40 +1,30 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
+import { Alert } from "@ui/components/alert";
+import { partOptionsList, vendorsList } from "@/store/lists";
+import { useStoredList } from "@/hooks/useStoredList";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
+import { FilterButton } from "@ui/patterns/filterButton";
+import React, { useState, useEffect, useRef } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import { Input } from "@ui/components/input";
 import { Button } from "@ui/components/button";
-import { Label } from "@ui/components/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
-import {
-  SearchIcon,
-  PackageIcon,
-  PlusIcon,
-  SlidersHorizontalIcon,
-  PencilIcon,
-  Trash2Icon,
-} from "@ui/icons";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { PackageIcon, SlidersHorizontalIcon, PencilIcon, Trash2Icon, SearchIcon, PlusIcon } from "@ui/icons";
 import { Pagination } from "@ui/components/pagination";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef } from "@ui/patterns/dataTable";
-import {
-  FilterDrawer,
-  fieldGroup as filterFieldGroup,
-  fieldLabel as filterFieldLabel,
-} from "@ui/patterns/filterDrawer";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { Tooltip } from "@ui/components/tooltip";
 import { FloatingActionButton } from "@ui/components/floatingActionButton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import type { WarrantyItem, WarrantyStatusFilter } from "./warrantyPage.types";
-import type { VehicleOption, Vendor } from "@/components/partModal";
-import * as styles from "./warrantyPage.style";
+import { useVehicles } from "@/hooks/useVehicles";
+import { StyledButton, StyledSelectTrigger, Text2, Row, Row2, SearchRowActions, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledHeading2, StyledInput, StyledLabel, StyledPackageIcon, StyledText2 } from "./warrantyPage.styled";
+import { formatDate } from "@/lib/format";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -56,16 +46,10 @@ const STATUS_OPTIONS: { value: WarrantyStatusFilter; label: string }[] = [
 ];
 
 function StatusBadge({ status }: { status: WarrantyItem["warranty_status"] }) {
-  const badgeStyle =
-    status === "active"
-      ? styles.statusActive
-      : status === "expiring_soon"
-        ? styles.statusExpiringSoon
-        : styles.statusExpired;
 
   const label = status === "expiring_soon" ? "Expiring Soon" : status;
 
-  return <span style={{ ...styles.statusBadge, ...badgeStyle }}>{label}</span>;
+  return <Row $statusActive={Boolean(status === "active")} $statusExpiringSoon={Boolean(!(status === "active") && (status === "expiring_soon"))}>{label}</Row>;
 }
 
 const columns: ColumnDef<WarrantyItem>[] = [
@@ -73,7 +57,7 @@ const columns: ColumnDef<WarrantyItem>[] = [
     key: "part_name",
     header: "Part Name",
     sortable: true,
-    cell: (row) => row.part_name,
+    cell: (row) => <TruncatedText text={row.part_name} maxWidth="14rem" />,
   },
   {
     key: "vehicle",
@@ -84,15 +68,16 @@ const columns: ColumnDef<WarrantyItem>[] = [
       // company/model are optional — skip the missing ones rather than
       // printing "GSHAHA — null null".
       const makeModel = [row.vehicles.company, row.vehicles.model].filter(Boolean).join(" ");
-      return makeModel
+      const label = makeModel
         ? `${row.vehicles.vehicle_number} — ${makeModel}`
         : row.vehicles.vehicle_number;
+      return <TruncatedText text={label} maxWidth="16rem" />;
     },
   },
   {
     key: "vendor",
     header: "Vendor",
-    cell: (row) => row.vendors?.name ?? "—",
+    cell: (row) => <TruncatedText text={row.vendors?.name ?? "—"} maxWidth="14rem" />,
   },
   {
     key: "cost",
@@ -104,13 +89,13 @@ const columns: ColumnDef<WarrantyItem>[] = [
     key: "purchase_date",
     header: "Purchase Date",
     sortable: true,
-    cell: (row) => row.purchase_date,
+    cell: (row) => formatDate(row.purchase_date),
   },
   {
     key: "warranty_expiry",
     header: "Expiry Date",
     sortable: true,
-    cell: (row) => row.warranty_expiry,
+    cell: (row) => formatDate(row.warranty_expiry),
   },
   {
     key: "warranty_duration",
@@ -120,14 +105,7 @@ const columns: ColumnDef<WarrantyItem>[] = [
   {
     key: "notes",
     header: "Notes",
-    cell: (row) =>
-      row.notes ? (
-        <Tooltip content={row.notes}>
-          <span style={styles.notesCell}>{row.notes}</span>
-        </Tooltip>
-      ) : (
-        "—"
-      ),
+    cell: (row) => <TruncatedText text={row.notes || "—"} maxWidth="16rem" />,
   },
   {
     key: "warranty_status",
@@ -138,19 +116,25 @@ const columns: ColumnDef<WarrantyItem>[] = [
 ];
 
 export function WarrantyPage() {
-  const [items, setItems] = useState<WarrantyItem[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [fetchError, setFetchError] = useState<string | null>(null);
+  const { toast } = useOptionalToast();
 
   // Reference data state
-  const [vehicles, setVehicles] = useState<VehicleOption[]>([]);
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [partOptions, setPartOptions] = useState<
-    { id: number; name: string }[]
-  >([]);
-  const [refDataLoading, setRefDataLoading] = useState(true);
-  const [refDataError, setRefDataError] = useState<string | null>(null);
+  const { vehicles, loading: vehiclesLoading, error: vehiclesFailed } = useVehicles();
+  const vendorList = useStoredList(vendorsList);
+  const partOptionList = useStoredList(partOptionsList);
+  const vendors = vendorList.list;
+  const partOptions = partOptionList.list;
+  const otherRefDataLoading = vendorList.loading || partOptionList.loading;
+  const otherRefDataError =
+    vendorList.error || partOptionList.error
+      ? "Failed to load form reference data. Some features may be unavailable."
+      : null;
+  const refDataLoading = otherRefDataLoading || vehiclesLoading;
+  const refDataError =
+    otherRefDataError ??
+    (vehiclesFailed
+      ? "Failed to load form reference data. Some features may be unavailable."
+      : null);
 
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState("");
@@ -161,9 +145,7 @@ export function WarrantyPage() {
 
   const [editItem, setEditItem] = useState<WarrantyItem | null>(null);
   const [deleteItem, setDeleteItem] = useState<WarrantyItem | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
+  const remove = useChangeData();
 
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -172,46 +154,6 @@ export function WarrantyPage() {
   }>({ status: "all" });
 
   const [pageSize, setPageSize] = useState(20);
-
-  // Fetch reference data once on mount
-  useEffect(() => {
-    const fetchRefData = async () => {
-      try {
-        const [vehRes, venRes, partRes] = await Promise.all([
-          fetch(
-            "/api/vehicles?pageSize=200&fields=id,vehicle_number,company,model",
-          )
-            .then((r) => r.json())
-            .catch(() => null),
-          fetch("/api/vendors?pageSize=100")
-            .then((r) => r.json())
-            .catch(() => null),
-          fetch("/api/part-options?limit=100")
-            .then((r) => r.json())
-            .catch(() => null),
-        ]);
-        
-        const hadError = !vehRes?.success || !venRes?.success || !partRes?.success;
-        
-        if (vehRes?.success) setVehicles(vehRes.data.data ?? vehRes.data ?? []);
-        if (venRes?.success) setVendors(venRes.data.data ?? []);
-        if (partRes?.success) setPartOptions(partRes.data.data ?? []);
-        
-        if (hadError) {
-          setRefDataError(
-            "Failed to load form reference data. Some features may be unavailable.",
-          );
-        }
-      } catch {
-        setRefDataError(
-          "Failed to load form reference data. Some features may be unavailable.",
-        );
-      } finally {
-        setRefDataLoading(false);
-      }
-    };
-    fetchRefData();
-  }, []);
 
   // Debounce search
   useEffect(() => {
@@ -226,40 +168,20 @@ export function WarrantyPage() {
     };
   }, [search, debouncedSearch]);
 
-  const fetchData = useCallback(async () => {
-    setLoading(true);
-    setFetchError(null);
-    try {
-      const params = new URLSearchParams({
-        page: page.toString(),
-        pageSize: pageSize.toString(),
-      });
-      if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
-      if (statusFilter !== "all") params.set("status", statusFilter);
-
-      const res = await fetch(`/api/warranty?${params}`);
-      const json = await res.json();
-      if (json.success) {
-        setItems(json.data.data);
-        setTotal(json.data.total);
-      } else {
-        const errorMsg = json.error || "Failed to load warranty records.";
-        setFetchError(
-          errorMsg.toLowerCase().includes("internal server")
-            ? "Failed to load warranty records. Please try again."
-            : errorMsg
-        );
-      }
-    } catch {
-      setFetchError("Network error. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  }, [page, pageSize, debouncedSearch, statusFilter]);
-
-  useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+  const params = new URLSearchParams({ page: page.toString(), pageSize: pageSize.toString() });
+  if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
+  if (statusFilter !== "all") params.set("status", statusFilter);
+  const list = useLoadData<{ data: WarrantyItem[]; total: number }>(`/api/warranty?${params}`, {
+    fallbackError: "Failed to load warranty records.",
+  });
+  const items = list.data?.data ?? [];
+  const total = list.data?.total ?? 0;
+  const { loading, reload: fetchData } = list;
+  // A server fault reads as "try again" rather than its technical message.
+  const fetchError =
+    list.error && list.error.toLowerCase().includes("internal server")
+      ? "Failed to load warranty records. Please try again."
+      : list.error;
 
   // ─── Drawer handlers ───
   const openDrawer = () => {
@@ -287,82 +209,44 @@ export function WarrantyPage() {
 
   const handleDelete = async () => {
     if (!deleteItem) return;
-    setIsDeleting(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/warranty?id=${deleteItem.id}`, {
-        method: "DELETE",
-      });
-      if (res.ok) {
-        setDeleteItem(null);
-        if (items.length === 1 && page > 1) {
-          setPage(page - 1);
-        } else {
-          fetchData();
-        }
-      } else {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete part");
-      }
-    } catch {
-      setDeleteError("Network error. Please try again.");
-    } finally {
-      setIsDeleting(false);
+    const result = await remove.send(`/api/warranty?id=${deleteItem.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete part",
+    });
+    if (!result.ok) return;
+    toast({ title: "Part deleted", tone: "success" });
+    setDeleteItem(null);
+    // The last row on a later page: step back a page instead of showing it empty.
+    if (items.length === 1 && page > 1) {
+      setPage(page - 1);
+    } else {
+      fetchData();
     }
   };
 
   const addPartBtn = (
-    <Button
+    <StyledButton2
       data-testid="warranty-add-btn"
       onClick={() => setShowAddPart(true)}
       disabled={refDataLoading || !!refDataError}
-      style={refDataError ? { pointerEvents: "none" } : undefined}
+      $refDataError={Boolean(refDataError)}
+      icon={<PlusIcon size={16} />}
     >
-      <PlusIcon size={16} style={{ marginRight: "0.375rem" }} />
       Add Part
-    </Button>
+    </StyledButton2>
   );
 
   return (
-    <div style={styles.pageContainer} className="md:p-6">
+    <Stack>
       {/* Header */}
-      <div style={styles.headerRow} className="max-md:!hidden">
-        <h1 style={styles.title} className="max-md:hidden">
-          <PackageIcon
+      <Row2>
+        <StyledHeading2 level={1}>
+          <StyledPackageIcon
             size={24}
-            style={{ marginRight: "0.5rem", verticalAlign: "middle" }}
           />
           Warranty Tracking
-        </h1>
-        <div style={{ display: "flex", gap: "0.5rem", alignItems: "center" }}>
-          <Button variant="outline" onClick={openDrawer}>
-            <SlidersHorizontalIcon
-              size={16}
-              style={{ marginRight: "0.375rem" }}
-            />
-            Filters
-            {activeFilterCount > 0 && (
-              <span style={styles.activeFilterBadge}>{activeFilterCount}</span>
-            )}
-          </Button>
-          {activeFilterCount > 0 && (
-            <Button variant="ghost" size="sm" onClick={clearAllFilters}>
-              Clear all
-            </Button>
-          )}
-          <span className="max-md:hidden">
-            {refDataError ? (
-              <Tooltip content={refDataError}>
-                <span style={{ cursor: "not-allowed", display: "inline-block" }}>
-                  {addPartBtn}
-                </span>
-              </Tooltip>
-            ) : (
-              addPartBtn
-            )}
-          </span>
-        </div>
-      </div>
+        </StyledHeading2>
+      </Row2>
       <FloatingActionButton
         label="Add Part"
         testId="warranty-add-btn-fab"
@@ -372,45 +256,69 @@ export function WarrantyPage() {
       />
 
       {/* Search bar */}
-      <div style={styles.searchRow}>
-        <div style={{ position: "relative", flex: 1, maxWidth: "320px" }} className="max-md:!max-w-none">
-          <SearchIcon
-            size={16}
-            style={{
-              position: "absolute",
-              left: "0.75rem",
-              top: "50%",
-              transform: "translateY(-50%)",
-              color: "var(--muted-foreground, #64748b)",
-            }}
-          />
-          <Input
+      <Row3>
+        <StyledBox4>
+          <StyledInput
             data-testid="warranty-search-input"
             placeholder="Search by part name..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ paddingLeft: "2.25rem", width: "100%" }}
+            icon={<SearchIcon size={16} />}
+            clearable
+            clearLabel="Clear search"
           />
-        </div>
-        {/* Phones: the header row (with its Filters button) is hidden, so
-            filters sit beside the search like every other list page. */}
-        <Button
+        </StyledBox4>
+        {/* Phones: an icon-only Filters button; the labelled actions after it
+            are desktop only, and adding is the floating button. */}
+        <StyledButton
           variant="outline"
           onClick={openDrawer}
           aria-label="Filters"
-          className="h-11 shrink-0 gap-1.5 px-3 md:hidden"
+          icon={<SlidersHorizontalIcon size={18} />}
         >
-          <SlidersHorizontalIcon size={18} />
           {activeFilterCount > 0 && (
-            <span style={styles.activeFilterBadge}>{activeFilterCount}</span>
+            <Row4>{activeFilterCount}</Row4>
           )}
-        </Button>
-      </div>
+        </StyledButton>
+        <SearchRowActions>
+          <FilterButton onClick={openDrawer} count={activeFilterCount} />
+          {activeFilterCount > 0 && (
+            <Button variant="ghost" size="sm" onClick={clearAllFilters}>
+              Clear all
+            </Button>
+          )}
+          <Text2>
+            {refDataError ? (
+              <Tooltip content={refDataError}>
+                <StyledText2>
+                  {addPartBtn}
+                </StyledText2>
+              </Tooltip>
+            ) : (
+              addPartBtn
+            )}
+          </Text2>
+        </SearchRowActions>
+      </Row3>
+
+      {fetchError && items.length > 0 && (
+        <Alert
+          tone="danger"
+          size="sm"
+          action={
+            <Button variant="outline" size="sm" onClick={() => fetchData()}>
+              Try again
+            </Button>
+          }
+        >
+          {fetchError}
+        </Alert>
+      )}
 
       {/* Content — Table on desktop, Cards on mobile */}
-      {/* DataTable renders cards below md */}
-        <div style={styles.tableContainer}>
-          <DataTable
+      {/* ListTable renders cards below md */}
+        <StyledBox>
+          <ListTable caption="Warranty claims"
             columns={columns}
             data={items}
             rowKey={(r) => r.id}
@@ -434,7 +342,7 @@ export function WarrantyPage() {
             rowActions={[
               {
                 key: "edit",
-                label: "Edit",
+                label: "Edit part",
                 icon: <PencilIcon size={14} />,
                 disabled: () => !!refDataError,
                 disabledTooltip: refDataError || undefined,
@@ -443,7 +351,7 @@ export function WarrantyPage() {
               },
               {
                 key: "delete",
-                label: "Delete",
+                label: "Delete part",
                 icon: <Trash2Icon size={14} />,
                 variant: "danger",
                 onClick: (row) => setDeleteItem(row),
@@ -451,7 +359,7 @@ export function WarrantyPage() {
               },
             ]}
           />
-        </div>
+        </StyledBox>
 
       {total > 0 && (
         <Pagination
@@ -473,8 +381,8 @@ export function WarrantyPage() {
         onClose={() => setDrawerOpen(false)}
         onApply={applyDrawerFilters}
       >
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>Status</Label>
+        <Stack2>
+          <StyledLabel>Status</StyledLabel>
           <Select
             value={drawerFilters.status}
             onValueChange={(v) =>
@@ -484,9 +392,9 @@ export function WarrantyPage() {
               })
             }
           >
-            <SelectTrigger className="bg-background">
+            <StyledSelectTrigger>
               <SelectValue placeholder="All Statuses" />
-            </SelectTrigger>
+            </StyledSelectTrigger>
             <SelectContent>
               {STATUS_OPTIONS.map((o) => (
                 <SelectItem key={o.value} value={o.value}>
@@ -495,7 +403,7 @@ export function WarrantyPage() {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Stack2>
       </FilterDrawer>
 
       {/* Add Part Modal */}
@@ -509,8 +417,6 @@ export function WarrantyPage() {
         vehicles={vehicles}
         vendors={vendors}
         partOptions={partOptions}
-        onVendorAdded={(v) => setVendors((prev) => [...prev, v])}
-        onPartAdded={(p) => setPartOptions((prev) => [...prev, p])}
       />
 
       {/* Edit Part Modal */}
@@ -527,8 +433,6 @@ export function WarrantyPage() {
           vehicles={vehicles}
           vendors={vendors}
           partOptions={partOptions}
-          onVendorAdded={(v) => setVendors((prev) => [...prev, v])}
-          onPartAdded={(p) => setPartOptions((prev) => [...prev, p])}
         />
       )}
 
@@ -537,16 +441,16 @@ export function WarrantyPage() {
         isOpen={!!deleteItem}
         title="Delete Part"
         description={`Are you sure you want to delete ${deleteItem?.part_name}? This action cannot be undone.`}
-        confirmText={isDeleting ? "Deleting..." : "Delete"}
+        confirmText={remove.loading ? "Deleting..." : "Delete"}
         cancelText="Cancel"
         onConfirm={handleDelete}
         onClose={() => {
           setDeleteItem(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
-        isLoading={isDeleting}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
-    </div>
+    </Stack>
   );
 }

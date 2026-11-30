@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "../../icons";
+import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon } from "../../icons";
 import {
   addDays,
   addMonths,
@@ -16,7 +16,7 @@ import {
   weekdayOf,
   type ISODate,
 } from "./datePicker.utils";
-import { Day, DayCell, Grid, Header, NavButton, Root, Title, Weekday } from "./calendar.styles";
+import { Day, DayCell, Grid, Header, NavButton, NavGroup, Root, Title, Weekday } from "./calendar.styles";
 
 export interface CalendarProps {
   value: ISODate | null;
@@ -90,13 +90,23 @@ export function Calendar({ value, onSelect, today, min, max, weekStartsOn = 0, a
   return (
     <Root data-ui="calendar">
       <Header>
-        <NavButton type="button" aria-label="Previous month" onClick={() => move(addMonths(focused, -1))}>
-          <ChevronLeftIcon size={16} />
-        </NavButton>
+        <NavGroup>
+          <NavButton type="button" aria-label="Previous year" onClick={() => move(addYears(focused, -1))}>
+            <ChevronsLeftIcon size={16} />
+          </NavButton>
+          <NavButton type="button" aria-label="Previous month" onClick={() => move(addMonths(focused, -1))}>
+            <ChevronLeftIcon size={16} />
+          </NavButton>
+        </NavGroup>
         <Title aria-live="polite">{title}</Title>
-        <NavButton type="button" aria-label="Next month" onClick={() => move(addMonths(focused, 1))}>
-          <ChevronRightIcon size={16} />
-        </NavButton>
+        <NavGroup>
+          <NavButton type="button" aria-label="Next month" onClick={() => move(addMonths(focused, 1))}>
+            <ChevronRightIcon size={16} />
+          </NavButton>
+          <NavButton type="button" aria-label="Next year" onClick={() => move(addYears(focused, 1))}>
+            <ChevronsRightIcon size={16} />
+          </NavButton>
+        </NavGroup>
       </Header>
 
       <Grid ref={grid} role="grid" aria-label={title} onKeyDown={onKeyDown}>

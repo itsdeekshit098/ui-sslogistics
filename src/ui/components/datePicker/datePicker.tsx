@@ -10,6 +10,9 @@ import { Trigger, TrailingIcon, Value, Wrapper } from "./datePicker.styles";
 import { formatDisplay, isOutOfRange, parseISODate } from "./datePicker.utils";
 import type { DatePickerProps } from "./datePicker.types";
 
+/** Six weeks, the month header and the footer. */
+const CALENDAR_HEIGHT = 360;
+
 /**
  * Choose a calendar date. The value is always a "YYYY-MM-DD" string (or null):
  * no `Date` objects and no time zones, so what the person picked is exactly
@@ -70,7 +73,7 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(functio
         <TrailingIcon size={16} />
       </Trigger>
 
-      <Popover open={open && !disabled} onOpenChange={setOpen} anchor={anchor} width={288}>
+      <Popover open={open && !disabled} onOpenChange={setOpen} anchor={anchor} width={288} minRoom={CALENDAR_HEIGHT}>
         <Calendar
           value={valid}
           today={today}

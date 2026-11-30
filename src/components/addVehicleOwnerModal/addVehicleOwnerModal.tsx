@@ -1,29 +1,19 @@
 "use client";
 
-import React, { useState, useCallback } from "react";
-import { SaveIcon } from "@ui/icons";
-import type { AddVehicleOwnerModalProps } from "./addVehicleOwnerModal.types";
-import { Button } from "@ui/components/button";
+import { useOptionalToast } from "@ui/components/toast";
+import { useAppDispatch } from "@/store/hooks";
+import { bankAccountsList, entitiesList } from "@/store/lists";
+import { SelectTrigger } from "@ui/components/select";
+import { FormField } from "@ui/components/formField";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
-import { OWNER_TYPES } from "@/app/admin/vehicles/vehicles.types";
+import { SaveIcon } from "@ui/icons";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
+import type { AddVehicleOwnerModalProps } from "./addVehicleOwnerModal.types";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
+import { OWNER_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
+import { Stack, StyledModalContent, StyledError } from "./addVehicleOwnerModal.styled";
 
 const AddVehicleOwnerForm: React.FC<{
   defaultOwnerType?: AddVehicleOwnerModalProps["defaultOwnerType"];
@@ -31,6 +21,8 @@ const AddVehicleOwnerForm: React.FC<{
   onClose: () => void;
   onSuccess: AddVehicleOwnerModalProps["onSuccess"];
 }> = ({ defaultOwnerType, ownerToEdit, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = !!ownerToEdit;
   const [name, setName] = useState(ownerToEdit?.name ?? "");
   const [ownerType, setOwnerType] = useState(
@@ -39,10 +31,6 @@ const AddVehicleOwnerForm: React.FC<{
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
@@ -62,30 +50,25 @@ const AddVehicleOwnerForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const response = await fetch("/api/vehicle-owners", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(
-          isEdit
-            ? { id: ownerToEdit!.id, name: name.trim(), owner_type: ownerType }
-            : { name: name.trim(), owner_type: ownerType },
-        ),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess(data.data.owner);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save owner");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi<{ owner: Parameters<AddVehicleOwnerModalProps["onSuccess"]>[0] }>("/api/vehicle-owners", {
+      method: isEdit ? "PUT" : "POST",
+      body: isEdit
+        ? { id: ownerToEdit!.id, name: name.trim(), owner_type: ownerType }
+        : { name: name.trim(), owner_type: ownerType },
+      fallbackError: "Failed to save owner",
+    });
+    if (result.ok) {
+      toast({ title: "Owner saved", tone: "success" });
+      // An owner is a firm or person: every dropdown of those loads again, and
+      // so do bank accounts, which show their holder's name.
+      dispatch(entitiesList.clear());
+      if (isEdit) dispatch(bankAccountsList.clear());
+      onSuccess(result.data.owner);
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   return (
@@ -100,80 +83,58 @@ const AddVehicleOwnerForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div className="flex flex-col gap-4 mt-2">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="owner_type">
-              Owner Type <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              disabled={loading}
-              value={ownerType}
-              onValueChange={(val) => {
-                setOwnerType(val as typeof ownerType);
-                setFieldErrors((prev) => ({ ...prev, owner_type: "" }));
-              }}
-            >
-              <SelectTrigger
-                className={fieldErrors.owner_type ? "border-destructive" : ""}
+        <Stack>
+          <FormField label="Owner Type" required htmlFor="new-owner-type" error={fieldErrors.owner_type}>
+            {(control) => (
+              <Select
+                disabled={loading}
+                value={ownerType}
+                onValueChange={(val) => {
+                  setOwnerType(val as typeof ownerType);
+                  setFieldErrors((prev) => ({ ...prev, owner_type: "" }));
+                }}
               >
-                <SelectValue placeholder="Select Owner Type" />
-              </SelectTrigger>
-              <SelectContent>
-                {OWNER_TYPES.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {fieldErrors.owner_type && (
-              <span className="text-xs text-destructive">
-                {fieldErrors.owner_type}
-              </span>
+                <SelectTrigger {...control}
+                >
+                  <SelectValue placeholder="Select Owner Type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {OWNER_TYPES.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="name">
-              Owner Name <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              disabled={loading}
-              id="name"
-              placeholder="e.g. My Proprietorship / Dad's Proprietorship / ABC Logistics"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, name: "" }));
-              }}
-              className={fieldErrors.name ? "border-destructive" : ""}
-            />
-            {fieldErrors.name && (
-              <span className="text-xs text-destructive">{fieldErrors.name}</span>
+          <FormField label="Owner Name" required htmlFor="new-owner-name" error={fieldErrors.name}>
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                placeholder="e.g. My Proprietorship / Dad's Proprietorship / ABC Logistics"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, name: "" }));
+                }}
+              />
             )}
-          </div>
-        </div>
+          </FormField>
+        </Stack>
 
         {submitError && (
-          <div className="bg-destructive/10 text-destructive p-3 rounded-md text-sm mt-4 border border-destructive/20">
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </div>
+          </StyledError>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-          )}
-          {loading ? "Saving..." : isEdit ? "Update Owner" : "Add Owner"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update Owner" : "Add Owner", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };
@@ -187,7 +148,7 @@ const AddVehicleOwnerModal: React.FC<AddVehicleOwnerModalProps> = ({
 }) => {
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent style={{ maxWidth: "28rem", padding: 0 }}>
+      <StyledModalContent>
         {isOpen && (
           <AddVehicleOwnerForm
             defaultOwnerType={defaultOwnerType}
@@ -196,7 +157,7 @@ const AddVehicleOwnerModal: React.FC<AddVehicleOwnerModalProps> = ({
             onSuccess={onSuccess}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

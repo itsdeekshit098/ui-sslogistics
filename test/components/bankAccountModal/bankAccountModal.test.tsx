@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { renderWithStore } from "../../support/renderWithStore";
 import { BankAccountModal } from "@/components/bankAccountModal/bankAccountModal";
+import { bankAccountsList } from "@/store/lists";
 import type { BankAccount } from "@/components/bankAccountsPage/bankAccountsPage.types";
 
 vi.mock("@/components/entityModal", () => ({
@@ -36,7 +38,7 @@ const entities = [
 function mockEntitiesFetch() {
   return vi.fn().mockResolvedValue({
     ok: true,
-    json: async () => ({ data: { data: entities } }),
+    json: async () => ({ success: true, data: { data: entities } }),
   });
 }
 
@@ -58,7 +60,7 @@ afterEach(() => {
 
 describe("BankAccountModal", () => {
   it("renders nothing when closed", () => {
-    render(
+    renderWithStore(
       <BankAccountModal isOpen={false} onClose={vi.fn()} onSuccess={vi.fn()} />,
     );
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -66,7 +68,7 @@ describe("BankAccountModal", () => {
 
   it("shows 'Add Bank Account' title in create mode and loads entities", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
-    render(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
     expect(screen.getByText("Add Bank Account")).toBeInTheDocument();
     await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
   });
@@ -84,7 +86,7 @@ describe("BankAccountModal", () => {
       nickname: "Main",
       notes: "",
     } as BankAccount;
-    render(
+    renderWithStore(
       <BankAccountModal isOpen accountToEdit={account} onClose={vi.fn()} onSuccess={vi.fn()} />,
     );
     expect(screen.getByText("Edit Bank Account")).toBeInTheDocument();
@@ -94,7 +96,7 @@ describe("BankAccountModal", () => {
 
   it("shows validation errors and does not submit when required fields are missing", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
-    render(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
     await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
 
     fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
@@ -106,7 +108,7 @@ describe("BankAccountModal", () => {
 
   it("rejects an account number that is not 6-20 digits", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
-    render(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
     await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
 
     fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "HDFC" } });
@@ -118,7 +120,7 @@ describe("BankAccountModal", () => {
 
   it("rejects an invalid IFSC code format", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
-    render(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
     await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
 
     fireEvent.change(screen.getByLabelText(/ifsc/i), { target: { value: "NOTVALID" } });
@@ -130,18 +132,18 @@ describe("BankAccountModal", () => {
   it("submits a valid form via POST and calls onSuccess + onClose", async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
       if (url.includes("entities")) {
-        return Promise.resolve({ ok: true, json: async () => ({ data: { data: entities } }) });
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: { data: entities } }) });
       }
       return Promise.resolve({
         ok: true,
-        json: async () => ({ data: { bank_account: { id: 9 } } }),
+        json: async () => ({ success: true, data: { bank_account: { id: 9 } } }),
       });
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const onSuccess = vi.fn();
     const onClose = vi.fn();
-    render(<BankAccountModal isOpen onClose={onClose} onSuccess={onSuccess} />);
+    renderWithStore(<BankAccountModal isOpen onClose={onClose} onSuccess={onSuccess} />);
     await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
 
     // Combobox for holder: select the first option.
@@ -174,11 +176,11 @@ describe("BankAccountModal", () => {
   it("submits via PUT with the account id when editing", async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
       if (url.includes("entities")) {
-        return Promise.resolve({ ok: true, json: async () => ({ data: { data: entities } }) });
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: { data: entities } }) });
       }
       return Promise.resolve({
         ok: true,
-        json: async () => ({ data: { bank_account: { id: 5 } } }),
+        json: async () => ({ success: true, data: { bank_account: { id: 5 } } }),
       });
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -194,7 +196,7 @@ describe("BankAccountModal", () => {
       notes: null,
     } as BankAccount;
 
-    render(
+    renderWithStore(
       <BankAccountModal isOpen accountToEdit={account} onClose={vi.fn()} onSuccess={vi.fn()} />,
     );
     await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
@@ -212,17 +214,17 @@ describe("BankAccountModal", () => {
   it("shows the server's error message and does not close on a failed submit", async () => {
     const fetchMock = vi.fn((url: string, _init?: RequestInit) => {
       if (url.includes("entities")) {
-        return Promise.resolve({ ok: true, json: async () => ({ data: { data: entities } }) });
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: { data: entities } }) });
       }
       return Promise.resolve({
         ok: false,
-        json: async () => ({ error: "Duplicate account" }),
+        json: async () => ({ success: false, error: "Duplicate account" }),
       });
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const onClose = vi.fn();
-    render(<BankAccountModal isOpen onClose={onClose} onSuccess={vi.fn()} />);
+    renderWithStore(<BankAccountModal isOpen onClose={onClose} onSuccess={vi.fn()} />);
     await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
 
     fireEvent.focus(screen.getByLabelText(/held by/i));
@@ -240,14 +242,14 @@ describe("BankAccountModal", () => {
   it("Cancel calls onClose when not loading", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
     const onClose = vi.fn();
-    render(<BankAccountModal isOpen onClose={onClose} onSuccess={vi.fn()} />);
+    renderWithStore(<BankAccountModal isOpen onClose={onClose} onSuccess={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /cancel/i }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("opens the inline Add Entity modal from the typeahead footer", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
-    render(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
     await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
 
     fireEvent.focus(screen.getByLabelText(/held by/i));
@@ -255,4 +257,34 @@ describe("BankAccountModal", () => {
 
     expect(screen.getByTestId("entity-modal-stub")).toBeInTheDocument();
   });
+
+  it("puts a new account into the stored list, so other forms offer it without loading again", async () => {
+    const fetchMock = vi.fn((url: string, init?: RequestInit) => {
+      if (url.includes("entities")) {
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: { data: entities } }) });
+      }
+      if (!init?.method) {
+        return Promise.resolve({ ok: true, json: async () => ({ success: true, data: { data: [] } }) });
+      }
+      return Promise.resolve({
+        ok: true,
+        json: async () => ({ success: true, data: { bank_account: { id: 9, bank_name: "HDFC" } } }),
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { store } = renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    // Another form (Add Loan, Add Client) already loaded the accounts.
+    await store.dispatch(bankAccountsList.load());
+    await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
+
+    fireEvent.focus(screen.getByLabelText(/held by/i));
+    fireEvent.click(screen.getByRole("option", { name: /acme corp/i }));
+    fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "HDFC" } });
+    fireEvent.change(screen.getByLabelText(/account number/i), { target: { value: "123456789012" } });
+    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+
+    await waitFor(() => expect(store.getState().bankAccounts.list).toEqual([{ id: 9, bank_name: "HDFC" }]));
+  });
 });
+

@@ -1,6 +1,6 @@
 import styled from "styled-components";
 import type { CSSProperties } from "react";
-import { color, radius, space, zIndex } from "../../tokens/tokens";
+import { color, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import type { PopoverPosition } from "../../hooks/usePopoverPosition";
 
 interface Props {
@@ -38,7 +38,7 @@ export const Surface = styled.div.attrs<Props>((p) => ({
     background-color: ${color.popover};
     color: ${color.popoverForeground};
     padding: ${space[1]};
-    box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+    box-shadow: ${shadow.md};
     outline-style: none;
   }
 `;

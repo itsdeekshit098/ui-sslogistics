@@ -39,3 +39,17 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0009](0009-in-house-ui-library.md) | The UI components are an in-house library in `src/ui`, styled with styled-components | Accepted | 2026-11-21 |
 | [0010](0010-open-funding-product-questions.md) | Open funding product questions | Open | 2026-11-22 |
 | [0011](0011-open-client-product-questions.md) | Client product questions (answered) | Accepted | 2026-11-22 |
+| [0012](0012-ui-palette-radius-and-restraint.md) | The library's palette, corners and restraint | Accepted | 2026-11-22 |
+| [0013](0013-no-bare-html-in-app-code.md) | App code never writes a bare HTML element; the library has a component for each | Accepted | 2026-11-22 |
+| [0014](0014-remove-tailwind-and-inline-style.md) | Tailwind and inline styles are gone; screens use styled-components | Accepted | 2026-11-22 |
+| [0015](0015-enterprise-table-on-tanstack.md) | EnterpriseTable: a new grid on TanStack Table, beside DataTable | Accepted | 2026-11-22 |
+| [0016](0016-list-screens-move-to-enterprise-table.md) | List screens move to EnterpriseTable through ListTable | Accepted | 2026-11-22 |
+| [0017](0017-vehicle-list-in-redux-store.md) | The vehicle list lives in a Redux store | Accepted | 2026-11-24 |
+| [0018](0018-small-api-hooks-for-screen-data.md) | Our own small API hooks for one screen's data | Accepted | 2026-11-29 |
+| [0019](0019-component-options-from-a-reference.md) | Library components take more options, referenced from elsewhere | Accepted | 2026-11-29 |
+| [0020](0020-completed-trips-and-service-dates.md) | Completed trips are editable; no future service dates; repair parts are kept | Accepted | 2026-11-29 |
+| [0021](0021-activity-log-rows-open.md) | Activity log rows open to show their details | Accepted | 2026-11-29 |
+| [0022](0022-tabs-underlined-filters-segmented.md) | Tabs are underlined; filters stay as buttons | Accepted | 2026-11-29 |
+| [0023](0023-dropdown-lists-in-the-store.md) | Dropdown lists live in the store, refreshed when they change | Accepted | 2026-11-29 |
+| [0024](0024-installments-with-history-are-never-deleted.md) | An installment with payment history is never deleted | Accepted | 2026-11-30 |
+| [0025](0025-activity-log-for-admins-only.md) | The activity log is for admins only | Accepted | 2026-11-30 |

@@ -1,3 +1,4 @@
+import { parseId } from "@/app/api/loans/loans.utils";
 import { randomUUID } from "crypto";
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -110,7 +111,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const formData = await req.formData();
+    // A body that is not a form upload is the caller's mistake, not a server error.
+    const formData = await req.formData().catch(() => null);
+    if (!formData) return apiError("Invalid upload", 400);
     const file = formData.get("file") as File | null;
     const ownerType = formData.get("owner_type") as string | null;
     const ownerIdRaw = formData.get("owner_id") as string | null;
@@ -208,7 +211,7 @@ export async function DELETE(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const idParam = searchParams.get("id");
-    const id = Number(idParam);
+    const id = parseId(idParam) ?? Number.NaN;
     if (!idParam || !Number.isFinite(id)) {
       return apiError("Missing attachment ID", 400);
     }

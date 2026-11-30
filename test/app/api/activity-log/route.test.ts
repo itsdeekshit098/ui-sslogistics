@@ -3,10 +3,10 @@ import { NextRequest } from "next/server";
 
 vi.mock("@sentry/nextjs", () => ({ captureException: vi.fn() }));
 
-const requireAdminAuth = vi.fn();
+const requireStrictAdminAuth = vi.fn();
 const requireSuperAdminAuth = vi.fn();
 vi.mock("@/lib/auth", () => ({
-  requireAdminAuth: (...args: unknown[]) => requireAdminAuth(...args),
+  requireStrictAdminAuth: (...args: unknown[]) => requireStrictAdminAuth(...args),
   requireSuperAdminAuth: (...args: unknown[]) => requireSuperAdminAuth(...args),
 }));
 
@@ -269,8 +269,19 @@ describe("DELETE /api/activity-log", () => {
 });
 
 describe("GET /api/activity-log", () => {
+  it("refuses staff: entries carry money figures", async () => {
+    requireStrictAdminAuth.mockRejectedValue(new Error("FORBIDDEN: Insufficient role privileges"));
+    supabaseAdmin = mockSupabaseAdmin([{ data: [] }]);
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest("http://localhost/api/activity-log"));
+
+    expect(res.status).toBe(403);
+    expect(supabaseAdmin.callCount()).toBe(0);
+  });
+
   it("allows a plain admin (not just superadmin) to read the log", async () => {
-    requireAdminAuth.mockResolvedValue({ ...SUPERADMIN, role: "admin" });
+    requireStrictAdminAuth.mockResolvedValue({ ...SUPERADMIN, role: "admin" });
     supabaseAdmin = mockSupabaseAdmin([
       { count: 2 },
       { data: [{ id: 1 }, { id: 2 }], error: null },

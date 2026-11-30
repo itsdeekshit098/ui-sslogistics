@@ -1,5 +1,5 @@
 import type { TripBookingWithDetails } from "@/components/tripBookingsPage/tripBookingsPage.types";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import type { VehicleSummary } from "@/store/vehiclesSlice";
 
 export type TripBookingsModalProps =
   | {
@@ -7,7 +7,7 @@ export type TripBookingsModalProps =
       isOpen: boolean;
       onClose: () => void;
       onSuccess: () => Promise<void>;
-      vehicles: Vehicle[];
+      vehicles: VehicleSummary[];
       record?: undefined;
     }
   | {
@@ -16,5 +16,5 @@ export type TripBookingsModalProps =
       isOpen: boolean;
       onClose: () => void;
       onSuccess: () => Promise<void>;
-      vehicles: Vehicle[];
+      vehicles: VehicleSummary[];
     };

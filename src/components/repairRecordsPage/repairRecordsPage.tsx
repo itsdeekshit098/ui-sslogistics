@@ -1,55 +1,42 @@
 "use client";
 
+import { specializationsList, techniciansList } from "@/store/lists";
+import { useStoredList } from "@/hooks/useStoredList";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useLatestOnly } from "@/hooks/useLatestOnly";
+import { callApi, downloadFile } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import {
-  ZapIcon,
-  SettingsIcon,
-  Trash2Icon,
-  PencilIcon,
-  SlidersHorizontalIcon,
-  InboxIcon,
-  FolderOpenIcon,
-  CheckCircleIcon,
-  DownloadIcon,
-} from "@ui/icons";
+import { Trash2Icon, PencilIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon } from "@ui/icons";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@ui/components/card";
-import { DataTable } from "@ui/patterns/dataTable";
+import { Card } from "@ui/components/card";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import { Badge } from "@ui/components/badge";
-import { Input } from "@ui/components/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Spinner } from "@ui/components/spinner";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
 import { Combobox } from "@ui/components/combobox";
-import { FilterDrawer, fieldGroup as filterFieldGroup, fieldLabel as filterFieldLabel } from "@ui/patterns/filterDrawer";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
-import { Label } from "@ui/components/label";
 import { StatCard } from "@ui/patterns/statCard";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
-import type {
-  Technician,
-  SpecializationOption,
-} from "@/components/techniciansPage";
+import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
 import type {
   RepairRecordWithVehicle,
   RepairSummary,
   RepairCategory,
   RepairStatus,
 } from "./repairRecordsPage.types";
-import * as styles from "./repairRecordsPage.style";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
+import { Box2, Box3, Box4, Box5, Box6, RepairRecordsExportBtn, Row, Row2, Stack, StyledBadge, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledDatePicker, StyledSelectTrigger, Text3, Text4, Row4, Stack3, StyledLabel, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText5, StyledZapIcon, Grid, Row5 } from "./repairRecordsPage.styled";
+import { todayInIndia } from "@/lib/dateOnly";
+import { formatDate } from "@/lib/format";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -68,22 +55,27 @@ const DEFAULT_PAGE_SIZE = 10;
 const fmtCurrency = (n: number) =>
   `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
+/** The issue lists before /api/repair-issues answers. */
+const NO_ISSUES: Record<string, string[]> = { electrical: [], mechanical: [] };
+
 export function RepairRecordsPage() {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const { userRole, loading: authLoading } = useAuth();
   const canEdit = canEditRole(userRole);
   // Edit/delete are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
 
   // ─── Data State ───
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
-  const [technicians, setTechnicians] = useState<Technician[]>([]);
-  const [specializations, setSpecializations] = useState<
-    SpecializationOption[]
-  >([]);
-  const [repairOptions, setRepairOptions] = useState<Record<string, string[]>>({
-    electrical: [],
-    mechanical: [],
-  });
+  const { vehicles, loading: vehicleListLoading } = useVehicles();
+  // Reference lists for the repair form. A failed one just leaves its list empty.
+  const technicianList = useStoredList(techniciansList);
+  const specializationList = useStoredList(specializationsList);
+  const issueList = useLoadData<Record<string, string[]>>("/api/repair-issues");
+  const technicians = technicianList.list;
+  const specializations = specializationList.list;
+  const repairOptions = issueList.data ?? NO_ISSUES;
+  const { updateData: updateIssues } = issueList;
   const [records, setRecords] = useState<RepairRecordWithVehicle[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -103,7 +95,8 @@ export function RepairRecordsPage() {
   });
 
   // ─── Loading / Error ───
-  const [vehiclesLoading, setVehiclesLoading] = useState(true);
+  const referenceLoading = technicianList.loading || specializationList.loading || issueList.loading;
+  const vehiclesLoading = vehicleListLoading || referenceLoading;
   const [recordsLoading, setRecordsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -131,70 +124,22 @@ export function RepairRecordsPage() {
   );
   const [deleteTarget, setDeleteTarget] =
     useState<RepairRecordWithVehicle | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-
-  // ─── Fetch Reference Data ───
-  useEffect(() => {
-    const fetchReferenceData = async () => {
-      try {
-        const [vehiclesRes, techRes, specRes, issuesRes] = await Promise.all([
-          fetch("/api/vehicles")
-            .then((r) => r.json())
-            .catch(() => ({ data: { data: [] } })),
-          fetch("/api/technicians?include_inactive=true&pageSize=1000")
-            .then((r) => r.json())
-            .catch(() => ({ data: { data: [] } })),
-          fetch("/api/specializations")
-            .then((r) => r.json())
-            .catch(() => ({ data: [] })),
-          fetch("/api/repair-issues")
-            .then((r) => r.json())
-            .catch(() => ({ data: null })),
-        ]);
-
-        setVehicles(vehiclesRes?.data?.data ?? []);
-        if (techRes?.data?.data && Array.isArray(techRes.data.data)) {
-          setTechnicians(techRes.data.data);
-        }
-        if (specRes?.data && Array.isArray(specRes.data)) {
-          setSpecializations(specRes.data);
-        }
-        if (issuesRes?.success && issuesRes.data) {
-          setRepairOptions(issuesRes.data);
-        }
-      } catch {
-        setError("Failed to load page data");
-      } finally {
-        setVehiclesLoading(false);
-      }
-    };
-    fetchReferenceData();
-  }, []);
+  const remove = useChangeData();
 
   // ─── Callbacks for Inline Data Creation ───
   const handleIssueAdded = useCallback(
     (category: string, issueName: string) => {
-      setRepairOptions((prev) => ({
+      updateIssues((prev = NO_ISSUES) => ({
         ...prev,
         [category]: [...(prev[category] || []), issueName],
       }));
     },
-    [],
+    [updateIssues],
   );
 
-  const handleTechnicianAdded = useCallback((newTech: Technician) => {
-    setTechnicians((prev) => [...prev, newTech]);
-  }, []);
-
-  const handleSpecializationAdded = useCallback(
-    (newSpec: SpecializationOption) => {
-      setSpecializations((prev) => [...prev, newSpec]);
-    },
-    [],
-  );
 
   // ─── Fetch records ───
+  const startRequest = useLatestOnly();
   const fetchRecords = useCallback(
     async (opts?: {
       overrideVehicleId?: string;
@@ -219,26 +164,27 @@ export function RepairRecordsPage() {
       // We no longer return early if !vid. An empty vid means "All Vehicles".
       setRecordsLoading(true);
       setError(null);
-      try {
-        const params = new URLSearchParams({
-          page: p.toString(),
-          pageSize: ps.toString(),
-        });
-        if (vid) params.set("vehicle_id", vid);
-        if (fd) params.set("from_date", fd);
-        if (td) params.set("to_date", td);
-        if (cat) params.set("category", cat);
-        if (st) params.set("status", st);
-        if (!includeSummary) params.set("include_summary", "false");
+      const isLatest = startRequest();
+      const params = new URLSearchParams({
+        page: p.toString(),
+        pageSize: ps.toString(),
+      });
+      if (vid) params.set("vehicle_id", vid);
+      if (fd) params.set("from_date", fd);
+      if (td) params.set("to_date", td);
+      if (cat) params.set("category", cat);
+      if (st) params.set("status", st);
+      if (!includeSummary) params.set("include_summary", "false");
 
-        const res = await fetch(`/api/repair-records?${params}`);
-        if (!res.ok) throw new Error("Failed to fetch repair records");
-        const json = await res.json();
-        const result = json.data ?? {};
-        setRecords(result.data ?? []);
-        setTotal(result.total ?? 0);
-        if (result.summary) {
-          setSummary(result.summary);
+      const result = await callApi<{ data: RepairRecordWithVehicle[]; total: number; summary?: RepairSummary }>(
+        `/api/repair-records?${params}`,
+      );
+      if (!isLatest()) return;
+      if (result.ok) {
+        setRecords(result.data.data ?? []);
+        setTotal(result.data.total ?? 0);
+        if (result.data.summary) {
+          setSummary(result.data.summary);
         }
 
         // Sync state on success
@@ -249,15 +195,14 @@ export function RepairRecordsPage() {
         setToDate(td);
         setCategory(cat);
         setStatus(st);
-      } catch {
+      } else {
         setError("Failed to load repair records");
         setRecords([]);
         setTotal(0);
-      } finally {
-        setRecordsLoading(false);
       }
+      setRecordsLoading(false);
     },
-    [selectedVehicleId, page, pageSize, fromDate, toDate, category, status],
+    [selectedVehicleId, page, pageSize, fromDate, toDate, category, status, startRequest],
   );
 
   // Initial fetch
@@ -334,37 +279,23 @@ export function RepairRecordsPage() {
   // ─── Export Handler ───
   const handleDownload = async () => {
     setIsDownloading(true);
-    try {
-      const params = new URLSearchParams();
-      if (selectedVehicleId) params.set("vehicle_id", selectedVehicleId);
-      if (fromDate) params.set("from_date", fromDate);
-      if (toDate) params.set("to_date", toDate);
-      if (category) params.set("category", category);
-      if (status) params.set("status", status);
+    const params = new URLSearchParams();
+    if (selectedVehicleId) params.set("vehicle_id", selectedVehicleId);
+    if (fromDate) params.set("from_date", fromDate);
+    if (toDate) params.set("to_date", toDate);
+    if (category) params.set("category", category);
+    if (status) params.set("status", status);
 
-      const res = await fetch(`/api/repair-records/export?${params}`);
-      if (!res.ok) throw new Error("Export failed");
-      
-      const blob = await res.blob();
-      const url = window.URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "repair_records.csv";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-
-      if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
+    const result = await downloadFile(`/api/repair-records/export?${params}`, "repair_records.csv");
+    if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
+    if (result.ok) {
       setSuccessMsg("Download completed successfully.");
       msgTimeoutRef.current = setTimeout(() => setSuccessMsg(null), 3000);
-    } catch {
-      if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
+    } else {
       setError("Failed to download repair records.");
       msgTimeoutRef.current = setTimeout(() => setError(null), 3000);
-    } finally {
-      setIsDownloading(false);
     }
+    setIsDownloading(false);
   };
 
   // Page change handlers — set state immediately for visual feedback
@@ -400,24 +331,14 @@ export function RepairRecordsPage() {
   // ─── Delete handler ───
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/repair-records?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete record");
-      } else {
-        setDeleteTarget(null);
-        fetchRecords();
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/repair-records?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete record",
+    });
+    if (!result.ok) return;
+    toast({ title: "Repair record deleted", tone: "success" });
+    setDeleteTarget(null);
+    fetchRecords();
   };
 
   const filteredRecords = records;
@@ -431,7 +352,7 @@ export function RepairRecordsPage() {
     return <ErrorState title="Error" description={error} onRetry={fetchRecords} />;
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8">
+    <Box2>
       <PageHeader
         title="Repair Records"
         description="View and manage vehicle repair history."
@@ -448,39 +369,33 @@ export function RepairRecordsPage() {
         }
       />
 
-
-
       {/* Error */}
       {error && (
-        <div className="bg-destructive/10 text-destructive px-4 py-3 rounded-md text-sm border border-destructive/20">
+        <Box3>
           {error}
-        </div>
+        </Box3>
       )}
 
       {/* Success */}
       {successMsg && (
-        <div className="bg-success/10 text-success px-4 py-3 rounded-md text-sm border border-success/20">
+        <Box4>
           {successMsg}
-        </div>
+        </Box4>
       )}
 
       {/* Summary KPI Cards Grid */}
       {summary.totalCount > 0 && (
-        <div
-          style={{
-            ...styles.summaryStrip,
-            opacity: recordsLoading ? 0.6 : 1,
-            transition: "opacity 0.25s ease",
-          }}
+        <Grid
+          $recordsLoading={Boolean(recordsLoading)}
         >
           {/* Card 1: Total Cost */}
           <StatCard
             title="Total Cost"
             value={fmtCurrency(summary.totalCost)}
-            icon={<span style={{ fontSize: "1rem", fontWeight: 700 }}>₹</span>}
+            icon={<StyledText>₹</StyledText>}
             iconBgColor="rgba(59, 130, 246, 0.12)"
-            iconColor="#3b82f6"
-            highlightColor="#3b82f6"
+            iconColor="var(--primary)"
+            highlightColor="var(--primary)"
           />
 
           {/* Card 2: Total Repairs */}
@@ -489,8 +404,8 @@ export function RepairRecordsPage() {
             value={summary.totalCount}
             icon={<InboxIcon size={14} />}
             iconBgColor="rgba(6, 182, 212, 0.12)"
-            iconColor="#06b6d4"
-            highlightColor="#06b6d4"
+            iconColor="var(--info)"
+            highlightColor="var(--info)"
           />
 
           {/* Card 3: Open Repairs */}
@@ -499,8 +414,8 @@ export function RepairRecordsPage() {
             value={summary.openCount}
             icon={<FolderOpenIcon size={14} />}
             iconBgColor="rgba(245, 158, 11, 0.12)"
-            iconColor="#f59e0b"
-            highlightColor="#f59e0b"
+            iconColor="var(--warning)"
+            highlightColor="var(--warning)"
           />
 
           {/* Card 4: Closed Repairs */}
@@ -509,46 +424,46 @@ export function RepairRecordsPage() {
             value={summary.closedCount}
             icon={<CheckCircleIcon size={14} />}
             iconBgColor="rgba(16, 185, 129, 0.12)"
-            iconColor="#10b981"
-            highlightColor="#10b981"
+            iconColor="var(--success)"
+            highlightColor="var(--success)"
           />
 
           {/* Card 5: Electrical */}
           <StatCard
             title="Electrical"
             value={fmtCurrency(summary.electricalCost)}
-            icon={<ZapIcon size={14} style={{ color: "#38bdf8", fill: "#38bdf8" }} />}
+            icon={<StyledZapIcon size={14} />}
             iconBgColor="rgba(56, 189, 248, 0.12)"
-            iconColor="#38bdf8"
-            highlightColor="#38bdf8"
+            iconColor="var(--info)"
+            highlightColor="var(--info)"
           />
 
           {/* Card 6: Mechanical */}
           <StatCard
             title="Mechanical"
             value={fmtCurrency(summary.mechanicalCost)}
-            icon={<SettingsIcon size={14} style={{ color: "#f97316", fill: "#f97316" }} />}
+            icon={<StyledSettingsIcon size={14} />}
             iconBgColor="rgba(249, 115, 22, 0.12)"
-            iconColor="#f97316"
-            highlightColor="#f97316"
+            iconColor="var(--warning-subtle-foreground)"
+            highlightColor="var(--warning-subtle-foreground)"
           />
-        </div>
+        </Grid>
       )}
 
       {/* Records Card */}
       {true && (
         <Card className="ss-panel">
-          <CardHeader className="p-4 md:p-6 sm:p-6">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-lg md:text-xl">
+          <StyledCardHeader>
+            <Stack>
+              <StyledCardTitle>
                 Repair History for {selectedVehicle ? (
-                  <span style={{ color: "#3b82f6", fontWeight: 700 }}>{selectedVehicle.vehicle_number}</span>
+                  <StyledText2>{selectedVehicle.vehicle_number}</StyledText2>
                 ) : (
                   "All Vehicles"
                 )}
-              </CardTitle>
-              <div className="flex items-center gap-2">
-                <div className="w-full sm:w-72">
+              </StyledCardTitle>
+              <Row>
+                <Box5>
                   <Combobox
                     id="repairVehicleFilter"
                     options={vehicles}
@@ -558,90 +473,52 @@ export function RepairRecordsPage() {
                     getOptionLabel={(v) =>
                       vehicleLabel(v)
                     }
-                    getOptionKeywords={(v) => [v.vehicle_number, v.company, v.model]}
+                    getOptionKeywords={vehicleKeywords}
                     placeholder={
                       vehiclesLoading ? "Loading vehicles..." : "Search vehicle..."
                     }
-                    emptyMessage="No vehicles found."
+                    emptyMessage={vehicleEmptyMessage}
                     disabled={vehiclesLoading}
                   />
-                </div>
-                <Button
-                  variant="outline"
-                  onClick={openDrawer}
-                  aria-label="Filters"
-                  className="gap-2 max-sm:h-11 max-sm:gap-1.5 max-sm:px-3"
-                >
-                  <SlidersHorizontalIcon size={16} />
-                  <span className="max-sm:sr-only">Filters</span>
-                  {activeFilterCount > 0 && (
-                    <span style={styles.activeFilterBadge}>
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </Button>
-                <Button
+                </Box5>
+                <StyledButton
+                onClick={openDrawer}
+                showLabel="desktop"
+                count={activeFilterCount}
+              />
+                <RepairRecordsExportBtn
                   data-testid="repair-records-export-btn"
+                  aria-label="Export"
                   variant="outline"
                   onClick={handleDownload}
                   disabled={isDownloading || recordsLoading}
-                  className="gap-2 max-sm:h-11 max-sm:px-3"
+                  loading={isDownloading}
+                  icon={<DownloadIcon size={16} />}
                 >
-                  {isDownloading ? (
-                    <Spinner size="sm" />
-                  ) : (
-                    <DownloadIcon size={16} />
-                  )}
-                  <span className="hidden sm:inline">Export</span>
-                </Button>
+                  <Text3>Export</Text3>
+                </RepairRecordsExportBtn>
                 {hasActiveFilters && (
-                  <Button
+                  <StyledButton2
                     variant="ghost"
                     size="sm"
                     onClick={clearAllFilters}
-                    className="text-primary"
                   >
                     Clear all
-                  </Button>
+                  </StyledButton2>
                 )}
-              </div>
-            </div>
-          </CardHeader>
-          <CardContent className="p-4 md:p-6 pt-0 md:pt-0 sm:p-6 sm:pt-0">
+              </Row>
+            </Stack>
+          </StyledCardHeader>
+          <StyledCardContent>
 
             {/* ─── Table (cards below md) ─── */}
-            <DataTable<RepairRecordWithVehicle>
+            <ListTable<RepairRecordWithVehicle> caption="Repair records"
               columns={[
                 {
                   key: "repair_date",
                   header: "Date",
-                  cell: (row) => {
-                    const [datePart, timePart] = row.repair_date.split("T");
-                    const timeStr = timePart
-                      ? new Date(row.repair_date).toLocaleTimeString("en-IN", {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                          hour12: true,
-                        })
-                      : "";
-                    return (
-                      <div style={{ display: "flex", flexDirection: "column" }}>
-                        <span style={{ whiteSpace: "nowrap", fontWeight: 500 }}>
-                          {datePart}
-                        </span>
-                        {timeStr && (
-                          <span
-                            style={{
-                              fontSize: "0.75rem",
-                              color: "var(--muted-foreground)",
-                            }}
-                          >
-                            {timeStr}
-                          </span>
-                        )}
-                      </div>
-                    );
-                  },
+                  // The form records a day, not a time.
+                  cell: (row) => <StyledText3>{formatDate(row.repair_date)}</StyledText3>,
                 },
                 // Show Vehicle column only when viewing all vehicles
                 ...(!selectedVehicleId
@@ -651,66 +528,13 @@ export function RepairRecordsPage() {
                         header: "Vehicle",
                         mobile: "subtitle" as const,
                         cell: (row: RepairRecordWithVehicle) => (
-                          <span className="font-medium text-foreground whitespace-nowrap">
+                          <Text4>
                             {row.vehicles?.vehicle_number || "—"}
-                          </span>
+                          </Text4>
                         ),
                       },
                     ]
                   : []),
-                {
-                  key: "category",
-                  header: "Category",
-                  cell: (row) => (
-                    <div style={styles.categoryCellRow}>
-                      <span style={styles.categoryCellIconBadge(row.category)}>
-                        {row.category === "electrical" ? (
-                          <ZapIcon
-                            size={14}
-                            style={styles.electricalIconStyle}
-                          />
-                        ) : (
-                          <SettingsIcon
-                            size={14}
-                            style={styles.mechanicalIconStyle}
-                          />
-                        )}
-                      </span>
-                      <span style={styles.categoryCellLabel}>
-                        {row.category}
-                      </span>
-                    </div>
-                  ),
-                },
-                {
-                  key: "issues",
-                  header: "Issues",
-                  cell: (row) => (
-                    <div className="flex flex-wrap gap-1">
-                      {row.issues.map((issue) => (
-                        <Badge key={issue} variant="secondary" className="text-xs max-md:text-[11px]">
-                          {issue}
-                        </Badge>
-                      ))}
-                    </div>
-                  ),
-                },
-                {
-                  key: "description",
-                  header: "Description",
-                  cell: (row) => row.description || "—",
-                },
-                {
-                  key: "cost",
-                  header: "Cost",
-                  mobile: "trailing",
-                  cell: (row) => `₹${Number(row.cost).toLocaleString()}`,
-                },
-                {
-                  key: "technician",
-                  header: "Technician",
-                  cell: (row) => row.technicians?.name || "—",
-                },
                 {
                   key: "status",
                   header: "Status",
@@ -721,11 +545,65 @@ export function RepairRecordsPage() {
                     </Badge>
                   ),
                 },
+                {
+                  key: "category",
+                  header: "Category",
+                  cell: (row) => (
+                    <Row4>
+                      <Row5 $categoryElectrical={Boolean((row.category) === "electrical")}>
+                        {row.category === "electrical" ? (
+                          <StyledZapIcon
+                            size={14}
+                          />
+                        ) : (
+                          <StyledSettingsIcon
+                            size={14}
+                          />
+                        )}
+                      </Row5>
+                      <StyledText5>
+                        {row.category}
+                      </StyledText5>
+                    </Row4>
+                  ),
+                },
+                {
+                  key: "issues",
+                  header: "Issues",
+                  cell: (row) => (
+                    <Row2>
+                      {row.issues.map((issue) => (
+                        <StyledBadge key={issue} variant="secondary">
+                          {issue}
+                        </StyledBadge>
+                      ))}
+                    </Row2>
+                  ),
+                },
+                {
+                  key: "description",
+                  header: "Description",
+                  cell: (row) => <TruncatedText text={row.description || "—"} maxWidth="16rem" />,
+                },
+                {
+                  key: "cost",
+                  header: "Cost",
+                  mobile: "trailing",
+                  cell: (row) => `₹${Number(row.cost).toLocaleString()}`,
+                },
+                {
+                  key: "technician",
+                  header: "Technician",
+                  cell: (row) => <TruncatedText text={row.technicians?.name || "—"} maxWidth="14rem" />,
+                },
               ]}
               data={filteredRecords}
               rowKey={(row) => row.id.toString()}
               loading={recordsLoading}
               emptyNode={
+                error ? (
+                  <ErrorState title="Couldn't load records" description={error} onRetry={() => void fetchRecords()} />
+                ) : (
                 <EmptyState
                   icon={InboxIcon}
                   title="No Repair Records"
@@ -733,6 +611,7 @@ export function RepairRecordsPage() {
                   actionLabel={canManage ? "Add Repair Record" : undefined}
                   onAction={canManage ? openCreate : undefined}
                 />
+                )
               }
               rowClickable={canManage}
               onRowClick={(row) => canManage && openEdit(row)}
@@ -740,7 +619,7 @@ export function RepairRecordsPage() {
               rowActions={[
                 {
                   key: "edit",
-                  label: "Edit",
+                  label: "Edit repair record",
                   icon: <PencilIcon size={14} />,
                   onClick: (row) => openEdit(row),
                   hidden: () => !canManage,
@@ -748,7 +627,7 @@ export function RepairRecordsPage() {
                 },
                 {
                   key: "delete",
-                  label: "Delete",
+                  label: "Delete repair record",
                   icon: <Trash2Icon size={14} />,
                   variant: "danger",
                   onClick: (row) => setDeleteTarget(row),
@@ -761,7 +640,7 @@ export function RepairRecordsPage() {
 
             {/* Pagination */}
             {total > 0 && (
-              <div className="mt-4">
+              <Box6>
                 <Pagination
                   page={page}
                   totalCount={total}
@@ -770,9 +649,9 @@ export function RepairRecordsPage() {
                   onPageChange={handlePageChange}
                   onPageSizeChange={handlePageSizeChange}
                 />
-              </div>
+              </Box6>
             )}
-          </CardContent>
+          </StyledCardContent>
         </Card>
       )}
 
@@ -782,8 +661,8 @@ export function RepairRecordsPage() {
           onClose={() => setDrawerOpen(false)}
           onApply={applyDrawerFilters}
         >
-          <div style={filterFieldGroup}>
-            <Label style={filterFieldLabel}>Category</Label>
+          <Stack3>
+            <StyledLabel>Category</StyledLabel>
             <Select
               value={drawerFilters.category || "all"}
               onValueChange={(v) =>
@@ -793,19 +672,19 @@ export function RepairRecordsPage() {
                 }))
               }
             >
-              <SelectTrigger className="bg-background">
+              <StyledSelectTrigger>
                 <SelectValue placeholder="All Categories" />
-              </SelectTrigger>
+              </StyledSelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Categories</SelectItem>
                 <SelectItem value="electrical">Electrical</SelectItem>
                 <SelectItem value="mechanical">Mechanical</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+          </Stack3>
 
-          <div style={filterFieldGroup}>
-            <Label style={filterFieldLabel}>Status</Label>
+          <Stack3>
+            <StyledLabel>Status</StyledLabel>
             <Select
               value={drawerFilters.status || "all"}
               onValueChange={(v) =>
@@ -815,46 +694,38 @@ export function RepairRecordsPage() {
                 }))
               }
             >
-              <SelectTrigger className="bg-background">
+              <StyledSelectTrigger>
                 <SelectValue placeholder="All Statuses" />
-              </SelectTrigger>
+              </StyledSelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Statuses</SelectItem>
                 <SelectItem value="Open">Open</SelectItem>
                 <SelectItem value="Closed">Closed</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+          </Stack3>
 
-          <div style={filterFieldGroup}>
-            <Label style={filterFieldLabel}>From Date</Label>
-            <Input
-              type="date"
-              value={drawerFilters.fromDate}
-              onChange={(e) =>
-                setDrawerFilters((p) => ({
-                  ...p,
-                  fromDate: e.target.value,
-                }))
-              }
-              className="bg-background max-md:bg-card"
+          <Stack3>
+            <StyledLabel htmlFor="repair-filter-from-date">From Date</StyledLabel>
+            <StyledDatePicker
+              id="repair-filter-from-date"
+              today={todayInIndia()}
+              clearable
+              value={drawerFilters.fromDate || null}
+              onValueChange={(v) => setDrawerFilters((p) => ({ ...p, fromDate: v ?? "" }))}
             />
-          </div>
+          </Stack3>
 
-          <div style={filterFieldGroup}>
-            <Label style={filterFieldLabel}>To Date</Label>
-            <Input
-              type="date"
-              value={drawerFilters.toDate}
-              onChange={(e) =>
-                setDrawerFilters((p) => ({
-                  ...p,
-                  toDate: e.target.value,
-                }))
-              }
-              className="bg-background max-md:bg-card"
+          <Stack3>
+            <StyledLabel htmlFor="repair-filter-to-date">To Date</StyledLabel>
+            <StyledDatePicker
+              id="repair-filter-to-date"
+              today={todayInIndia()}
+              clearable
+              value={drawerFilters.toDate || null}
+              onValueChange={(v) => setDrawerFilters((p) => ({ ...p, toDate: v ?? "" }))}
             />
-          </div>
+          </Stack3>
         </FilterDrawer>
 
       {/* ─── Create / Edit Modal ─── */}
@@ -868,8 +739,6 @@ export function RepairRecordsPage() {
           specializations={specializations}
           repairOptions={repairOptions}
           onIssueAdded={handleIssueAdded}
-          onTechnicianAdded={handleTechnicianAdded}
-          onSpecializationAdded={handleSpecializationAdded}
           mode="create"
           defaultVehicleId={selectedVehicleId}
         />
@@ -884,8 +753,6 @@ export function RepairRecordsPage() {
             specializations={specializations}
             repairOptions={repairOptions}
             onIssueAdded={handleIssueAdded}
-            onTechnicianAdded={handleTechnicianAdded}
-            onSpecializationAdded={handleSpecializationAdded}
             mode="edit"
             record={editRecord}
           />
@@ -897,15 +764,15 @@ export function RepairRecordsPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Repair Record"
         description={`Are you sure you want to delete this ${deleteTarget?.category} repair record? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
-    </div>
+    </Box2>
   );
 }

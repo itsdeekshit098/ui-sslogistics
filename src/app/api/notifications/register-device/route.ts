@@ -1,6 +1,6 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireUserAuth } from "@/lib/auth";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 
 const VALID_PLATFORMS = ["android", "ios"] as const;
 
@@ -9,7 +9,8 @@ export async function POST(req: Request) {
   try {
     const authUser = await requireUserAuth();
 
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
     const { token, platform } = body;
 
     if (!token || typeof token !== "string") {

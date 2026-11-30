@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { callApi } from "@/lib/callApi";
 
 export interface NotificationItem {
   id: number;
@@ -33,24 +34,27 @@ interface NotificationsResponse {
 export function useNotifications() {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const eventSourceRef = useRef<EventSource | null>(null);
 
-  const refresh = useCallback(async () => {
-    try {
-      const res = await fetch("/api/notifications?pageSize=20");
-      const json: NotificationsResponse = await res.json();
-      if (json.success && json.data) {
-        setNotifications(json.data.data);
-        setUnreadCount(json.data.unreadCount);
-      }
-    } catch {
-      // Best-effort — the SSE stream will keep trying regardless
-    }
-  }, []);
+  // Best-effort: on failure the list stays as it is; the live stream keeps trying.
+  const refresh = useCallback(
+    () =>
+      callApi<NotificationsResponse["data"]>("/api/notifications?pageSize=20").then((result) => {
+        if (result.ok && result.data) {
+          setNotifications(result.data.data);
+          setUnreadCount(result.data.unreadCount);
+          setStatus("ready");
+        } else {
+          // A list that already loaded stays; only a first load can "fail".
+          setStatus((current) => (current === "ready" ? current : "failed"));
+        }
+      }),
+    [],
+  );
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    refresh();
+    void refresh();
 
     const es = new EventSource("/api/notifications/stream");
     eventSourceRef.current = es;
@@ -79,27 +83,17 @@ export function useNotifications() {
     );
     setUnreadCount((prev) => Math.max(0, prev - 1));
 
-    try {
-      await fetch("/api/notifications/mark-read", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id }),
-      });
-    } catch {
-      // Best-effort — next refresh will reconcile
-    }
+    // Best-effort — next refresh will reconcile
+    await callApi("/api/notifications/mark-read", { method: "PUT", body: { id } });
   }, []);
 
   const markAllRead = useCallback(async () => {
     setNotifications((prev) => prev.map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() })));
     setUnreadCount(0);
 
-    try {
-      await fetch("/api/notifications/mark-all-read", { method: "PUT" });
-    } catch {
-      // Best-effort — next refresh will reconcile
-    }
+    // Best-effort — next refresh will reconcile
+    await callApi("/api/notifications/mark-all-read", { method: "PUT" });
   }, []);
 
-  return { notifications, unreadCount, markRead, markAllRead };
+  return { notifications, unreadCount, status, refresh, markRead, markAllRead };
 }

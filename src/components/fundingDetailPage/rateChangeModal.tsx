@@ -1,15 +1,14 @@
 "use client";
 
-import React, { useState } from "react";
+import { useOptionalToast } from "@ui/components/toast";
 import { SaveIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
-import { Spinner } from "@ui/components/spinner";
 import {
   Select,
   SelectContent,
@@ -17,17 +16,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { ROI_BASES, type InterestMode } from "@/components/loansPage/loansPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
+import { Grid, Stack, StyledAlert, StyledModalContent } from "./rateChangeModal.styled";
 
 export interface RateChangeModalProps {
   isOpen: boolean;
@@ -43,6 +35,7 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
+  const { toast } = useOptionalToast();
   const [roi, setRoi] = useState<number | null>(null);
   const [roiBasis, setRoiBasis] = useState("MONTHLY");
   const [fixedAmount, setFixedAmount] = useState<number | null>(null);
@@ -68,31 +61,25 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
     setLoading(true);
     setError(null);
 
-    try {
-      const res = await fetch(`/api/fundings/${fundingId}/rates`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          roi: isPercent ? roi : null,
-          roi_basis: isPercent ? roiBasis : null,
-          fixed_interest_amount: isPercent ? null : fixedAmount,
-          effective_from: effectiveFrom ?? today,
-          note: note.trim() || null,
-        }),
-      });
-      const json = await res.json();
-
-      if (res.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(json.error || "Failed to record rate change");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi(`/api/fundings/${fundingId}/rates`, {
+      method: "POST",
+      body: {
+        roi: isPercent ? roi : null,
+        roi_basis: isPercent ? roiBasis : null,
+        fixed_interest_amount: isPercent ? null : fixedAmount,
+        effective_from: effectiveFrom ?? today,
+        note: note.trim() || null,
+      },
+      fallbackError: "Failed to record rate change",
+    });
+    if (result.ok) {
+      toast({ title: "Rate changed", tone: "success" });
+      onSuccess();
+      onClose();
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   };
 
   return (
@@ -107,9 +94,9 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
       </ModalHeader>
 
       <ModalBody>
-        <div className="flex flex-col gap-4">
+        <Stack>
           {isPercent ? (
-            <div className="grid grid-cols-2 gap-3">
+            <Grid>
               <FormField label="New Rate (%)" required>
                 {(control) => (
                   <NumberInput
@@ -141,7 +128,7 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
                   </SelectContent>
                 </Select>
               </FormField>
-            </div>
+            </Grid>
           ) : (
             <FormField label="New Monthly Interest (₹)" required>
               {(control) => (
@@ -183,37 +170,28 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
               />
             )}
           </FormField>
-        </div>
+        </Stack>
 
         {error && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert tone="danger" scrollIntoView>
             {error}
-          </Alert>
+          </StyledAlert>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-          )}
-          {loading ? "Saving..." : "Save Rate"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : "Save Rate", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };
 
 export const RateChangeModal: React.FC<RateChangeModalProps> = ({ isOpen, ...rest }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && rest.onClose()}>
-    <ModalContent style={{ maxWidth: "26rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && <RateChangeForm {...rest} />}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

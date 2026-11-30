@@ -1,7 +1,8 @@
+import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
-import { apiError, apiSuccess, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
 
 // Backs every configurable dropdown list in the app (loan types, client types,
@@ -76,7 +77,8 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
 
     const category = typeof body.category === "string" ? body.category.trim() : "";
     const label = typeof body.label === "string" ? body.label.trim() : "";
@@ -148,9 +150,10 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
 
-    const id = Number(body.id);
+    const id = parseId(body.id) ?? Number.NaN;
     if (!body.id || !Number.isFinite(id)) {
       return apiError("Missing option ID", 400);
     }
@@ -177,7 +180,9 @@ export async function PUT(req: Request) {
     }
 
     if (body.is_active !== undefined) {
-      updatePayload.is_active = Boolean(body.is_active);
+      // `Boolean("false")` is true, so only a real boolean is accepted.
+      if (typeof body.is_active !== "boolean") return apiError("is_active must be true or false", 400);
+      updatePayload.is_active = body.is_active;
     }
 
     // `value` is deliberately immutable: other tables store it as their
@@ -229,7 +234,7 @@ export async function DELETE(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const idParam = searchParams.get("id");
-    const id = Number(idParam);
+    const id = parseId(idParam) ?? Number.NaN;
 
     if (!idParam || !Number.isFinite(id)) {
       return apiError("Missing option ID", 400);

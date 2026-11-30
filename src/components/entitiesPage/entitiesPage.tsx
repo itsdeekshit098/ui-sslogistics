@@ -1,31 +1,36 @@
 "use client";
 
+import { Button } from "@ui/components/button";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
+import { FilterButton } from "@ui/patterns/filterButton";
+import { FormField } from "@ui/components/formField";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { entitiesList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
 import React, { useState, useEffect, useCallback, useRef } from "react";
+import { useLatestOnly } from "@/hooks/useLatestOnly";
+import { callApi } from "@/lib/callApi";
+import { useChangeData } from "@/hooks/useChangeData";
 import dynamic from "next/dynamic";
-import {
-  SearchIcon,
-  PencilIcon,
-  Trash2Icon,
-  XIcon,
-} from "@ui/icons";
+import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { invalidateVehicleOwnersCache } from "@/hooks/useVehicleOwners";
-import { Input } from "@ui/components/input";
-import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
-import { Tabs } from "@ui/components/tabs";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import {
   getEntityKindLabel,
   getRelationshipLabel,
   type Entity,
 } from "./entitiesPage.types";
+import { Box2, Box3, Box4, Box5, Box6, EntitiesSearchInput, Stack, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger } from "./entitiesPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these, so they shouldn't
 // bloat the initial page chunk that has to load before anything can paint.
@@ -46,7 +51,9 @@ const FILTER_TABS = [
 ];
 
 export function EntitiesPage() {
+  const { toast } = useOptionalToast();
   const { userRole, loading: authLoading } = useAuth();
+  const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
   // Edit/delete are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
@@ -57,6 +64,13 @@ export function EntitiesPage() {
 
   const [activeTab, setActiveTab] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
+  // What the drawer shows while it is open; nothing changes until Apply.
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [draftTab, setDraftTab] = useState("all");
+  const openFilters = () => {
+    setDraftTab(activeTab);
+    setFiltersOpen(true);
+  };
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -64,38 +78,36 @@ export function EntitiesPage() {
   const [entityToEdit, setEntityToEdit] = useState<Entity | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Entity | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
 
+  const startRequest = useLatestOnly();
   const fetchEntities = useCallback(
     async (opts?: { overrideSearch?: string; overrideTab?: string }) => {
       const search = opts?.overrideSearch ?? debouncedSearch;
       const tab = opts?.overrideTab ?? activeTab;
 
-      try {
-        setFetching(true);
-        setError(null);
+      setFetching(true);
+      setError(null);
+      const isLatest = startRequest();
 
-        const params = new URLSearchParams({ with_counts: "true" });
-        if (search) params.set("search", search);
-        // "External" cuts across both kinds, so it filters on relationship
-        // rather than entity_kind.
-        if (tab === "FIRM" || tab === "PERSON") params.set("entity_kind", tab);
-        if (tab === "EXTERNAL") params.set("relationship", "EXTERNAL");
+      const params = new URLSearchParams({ with_counts: "true" });
+      if (search) params.set("search", search);
+      // "External" cuts across both kinds, so it filters on relationship
+      // rather than entity_kind.
+      if (tab === "FIRM" || tab === "PERSON") params.set("entity_kind", tab);
+      if (tab === "EXTERNAL") params.set("relationship", "EXTERNAL");
 
-        const res = await fetch(`/api/entities?${params}`);
-        if (!res.ok) throw new Error("Failed to fetch");
-
-        const json = await res.json();
-        setEntities(json.data?.data ?? []);
+      const result = await callApi<{ data: Entity[] }>(`/api/entities?${params}`, { fallbackError: "Failed to fetch" });
+      if (!isLatest()) return;
+      if (result.ok) {
+        setEntities(result.data?.data ?? []);
         setDebouncedSearch(search);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
-      } finally {
-        setFetching(false);
+      } else {
+        setError(result.error);
       }
+      setFetching(false);
     },
-    [debouncedSearch, activeTab],
+    [debouncedSearch, activeTab, startRequest],
   );
 
   // Debounce search
@@ -127,9 +139,7 @@ export function EntitiesPage() {
 
   const handleSuccess = () => {
     // A rename cascades onto vehicles server-side, and the proprietor column
-    // may now resolve differently — refetch rather than patch in place, and
-    // drop the vehicle forms' cached copy of the owner list.
-    invalidateVehicleOwnersCache();
+    // may now resolve differently — refetch rather than patch in place.
     fetchEntities();
   };
 
@@ -145,25 +155,13 @@ export function EntitiesPage() {
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/entities?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete");
-      } else {
-        invalidateVehicleOwnersCache();
-        setEntities((prev) => prev.filter((e) => e.id !== deleteTarget.id));
-        setDeleteTarget(null);
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/entities?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
+    if (!result.ok) return;
+    toast({ title: "Firm or person deleted", tone: "success" });
+    invalidateVehicleOwnersCache();
+    dispatch(entitiesList.clear());
+    setEntities((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+    setDeleteTarget(null);
   };
 
   const columns: ColumnDef<Entity>[] = [
@@ -171,14 +169,14 @@ export function EntitiesPage() {
       key: "name",
       header: "Name",
       cell: (entity) => (
-        <div className="flex flex-col">
-          <span className="font-medium text-foreground">{entity.name}</span>
+        <Stack>
+          <Text2><TruncatedText text={entity.name} maxWidth="16rem" /></Text2>
           {entity.proprietor_name && (
-            <span className="text-xs text-muted-foreground">
-              Proprietor: {entity.proprietor_name}
-            </span>
+            <Text3>
+              <TruncatedText text={`Proprietor: ${entity.proprietor_name}`} maxWidth="16rem" />
+            </Text3>
           )}
-        </div>
+        </Stack>
       ),
     },
     {
@@ -201,7 +199,7 @@ export function EntitiesPage() {
     {
       key: "phone",
       header: "Phone",
-      cell: (entity) => entity.phone ?? <span className="text-muted-foreground">—</span>,
+      cell: (entity) => entity.phone ?? <Text4>—</Text4>,
     },
     {
       key: "vehicle_count",
@@ -209,9 +207,9 @@ export function EntitiesPage() {
       align: "right",
       cell: (entity) =>
         entity.vehicle_count ? (
-          <span className="font-medium">{entity.vehicle_count}</span>
+          <Text5>{entity.vehicle_count}</Text5>
         ) : (
-          <span className="text-muted-foreground">—</span>
+          <Text4>—</Text4>
         ),
     },
   ];
@@ -219,14 +217,14 @@ export function EntitiesPage() {
   const rowActions: RowAction<Entity>[] = [
     {
       key: "edit",
-      label: "Edit",
+      label: "Edit entity",
       icon: <PencilIcon size={14} />,
       hidden: () => !canManage,
       onClick: handleEdit,
     },
     {
       key: "delete",
-      label: "Delete",
+      label: "Delete entity",
       icon: <Trash2Icon size={14} />,
       variant: "danger",
       hidden: () => !canManage,
@@ -246,7 +244,7 @@ export function EntitiesPage() {
   };
 
   return (
-    <div className="container mx-auto animate-in space-y-6 fade-in duration-200 md:space-y-8">
+    <Box2>
       <PageHeader
         title="Firms & Owners"
         description="Our proprietorships and the people behind them, plus external parties whose vehicles we run. Loans are recorded against these names."
@@ -257,47 +255,56 @@ export function EntitiesPage() {
         }
       />
 
-      <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-        <div className="space-y-4 border-b border-border p-4 sm:p-6">
-          <Tabs
-            idPrefix="entities"
-            items={FILTER_TABS}
-            value={activeTab}
-            onValueChange={handleTabChange}
-          />
+      <FilterDrawer
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        onApply={() => {
+          setFiltersOpen(false);
+          handleTabChange(draftTab);
+        }}
+      >
+        <FormField label="Type" htmlFor="entity-filter-kind">
+          <Select value={draftTab} onValueChange={setDraftTab}>
+            <DrawerSelectTrigger id="entity-filter-kind">
+              <SelectValue />
+            </DrawerSelectTrigger>
+            <SelectContent>
+              {FILTER_TABS.map((option) => (
+                <SelectItem key={option.key} value={option.key}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FormField>
+      </FilterDrawer>
 
-          <div className="relative w-full max-w-sm">
-            <SearchIcon
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              size={16}
-            />
-            <Input
+      <Box3 className="ss-panel">
+        <Box4>
+          <Box5>
+            <EntitiesSearchInput
               data-testid="entities-search-input"
               placeholder="Search by name or phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="bg-background pl-9 pr-9 max-md:bg-card"
+              icon={<SearchIcon size={16} />}
+              clearable
+              clearLabel="Clear search"
+              onClear={clearSearch}
             />
-            {searchQuery && (
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={clearSearch}
-                className="absolute right-3 top-1/2 h-auto -translate-y-1/2 p-0 text-muted-foreground transition-colors hover:bg-transparent hover:text-foreground"
-                aria-label="Clear search"
-              >
-                <XIcon size={16} />
+          </Box5>
+
+          <ToolbarActions>
+            {activeTab !== "all" && (
+              <Button variant="ghost" size="sm" onClick={() => handleTabChange("all")}>
+                Clear all
               </Button>
             )}
-          </div>
-        </div>
+            <FilterButton onClick={openFilters} showLabel="desktop" count={activeTab === "all" ? 0 : 1} />
+          </ToolbarActions>
+        </Box4>
 
-        <div
-          className="p-4 pb-2 sm:p-6 sm:pb-4"
-          role="tabpanel"
-          id={`entities-panel-${activeTab}`}
-          aria-labelledby={`entities-tab-${activeTab}`}
-        >
+        <Box6>
           {error ? (
             <ErrorState
               title="Couldn't load"
@@ -318,8 +325,8 @@ export function EntitiesPage() {
             />
           ) : (
             <>
-              {/* Table — DataTable renders it as cards below md */}
-              <DataTable
+              {/* Table — ListTable renders it as cards below md */}
+              <ListTable caption="Firms and owners"
                 columns={columns}
                 data={entities}
                 rowKey={(e) => String(e.id)}
@@ -332,8 +339,8 @@ export function EntitiesPage() {
               {/* Mobile Cards */}
             </>
           )}
-        </div>
-      </div>
+        </Box6>
+      </Box3>
 
       <EntityModal
         isOpen={showModal}
@@ -346,15 +353,15 @@ export function EntitiesPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Entity"
         description={`Are you sure you want to delete ${deleteTarget?.name}? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
-    </div>
+    </Box2>
   );
 }

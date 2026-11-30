@@ -2,12 +2,30 @@ import styled, { css } from "styled-components";
 import { color, control, fontWeight, mix, radius, space } from "../../tokens/tokens";
 import { colorTransition, focusRing, onHover, text } from "../../styles/mixins";
 import { Slot } from "../slot";
-import type { ButtonSize, ButtonVariant } from "./button.types";
+import type { ButtonJustify, ButtonSize, ButtonVariant } from "./button.types";
 
 interface StyleProps {
   $variant: ButtonVariant;
   $size: ButtonSize;
+  $iconOnly?: boolean;
+  $withIcon?: boolean;
+  $fullWidth?: boolean;
+  $justify?: ButtonJustify;
 }
+
+/** The side of a square icon-only button, per size. */
+const squareSide: Record<ButtonSize, string> = {
+  default: control.height,
+  sm: control.heightSm,
+  lg: control.heightLg,
+  icon: control.height,
+};
+
+const justifyContent: Record<ButtonJustify, string> = {
+  center: "center",
+  start: "flex-start",
+  between: "space-between",
+};
 
 const sizes: Record<ButtonSize, ReturnType<typeof css>> = {
   default: css`
@@ -86,7 +104,19 @@ const buttonStyles = css<StyleProps>`
     ${text("sm")}
     font-weight: ${fontWeight.medium};
     ${colorTransition}
+    transition-property: color, background-color, border-color, box-shadow, transform;
     cursor: pointer;
+
+    /* A press: a small step down, never on a text link. */
+    &:active:not(:disabled) {
+      ${(p) => p.$variant !== "link" && "transform: scale(0.98);"}
+    }
+
+    /* Loading: a spinner joins the label. */
+    &[aria-busy="true"] {
+      gap: ${space[2]};
+      cursor: progress;
+    }
 
     &:focus-visible {
       ${focusRing}
@@ -97,8 +127,42 @@ const buttonStyles = css<StyleProps>`
       cursor: not-allowed;
     }
 
+    /* Busy is disabled too, but it should read as working, not as unavailable. */
+    &[aria-busy="true"]:disabled {
+      opacity: 100%;
+      cursor: progress;
+    }
+
     ${(p) => sizes[p.$size]}
     ${(p) => variants[p.$variant]}
+
+    /* The options below add rules only when used, so a plain button is unchanged. */
+    ${(p) =>
+      p.$withIcon &&
+      css`
+        gap: ${space[2]};
+      `}
+    ${(p) =>
+      p.$iconOnly &&
+      css`
+        width: ${squareSide[p.$size]};
+        height: ${squareSide[p.$size]};
+        padding-inline: 0;
+        /* A crowded row must not squeeze the square. */
+        flex-shrink: 0;
+      `}
+    ${(p) =>
+      p.$fullWidth &&
+      css`
+        display: flex;
+        width: 100%;
+      `}
+    ${(p) =>
+      p.$justify &&
+      p.$justify !== "center" &&
+      css`
+        justify-content: ${justifyContent[p.$justify]};
+      `}
   }
 `;
 
@@ -106,7 +170,51 @@ export const StyledButton = styled.button<StyleProps>`
   ${buttonStyles}
 `;
 
+/** The same look on a real link (`href`). */
+export const StyledLinkButton = styled.a<StyleProps>`
+  ${buttonStyles}
+
+  @layer ui {
+    ${(p) => p.$variant !== "link" && "text-decoration-line: none;"}
+
+    &[aria-disabled="true"] {
+      opacity: 50%;
+      cursor: not-allowed;
+    }
+
+    &[aria-busy="true"] {
+      opacity: 100%;
+      cursor: progress;
+    }
+  }
+`;
+
 /** The same look on whatever element `asChild` hands us (a link, usually). */
 export const StyledSlot = styled(Slot)<StyleProps>`
   ${buttonStyles}
+`;
+
+/** Holds `icon` / `trailingIcon` so an icon of any size lines up with the label. */
+export const IconSlot = styled.span`
+  @layer ui {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+  }
+`;
+
+/** The label of a `hiddenLabel` button: read out, not shown. */
+export const HiddenLabel = styled.span`
+  @layer ui {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border-width: 0;
+  }
 `;

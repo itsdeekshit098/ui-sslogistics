@@ -1,3 +1,4 @@
+import { todayInIndia } from "@/lib/dateOnly";
 export type RepairCategory = "electrical" | "mechanical";
 export type RepairStatus = "Open" | "Closed";
 export type WarrantyDurationUnit = "months" | "years";
@@ -105,7 +106,7 @@ export const getDefaultRepairFormData = (): RepairFormData => ({
   vehicleId: "",
   category: null,
   issues: [],
-  date: new Date().toISOString().split("T")[0],
+  date: todayInIndia(),
   technicianId: "",
   cost: "",
   description: "",

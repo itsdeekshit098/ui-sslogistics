@@ -370,6 +370,18 @@ describe("PUT /api/external-trips", () => {
     expect(res.status).toBe(400);
   });
 
+  it.each([[""], [null]])("400s on a blank amount_received (%j)", async (amount) => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({});
+    const { PUT } = await importRoute();
+
+    const res = await PUT(
+      jsonRequest("http://localhost/api/external-trips", "PUT", { id: 1, amount_received: amount }),
+    );
+
+    expect(res.status).toBe(400);
+  });
+
   it("recomputes total_cost when cost_items changes", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({

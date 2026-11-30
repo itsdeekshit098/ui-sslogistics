@@ -18,6 +18,12 @@ export const Header = styled.div`
   }
 `;
 
+export const NavGroup = styled.div`
+  @layer ui {
+    display: flex;
+  }
+`;
+
 export const Title = styled.div`
   @layer ui {
     ${text("sm")}
@@ -108,7 +114,7 @@ export const Day = styled.button<{ $selected: boolean; $today: boolean; $outside
     ${(p) =>
       p.$today &&
       css`
-        font-weight: ${fontWeight.bold};
+        font-weight: ${fontWeight.semibold};
         box-shadow: inset 0 0 0 1px ${color.border};
       `}
 

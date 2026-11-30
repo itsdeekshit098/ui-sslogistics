@@ -2,7 +2,7 @@ import { isAuthRetryableFetchError } from "@supabase/supabase-js";
 import { logger } from "@/lib/logger";
 import { createClient } from "@/utils/supabase/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 
 /**
  * POST /api/auth/login
@@ -19,7 +19,8 @@ import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResp
  */
 export async function POST(req: Request) {
   try {
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
     const { email, password } = body;
 
     if (!email || typeof email !== "string" || !email.trim()) {

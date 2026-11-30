@@ -1,3 +1,4 @@
+import { parseId } from "@/app/api/loans/loans.utils";
 import { logger } from "@/lib/logger";
 import { NextRequest } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -45,7 +46,7 @@ function sanitizeFileName(raw: string): string {
 export async function GET(req: NextRequest) {
   try {
     const idParam = req.nextUrl.searchParams.get("id");
-    const id = Number(idParam);
+    const id = parseId(idParam) ?? Number.NaN;
     if (!idParam || !Number.isFinite(id)) {
       return new Response(
         JSON.stringify({ success: false, error: "Missing or invalid id" }),

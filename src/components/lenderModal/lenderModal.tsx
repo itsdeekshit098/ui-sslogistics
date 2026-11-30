@@ -1,11 +1,13 @@
 "use client";
 
-import React, { useCallback, useState } from "react";
+import { lendersList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
 import { SaveIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
-import { Spinner } from "@ui/components/spinner";
 import {
   Select,
   SelectContent,
@@ -13,17 +15,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { Lender } from "@/components/loansPage/loansPage.types";
 import type { LenderModalProps } from "./lenderModal.types";
+import { Stack, StyledModalContent, StyledError } from "./lenderModal.styled";
 
 const LENDER_KINDS = [
   { value: "INSTITUTION", label: "Bank / Finance company" },
@@ -36,6 +31,8 @@ const LenderForm: React.FC<{
   onClose: () => void;
   onSuccess: (lender: Lender) => void;
 }> = ({ defaultKind, lenderToEdit, onClose, onSuccess }) => {
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = !!lenderToEdit;
 
   const [name, setName] = useState(lenderToEdit?.name ?? "");
@@ -49,10 +46,6 @@ const LenderForm: React.FC<{
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
@@ -77,25 +70,22 @@ const LenderForm: React.FC<{
     };
     if (isEdit) payload.id = lenderToEdit!.id;
 
-    try {
-      const response = await fetch("/api/lenders", {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        onSuccess(data.data.lender);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save lender");
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi<{ lender: Lender }>("/api/lenders", {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save lender",
+    });
+    if (result.ok) {
+      toast({ title: isEdit ? "Changes saved" : "Lender added", tone: "success" });
+      // Every dropdown that offers this list shows the change: a new record is
+      // added to the stored list; an edit clears it so it loads again.
+      dispatch(isEdit ? lendersList.clear() : lendersList.add(result.data.lender));
+      onSuccess(result.data.lender);
+      onClose();
+    } else {
+      setSubmitError(result.error);
     }
+    setLoading(false);
   };
 
   return (
@@ -110,97 +100,79 @@ const LenderForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div className="mt-2 flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="lender-name">
-              Name <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="lender-name"
-              autoFocus
-              disabled={loading}
-              placeholder="e.g. Shriram Finance"
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, name: "" }));
-              }}
-              className={fieldErrors.name ? "border-destructive" : ""}
-            />
-            {fieldErrors.name && (
-              <span className="text-xs text-destructive">{fieldErrors.name}</span>
+        <Stack>
+          <FormField label="Name" required htmlFor="lender-name" error={fieldErrors.name}>
+            {(control) => (
+              <Input {...control}
+                autoFocus
+                disabled={loading}
+                placeholder="e.g. Shriram Finance"
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, name: "" }));
+                }}
+              />
             )}
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="lender-kind">Type</Label>
-            <Select
-              disabled={loading}
-              value={lenderKind}
-              onValueChange={setLenderKind}
-            >
-              <SelectTrigger id="lender-kind">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {LENDER_KINDS.map((k) => (
-                  <SelectItem key={k.value} value={k.value}>
-                    {k.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="lender-phone">Phone</Label>
-            <Input
-              id="lender-phone"
-              inputMode="numeric"
-              disabled={loading}
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                setFieldErrors((prev) => ({ ...prev, phone: "" }));
-              }}
-              className={fieldErrors.phone ? "border-destructive" : ""}
-            />
-            {fieldErrors.phone && (
-              <span className="text-xs text-destructive">{fieldErrors.phone}</span>
+          <FormField label="Type" htmlFor="lender-kind">
+            {(control) => (
+              <Select
+                disabled={loading}
+                value={lenderKind}
+                onValueChange={setLenderKind}
+              >
+                <SelectTrigger {...control}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {LENDER_KINDS.map((k) => (
+                    <SelectItem key={k.value} value={k.value}>
+                      {k.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             )}
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="lender-contact">Contact Person</Label>
-            <Input
-              id="lender-contact"
-              disabled={loading}
-              value={contactPerson}
-              onChange={(e) => setContactPerson(e.target.value)}
-            />
-          </div>
-        </div>
+          <FormField label="Phone" htmlFor="lender-phone" error={fieldErrors.phone}>
+            {(control) => (
+              <Input {...control}
+                inputMode="numeric"
+                disabled={loading}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, phone: "" }));
+                }}
+              />
+            )}
+          </FormField>
+
+          <FormField label="Contact Person" htmlFor="lender-contact">
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                value={contactPerson}
+                onChange={(e) => setContactPerson(e.target.value)}
+              />
+            )}
+          </FormField>
+        </Stack>
 
         {submitError && (
-          <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </div>
+          </StyledError>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-          )}
-          {loading ? "Saving..." : isEdit ? "Update" : "Add"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update" : "Add", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };
@@ -214,7 +186,7 @@ const LenderModal: React.FC<LenderModalProps> = ({
   nested = false,
 }) => (
   <Modal nested={nested} open={isOpen} onOpenChange={(open) => !open && onClose()}>
-    <ModalContent style={{ maxWidth: "28rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && (
         <LenderForm
           defaultKind={defaultKind}
@@ -223,7 +195,7 @@ const LenderModal: React.FC<LenderModalProps> = ({
           onSuccess={onSuccess}
         />
       )}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

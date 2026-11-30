@@ -217,6 +217,10 @@ export async function installLoansMocks(page: Page): Promise<MockApi> {
       return json(successfulJson({ data: [], total: 0 }));
     }
 
+    if (path === "/api/vehicles/all" && method === "GET") {
+      return json(successfulJson([]));
+    }
+
     if (path === "/api/vehicles" && method === "GET") {
       return json(successfulJson({ data: [], total: 0 }));
     }

@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth } from "@/lib/auth";
 import { apiError, handleApiError, serverError } from "@/lib/apiResponse";
 import { csvValue } from "@/lib/csv";
+import { formatDate } from "@/lib/format";
 import type { RepairCategory } from "@/components/repairRecordsPage";
 
 const VALID_CATEGORIES: RepairCategory[] = ["electrical", "mechanical"];
@@ -89,7 +90,7 @@ export async function GET(req: Request) {
     csvRows.push(headers.join(","));
 
     for (const row of records) {
-      const [datePart] = row.repair_date ? row.repair_date.split("T") : [""];
+      const datePart = row.repair_date ? formatDate(row.repair_date) : "";
       const issuesString = Array.isArray(row.issues) ? row.issues.join("; ") : "";
       const vehicleNumber = row.vehicles?.vehicle_number || "";
       const technicianName = row.technicians?.name || "";

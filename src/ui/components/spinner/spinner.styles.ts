@@ -65,7 +65,6 @@ export const Label = styled.span`
     margin-top: ${space[3]};
     font-size: ${fontSize.xs};
     font-weight: ${fontWeight.medium};
-    letter-spacing: 0.025em;
     color: ${color.mutedForeground};
   `)}
 `;

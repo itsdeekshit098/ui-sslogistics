@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ChevronLeftIcon, ChevronRightIcon } from "../../icons";
+import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon } from "../../icons";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { Select, SelectContent, SelectItem, SelectValue } from "../select";
 import {
@@ -20,6 +20,7 @@ import {
   Summary,
 } from "./pagination.styles";
 import type { PaginationProps } from "./pagination.types";
+import { pageItems } from "./pagination.utils";
 
 /** Highest page size "Load more" grows to — the list APIs cap page_size here
  * too. Past it, narrowing by search/filter beats scrolling hundreds of cards. */
@@ -146,78 +147,66 @@ function NumberedPagination({
   onPageSizeChange,
   pageSizeOptions = [10, 20, 50, 100],
   className,
+  showPageSize = true,
+  showPageStatus = true,
+  showFirstAndLast = false,
+  visiblePages,
 }: PaginationProps) {
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   // Prevent startItem from showing > totalCount if page is out of bounds
   const startItem = Math.min((page - 1) * pageSize + 1, totalCount);
   const endItem = Math.min(page * pageSize, totalCount);
 
-  // Generate page numbers array with ellipses
-  const getPageNumbers = () => {
-    const pages: (number | string)[] = [];
-    if (totalPages <= 7) {
-      for (let i = 1; i <= totalPages; i++) {
-        pages.push(i);
-      }
-    } else {
-      if (page <= 4) {
-        pages.push(1, 2, 3, 4, 5, "...", totalPages);
-      } else if (page > totalPages - 4) {
-        pages.push(
-          1,
-          "...",
-          totalPages - 4,
-          totalPages - 3,
-          totalPages - 2,
-          totalPages - 1,
-          totalPages,
-        );
-      } else {
-        pages.push(1, "...", page - 1, page, page + 1, "...", totalPages);
-      }
-    }
-    return pages;
-  };
-
   if (totalCount === 0) return null;
 
   return (
     <NumberedRoot data-ui="pagination" className={className}>
       <Summary>
-        <span>
-          {startItem} - {endItem} of {totalCount}
-        </span>
-        {/*
-          Plain <Select> primitive, no one-off overrides — the previous
-          version replaced the item padding with a value meant for a
-          left-side checkmark (this primitive's checkmark sits on the
-          right), which pushed the popover wider than its 80px trigger, and
-          swapped in a 1.5rem corner radius no other dropdown in the app
-          uses. Popper-mode positioning already matches the popover to (at
-          least) the trigger's width on its own.
-        */}
-        <Select
-          data-testid="components-pagination-pagination-select-1"
-          value={String(pageSize)}
-          onValueChange={(value) => onPageSizeChange(Number(value))}
-        >
-          <SizeTrigger>
-            <SelectValue />
-          </SizeTrigger>
-          {/* Pinned to the trigger's own width (not just min-width, which is
-              all the base component guarantees), so "10"/"20"/"50"/"100"
-              don't force the popover wider than the 4.5rem trigger it opens from. */}
-          <SelectContent compact matchTriggerWidth>
-            {pageSizeOptions.map((size) => (
-              <SelectItem key={size} value={String(size)} compact hideIndicator>
-                {size}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        {showPageStatus && (
+          <span>
+            {startItem} - {endItem} of {totalCount}
+          </span>
+        )}
+        {showPageSize && (
+          <>
+            {/*
+              Plain <Select> primitive, no one-off overrides — the previous
+              version replaced the item padding with a value meant for a
+              left-side checkmark (this primitive's checkmark sits on the
+              right), which pushed the popover wider than its 80px trigger, and
+              swapped in a 1.5rem corner radius no other dropdown in the app
+              uses. Popper-mode positioning already matches the popover to (at
+              least) the trigger's width on its own.
+            */}
+            <Select
+              data-testid="components-pagination-pagination-select-1"
+              value={String(pageSize)}
+              onValueChange={(value) => onPageSizeChange(Number(value))}
+            >
+              <SizeTrigger>
+                <SelectValue />
+              </SizeTrigger>
+              {/* Pinned to the trigger's own width (not just min-width, which is
+                  all the base component guarantees), so "10"/"20"/"50"/"100"
+                  don't force the popover wider than the 4.5rem trigger it opens from. */}
+              <SelectContent compact matchTriggerWidth>
+                {pageSizeOptions.map((size) => (
+                  <SelectItem key={size} value={String(size)} compact hideIndicator>
+                    {size}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </>
+        )}
       </Summary>
 
       <Controls>
+        {showFirstAndLast && (
+          <Arrow variant="ghost" onClick={() => onPageChange(1)} disabled={page <= 1} aria-label="First page">
+            <ChevronsLeftIcon size={16} />
+          </Arrow>
+        )}
         <Arrow
           variant="ghost"
           onClick={() => onPageChange(page - 1)}
@@ -233,7 +222,7 @@ function NumberedPagination({
           Page {page} of {totalPages}
         </PhonePosition>
 
-        {getPageNumbers().map((pageNum, idx) => {
+        {pageItems(page, totalPages, visiblePages).map((pageNum, idx) => {
           if (pageNum === "...") {
             return <Ellipsis key={`ellipsis-${idx}`}>...</Ellipsis>;
           }
@@ -242,7 +231,7 @@ function NumberedPagination({
               variant="ghost"
               key={`page-${pageNum}`}
               $active={page === pageNum}
-              onClick={() => onPageChange(pageNum as number)}
+              onClick={() => onPageChange(pageNum)}
             >
               {pageNum}
             </PageButton>
@@ -257,6 +246,11 @@ function NumberedPagination({
         >
           <ChevronRightIcon size={16} />
         </Arrow>
+        {showFirstAndLast && (
+          <Arrow variant="ghost" onClick={() => onPageChange(totalPages)} disabled={page >= totalPages} aria-label="Last page">
+            <ChevronsRightIcon size={16} />
+          </Arrow>
+        )}
       </Controls>
     </NumberedRoot>
   );

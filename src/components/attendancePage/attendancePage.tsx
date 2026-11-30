@@ -1,26 +1,15 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { callApi, downloadFile } from "@/lib/callApi";
 import dynamic from "next/dynamic";
-import {
-  AlertTriangleIcon,
-  CalendarIcon,
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  DownloadIcon,
-  SearchIcon,
-  UndoIcon,
-  UsersIcon,
-  XIcon,
-} from "@ui/icons";
+import { CalendarIcon, CheckIcon, SearchIcon, UndoIcon, UsersIcon, DownloadIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { addDays, todayInIndia } from "@/lib/dateOnly";
 import { formatMonth } from "@/lib/format";
 import { isAdmin } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
-import { Input } from "@ui/components/input";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { Tabs } from "@ui/components/tabs";
@@ -50,6 +39,9 @@ import {
   matchesFilter,
   sameMark,
 } from "./attendancePage.utils";
+import { Calendar } from "@ui/components/datePicker";
+import { Popover } from "@ui/components/popover";
+import { DateLabel, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledStepper } from "./attendancePage.styled";
 
 const ConfirmModal = dynamic(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal), {
   ssr: false,
@@ -67,12 +59,6 @@ const VIEW_TABS = [
   { key: "day", label: "Daily marking" },
   { key: "month", label: "Monthly register" },
 ];
-
-async function readJson<T>(res: Response, fallback: string): Promise<T> {
-  const json = await res.json().catch(() => null);
-  if (!res.ok || !json?.success) throw new Error(json?.error || fallback);
-  return json.data as T;
-}
 
 export function AttendancePage() {
   const { userRole, loading: authLoading } = useAuth();
@@ -112,6 +98,9 @@ export function AttendancePage() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [dateAnchor, setDateAnchor] = useState<HTMLButtonElement | null>(null);
+
   // A date change that would drop unsaved marks waits here for a confirm.
   const [pendingDate, setPendingDate] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -131,43 +120,47 @@ export function AttendancePage() {
   const dayTicket = useRef(0);
   const monthTicket = useRef(0);
 
-  const fetchDay = useCallback(
-    async (date?: string) => {
+  // Sends the request and fills the screen when it answers. It sets no state
+  // before that, so the first load can run from an effect.
+  const requestDay = useCallback(
+    (date?: string) => {
       const ticket = ++dayTicket.current;
-      try {
-        setDayLoading(true);
-        setDayError(null);
-        setSaveError(null);
-        setJustSaved(false);
-        const res = await fetch(`/api/driver-attendance${date ? `?date=${date}` : ""}`);
-        const next = await readJson<AttendanceDay>(res, "Failed to load attendance");
-        if (ticket === dayTicket.current) applyDay(next);
-      } catch (err) {
-        if (ticket === dayTicket.current) {
-          setDayError(err instanceof Error ? err.message : "Network error");
-        }
-      } finally {
-        if (ticket === dayTicket.current) setDayLoading(false);
-      }
+      return callApi<AttendanceDay>(`/api/driver-attendance${date ? `?date=${date}` : ""}`, {
+        fallbackError: "Failed to load attendance",
+      }).then((result) => {
+        // A newer load or save was started meanwhile: let that one fill the screen.
+        if (ticket !== dayTicket.current) return;
+        if (result.ok) applyDay(result.data);
+        else setDayError(result.error);
+        setDayLoading(false);
+      });
     },
     [applyDay],
   );
 
+  // Every later load (another day, a retry) clears the old state first.
+  const fetchDay = useCallback(
+    (date?: string) => {
+      setDayLoading(true);
+      setDayError(null);
+      setSaveError(null);
+      setJustSaved(false);
+      return requestDay(date);
+    },
+    [requestDay],
+  );
+
   const fetchMonth = useCallback(async (target: string) => {
     const ticket = ++monthTicket.current;
-    try {
-      setMonthLoading(true);
-      setMonthError(null);
-      const res = await fetch(`/api/driver-attendance?month=${target}`);
-      const next = await readJson<AttendanceMonth>(res, "Failed to load the register");
-      if (ticket === monthTicket.current) setMonthData(next);
-    } catch (err) {
-      if (ticket === monthTicket.current) {
-        setMonthError(err instanceof Error ? err.message : "Network error");
-      }
-    } finally {
-      if (ticket === monthTicket.current) setMonthLoading(false);
-    }
+    setMonthLoading(true);
+    setMonthError(null);
+    const result = await callApi<AttendanceMonth>(`/api/driver-attendance?month=${target}`, {
+      fallbackError: "Failed to load the register",
+    });
+    if (ticket !== monthTicket.current) return;
+    if (result.ok) setMonthData(result.data);
+    else setMonthError(result.error);
+    setMonthLoading(false);
   }, []);
 
   // The "saved" note clears itself, so it reads as a confirmation rather
@@ -182,9 +175,10 @@ export function AttendancePage() {
   useEffect(() => {
     if (!authLoading && !initialFetchDone.current) {
       initialFetchDone.current = true;
-      fetchDay();
+      // The first load uses the initial state (loading, no errors).
+      void requestDay();
     }
-  }, [authLoading, fetchDay]);
+  }, [authLoading, requestDay]);
 
   // The server's `today` is only as fresh as the last load. A page left open
   // past midnight would keep treating yesterday as today — "next day" stayed
@@ -294,52 +288,40 @@ export function AttendancePage() {
     const ticket = ++dayTicket.current;
     setSaving(true);
     setSaveError(null);
-    try {
-      const payload: SaveAttendancePayload = {
-        date: day.date,
-        entries: dirty.map((d) => ({ driver_id: d.driver_id, ...markOf(d.driver_id) })),
-      };
-      const res = await fetch("/api/driver-attendance", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const stored = await readJson<AttendanceDay>(res, "Failed to save attendance");
-      if (ticket !== dayTicket.current) return;
-      applyDay(stored);
-      // The register's totals are now stale. If it is the view on screen,
-      // reload it now — clearing it alone left its spinner turning forever,
-      // because the register only loads when its tab is opened. Otherwise
-      // drop it, and it reloads the next time the tab opens.
-      if (view === "month") void fetchMonth(month ?? day.date.slice(0, 7));
-      else setMonthData(null);
-      setJustSaved(true);
-    } catch (err) {
-      setSaveError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setSaving(false);
+    const payload: SaveAttendancePayload = {
+      date: day.date,
+      entries: dirty.map((d) => ({ driver_id: d.driver_id, ...markOf(d.driver_id) })),
+    };
+    const result = await callApi<AttendanceDay>("/api/driver-attendance", {
+      method: "PUT",
+      body: payload,
+      fallbackError: "Failed to save attendance",
+    });
+    setSaving(false);
+    if (!result.ok) {
+      setSaveError(result.error);
+      return;
     }
+    if (ticket !== dayTicket.current) return;
+    applyDay(result.data);
+    // The register's totals are now stale. If it is the view on screen,
+    // reload it now — clearing it alone left its spinner turning forever,
+    // because the register only loads when its tab is opened. Otherwise
+    // drop it, and it reloads the next time the tab opens.
+    if (view === "month") void fetchMonth(month ?? day.date.slice(0, 7));
+    else setMonthData(null);
+    setJustSaved(true);
   };
 
   const exportMonth = async (target: string) => {
     setExporting(true);
     setExportError(null);
-    try {
-      const res = await fetch(`/api/driver-attendance/export?month=${target}`);
-      if (!res.ok) throw new Error("Export failed");
-      const url = window.URL.createObjectURL(await res.blob());
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `driver_attendance_${target}.csv`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      window.URL.revokeObjectURL(url);
-    } catch {
-      setExportError("Couldn't download the export. Try again.");
-    } finally {
-      setExporting(false);
-    }
+    const result = await downloadFile(
+      `/api/driver-attendance/export?month=${target}`,
+      `driver_attendance_${target}.csv`,
+    );
+    if (!result.ok) setExportError("Couldn't download the export. Try again.");
+    setExporting(false);
   };
 
   const goToDate = (date: string) => {
@@ -398,99 +380,90 @@ export function AttendancePage() {
   ];
 
   const dateStepper = (
-    <div className="flex min-w-0 items-center gap-1 md:gap-2">
-      <Button
-        variant="outline"
-        size="sm"
-        className="max-md:h-9 max-md:w-8 max-md:shrink-0 max-md:border-transparent max-md:bg-transparent max-md:p-0"
-        onClick={() => goToDate(addDays(day.date, -1))}
+    <Row>
+      <StyledStepper
+        previousLabel="Previous day"
+        nextLabel="Next day"
+        onPrevious={() => goToDate(addDays(day.date, -1))}
+        onNext={() => goToDate(addDays(day.date, 1))}
+        nextDisabled={isToday}
         disabled={saving}
-        aria-label="Previous day"
       >
-        <ChevronLeftIcon size={16} />
-      </Button>
-      {/* The label doubles as the date picker: a transparent native input
-          sits over it, so a tap opens the platform calendar. */}
-      <label className="relative min-w-0 cursor-pointer text-center font-semibold text-foreground md:min-w-[9.5rem]">
-        {isMobile ? (
-          // Two short lines instead of one long one, so the stepper, search
-          // and Day/Month switch all fit a 360px-wide phone.
-          <>
-            <span className="block truncate text-sm leading-tight">
-              {formatDayLabel(day.date).split(", ")[1]}
-            </span>
-            <span className="block truncate text-[0.6875rem] font-normal leading-tight text-muted-foreground">
-              {isToday ? "Today" : formatWeekday(day.date)}
-            </span>
-          </>
-        ) : (
-          <span className="whitespace-nowrap">
-            {isToday
-              ? `Today, ${formatDayLabel(day.date).split(", ")[1]}`
-              : formatDayLabel(day.date)}
-          </span>
-        )}
-        <input
-          type="date"
+        {/* The label doubles as the date picker: tapping it opens the calendar. */}
+        <DateLabel
+          type="button"
+          ref={setDateAnchor}
           data-testid="attendance-date-input"
-          aria-label="Choose date"
-          className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-          value={day.date}
-          max={today}
+          aria-label={`Choose date, ${formatDayLabel(day.date)} selected`}
+          aria-haspopup="dialog"
+          aria-expanded={calendarOpen}
           disabled={saving}
-          onChange={(e) => e.target.value && goToDate(e.target.value)}
-        />
-      </label>
-      <Button
-        variant="outline"
-        size="sm"
-        className="max-md:h-9 max-md:w-8 max-md:shrink-0 max-md:border-transparent max-md:bg-transparent max-md:p-0"
-        onClick={() => goToDate(addDays(day.date, 1))}
-        disabled={isToday || saving}
-        aria-label="Next day"
-      >
-        <ChevronRightIcon size={16} />
-      </Button>
+          onClick={() => setCalendarOpen((open) => !open)}
+        >
+          {isMobile ? (
+            // Two short lines instead of one long one, so the stepper, search
+            // and Day/Month switch all fit a 360px-wide phone.
+            <>
+              <Text2>
+                {formatDayLabel(day.date).split(", ")[1]}
+              </Text2>
+              <Text3>
+                {isToday ? "Today" : formatWeekday(day.date)}
+              </Text3>
+            </>
+          ) : (
+            <Text4>
+              {isToday
+                ? `Today, ${formatDayLabel(day.date).split(", ")[1]}`
+                : formatDayLabel(day.date)}
+            </Text4>
+          )}
+        </DateLabel>
+        <Popover
+          open={calendarOpen && !saving}
+          onOpenChange={setCalendarOpen}
+          anchor={dateAnchor}
+          width={288}
+          minRoom={320}
+        >
+          <Calendar
+            value={day.date}
+            today={today}
+            max={today}
+            autoFocus
+            onSelect={(date) => {
+              setCalendarOpen(false);
+              goToDate(date);
+            }}
+          />
+        </Popover>
+      </StyledStepper>
       {!isToday && (
-        <Button
+        <StyledButton2
           variant="ghost"
           size="sm"
-          className="max-md:hidden"
           disabled={saving}
           onClick={() => goToDate(today)}
         >
           Today
-        </Button>
+        </StyledButton2>
       )}
-    </div>
+    </Row>
   );
 
   const monthStepper = (
-    <div className="flex min-w-0 items-center gap-1 md:gap-2">
-      <Button
-        variant="outline"
-        size="sm"
-        className="max-md:h-9 max-md:w-8 max-md:shrink-0 max-md:border-transparent max-md:bg-transparent max-md:p-0"
-        onClick={() => openMonth(addMonths(activeMonth, -1))}
-        disabled={saving}
-        aria-label="Previous month"
-      >
-        <ChevronLeftIcon size={16} />
-      </Button>
-      <span className="min-w-0 truncate whitespace-nowrap text-center font-semibold text-foreground max-md:text-sm md:min-w-[9.5rem]">
+    <StyledStepper
+      previousLabel="Previous month"
+      nextLabel="Next month"
+      onPrevious={() => openMonth(addMonths(activeMonth, -1))}
+      onNext={() => openMonth(addMonths(activeMonth, 1))}
+      nextDisabled={activeMonth >= today.slice(0, 7)}
+      disabled={saving}
+    >
+      <Text5>
         {isMobile ? formatMonthShort(activeMonth) : formatMonth(activeMonth)}
-      </span>
-      <Button
-        variant="outline"
-        size="sm"
-        className="max-md:h-9 max-md:w-8 max-md:shrink-0 max-md:border-transparent max-md:bg-transparent max-md:p-0"
-        onClick={() => openMonth(addMonths(activeMonth, 1))}
-        disabled={saving || activeMonth >= today.slice(0, 7)}
-        aria-label="Next month"
-      >
-        <ChevronRightIcon size={16} />
-      </Button>
-    </div>
+      </Text5>
+    </StyledStepper>
   );
 
   const bulkActions = day.editable && counts.unmarked > 0 && (
@@ -528,9 +501,9 @@ export function AttendancePage() {
   );
 
   const readOnlyNote = !day.editable && (
-    <p className="text-sm text-muted-foreground">
+    <Paragraph2>
       Only an admin can mark attendance.
-    </p>
+    </Paragraph2>
   );
 
   const dayBody =
@@ -569,7 +542,7 @@ export function AttendancePage() {
     />
   ) : !monthData ? (
     <LoadingOverlay busy label="Loading…">
-      <div className="h-40" />
+      <Box3 />
     </LoadingOverlay>
   ) : !visibleMonth || visibleMonth.drivers.length === 0 ? (
     <EmptyState
@@ -586,12 +559,8 @@ export function AttendancePage() {
   );
 
   const searchField = (
-    <div className="relative w-full md:max-w-xs">
-      <SearchIcon
-        size={16}
-        className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-      />
-      <Input
+    <Box4>
+      <AttendanceSearchInput
         data-testid="attendance-search-input"
         placeholder="Search driver or place..."
         value={search}
@@ -599,23 +568,11 @@ export function AttendancePage() {
         disabled={saving}
         // Phones open the field from the search icon, so focus goes with it.
         autoFocus={isMobile}
-        // Phones: a filled, borderless field at the same 36px height and
-        // shape as the Day / Month track it takes the place of. Text stays
-        // 16px so iOS doesn't zoom the page on focus.
-        className="bg-background pl-9 pr-9 max-md:h-9 max-md:border-transparent max-md:bg-muted max-md:focus-visible:ring-1 max-md:focus-visible:ring-offset-0"
+        icon={<SearchIcon size={16} />}
+        clearable
+        clearLabel="Clear search"
       />
-      {search && (
-        <button
-          type="button"
-          aria-label="Clear search"
-          disabled={saving}
-          onClick={() => setSearch("")}
-          className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground"
-        >
-          <XIcon size={16} />
-        </button>
-      )}
-    </div>
+    </Box4>
   );
 
   const exportButton = canExport && (
@@ -627,56 +584,54 @@ export function AttendancePage() {
         saving || exporting || monthLoading || !monthData || monthData.drivers.length === 0
       }
       onClick={() => exportMonth(activeMonth)}
+      icon={<DownloadIcon size={16} />}
     >
-      <DownloadIcon size={16} className="mr-2" />
       {exporting ? "Preparing…" : "Export for wages"}
     </Button>
   );
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8">
+    <Box5>
       <PageHeader title="Attendance" description="Who drove which shift, day by day." />
 
       {isMobile ? (
-        <div className="space-y-3">
+        <Box6>
           {/* Pinned while the list scrolls: where you are, how far along,
               and the counts — which are also the filter. */}
           {/* -top-4 / -mt-4: the scrolling <main> has 1rem of padding, and a
               sticky child is held inside that padding — at top-0 the list
               showed through a 16px gap above this bar. */}
-          <div className="sticky -top-4 z-10 -mx-4 -mt-4 space-y-2 border-b border-border bg-background px-4 pb-2.5 pt-2">
+          <Box7>
             {/* Search opens in place of this row rather than adding one
                 below it, so the header keeps its height and the list
                 doesn't jump. */}
             {searchOpen ? (
-              <div className="flex items-center gap-2">
+              <Row3>
                 {searchField}
-                <button
+                <Pressable
                   type="button"
                   disabled={saving}
                   onClick={() => {
                     setSearch("");
                     setSearchOpen(false);
                   }}
-                  className="h-9 shrink-0 px-1 text-sm font-medium text-primary disabled:opacity-50"
                 >
                   Cancel
-                </button>
-              </div>
+                </Pressable>
+              </Row3>
             ) : (
-              <div className="flex items-center justify-between gap-2">
+              <Row4>
                 {view === "day" ? dateStepper : monthStepper}
-                <div className="flex shrink-0 items-center gap-1">
-                  <button
+                <Row5>
+                  <Row6
                     type="button"
                     aria-label="Search drivers"
                     disabled={saving}
                     onClick={() => setSearchOpen(true)}
-                    className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground disabled:opacity-50"
                   >
                     <SearchIcon size={18} />
-                  </button>
-                  <SegmentedControl
+                  </Row6>
+                  <StyledSegmentedControl
                     idPrefix="attendance-view"
                     items={[
                       { key: "day", label: "Day" },
@@ -685,10 +640,9 @@ export function AttendancePage() {
                     value={view}
                     onValueChange={changeView}
                     disabled={saving}
-                    className="[&>button]:px-2.5 [&>button]:py-1"
                   />
-                </div>
-              </div>
+                </Row5>
+              </Row4>
             )}
 
             {view === "day" && (
@@ -705,83 +659,83 @@ export function AttendancePage() {
                     (Holiday, only on a day someone is off) can push past
                     a narrow screen, so the row scrolls rather than
                     squeezing a label into its neighbour. */}
-                <SegmentedControl
+                <Row7
                   idPrefix="attendance-filter"
                   items={filterItems}
                   value={filter}
                   onValueChange={(key) => setFilter(key as AttendanceFilter)}
                   disabled={saving}
-                  className="flex w-full gap-0.5 max-md:gap-1 max-[380px]:[&>button]:text-xs overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden [&>button]:min-w-fit [&>button]:flex-auto [&>button]:shrink-0 [&>button]:justify-center [&>button]:gap-1 [&>button]:whitespace-nowrap [&>button]:px-1 [&>button]:py-1 [&>button]:text-[13px] max-[360px]:[&>button]:gap-0.5 max-[360px]:[&>button]:text-[11.5px]"
                 />
               </>
             )}
-          </div>
+          </Box7>
 
           {view === "day" ? (
             <LoadingOverlay busy={dayLoading}>
-              <div className="space-y-3">
-                {dayError && <p className="text-sm text-destructive">{dayError}</p>}
+              <Box6>
+                {dayError && <Paragraph3>{dayError}</Paragraph3>}
                 {readOnlyNote}
                 {bulkActions && (
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-xl border border-warning/40 bg-warning-subtle px-3 py-2 text-[13px] font-semibold text-warning-subtle-foreground [&>button]:h-8 [&>button]:bg-card [&>button]:px-2.5 [&>button]:text-foreground">
-                    <span className="min-w-[3.25rem] flex-1 whitespace-nowrap">{counts.unmarked} left</span>
+                  <Row8>
+                    <Text6>{counts.unmarked} left</Text6>
                     {bulkActions}
-                  </div>
+                  </Row8>
                 )}
                 {dayBody}
-              </div>
+              </Box6>
             </LoadingOverlay>
           ) : (
-            <div className="space-y-3">
+            <Box6>
               {exportButton && (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  {exportError && <span className="text-sm text-destructive">{exportError}</span>}
+                <Row9>
+                  {exportError && <Text7>{exportError}</Text7>}
                   {exportButton}
-                </div>
+                </Row9>
               )}
               {monthBody}
-            </div>
+            </Box6>
           )}
-        </div>
+        </Box6>
       ) : (
         <>
           {view === "day" && (
-            <div className="rounded-xl border bg-card p-4 shadow-sm sm:p-5">
+            <Box8>
               <AttendanceRollCall
                 counts={counts}
                 filter={filter}
                 onFilter={setFilter}
                 disabled={saving}
               />
-            </div>
+            </Box8>
           )}
 
-          <div className="ss-panel overflow-hidden rounded-xl border bg-card shadow-sm">
-            <div className="border-b border-border p-4 sm:p-6">
+          <Box9 className="ss-panel">
+            <Box10>
               <Tabs
                 idPrefix="attendance"
+                divider={false}
                 items={VIEW_TABS.map((tab) => ({ ...tab, disabled: saving }))}
                 value={view}
                 onValueChange={changeView}
               />
-            </div>
+            </Box10>
 
             {view === "day" ? (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+                <Row10>
                   {dateStepper}
                   {bulkActions ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm text-muted-foreground">
+                    <Row11>
+                      <Text8>
                         {counts.unmarked} unmarked:
-                      </span>
+                      </Text8>
                       {bulkActions}
-                    </div>
+                    </Row11>
                   ) : (
                     readOnlyNote
                   )}
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+                </Row10>
+                <Row10>
                   <SegmentedControl
                     idPrefix="attendance-filter"
                     items={filterItems}
@@ -790,36 +744,35 @@ export function AttendancePage() {
                     disabled={saving}
                   />
                   {searchField}
-                </div>
-                {dayError && <p className="px-4 pt-3 text-sm text-destructive sm:px-6">{dayError}</p>}
+                </Row10>
+                {dayError && <Paragraph4>{dayError}</Paragraph4>}
                 <LoadingOverlay busy={dayLoading}>{dayBody}</LoadingOverlay>
               </>
             ) : (
               <>
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
-                  <div className="flex flex-wrap items-center gap-3">
+                <Row10>
+                  <Row12>
                     {monthStepper}
-                    <Input
-                      type="month"
+                    <AttendanceMonthInput
                       data-testid="attendance-month-input"
                       aria-label="Choose month"
-                      className="w-auto"
                       value={activeMonth}
+                      currentMonth={today.slice(0, 7)}
                       max={today.slice(0, 7)}
                       disabled={saving}
-                      onChange={(e) => e.target.value && openMonth(e.target.value)}
+                      onValueChange={(month) => month && openMonth(month)}
                     />
-                  </div>
-                  <div className="flex flex-1 flex-wrap items-center justify-end gap-3">
-                    {exportError && <span className="text-sm text-destructive">{exportError}</span>}
+                  </Row12>
+                  <Row13>
+                    {exportError && <Text7>{exportError}</Text7>}
                     {searchField}
                     {exportButton}
-                  </div>
-                </div>
-                <div className="p-4 sm:p-6">{monthBody}</div>
+                  </Row13>
+                </Row10>
+                <Box11>{monthBody}</Box11>
               </>
             )}
-          </div>
+          </Box9>
         </>
       )}
 
@@ -831,81 +784,75 @@ export function AttendancePage() {
           // bar across the list. Discard is the
           // quiet icon and asks first, since one tap could undo a whole
           // day's marking.
-          <div
+          <AttendanceSaveBar
             data-testid="attendance-save-bar"
-            className="pointer-events-none sticky bottom-[calc(var(--mobile-bottom-clearance,0px)+1rem)] z-10 flex flex-col items-end gap-2"
           >
             {saveError && (
-              <span
+              <Text9
                 role="alert"
-                className="pointer-events-auto max-w-full rounded-lg border border-destructive/30 bg-card px-3 py-2 text-sm text-destructive shadow-lg"
               >
                 {saveError}
-              </span>
+              </Text9>
             )}
-            <div className="pointer-events-auto flex items-center gap-2">
-              <button
+            <Row14>
+              <Row15
                 type="button"
                 aria-label={`Discard ${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}`}
                 onClick={() => setConfirmDiscard(true)}
                 disabled={saving}
-                className="flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-muted-foreground shadow-lg transition-transform active:scale-95 disabled:opacity-50"
               >
                 <UndoIcon size={18} />
-              </button>
-              <Button
+              </Row15>
+              <AttendanceSaveBtn
                 data-testid="attendance-save-btn"
                 onClick={save}
                 disabled={saving}
-                className="h-11 gap-2 rounded-xl px-4 shadow-lg transition-transform active:scale-95"
               >
                 <CheckIcon size={18} />
                 {saving ? "Saving…" : <>Save {dirty.length} {dirty.length === 1 ? "change" : "changes"}</>}
-              </Button>
-            </div>
-          </div>
+              </AttendanceSaveBtn>
+            </Row14>
+          </AttendanceSaveBar>
         ) : (
-          <div
+          <AttendanceSaveBar2
             data-testid="attendance-save-bar"
-            className="sticky bottom-4 z-10 mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 shadow-lg"
           >
-            <span className="text-sm text-muted-foreground">
+            <Text8>
               {dirty.length} unsaved {dirty.length === 1 ? "change" : "changes"} for{" "}
               {formatDayLabel(day.date)}
-            </span>
+            </Text8>
             {saveError && (
-              <span role="alert" className="order-last w-full text-sm text-destructive">
+              <Text10 role="alert">
                 {saveError}
-              </span>
+              </Text10>
             )}
-            <div className="flex items-center gap-2">
+            <Row3>
               <Button variant="ghost" onClick={discard} disabled={saving}>
                 Discard
               </Button>
               <Button data-testid="attendance-save-btn" onClick={save} disabled={saving}>
                 {saving ? "Saving…" : "Save attendance"}
               </Button>
-            </div>
-          </div>
+            </Row3>
+          </AttendanceSaveBar2>
         )
       ) : (
         justSaved &&
         (isMobile ? (
           // Where the Save button just was — at the end of a 60-row list
           // nobody would see it.
-          <div className="pointer-events-none sticky bottom-[calc(var(--mobile-bottom-clearance,0px)+1rem)] z-10 flex justify-end">
-            <p
+          <Row16>
+            <Row17
               role="status"
-              className="flex h-11 items-center gap-2 rounded-xl border border-success/30 bg-success-subtle px-4 text-sm font-medium text-success-subtle-foreground shadow-lg animate-in fade-in-0 slide-in-from-bottom-2"
             >
               <CheckIcon size={18} />
               Saved
-            </p>
-          </div>
+            </Row17>
+          </Row16>
         ) : (
-          <p role="status" className="text-center text-sm font-medium text-success-subtle-foreground">
+          <Paragraph5 role="status">
             Attendance saved for {formatDayLabel(day.date)}.
-          </p>
+          </Paragraph5>
         ))
       )}
 
@@ -919,7 +866,7 @@ export function AttendancePage() {
         title="Discard unsaved changes?"
         description={`${dirty.length} ${dirty.length === 1 ? "change" : "changes"} for ${formatDayLabel(day.date)} will be lost.`}
         confirmText="Discard"
-        icon={<AlertTriangleIcon size={24} className="text-warning" />}
+        icon={<StyledAlertTriangleIcon size={24} />}
       />
 
       <ConfirmModal
@@ -939,7 +886,7 @@ export function AttendancePage() {
         title="Discard unsaved changes?"
         description={`${dirty.length} ${dirty.length === 1 ? "change" : "changes"} for ${formatDayLabel(day.date)} have not been saved.`}
         confirmText="Discard"
-        icon={<AlertTriangleIcon size={24} className="text-warning" />}
+        icon={<StyledAlertTriangleIcon size={24} />}
       />
 
       <ShiftCountModal
@@ -952,6 +899,6 @@ export function AttendancePage() {
           if (monthData) void fetchMonth(monthData.month);
         }}
       />
-    </div>
+    </Box5>
   );
 }

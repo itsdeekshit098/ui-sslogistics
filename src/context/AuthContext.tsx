@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { callApi } from "@/lib/callApi";
 
 interface AuthUser {
   id: string;
@@ -37,26 +38,23 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [loading, setLoading] = useState(true);
   const lastFetchedAt = useRef(0);
 
-  const fetchSession = useCallback(async () => {
-    try {
-      const res = await fetch("/api/auth/session");
-      const json = await res.json();
-
-      if (res.ok && json.success && json.data) {
-        setUser(json.data);
-        setUserRole(json.data.role || null);
-      } else {
-        setUser(null);
-        setUserRole(null);
-      }
-    } catch {
-      setUser(null);
-      setUserRole(null);
-    } finally {
-      setLoading(false);
-      lastFetchedAt.current = Date.now();
-    }
-  }, []);
+  // State is set in the callback, once the answer arrives, so the effect
+  // below can start it. Any failure, including no network, counts as signed out.
+  const fetchSession = useCallback(
+    () =>
+      callApi<AuthUser | null>("/api/auth/session").then((result) => {
+        if (result.ok && result.data) {
+          setUser(result.data);
+          setUserRole(result.data.role || null);
+        } else {
+          setUser(null);
+          setUserRole(null);
+        }
+        setLoading(false);
+        lastFetchedAt.current = Date.now();
+      }),
+    [],
+  );
 
   useEffect(() => {
     // Fetch session on mount

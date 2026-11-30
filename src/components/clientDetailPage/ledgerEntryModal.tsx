@@ -1,29 +1,21 @@
 "use client";
 
-import React, { useState } from "react";
+import { useOptionalToast } from "@ui/components/toast";
 import { SaveIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
-import { Alert } from "@ui/components/alert";
 import { DatePicker } from "@ui/components/datePicker";
 import { MonthPicker } from "@ui/components/monthPicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { Textarea } from "@ui/components/textarea";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { LEDGER_DESCRIPTION_MAX_LENGTH } from "@/components/clientsPage/clientsPage.types";
 import { formatCurrency } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
+import { Pressable, Stack, StyledAlert, StyledModalContent } from "./ledgerEntryModal.styled";
 
 export interface LedgerEntryModalProps {
   isOpen: boolean;
@@ -42,6 +34,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
+  const { toast } = useOptionalToast();
   const isBill = kind === "BILL";
 
   const [amount, setAmount] = useState<number | null>(null);
@@ -65,34 +58,28 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
     setLoading(true);
     setError(null);
 
-    try {
-      const res = await fetch(`/api/clients/${clientId}/entries`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          entry_type: kind,
-          amount,
-          entry_date: entryDate ?? today,
-          invoice_no: isBill ? invoiceNo.trim() || null : null,
-          period_month: isBill ? periodMonth : null,
-          payment_method: isBill ? null : paymentMethod || null,
-          reference: reference.trim() || null,
-          description: description.trim() || null,
-        }),
-      });
-      const json = await res.json();
-
-      if (res.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(json.error || "Failed to save");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi(`/api/clients/${clientId}/entries`, {
+      method: "POST",
+      body: {
+        entry_type: kind,
+        amount,
+        entry_date: entryDate ?? today,
+        invoice_no: isBill ? invoiceNo.trim() || null : null,
+        period_month: isBill ? periodMonth : null,
+        payment_method: isBill ? null : paymentMethod || null,
+        reference: reference.trim() || null,
+        description: description.trim() || null,
+      },
+      fallbackError: "Failed to save",
+    });
+    if (result.ok) {
+      toast({ title: "Entry recorded", tone: "success" });
+      onSuccess();
+      onClose();
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   };
 
   return (
@@ -107,7 +94,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
       </ModalHeader>
 
       <ModalBody>
-        <div className="flex flex-col gap-4">
+        <Stack>
           <FormField label="Amount (₹)" required>
             {(control) => (
               <>
@@ -123,13 +110,12 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
                   }}
                 />
                 {!isBill && outstanding > 0 && (
-                  <button
+                  <Pressable
                     type="button"
-                    className="self-start text-xs text-primary hover:underline"
                     onClick={() => setAmount(outstanding)}
                   >
                     Settle in full — {formatCurrency(outstanding)}
-                  </button>
+                  </Pressable>
                 )}
               </>
             )}
@@ -215,28 +201,19 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
               />
             )}
           </FormField>
-        </div>
+        </Stack>
 
         {error && (
-          <Alert tone="danger" className="mt-4" scrollIntoView>
+          <StyledAlert tone="danger" scrollIntoView>
             {error}
-          </Alert>
+          </StyledAlert>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-          )}
-          {loading ? "Saving..." : isBill ? "Add Bill" : "Record Payment"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isBill ? "Add Bill" : "Record Payment", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };
@@ -246,9 +223,9 @@ export const LedgerEntryModal: React.FC<LedgerEntryModalProps> = ({
   ...rest
 }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && rest.onClose()}>
-    <ModalContent style={{ maxWidth: "28rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && <LedgerEntryForm {...rest} />}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

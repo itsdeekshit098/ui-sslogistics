@@ -1,5 +1,7 @@
+import { textFieldsProblem } from "@/lib/textFields";
+import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
@@ -63,6 +65,9 @@ async function findNormalizedNameConflict(
   return match ? (match.name as string) : null;
 }
 
+/** Longest each free-text field may be. */
+const TEXT_LIMITS = { name: 200 };
+
 export async function GET(req: Request) {
   try {
     await requireUserAuth();
@@ -122,7 +127,10 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const textError = textFieldsProblem(body, TEXT_LIMITS);
+    if (textError) return textError;
 
     if (!body.name || String(body.name).trim() === "") {
       return apiError("Owner name is required", 400);
@@ -185,10 +193,13 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
+    const textError = textFieldsProblem(body, TEXT_LIMITS);
+    if (textError) return textError;
     const { id, ...fields } = body;
 
-    if (!id) {
+    if (parseId(id) === null) {
       return apiError("Missing owner ID", 400);
     }
 
@@ -269,7 +280,7 @@ export async function DELETE(req: Request) {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
 
-    if (!id) {
+    if (!id || parseId(id) === null) {
       return apiError("Missing owner ID", 400);
     }
 

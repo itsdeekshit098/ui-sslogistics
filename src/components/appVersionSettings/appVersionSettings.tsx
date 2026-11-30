@@ -1,26 +1,26 @@
 "use client";
 
+import { FormField } from "@ui/components/formField";
 import { useCallback, useEffect, useState } from "react";
+import { callApi, type ApiResult } from "@/lib/callApi";
 import { UploadCloudIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Textarea } from "@ui/components/textarea";
-import { Label } from "@ui/components/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@ui/components/card";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { CardDescription, CardHeader } from "@ui/components/card";
+import { SettingsCardSkeleton } from "@/components/settingsCardSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
+import { AppVersionSettingsCard, AppVersionStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./appVersionSettings.styled";
 
 interface AppVersionConfig {
   minAndroidVersionCode: number | null;
   forceUpdateMessage: string | null;
 }
+
+const requestConfig = () =>
+  callApi<AppVersionConfig>("/api/admin/settings/app-version", {
+    fallbackError: "Failed to load app version settings",
+  });
 
 export function AppVersionSettings() {
   const [config, setConfig] = useState<AppVersionConfig | null>(null);
@@ -30,59 +30,52 @@ export function AppVersionSettings() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const fetchConfig = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/admin/settings/app-version");
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to load app version settings");
-      }
-      setConfig(json.data);
-      setVersionCode(json.data.minAndroidVersionCode?.toString() ?? "");
-      setMessage(json.data.forceUpdateMessage || "");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load app version settings");
-    } finally {
-      setLoading(false);
+  // Loading is split in two, so the effect below only sets state in a
+  // callback, once the answer has arrived.
+  const applyConfig = useCallback((result: ApiResult<AppVersionConfig>) => {
+    if (result.ok) {
+      setConfig(result.data);
+      setVersionCode(result.data.minAndroidVersionCode?.toString() ?? "");
+      setMessage(result.data.forceUpdateMessage || "");
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   }, []);
 
+  // The first load uses the initial state (loading, no error).
   useEffect(() => {
-    fetchConfig();
-  }, [fetchConfig]);
+    void requestConfig().then(applyConfig);
+  }, [applyConfig]);
+
+  const retry = () => {
+    setLoading(true);
+    setError(null);
+    void requestConfig().then(applyConfig);
+  };
 
   const save = async (nextVersionCode: number | null) => {
     setSaving(true);
     setError(null);
-    try {
-      const res = await fetch("/api/admin/settings/app-version", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          minAndroidVersionCode: nextVersionCode,
-          message: message || null,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to update app version settings");
-      }
+    const result = await callApi("/api/admin/settings/app-version", {
+      method: "PUT",
+      body: { minAndroidVersionCode: nextVersionCode, message: message || null },
+      fallbackError: "Failed to update app version settings",
+    });
+    if (result.ok) {
       setConfig({
         minAndroidVersionCode: nextVersionCode,
         forceUpdateMessage: message || null,
       });
       setVersionCode(nextVersionCode?.toString() ?? "");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update app version settings");
-    } finally {
-      setSaving(false);
+    } else {
+      setError(result.error);
     }
+    setSaving(false);
   };
 
-  if (loading) return <PageSkeleton variant="admin" />;
-  if (error && !config) return <ErrorState description={error} onRetry={fetchConfig} />;
+  if (loading) return <SettingsCardSkeleton label="Loading app version" />;
+  if (error && !config) return <ErrorState description={error} onRetry={retry} />;
 
   const isOn = !!config?.minAndroidVersionCode;
   const parsedVersionCode = versionCode.trim() === "" ? null : Number(versionCode);
@@ -90,62 +83,55 @@ export function AppVersionSettings() {
     parsedVersionCode === null || (Number.isInteger(parsedVersionCode) && parsedVersionCode > 0);
 
   return (
-    <Card className="max-w-2xl" data-testid="app-version-settings-card">
+    <AppVersionSettingsCard data-testid="app-version-settings-card">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg sm:text-2xl">
+        <Row>
           <UploadCloudIcon size={20} />
           Force App Update
-        </CardTitle>
+        </Row>
         <CardDescription>
           Blocks the Android app with a non-dismissible update popup for anyone on a build older
           than the minimum version code below. Leave blank to disable enforcement.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div
-          className={
-            isOn
-              ? "rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
-              : "rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-          }
+      <StyledCardContent>
+        <AppVersionStatusBanner
+          $isOn={Boolean(isOn)}
           data-testid="app-version-status-banner"
         >
           {isOn
             ? `Force update is ON — builds below versionCode ${config?.minAndroidVersionCode} are blocked.`
             : "Force update is OFF — no minimum version enforced."}
-        </div>
+        </AppVersionStatusBanner>
 
-        <div className="space-y-2">
-          <Label htmlFor="min-version-code">Minimum Android versionCode</Label>
-          <Input
-            id="min-version-code"
-            type="number"
-            min={1}
-            step={1}
-            placeholder="e.g. 5"
-            value={versionCode}
-            onChange={(e) => setVersionCode(e.target.value)}
-            disabled={saving}
-          />
-          {!isValidVersionCode && (
-            <p className="text-sm text-destructive">Must be a positive whole number, or blank.</p>
+        <FormField label="Minimum Android versionCode" htmlFor="min-version-code" error={!isValidVersionCode ? "Must be a positive whole number, or blank." : undefined}>
+          {(control) => (
+            <Input {...control}
+              type="number"
+              min={1}
+              step={1}
+              placeholder="e.g. 5"
+              value={versionCode}
+              onChange={(e) => setVersionCode(e.target.value)}
+              disabled={saving}
+            />
           )}
-        </div>
+        </FormField>
 
-        <div className="space-y-2">
-          <Label htmlFor="app-version-message">Message shown to users (optional)</Label>
-          <Textarea
-            id="app-version-message"
-            placeholder="A new version is available. Please update to continue."
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            disabled={saving}
-          />
-        </div>
+        <FormField label="Message shown to users (optional)" htmlFor="app-version-message">
+          {(control) => (
+            <Textarea {...control}
+              placeholder="A new version is available. Please update to continue."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              disabled={saving}
+            />
+          )}
+        </FormField>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
-      </CardContent>
-      <CardFooter className="gap-3">
+        {error && <Paragraph2>{error}</Paragraph2>}
+      </StyledCardContent>
+      <StyledCardFooter>
         <Button
           variant="default"
           onClick={() => save(parsedVersionCode)}
@@ -164,7 +150,7 @@ export function AppVersionSettings() {
             Clear (disable enforcement)
           </Button>
         )}
-      </CardFooter>
-    </Card>
+      </StyledCardFooter>
+    </AppVersionSettingsCard>
   );
 }

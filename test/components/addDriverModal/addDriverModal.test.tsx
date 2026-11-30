@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { screen, fireEvent, waitFor } from "@testing-library/react";
+import { renderWithStore } from "../../support/renderWithStore";
 import AddDriverModal from "@/components/addDriverModal/addDriverModal";
 
 describe("AddDriverModal", () => {
@@ -22,7 +23,7 @@ describe("AddDriverModal", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    render(
+    renderWithStore(
       <AddDriverModal isOpen={true} onClose={() => {}} onSuccess={() => {}} />,
     );
 

@@ -79,7 +79,7 @@ export const TitleRow = styled.div`
 export const Title = styled.h1`
   @layer ui {
     ${text("xl")}
-    font-weight: ${fontWeight.bold};
+    font-weight: ${fontWeight.semibold};
     letter-spacing: ${tracking.tight};
     color: ${color.foreground};
   }

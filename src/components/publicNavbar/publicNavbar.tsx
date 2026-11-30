@@ -1,6 +1,5 @@
 "use client";
 
-import { motion } from "framer-motion";
 import {
   HomeIcon,
   Building2Icon,
@@ -8,20 +7,16 @@ import {
   MailIcon,
   GridIcon,
 } from "@ui/icons";
-import Link from "next/link";
-import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, useRef } from "react";
 
 import { Spinner } from "@ui/components/spinner";
 import { ThemeToggle } from "@/components/themeToggle";
-import { useIsDarkMode } from "@/hooks/useResolvedTheme";
 
-import * as styles from "./publicNavbar.style";
 import type { PublicNavItem } from "./publicNavbar.types";
 import type { PublicNavbarProps } from "./publicNavbar.types";
-
-const MotionLink = motion(Link);
+import { MotionBox } from "@ui/components/motion";
+import { Row, Row2, Row3, StyledImage, StyledMotionText, Row4, Row5, StyledBox, StyledBox2, StyledText, Row6 } from "./publicNavbar.styled";
 
 const publicNavItems: PublicNavItem[] = [
   { href: "/#services", label: "Services", icon: HomeIcon },
@@ -83,7 +78,6 @@ export function PublicNavbar({ portalHref = "/admin" }: PublicNavbarProps) {
   const pathname = usePathname();
   const [isNavigating, setIsNavigating] = useState(false);
   const isCompactHeader = useCompactHeader();
-  const isDarkMode = useIsDarkMode();
   const [activeHash, setActiveHash, setActiveHashWithLock, isLockedRef] = useActiveHash();
 
   useEffect(() => {
@@ -160,39 +154,37 @@ export function PublicNavbar({ portalHref = "/admin" }: PublicNavbarProps) {
   }, [pathname]);
 
   return (
-    <header
-      style={{ ...styles.header, ...styles.publicNavbarThemeVars(isDarkMode) }}
+    <StyledBox forwardedAs="header"
     >
-      <div style={styles.container}>
+      <Row>
         {/* Brand */}
-        <Link href="/" style={styles.brandLink} aria-label="Sri Srinivasa home">
-          <Image
+        <Row2 href="/" aria-label="Sri Srinivasa home">
+          <StyledImage
             src="/logo/sslogo.png"
             alt="Sri Srinivasa Logo"
             width={200}
             height={36}
-            style={styles.brandLogo}
             priority
           />
-        </Link>
+        </Row2>
 
         {/* Divider */}
-        <div style={styles.dividerStyle(isCompactHeader)} />
+        <StyledBox2 $isCompactHeader={Boolean((isCompactHeader))} />
 
         {/* Nav links */}
-        <nav
+        <Row4 forwardedAs="nav"
           aria-label="Homepage sections"
-          style={styles.desktopOnly(isCompactHeader)}
+          $isCompactHeader={Boolean((isCompactHeader))}
         >
           {publicNavItems.map((item) => {
             const hashOnly = item.href.startsWith("/") ? item.href.slice(1) : item.href;
             const isActive = activeHash === hashOnly;
             const Icon = item.icon;
             return (
-              <MotionLink
+              <Row6
                 key={item.href}
                 href={item.href}
-                style={isActive ? styles.navLinkActive : styles.navLink}
+                $isActiveInline={Boolean(isActive)}
                 whileHover={{
                   background: "var(--public-nav-link-hover-bg)",
                   color: isActive
@@ -204,24 +196,23 @@ export function PublicNavbar({ portalHref = "/admin" }: PublicNavbarProps) {
                 <Icon size={16} />
                 {item.label}
                 {isActive && (
-                  <motion.span
+                  <StyledMotionText
                     layoutId="activeUnderline"
-                    style={styles.activeUnderline}
                     transition={{ type: "spring", stiffness: 380, damping: 30 }}
                   />
                 )}
-              </MotionLink>
+              </Row6>
             );
           })}
-        </nav>
+        </Row4>
 
         {/* Right actions */}
-        <div style={styles.actions}>
+        <Row3>
           <ThemeToggle />
-          <motion.div whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
-            <Link
+          <MotionBox whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
+            <Row5
               href={portalHref}
-              style={styles.portalLinkStyle(isCompactHeader)}
+              $isCompactHeader={Boolean((isCompactHeader))}
               onClick={() => setIsNavigating(true)}
             >
               {isNavigating ? (
@@ -229,13 +220,13 @@ export function PublicNavbar({ portalHref = "/admin" }: PublicNavbarProps) {
               ) : (
                 <GridIcon size={16} />
               )}
-              <span style={styles.portalTextStyle(isCompactHeader)}>
+              <StyledText $isCompactHeader={Boolean((isCompactHeader))}>
                 {isNavigating ? "Loading..." : "Operations Portal"}
-              </span>
-            </Link>
-          </motion.div>
-        </div>
-      </div>
-    </header>
+              </StyledText>
+            </Row5>
+          </MotionBox>
+        </Row3>
+      </Row>
+    </StyledBox>
   );
 }

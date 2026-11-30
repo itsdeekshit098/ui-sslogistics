@@ -1,6 +1,6 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, useReducedMotion } from "framer-motion";
 import { ArrowRightIcon, ArrowUpRightIcon, CheckIcon, TruckIcon, XIcon } from "@ui/icons";
 import { useEffect, useState } from "react";
 
@@ -20,7 +20,11 @@ import {
   services,
   whatsappUrl,
 } from "./homePage.constants";
-import * as styles from "./homePage.style";
+import { Box } from "@ui/components/box";
+import { LineBreak } from "@ui/components/text";
+import { SvgDefs, SvgLinearGradient, SvgPath, SvgStop } from "@ui/components/svg";
+import { MotionBox, MotionSvgPath } from "@ui/components/motion";
+import { Grid, Grid10, Grid11, Grid2, Grid3, Grid4, Grid5, Grid6, Grid7, Grid8, Grid9, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row18, Row19, Row2, Row20, Row21, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, StyledBox, StyledBox10, StyledBox11, StyledBox12, StyledBox13, StyledBox14, StyledBox15, StyledBox16, StyledBox17, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledBox6, StyledBox7, StyledBox8, StyledBox9, StyledHeading, StyledHeading2, StyledHeading3, StyledHeading4, StyledHeading5, StyledHeading6, StyledHeading7, StyledMotionBox, StyledMotionBox2, StyledMotionBox3, StyledMotionBox4, StyledMotionBox5, StyledMotionBox6, StyledMotionBox7, StyledMotionBox8, StyledParagraph, StyledParagraph10, StyledParagraph2, StyledParagraph3, StyledParagraph4, StyledParagraph5, StyledParagraph6, StyledParagraph7, StyledParagraph8, StyledParagraph9, StyledSvg, StyledText, StyledText10, StyledText11, StyledText12, StyledText13, StyledText14, StyledText2, StyledText3, StyledText4, StyledText5, StyledText6, StyledText7, StyledText8, StyledText9, Row22, Row23, Stack2, StyledBox18, StyledMotionBox9, StyledText15 } from "./homePage.styled";
 
 const revealViewport = { once: true, amount: 0.22 };
 
@@ -63,97 +67,78 @@ export function HomePage() {
     : { y: [0, -12, 0], rotate: [0, 1.2, 0] };
 
   return (
-    <div style={{ ...styles.shell, ...styles.homeThemeVars(isDarkMode) }}>
-      <div style={styles.backgroundGrid} />
-      <div style={styles.auroraOne} />
-      <div style={styles.auroraTwo} />
+    <StyledBox18 $isDarkMode={Boolean((isDarkMode))}>
+      <StyledBox />
+      <StyledBox2 />
+      <StyledBox3 />
 
-      <section style={styles.heroSection}>
-        <div style={styles.container}>
-          <div style={styles.heroGrid}>
-            <motion.div
+      <Row forwardedAs="section">
+        <StyledBox4>
+          <Grid>
+            <Stack
               initial={false}
               animate={revealAnimate}
               transition={{ duration: 0.7, ease: "easeOut" }}
-              style={
-                isCompactViewport ? styles.heroCopyCompact : styles.heroCopy
-              }
+              $isCompactViewport={Boolean(isCompactViewport)}
             >
-              <h1 style={styles.heroTitle}>
+              <StyledHeading level={1}>
                 Enterprise Transport{" "}
-                <span style={styles.heroTitleAccent}>Reimagined for Speed</span>
-              </h1>
-              <p style={styles.heroDescription}>
+                <StyledText>Reimagined for Speed</StyledText>
+              </StyledHeading>
+              <StyledParagraph>
                 Reliable employee mobility, executive cars, tempo travellers,
                 and truck logistics for automotive manufacturers in
                 Penukonda&apos;s KIA industrial corridor.
-              </p>
+              </StyledParagraph>
 
-              <div style={styles.actions}>
-                <motion.button
+              <Row2>
+                <Row3
                   type="button"
-                  style={styles.primaryButton}
                   onClick={handleContactClick}
                   whileHover={shouldReduceMotion ? undefined : { y: -3 }}
                   whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
                 >
                   Start Now
                   <ArrowRightIcon size={18} />
-                </motion.button>
-                <motion.button
+                </Row3>
+                <Row4
                   type="button"
-                  style={styles.secondaryButton}
                   onClick={handleContactClick}
                   whileHover={shouldReduceMotion ? undefined : { y: -3 }}
                   whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
                 >
                   Contact Sales
                   <ArrowUpRightIcon size={18} />
-                </motion.button>
-              </div>
+                </Row4>
+              </Row2>
 
-              <div style={styles.metricsRow} aria-label="Operations summary">
+              <Grid2 aria-label="Operations summary">
                 {heroMetrics.map((metric) => (
-                  <motion.div
+                  <StyledMotionBox
                     key={metric.label}
-                    style={styles.metricTile}
                     whileHover={
                       shouldReduceMotion ? undefined : { y: -4, scale: 1.015 }
                     }
                   >
-                    <span
-                      style={{
-                        ...styles.metricValue,
-                        fontSize:
-                          metric.value.length > 6
-                            ? "clamp(1.15rem, 2.4vw, 1.5rem)"
-                            : styles.metricValue.fontSize,
-                        letterSpacing:
-                          metric.value.length > 6
-                            ? "-0.03em"
-                            : styles.metricValue.letterSpacing,
-                      }}
+                    <StyledText15
+                      $metricValue={Boolean(metric.value.length > 6)}
                     >
                       {metric.value}
-                    </span>
-                    <span style={styles.metricLabel}>{metric.label}</span>
-                  </motion.div>
+                    </StyledText15>
+                    <StyledText2>{metric.label}</StyledText2>
+                  </StyledMotionBox>
                 ))}
-              </div>
-            </motion.div>
+              </Grid2>
+            </Stack>
 
-            <motion.div
-              style={
-                isCompactViewport ? styles.heroVisualCompact : styles.heroVisual
-              }
+            <StyledMotionBox2
+              $isCompactViewport={Boolean(isCompactViewport)}
               initial={false}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.85, delay: 0.1, ease: "easeOut" }}
             >
-              <motion.div
-                style={
-                  isCompactViewport ? styles.commandCenterCompact : styles.commandCenter
-                }
+              <StyledMotionBox3
+                $isCompactViewport={Boolean(isCompactViewport)}
                 animate={floatAnimation}
                 transition={{
                   duration: 8,
@@ -161,39 +146,36 @@ export function HomePage() {
                   repeat: Infinity,
                 }}
               >
-                <div style={styles.commandGlow} />
-                <div style={styles.commandHeader}>
-                  <div style={styles.windowDots} aria-hidden="true">
-                    <span style={styles.windowDotRed} />
-                    <span style={styles.windowDotAmber} />
-                    <span style={styles.windowDotGreen} />
-                  </div>
-                  <p style={styles.commandTitle}>Operations Control</p>
-                  <span style={styles.commandStatus}>
-                    <span style={styles.statusPulse} />
+                <StyledBox5 />
+                <Row5>
+                  <Row6 aria-hidden="true">
+                    <StyledText3 />
+                    <StyledText4 />
+                    <StyledText5 />
+                  </Row6>
+                  <StyledParagraph2>Operations Control</StyledParagraph2>
+                  <Row7>
+                    <StyledText6 />
                     Active
-                  </span>
-                </div>
+                  </Row7>
+                </Row5>
 
-                <div style={
-                  isCompactViewport ? styles.mapCanvasCompact : styles.mapCanvas
-                }>
-                  <div style={styles.mapGrid} />
-                  <svg
+                <StyledBox6 $isCompactViewport={Boolean(isCompactViewport)}>
+                  <StyledBox7 />
+                  <StyledSvg
                     aria-hidden="true"
                     focusable="false"
                     preserveAspectRatio="none"
-                    style={styles.routeSvg}
                     viewBox="0 0 600 420"
                   >
-                    <path
+                    <SvgPath
                       d="M72 268 C148 134 222 316 306 180 C374 70 456 142 526 72"
                       fill="none"
                       stroke="rgba(148, 163, 184, 0.22)"
                       strokeLinecap="round"
                       strokeWidth="16"
                     />
-                    <motion.path
+                    <MotionSvgPath
                       d="M72 268 C148 134 222 316 306 180 C374 70 456 142 526 72"
                       fill="none"
                       initial={shouldReduceMotion ? false : { pathLength: 0 }}
@@ -209,25 +191,23 @@ export function HomePage() {
                         repeatType: "reverse",
                       }}
                     />
-                    <defs>
-                      <linearGradient
+                    <SvgDefs>
+                      <SvgLinearGradient
                         id="routeGlow"
                         x1="0"
                         x2="1"
                         y1="0"
                         y2="1"
                       >
-                        <stop offset="0%" stopColor="#38bdf8" />
-                        <stop offset="48%" stopColor="#60a5fa" />
-                        <stop offset="100%" stopColor="#f87171" />
-                      </linearGradient>
-                    </defs>
-                  </svg>
+                        <SvgStop offset="0%" stopColor="#38bdf8" />
+                        <SvgStop offset="48%" stopColor="#60a5fa" />
+                        <SvgStop offset="100%" stopColor="#f87171" />
+                      </SvgLinearGradient>
+                    </SvgDefs>
+                  </StyledSvg>
 
-                  <motion.div
-                    style={
-                      isCompactViewport ? styles.vehiclePillCompact : styles.vehiclePill
-                    }
+                  <Row8
+                    $isCompactViewport={Boolean(isCompactViewport)}
                     animate={shouldReduceMotion ? undefined : { x: [0, 12, 0] }}
                     transition={{
                       duration: 4.2,
@@ -237,76 +217,64 @@ export function HomePage() {
                   >
                     <TruckIcon size={18} />
                     Fleet on schedule
-                  </motion.div>
+                  </Row8>
 
                   {routeStops.map((stop, index) => (
-                    <motion.div
+                    <StyledMotionBox9
                       key={stop.label}
-                      style={
-                        isCompactViewport ? styles.routeStopStyleCompact(stop) : styles.routeStopStyle(stop)
-                      }
+                      $left={`clamp(0.5rem, ${(stop).left}, calc(100% - 8.25rem))`}
+                      $top={(stop).top}
+                      $left3={`clamp(0.75rem, ${(stop).left}, calc(100% - 10.75rem))`}
+                      $isCompactViewport={Boolean(isCompactViewport)}
                       initial={false}
                       animate={{ opacity: 1, y: 0, scale: 1 }}
                       transition={{ delay: 0.35 + index * 0.16, duration: 0.5 }}
                     >
-                      <span style={styles.stopPin} />
-                      <span style={
-                        isCompactViewport ? styles.stopLabelCompact : styles.stopLabel
-                      }>{stop.label}</span>
-                      <span style={
-                        isCompactViewport ? styles.stopStatusCompact : styles.stopStatus
-                      }>{stop.status}</span>
-                    </motion.div>
+                      <StyledText7 />
+                      <StyledText8 $isCompactViewport={Boolean(isCompactViewport)}>{stop.label}</StyledText8>
+                      <StyledText9 $isCompactViewport={Boolean(isCompactViewport)}>{stop.status}</StyledText9>
+                    </StyledMotionBox9>
                   ))}
-                </div>
+                </StyledBox6>
 
-                <div style={
-                  isCompactViewport ? styles.commandFooterCompact : styles.commandFooter
-                }>
+                <Grid3 $isCompactViewport={Boolean(isCompactViewport)}>
                   {commandStats.map((stat) => (
-                    <div key={stat.label} style={
-                      isCompactViewport ? styles.commandStatCompact : styles.commandStat
-                    }>
-                      <span style={
-                        isCompactViewport ? styles.commandStatValueCompact : styles.commandStatValue
-                      }>{stat.value}</span>
-                      <span style={
-                        isCompactViewport ? styles.commandStatLabelCompact : styles.commandStatLabel
-                      }>{stat.label}</span>
-                    </div>
+                    <StyledBox8 key={stat.label} $isCompactViewport={Boolean(isCompactViewport)}>
+                      <StyledText10 $isCompactViewport={Boolean(isCompactViewport)}>{stat.value}</StyledText10>
+                      <StyledText11 $isCompactViewport={Boolean(isCompactViewport)}>{stat.label}</StyledText11>
+                    </StyledBox8>
                   ))}
-                </div>
-              </motion.div>
-            </motion.div>
-          </div>
-        </div>
-      </section>
+                </Grid3>
+              </StyledMotionBox3>
+            </StyledMotionBox2>
+          </Grid>
+        </StyledBox4>
+      </Row>
 
-      <section id="services" style={styles.section}>
-        <div style={styles.container}>
-          <motion.div
-            style={styles.sectionHeader}
+      <StyledBox9 forwardedAs="section" id="services">
+        <StyledBox4>
+          <Grid4
             initial={revealInitial}
             whileInView={revealAnimate}
             viewport={revealViewport}
             transition={{ duration: 0.6, ease: "easeOut" }}
           >
-            <h2 style={styles.sectionTitle}>Our Services</h2>
-            <p style={styles.sectionText}>
+            <StyledHeading2 level={2}>Our Services</StyledHeading2>
+            <StyledParagraph3>
               A tighter, safer transport layer for the automotive industry:
               workforce movement, executive mobility, crew vans, and parts
               logistics working as one Penukonda industrial system.
-            </p>
-          </motion.div>
+            </StyledParagraph3>
+          </Grid4>
 
-          <div style={styles.serviceGrid}>
+          <Grid5>
             {services.map((service, index) => {
               const ServiceIcon = service.icon;
 
               return (
-                <motion.article
+                <Stack2 forwardedAs="article"
                   key={service.title}
-                  style={styles.serviceCardStyle(service.accent)}
+                  $background={`linear-gradient(180deg, ${(service.accent)}18, var(--home-card-bg) 48%)`}
                   initial={revealInitial}
                   whileInView={revealAnimate}
                   viewport={revealViewport}
@@ -319,34 +287,33 @@ export function HomePage() {
                     shouldReduceMotion ? undefined : { y: -8, scale: 1.012 }
                   }
                 >
-                  <div>
-                    <div style={styles.iconFrameStyle(service.accent)}>
+                  <Box>
+                    <Row22 $color={(service.accent)} $background={`${(service.accent)}14`}>
                       <ServiceIcon size={26} />
-                    </div>
-                    <h3 style={styles.serviceTitle}>{service.title}</h3>
-                    <p style={styles.serviceDescription}>
+                    </Row22>
+                    <StyledHeading3 level={3}>{service.title}</StyledHeading3>
+                    <StyledParagraph4>
                       {service.description}
-                    </p>
-                  </div>
-                  <div style={styles.cardArrow} aria-hidden="true">
+                    </StyledParagraph4>
+                  </Box>
+                  <Row9 aria-hidden="true">
                     <ArrowUpRightIcon size={18} />
-                  </div>
-                </motion.article>
+                  </Row9>
+                </Stack2>
               );
             })}
-          </div>
-        </div>
-      </section>
+          </Grid5>
+        </StyledBox4>
+      </StyledBox9>
 
-      <section id="partners" style={styles.partnerBand}>
-        <div style={styles.container}>
-          <p style={styles.partnerHeader}>Trusted by Industry Leaders</p>
-        </div>
-        <div style={styles.marqueeOuter}>
-          <div style={styles.marqueeFadeLeft} />
-          <div style={styles.marqueeFadeRight} />
-          <motion.div
-            style={styles.marqueeTrack}
+      <StyledBox10 forwardedAs="section" id="partners">
+        <StyledBox4>
+          <StyledParagraph5>Trusted by Industry Leaders</StyledParagraph5>
+        </StyledBox4>
+        <StyledBox11>
+          <StyledBox12 />
+          <StyledBox13 />
+          <Row10
             animate={shouldReduceMotion ? undefined : { x: ["0%", "-33.333%"] }}
             transition={{
               duration: partnerLoop.length * 2.5,
@@ -355,46 +322,44 @@ export function HomePage() {
             }}
           >
             {partnerLoop.map((partner, index) => (
-              <motion.div
+              <StyledMotionBox4
                 key={`${partner}-${index}`}
-                style={styles.partnerCard}
                 whileHover={
                   shouldReduceMotion ? undefined : { opacity: 1, scale: 1.06 }
                 }
               >
                 <PartnerLogo name={partner} />
-              </motion.div>
+              </StyledMotionBox4>
             ))}
-          </motion.div>
-        </div>
-      </section>
+          </Row10>
+        </StyledBox11>
+      </StyledBox10>
 
-      <section id="operations" style={styles.section}>
-        <div style={styles.container}>
-          <div style={styles.operationsGrid}>
-            <motion.div
+      <StyledBox9 forwardedAs="section" id="operations">
+        <StyledBox4>
+          <Grid6>
+            <MotionBox
               initial={revealInitial}
               whileInView={revealAnimate}
               viewport={revealViewport}
               transition={{ duration: 0.6, ease: "easeOut" }}
             >
-              <h2 style={styles.sectionTitle}>
+              <StyledHeading2 level={2}>
                 Precision Logistics. Zero Downtime.
-              </h2>
-              <p style={styles.sectionTextOffset}>
+              </StyledHeading2>
+              <StyledParagraph6>
                 We combine route discipline, driver coordination, vehicle
                 readiness, and responsive communication so every shift and every
                 load moves with confidence.
-              </p>
+              </StyledParagraph6>
 
-              <div style={styles.featureList}>
+              <Grid7>
                 {features.map((feature, index) => {
                   const FeatureIcon = feature.icon;
 
                   return (
-                    <motion.article
+                    <Grid8 forwardedAs="article"
                       key={feature.title}
-                      style={styles.featureItem}
                       initial={revealInitial}
                       whileInView={revealAnimate}
                       viewport={revealViewport}
@@ -404,37 +369,32 @@ export function HomePage() {
                         ease: "easeOut",
                       }}
                     >
-                      <div style={styles.featureIcon}>
+                      <Row11>
                         <FeatureIcon size={22} />
-                      </div>
-                      <div>
-                        <span style={styles.featureLabel}>{feature.label}</span>
-                        <h3 style={styles.featureTitle}>{feature.title}</h3>
-                        <p style={styles.featureDescription}>
+                      </Row11>
+                      <Box>
+                        <StyledText12>{feature.label}</StyledText12>
+                        <StyledHeading4 level={3}>{feature.title}</StyledHeading4>
+                        <StyledParagraph7>
                           {feature.description}
-                        </p>
-                      </div>
-                    </motion.article>
+                        </StyledParagraph7>
+                      </Box>
+                    </Grid8>
                   );
                 })}
-              </div>
-            </motion.div>
+              </Grid7>
+            </MotionBox>
 
-            <motion.div
-              style={
-                isCompactViewport ? styles.operationsPanelCompact : styles.operationsPanel
-              }
+            <StyledMotionBox5
+              $isCompactViewport={Boolean(isCompactViewport)}
               initial={shouldReduceMotion ? false : { opacity: 0, y: 24 }}
               whileInView={revealAnimate}
               viewport={revealViewport}
               transition={{ duration: 0.65, ease: "easeOut" }}
             >
-              <div style={
-                isCompactViewport ? styles.operationsMapCompact : styles.operationsMap
-              }>
-                <div style={styles.operationsMapGrid} />
-                <motion.div
-                  style={styles.operationsRoad}
+              <StyledBox14 $isCompactViewport={Boolean(isCompactViewport)}>
+                <StyledBox15 />
+                <StyledMotionBox6
                   animate={
                     shouldReduceMotion ? undefined : { rotate: [-16, -14, -16] }
                   }
@@ -444,10 +404,8 @@ export function HomePage() {
                     ease: "easeInOut",
                   }}
                 />
-                <motion.div
-                  style={
-                    isCompactViewport ? styles.operationsHubCompact : styles.operationsHub
-                  }
+                <Row12
+                  $isCompactViewport={Boolean(isCompactViewport)}
                   animate={
                     shouldReduceMotion
                       ? undefined
@@ -465,108 +423,94 @@ export function HomePage() {
                     ease: "easeInOut",
                   }}
                 >
-                  <span style={
-                    isCompactViewport ? styles.operationsHubTextCompact : styles.operationsHubText
-                  }>
+                  <StyledText13 $isCompactViewport={Boolean(isCompactViewport)}>
                     Live
-                    <br />
+                    <LineBreak />
                     Operations
-                  </span>
-                </motion.div>
+                  </StyledText13>
+                </Row12>
 
-                <div style={
-                  isCompactViewport ? styles.flowStackCompact : styles.flowStack
-                }>
+                <Grid9 $isCompactViewport={Boolean(isCompactViewport)}>
                   {flowCards.map((card) => {
                     const FlowIcon = card.icon;
 
                     return (
-                      <article key={card.title} style={
-                        isCompactViewport ? styles.flowCardCompact : styles.flowCard
-                      }>
-                        <span style={styles.flowIcon}>
+                      <StyledBox16 forwardedAs="article" key={card.title} $isCompactViewport={Boolean(isCompactViewport)}>
+                        <Row13>
                           <FlowIcon size={19} />
-                        </span>
-                        <h3 style={
-                          isCompactViewport ? styles.flowTitleCompact : styles.flowTitle
-                        }>{card.title}</h3>
-                        <p style={
-                          isCompactViewport ? styles.flowTextCompact : styles.flowText
-                        }>{card.text}</p>
-                      </article>
+                        </Row13>
+                        <StyledHeading5 level={3} $isCompactViewport={Boolean(isCompactViewport)}>{card.title}</StyledHeading5>
+                        <StyledParagraph8 $isCompactViewport={Boolean(isCompactViewport)}>{card.text}</StyledParagraph8>
+                      </StyledBox16>
                     );
                   })}
-                </div>
-              </div>
-            </motion.div>
-          </div>
+                </Grid9>
+              </StyledBox14>
+            </StyledMotionBox5>
+          </Grid6>
 
-          <div style={styles.proofGrid}>
+          <Grid10>
             {proofPoints.map((point) => (
-              <motion.div
+              <Row14
                 key={point}
-                style={styles.proofItem}
                 initial={revealInitial}
                 whileInView={revealAnimate}
                 viewport={revealViewport}
                 transition={{ duration: 0.45, ease: "easeOut" }}
               >
-                <span style={styles.proofDot} />
+                <StyledText14 />
                 {point}
-              </motion.div>
+              </Row14>
             ))}
-          </div>
-        </div>
-      </section>
+          </Grid10>
+        </StyledBox4>
+      </StyledBox9>
 
-      <section id="contact" style={styles.ctaSection}>
-        <div style={styles.container}>
-          <motion.div
-            style={styles.ctaPanel}
+      <StyledBox17 forwardedAs="section" id="contact">
+        <StyledBox4>
+          <StyledMotionBox7
             initial={shouldReduceMotion ? false : { opacity: 0, y: 28 }}
             whileInView={revealAnimate}
             viewport={revealViewport}
             transition={{ duration: 0.65, ease: "easeOut" }}
           >
-            <h2 style={styles.ctaTitle}>Ready to Optimize Your Logistics?</h2>
-            <p style={styles.ctaDescription}>
+            <StyledHeading6 level={2}>Ready to Optimize Your Logistics?</StyledHeading6>
+            <StyledParagraph9>
               Talk to the operations team and turn daily movement into a
               reliable, modern transport experience.
-            </p>
+            </StyledParagraph9>
 
-            <div style={styles.ctaBottom}>
-              <div style={styles.ctaHighlightList}>
+            <Row15>
+              <Row16>
                 {ctaHighlights.map((highlight) => {
                   const HighlightIcon = highlight.icon;
 
                   return (
-                    <span key={highlight.text} style={styles.ctaHighlight}>
+                    <Row17 key={highlight.text}>
                       <HighlightIcon size={16} />
                       {highlight.text}
-                    </span>
+                    </Row17>
                   );
                 })}
-              </div>
+              </Row16>
 
-              <motion.button
+              <Row3
                 type="button"
-                style={styles.primaryButton}
                 onClick={handleContactClick}
                 whileHover={shouldReduceMotion ? undefined : { y: -3 }}
                 whileTap={shouldReduceMotion ? undefined : { scale: 0.98 }}
               >
                 Contact Us Today
                 <ArrowRightIcon size={18} />
-              </motion.button>
-            </div>
-          </motion.div>
-        </div>
-      </section>
+              </Row3>
+            </Row15>
+          </StyledMotionBox7>
+        </StyledBox4>
+      </StyledBox17>
 
       <AnimatePresence>
         {showContactOptions && (
-          <motion.div
-            style={styles.modalOverlay}
+          <Row18
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -574,8 +518,7 @@ export function HomePage() {
             aria-modal="true"
             aria-labelledby="homepage-contact-title"
           >
-            <motion.div
-              style={styles.modalPanel}
+            <StyledMotionBox8
               initial={shouldReduceMotion ? false : { opacity: 0, scale: 0.94 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={
@@ -583,34 +526,33 @@ export function HomePage() {
               }
               transition={{ duration: 0.2, ease: "easeOut" }}
             >
-              <div style={styles.modalHeader}>
-                <h3 id="homepage-contact-title" style={styles.modalTitle}>
+              <Row19>
+                <StyledHeading7 level={3} id="homepage-contact-title">
                   Contact Us
-                </h3>
-                <button
+                </StyledHeading7>
+                <Row20
                   type="button"
                   aria-label="Close contact options"
-                  style={styles.modalClose}
                   onClick={() => setShowContactOptions(false)}
                 >
                   <XIcon size={19} />
-                </button>
-              </div>
-              <div style={styles.modalBody}>
-                <p style={styles.modalText}>
+                </Row20>
+              </Row19>
+              <Grid11>
+                <StyledParagraph10>
                   Choose how you want to connect with the Sri Srinivasa
                   operations team.
-                </p>
+                </StyledParagraph10>
                 {contactOptions.map((option) => {
                   const OptionIcon = option.icon;
                   const isExternal = option.href.startsWith("https://");
 
                   return (
-                    <motion.a
+                    <Row23
                       key={option.label}
                       href={option.href}
                       rel={isExternal ? "noopener noreferrer" : undefined}
-                      style={styles.contactOptionStyle(option.tone)}
+                      $toneWhatsapp={Boolean((option.tone) === "whatsapp")}
                       target={isExternal ? "_blank" : undefined}
                       whileTap={
                         shouldReduceMotion ? undefined : { scale: 0.98 }
@@ -618,18 +560,18 @@ export function HomePage() {
                     >
                       <OptionIcon size={20} />
                       {option.label}
-                    </motion.a>
+                    </Row23>
                   );
                 })}
-                <span style={styles.proofItem}>
+                <Row21>
                   <CheckIcon size={16} />
                   Quick response during operating hours
-                </span>
-              </div>
-            </motion.div>
-          </motion.div>
+                </Row21>
+              </Grid11>
+            </StyledMotionBox8>
+          </Row18>
         )}
       </AnimatePresence>
-    </div>
+    </StyledBox18>
   );
 }

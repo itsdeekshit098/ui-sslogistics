@@ -1,22 +1,15 @@
 "use client";
 
-import React, { useState } from "react";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
 import { SaveIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
+import React, { useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { LookupSelect } from "@/components/lookupSelect";
-import { Spinner } from "@ui/components/spinner";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { ClientContact } from "@/components/clientsPage/clientsPage.types";
+import { Grid, Stack, StyledCheckbox, Text4, Text5, StyledModalContent, StyledError } from "./contactModal.styled";
 
 export interface ContactModalProps {
   isOpen: boolean;
@@ -32,6 +25,7 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
+  const { toast } = useOptionalToast();
   const isEdit = !!contactToEdit;
 
   const [name, setName] = useState(contactToEdit?.name ?? "");
@@ -75,25 +69,19 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
     };
     if (isEdit) payload.id = contactToEdit!.id;
 
-    try {
-      const res = await fetch(`/api/clients/${clientId}/contacts`, {
-        method: isEdit ? "PUT" : "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const json = await res.json();
-
-      if (res.ok) {
-        onSuccess();
-        onClose();
-      } else {
-        setError(json.error || "Failed to save contact");
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Network error");
-    } finally {
-      setLoading(false);
+    const result = await callApi(`/api/clients/${clientId}/contacts`, {
+      method: isEdit ? "PUT" : "POST",
+      body: payload,
+      fallbackError: "Failed to save contact",
+    });
+    if (result.ok) {
+      toast({ title: isEdit ? "Contact updated" : "Contact added", tone: "success" });
+      onSuccess();
+      onClose();
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   };
 
   return (
@@ -107,30 +95,23 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
       </ModalHeader>
 
       <ModalBody>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="flex flex-col gap-2 sm:col-span-2">
-            <Label htmlFor="contact-name">
-              Name <span className="text-destructive">*</span>
-            </Label>
-            <Input
-              id="contact-name"
-              autoFocus
-              disabled={loading}
-              maxLength={150}
-              value={name}
-              onChange={(e) => {
-                setName(e.target.value);
-                setFieldErrors((p) => ({ ...p, name: "" }));
-              }}
-              className={fieldErrors.name ? "border-destructive" : ""}
-            />
-            {fieldErrors.name && (
-              <span className="text-xs text-destructive">{fieldErrors.name}</span>
+        <Grid>
+          <Stack label="Name" required htmlFor="contact-name" error={fieldErrors.name}>
+            {(control) => (
+              <Input {...control}
+                autoFocus
+                disabled={loading}
+                maxLength={150}
+                value={name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setFieldErrors((p) => ({ ...p, name: "" }));
+                }}
+              />
             )}
-          </div>
+          </Stack>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="contact-role">Role</Label>
+          <FormField label="Role" htmlFor="contact-role">
             <LookupSelect
               id="contact-role"
               category="contact_role"
@@ -140,113 +121,93 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
               onValueChange={setRole}
               disabled={loading}
             />
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="contact-designation">Designation</Label>
-            <Input
-              id="contact-designation"
-              disabled={loading}
-              placeholder="e.g. Senior Manager"
-              maxLength={100}
-              value={designation}
-              onChange={(e) => setDesignation(e.target.value)}
-            />
-          </div>
-
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="contact-phone">Phone</Label>
-            <Input
-              id="contact-phone"
-              inputMode="numeric"
-              disabled={loading}
-              value={phone}
-              onChange={(e) => {
-                setPhone(e.target.value);
-                setFieldErrors((p) => ({ ...p, phone: "" }));
-              }}
-              className={fieldErrors.phone ? "border-destructive" : ""}
-            />
-            {fieldErrors.phone && (
-              <span className="text-xs text-destructive">{fieldErrors.phone}</span>
+          <FormField label="Designation" htmlFor="contact-designation">
+            {(control) => (
+              <Input {...control}
+                disabled={loading}
+                placeholder="e.g. Senior Manager"
+                maxLength={100}
+                value={designation}
+                onChange={(e) => setDesignation(e.target.value)}
+              />
             )}
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="contact-alt-phone">Alternate Phone</Label>
-            <Input
-              id="contact-alt-phone"
-              inputMode="numeric"
-              disabled={loading}
-              value={altPhone}
-              onChange={(e) => {
-                setAltPhone(e.target.value);
-                setFieldErrors((p) => ({ ...p, altPhone: "" }));
-              }}
-              className={fieldErrors.altPhone ? "border-destructive" : ""}
-            />
-            {fieldErrors.altPhone && (
-              <span className="text-xs text-destructive">{fieldErrors.altPhone}</span>
+          <FormField label="Phone" htmlFor="contact-phone" error={fieldErrors.phone}>
+            {(control) => (
+              <Input {...control}
+                inputMode="numeric"
+                disabled={loading}
+                value={phone}
+                onChange={(e) => {
+                  setPhone(e.target.value);
+                  setFieldErrors((p) => ({ ...p, phone: "" }));
+                }}
+              />
             )}
-          </div>
+          </FormField>
 
-          <div className="flex flex-col gap-2 sm:col-span-2">
-            <Label htmlFor="contact-email">Email</Label>
-            <Input
-              id="contact-email"
-              type="email"
-              disabled={loading}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
+          <FormField label="Alternate Phone" htmlFor="contact-alt-phone" error={fieldErrors.altPhone}>
+            {(control) => (
+              <Input {...control}
+                inputMode="numeric"
+                disabled={loading}
+                value={altPhone}
+                onChange={(e) => {
+                  setAltPhone(e.target.value);
+                  setFieldErrors((p) => ({ ...p, altPhone: "" }));
+                }}
+              />
+            )}
+          </FormField>
 
-          <label className="flex cursor-pointer items-center gap-2 sm:col-span-2">
-            <input
-              type="checkbox"
-              className="h-4 w-4 accent-[var(--primary)]"
-              disabled={loading}
-              checked={isPrimary}
-              onChange={(e) => setIsPrimary(e.target.checked)}
-            />
-            <span className="text-sm">
+          <Stack label="Email" htmlFor="contact-email">
+            {(control) => (
+              <Input {...control}
+                type="email"
+                disabled={loading}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            )}
+          </Stack>
+
+          <StyledCheckbox
+            disabled={loading}
+            checked={isPrimary}
+            onCheckedChange={setIsPrimary}
+          >
+            <Text4>
               Primary contact
-              <span className="ml-1 text-muted-foreground">
+              <Text5>
                 — replaces whoever is currently marked primary
-              </span>
-            </span>
-          </label>
-        </div>
+              </Text5>
+            </Text4>
+          </StyledCheckbox>
+        </Grid>
 
         {error && (
-          <div className="mt-4 rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+          <StyledError tone="danger" scrollIntoView>
             {error}
-          </div>
+          </StyledError>
         )}
       </ModalBody>
 
-      <ModalFooter>
-        <Button variant="outline" onClick={onClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-          )}
-          {loading ? "Saving..." : isEdit ? "Update" : "Add"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update" : "Add", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
     </>
   );
 };
 
 export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, ...rest }) => (
   <Modal open={isOpen} onOpenChange={(open) => !open && rest.onClose()}>
-    <ModalContent style={{ maxWidth: "34rem", padding: 0 }}>
+    <StyledModalContent>
       {isOpen && <ContactForm {...rest} />}
-    </ModalContent>
+    </StyledModalContent>
   </Modal>
 );
 

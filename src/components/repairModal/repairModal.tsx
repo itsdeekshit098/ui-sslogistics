@@ -1,15 +1,14 @@
 "use client";
 
-import React, { useState, useCallback, useEffect } from "react";
-import {
-  XIcon,
-  ZapIcon,
-  SettingsIcon,
-  SaveIcon,
-  PlusIcon,
-  UserPlusIcon,
-  PackageIcon,
-} from "@ui/icons";
+import { partOptionsList, vendorsList, techniciansList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
+import React, { useState, useEffect } from "react";
+import { callApi, type ApiResult } from "@/lib/callApi";
+import { XIcon, PlusIcon, UserPlusIcon, SaveIcon } from "@ui/icons";
 import type { RepairModalProps } from "./repairModal.types";
 import { getDefaultRepairFormData } from "@/components/repairRecordsPage";
 import type {
@@ -26,30 +25,21 @@ import type {
 import { Combobox } from "@ui/components/combobox";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Spinner } from "@ui/components/spinner";
 import { AddTechnicianModal } from "@/components/addTechnicianModal";
 import { AddVendorModal } from "@/components/addVendorModal";
-import {
-  Modal,
-  ModalContent,
-  ModalBody,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalFooter,
-} from "@ui/components/modal";
-import * as styles from "./repairModal.style";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { computeExpiryDateFromStrings as computeExpiryDate } from "@/utils/warrantyExpiry";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
+import { DatePicker } from "@ui/components/datePicker";
+import { MoneyInput } from "@ui/components/moneyInput";
+import { NumberInput } from "@ui/components/numberInput";
+import { todayInIndia } from "@/lib/dateOnly";
+import { Box } from "@ui/components/box";
+import { Grid, Grid2, Grid3, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledButton, StyledButton2, StyledInput, StyledInput2, StyledLabel, StyledModalContent, StyledPackageIcon, StyledSelectTrigger, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledTextarea, StyledZapIcon, StyledError } from "./repairModal.styled";
+import { formatDate } from "@/lib/format";
 
 // ─── Part row form shape ───
 
@@ -76,7 +66,7 @@ function createBlankPart(): PartFormRow {
     part_name: "",
     vendor_id: "",
     cost: "",
-    purchase_date: new Date().toISOString().split("T")[0],
+    purchase_date: todayInIndia(),
     warranty_duration: "12",
     warranty_duration_unit: "months",
     warranty_expiry: "",
@@ -113,6 +103,9 @@ const RepairForm: React.FC<{
   onTechnicianAdded,
   onSpecializationAdded,
 }) => {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
+  const dispatch = useAppDispatch();
   const isEdit = mode === "edit";
 
   const [formData, setFormData] = useState<RepairFormData>(() => {
@@ -145,10 +138,13 @@ const RepairForm: React.FC<{
   // ── Parts state ──
   const [showParts, setShowParts] = useState(false);
   const [parts, setParts] = useState<PartFormRow[]>([]);
-  const [vendors, setVendors] = useState<Vendor[]>([]);
-  const [partOptions, setPartOptions] = useState<
-    { id: number; name: string }[]
-  >([]);
+  // Vendors and part names load only once the parts section is opened.
+  const vendorList = useStoredList(showParts ? vendorsList : null);
+  const vendors = vendorList.list;
+  const partOptionList = useStoredList(showParts ? partOptionsList : null);
+  const partOptions = partOptionList.list;
+  // Only asks whether the list failed; the page passes the technicians in.
+  const techniciansFailed = useStoredList(techniciansList).error;
   const [activeVendorPartIdx, setActiveVendorPartIdx] = useState<number | null>(
     null,
   );
@@ -181,6 +177,9 @@ const RepairForm: React.FC<{
         }
       ).parts;
       if (existingParts.length > 0) {
+        // Fills the form from the record being edited. Remounting by key would
+        // avoid this; left as is for now.
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setShowParts(true);
         setParts(
           existingParts.map((p) => ({
@@ -202,29 +201,7 @@ const RepairForm: React.FC<{
     }
   }, [isEdit, record]);
 
-  // Fetch vendors and part options when parts section opens
-  useEffect(() => {
-    if (!showParts) return;
-    if (vendors.length === 0) {
-      fetch("/api/vendors?pageSize=100")
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.success) setVendors(d.data.data);
-        })
-        .catch(() => {});
-    }
-    if (partOptions.length === 0) {
-      fetch("/api/part-options?limit=100")
-        .then((r) => r.json())
-        .then((d) => {
-          if (d.success) setPartOptions(d.data.data);
-        })
-        .catch(() => {});
-    }
-  }, [showParts, vendors.length, partOptions.length]);
-
   const handleVendorAdded = (newVendor: Vendor) => {
-    setVendors((prev) => [...prev, newVendor]);
     if (activeVendorPartIdx !== null) {
       handlePartChange(activeVendorPartIdx, "vendor_id", newVendor.id.toString());
     }
@@ -270,18 +247,14 @@ const RepairForm: React.FC<{
   };
 
   const handleSpecializationAdded = (newSpec: SpecializationOption) => {
-    onSpecializationAdded(newSpec);
+    onSpecializationAdded?.(newSpec);
   };
 
   const handleTechnicianAdded = (newTech: Technician) => {
-    onTechnicianAdded(newTech);
+    onTechnicianAdded?.(newTech);
     setFormData((prev) => ({ ...prev, technicianId: newTech.id.toString() }));
     setShowAddTechnician(false);
   };
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
 
   // ─── Category selection ───
 
@@ -325,42 +298,29 @@ const RepairForm: React.FC<{
     setAddingIssue(true);
     setSubmitError(null);
 
-    try {
-      const response = await fetch("/api/repair-issues", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          category: formData.category,
-          name: trimmed,
-        }),
-      });
-      const data = await response.json();
-
-      if (response.ok) {
-        const newIssueName = data.data.issue.name;
-        // Notify parent to update shared state
-        onIssueAdded(formData.category!, newIssueName);
-        // Select it automatically
-        setFormData((prev) => ({
-          ...prev,
-          issues: [...prev.issues, newIssueName],
-        }));
-        setCustomIssue("");
-        setFieldErrors((prev) => ({ ...prev, issues: "" }));
-      } else {
-        setFieldErrors((prev) => ({
-          ...prev,
-          issues: data.error || "Failed to add issue",
-        }));
-      }
-    } catch {
+    const result = await callApi<{ issue: { name: string } }>("/api/repair-issues", {
+      method: "POST",
+      body: { category: formData.category, name: trimmed },
+      fallbackError: "Failed to add issue",
+    });
+    if (result.ok) {
+      const newIssueName = result.data.issue.name;
+      // Notify parent to update shared state
+      onIssueAdded(formData.category!, newIssueName);
+      // Select it automatically
+      setFormData((prev) => ({
+        ...prev,
+        issues: [...prev.issues, newIssueName],
+      }));
+      setCustomIssue("");
+      setFieldErrors((prev) => ({ ...prev, issues: "" }));
+    } else {
       setFieldErrors((prev) => ({
         ...prev,
-        issues: "Network error while adding issue",
+        issues: result.status === null ? "Network error while adding issue" : result.error,
       }));
-    } finally {
-      setAddingIssue(false);
     }
+    setAddingIssue(false);
   };
 
   // ─── Input change ───
@@ -371,6 +331,13 @@ const RepairForm: React.FC<{
     const { id, value } = e.target;
     setFormData((prev) => ({ ...prev, [id]: value }));
     setFieldErrors((prev) => ({ ...prev, [id]: "" }));
+    setSubmitError(null);
+  };
+
+  /** Set one field from a picker or amount input, which report a value rather than an event. */
+  const setField = (field: "date" | "cost", value: string) => {
+    setFormData((prev) => ({ ...prev, [field]: value }));
+    setFieldErrors((prev) => ({ ...prev, [field]: "" }));
     setSubmitError(null);
   };
 
@@ -469,55 +436,49 @@ const RepairForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const url = "/api/repair-records";
-      let response: Response;
+    const url = "/api/repair-records";
+    let result: ApiResult<unknown>;
 
-      if (isEdit && record) {
-        // PUT
-        response = await fetch(url, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            id: record.id,
-            issues: formData.issues,
-            description: formData.description || undefined,
-            cost: Number(formData.cost),
-            technician_id: parseInt(formData.technicianId),
-            status: formData.status,
-            parts: showParts ? buildPartsPayload() : [],
-          }),
-        });
-      } else {
-        // POST
-        response = await fetch(url, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            vehicle_id: parseInt(formData.vehicleId),
-            repair_date: new Date(formData.date).toISOString(),
-            category: formData.category,
-            issues: formData.issues,
-            description: formData.description || undefined,
-            cost: Number(formData.cost),
-            technician_id: parseInt(formData.technicianId),
-            parts: showParts ? buildPartsPayload() : undefined,
-          }),
-        });
-      }
+    if (isEdit && record) {
+      // PUT
+      result = await callApi(url, {
+        method: "PUT",
+        body: {
+          id: record.id,
+          issues: formData.issues,
+          description: formData.description || undefined,
+          cost: Number(formData.cost),
+          technician_id: parseInt(formData.technicianId),
+          status: formData.status,
+          parts: showParts ? buildPartsPayload() : [],
+        },
+        fallbackError: "Failed to save record",
+      });
+    } else {
+      // POST
+      result = await callApi(url, {
+        method: "POST",
+        body: {
+          vehicle_id: parseInt(formData.vehicleId),
+          repair_date: new Date(formData.date).toISOString(),
+          category: formData.category,
+          issues: formData.issues,
+          description: formData.description || undefined,
+          cost: Number(formData.cost),
+          technician_id: parseInt(formData.technicianId),
+          parts: showParts ? buildPartsPayload() : undefined,
+        },
+        fallbackError: "Failed to save record",
+      });
+    }
 
-      const data = await response.json();
-
-      if (response.ok) {
-        await onSuccess();
-        setLoading(false);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save record");
-        setLoading(false);
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
+    if (result.ok) {
+      toast({ title: "Repair record saved", tone: "success" });
+      await onSuccess();
+      setLoading(false);
+      onClose();
+    } else {
+      setSubmitError(result.error);
       setLoading(false);
     }
   };
@@ -541,182 +502,133 @@ const RepairForm: React.FC<{
       </ModalHeader>
 
       <ModalBody>
-        <div style={styles.formSection}>
+        <Stack>
           {/* ── Vehicle ── */}
-          <div style={styles.fieldGroup}>
-            <Label style={styles.fieldLabel}>
-              Vehicle
-              {!isEdit && <span style={styles.requiredStar}>*</span>}
-            </Label>
-            {isEdit && selectedVehicle ? (
-              <div
-                style={{
-                  ...styles.readOnlyBadge,
-                  opacity: 0.6,
-                  cursor: "not-allowed",
-                  backgroundColor: "var(--muted)",
-                }}
-              >
-                {selectedVehicle.vehicle_number} — {selectedVehicle.company}{" "}
-                {selectedVehicle.model}
-              </div>
-            ) : (
-              <>
-                <Combobox disabled={loading}
-                  id="vehicleId"
-                  options={vehicles}
-                  value={formData.vehicleId}
-                  onValueChange={(vehicleId) => {
-                    setFormData((prev) => ({ ...prev, vehicleId }));
-                    setFieldErrors((prev) => ({
-                      ...prev,
-                      vehicleId: "",
-                    }));
-                    setSubmitError(null);
-                  }}
-                  getOptionValue={(v) => v.id.toString()}
-                  getOptionLabel={(v) =>
-                    vehicleLabel(v)
-                  }
-                  getOptionKeywords={(v) => [
-                    v.vehicle_number,
-                    v.company,
-                    v.model,
-                  ]}
-                  placeholder="Search vehicle..."
-                  emptyMessage="No vehicles found."
-                  invalid={Boolean(fieldErrors.vehicleId)}
-                />
-                {fieldErrors.vehicleId && (
-                  <span style={styles.fieldError}>{fieldErrors.vehicleId}</span>
-                )}
-              </>
-            )}
-          </div>
+          <FormField label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId}>
+            <>
+              {isEdit && selectedVehicle ? (
+                <Row
+                >
+                  {selectedVehicle.vehicle_number} — {selectedVehicle.company}{" "}
+                  {selectedVehicle.model}
+                </Row>
+              ) : (
+                <>
+                  <Combobox disabled={loading}
+                    id="vehicleId"
+                    options={vehicles}
+                    value={formData.vehicleId}
+                    onValueChange={(vehicleId) => {
+                      setFormData((prev) => ({ ...prev, vehicleId }));
+                      setFieldErrors((prev) => ({
+                        ...prev,
+                        vehicleId: "",
+                      }));
+                      setSubmitError(null);
+                    }}
+                    getOptionValue={(v) => v.id.toString()}
+                    getOptionLabel={(v) =>
+                      vehicleLabel(v)
+                    }
+                    getOptionKeywords={vehicleKeywords}
+                    placeholder="Search vehicle..."
+                    emptyMessage={vehicleEmptyMessage}
+                    invalid={Boolean(fieldErrors.vehicleId)}
+                  />
+                </>
+              )}
+            </>
+          </FormField>
 
           {/* ── Date ── */}
-          <div style={styles.fieldGroup}>
-            <Label htmlFor="date">
-              Date <span style={styles.requiredStar}>*</span>
-            </Label>
-            {isEdit ? (
-              <div
-                style={{
-                  ...styles.readOnlyBadge,
-                  opacity: 0.6,
-                  cursor: "not-allowed",
-                  backgroundColor: "var(--muted)",
-                }}
-              >
-                {formData.date}
-              </div>
-            ) : (
-              <>
-                <Input disabled={loading}
-                  id="date"
-                  type="date"
-                  value={formData.date}
-                  onChange={handleChange}
-                  style={
-                    fieldErrors.date ? { borderColor: "var(--destructive)" } : undefined
-                  }
-                />
-                {fieldErrors.date && (
-                  <span style={styles.fieldError}>{fieldErrors.date}</span>
-                )}
-              </>
-            )}
-          </div>
+          <FormField label="Date" required htmlFor="date" error={fieldErrors.date}>
+            <>
+              {isEdit ? (
+                <Row
+                >
+                  {formatDate(formData.date)}
+                </Row>
+              ) : (
+                <>
+                  <DatePicker
+                    disabled={loading}
+                    id="date"
+                    today={todayInIndia()}
+                    value={formData.date || null}
+                    onValueChange={(value) => setField("date", value ?? "")}
+                    invalid={!!fieldErrors.date}
+                  />
+                </>
+              )}
+            </>
+          </FormField>
 
           {/* ── Category (radio-style cards) ── */}
-          <div style={styles.fieldGroup}>
-            <Label style={styles.fieldLabel}>
+          <Stack2>
+            <StyledLabel>
               Category
-              {!isEdit && <span style={styles.requiredStar}>*</span>}
-            </Label>
+              {!isEdit && <StyledText>*</StyledText>}
+            </StyledLabel>
 
             {isEdit ? (
-              <div
-                style={{
-                  ...styles.readOnlyBadge,
-                  opacity: 0.6,
-                  cursor: "not-allowed",
-                  backgroundColor: "var(--muted)",
-                }}
+              <Row
               >
                 {formData.category === "electrical" ? (
-                  <ZapIcon
-                    size={16}
-                    style={{ color: "#38bdf8", fill: "#38bdf8" }}
-                  />
+                  <StyledZapIcon size={16} />
                 ) : (
-                  <SettingsIcon
+                  <StyledSettingsIcon
                     size={16}
-                    style={{ color: "#f97316", fill: "#f97316" }}
                   />
                 )}
-                <span style={{ textTransform: "capitalize" }}>
+                <StyledText3>
                   {formData.category}
-                </span>
-              </div>
+                </StyledText3>
+              </Row>
             ) : (
-              <div style={styles.categoryGrid}>
+              <Grid>
                 {/* Electrical */}
-                <div
-                  style={{
-                    ...styles.categoryCardBase,
-                    ...(formData.category === "electrical"
-                      ? styles.categoryCardSelected
-                      : {}),
-                  }}
+                <Row2
+                  $categoryElectrical={Boolean(formData.category === "electrical")}
                   onClick={() => handleCategorySelect("electrical")}
                 >
-                  <div>
-                    <div style={styles.categoryLabel}>Electrical</div>
-                    <div style={styles.categoryHint}>
+                  <Box>
+                    <StyledBox>Electrical</StyledBox>
+                    <StyledBox2>
                       Battery, lights, wiring…
-                    </div>
-                  </div>
-                  <ZapIcon
-                    size={20}
-                    style={{ color: "#38bdf8", fill: "#38bdf8" }}
-                  />
-                </div>
+                    </StyledBox2>
+                  </Box>
+                  <StyledZapIcon size={20} />
+                </Row2>
 
                 {/* Mechanical */}
-                <div
-                  style={{
-                    ...styles.categoryCardBase,
-                    ...(formData.category === "mechanical"
-                      ? styles.categoryCardSelected
-                      : {}),
-                  }}
+                <Row3
+                  $categoryMechanical={Boolean(formData.category === "mechanical")}
                   onClick={() => handleCategorySelect("mechanical")}
                 >
-                  <div>
-                    <div style={styles.categoryLabel}>Mechanical</div>
-                    <div style={styles.categoryHint}>
+                  <Box>
+                    <StyledBox>Mechanical</StyledBox>
+                    <StyledBox2>
                       Engine, brakes, clutch…
-                    </div>
-                  </div>
-                  <SettingsIcon
+                    </StyledBox2>
+                  </Box>
+                  <StyledSettingsIcon
                     size={20}
-                    style={{ color: "#f97316", fill: "#f97316" }}
                   />
-                </div>
-              </div>
+                </Row3>
+              </Grid>
             )}
 
             {fieldErrors.category && (
-              <span style={styles.fieldError}>{fieldErrors.category}</span>
+              <StyledText2 role="alert">{fieldErrors.category}</StyledText2>
             )}
-          </div>
+          </Stack2>
 
           {/* ── Sub-issues (Combobox) ── */}
           {formData.category && (
-            <div style={styles.fieldGroup}>
-              <Label style={styles.fieldLabel}>Specific Issues</Label>
+            <Stack2>
+              <StyledLabel htmlFor="repair-issues">Specific Issues</StyledLabel>
               <Combobox
+                id="repair-issues"
                 placeholder={
                   formData.category
                     ? `Search ${formData.category.toLowerCase()} issues...`
@@ -745,14 +657,13 @@ const RepairForm: React.FC<{
                 disabled={!formData.category}
                 emptyMessage="No matching issues found."
                 footer={
-                  <div
-                    style={{ padding: "0.25rem" }}
+                  <StyledBox3
                     onPointerDown={(e) => {
                       e.stopPropagation();
                     }}
                   >
-                    <div style={styles.customIssueRow}>
-                      <Input
+                    <Row4>
+                      <StyledInput
                         placeholder="Other issue not listed..."
                         value={customIssue}
                         onChange={(e) => {
@@ -768,40 +679,28 @@ const RepairForm: React.FC<{
                             addCustomIssue();
                           }
                         }}
-                        style={{ flex: 1 }}
                       />
-                      <Button
+                      <StyledButton
                         type="button"
                         variant="outline"
                         onClick={addCustomIssue}
                         disabled={!customIssue.trim() || addingIssue}
-                        style={{ flexShrink: 0 }}
+                        loading={addingIssue}
+                        icon={<PlusIcon size={16} />}
                       >
-                        {addingIssue ? (
-                          <Spinner size="sm" />
-                        ) : (
-                          <PlusIcon
-                            size={16}
-                            style={{ marginRight: "0.25rem" }}
-                          />
-                        )}
                         Add
-                      </Button>
-                    </div>
-                  </div>
+                      </StyledButton>
+                    </Row4>
+                  </StyledBox3>
                 }
               />
 
               {/* Selected Issues Chips */}
               {formData.issues.length > 0 && (
-                <div style={{ ...styles.issueGrid, marginTop: "0.5rem" }}>
+                <Grid2>
                   {formData.issues.map((issue) => (
-                    <div
+                    <Row5
                       key={issue}
-                      style={{
-                        ...styles.issueChipBase,
-                        ...styles.issueChipSelected,
-                      }}
                       onClick={() => {
                         setFormData((prev) => ({
                           ...prev,
@@ -810,25 +709,22 @@ const RepairForm: React.FC<{
                       }}
                     >
                       {issue}
-                      <span style={styles.customChipRemove}>
+                      <Row6>
                         <XIcon size={12} />
-                      </span>
-                    </div>
+                      </Row6>
+                    </Row5>
                   ))}
-                </div>
+                </Grid2>
               )}
               {fieldErrors.issues && (
-                <span style={styles.fieldError}>{fieldErrors.issues}</span>
+                <StyledText2 role="alert">{fieldErrors.issues}</StyledText2>
               )}
-            </div>
+            </Stack2>
           )}
 
           {/* ── Technician & Cost ── */}
-          <div style={styles.formGrid}>
-            <div style={styles.fieldGroup}>
-              <Label htmlFor="technician">
-                Technician <span style={styles.requiredStar}>*</span>
-              </Label>
+          <Grid3>
+            <FormField label="Technician" required htmlFor="technicianId" error={fieldErrors.technicianId}>
               <Combobox
                 id="technicianId"
                 options={technicians}
@@ -855,13 +751,12 @@ const RepairForm: React.FC<{
                   ...(t.specializations || []),
                 ]}
                 placeholder="Search technician..."
-                emptyMessage="No technicians found."
+                emptyMessage={listEmptyMessage(techniciansFailed, "No technicians found.")}
                 invalid={Boolean(fieldErrors.technicianId)}
                 footer={
-                  <Button
+                  <Row7
                     variant="ghost"
                     type="button"
-                    style={styles.addTechnicianButton}
                     onPointerDown={(e) => {
                       // Prevent the Combobox's outside-click handler from
                       // closing the dropdown before this click fires on mobile
@@ -871,57 +766,38 @@ const RepairForm: React.FC<{
                   >
                     <UserPlusIcon size={16} />
                     Add New Technician
-                  </Button>
+                  </Row7>
                 }
               />
-              {fieldErrors.technicianId && (
-                <span style={styles.fieldError}>
-                  {fieldErrors.technicianId}
-                </span>
+            </FormField>
+            <FormField label="Cost (₹)" required htmlFor="cost" error={fieldErrors.cost}>
+              {(control) => (
+                <MoneyInput {...control}
+                  placeholder="0.00"
+                  value={formData.cost === "" ? null : Number(formData.cost)}
+                  onValueChange={(amount) => setField("cost", amount === null ? "" : String(amount))}
+                  aria-invalid={fieldErrors.cost ? true : undefined}
+                />
               )}
-            </div>
-            <div style={styles.fieldGroup}>
-              <Label htmlFor="cost">
-                Cost (₹) <span style={styles.requiredStar}>*</span>
-              </Label>
-              <Input
-                id="cost"
-                type="number"
-                placeholder="0.00"
-                min="0"
-                step="0.01"
-                value={formData.cost}
-                onChange={handleChange}
-                onWheel={(e) => e.currentTarget.blur()}
-                style={
-                  fieldErrors.cost ? { borderColor: "var(--destructive)" } : undefined
-                }
-              />
-              {fieldErrors.cost && (
-                <span style={styles.fieldError}>{fieldErrors.cost}</span>
-              )}
-            </div>
-          </div>
+            </FormField>
+          </Grid3>
 
           {/* ── Description ── */}
-          <div style={styles.fieldGroup}>
-            <Label htmlFor="description">Description / Notes</Label>
-            <Textarea
-              id="description"
-              placeholder="Describe the work done or parts replaced..."
-              value={formData.description}
-              onChange={handleChange}
-              rows={3}
-            />
-          </div>
+          <FormField label="Description / Notes" htmlFor="description">
+            {(control) => (
+              <Textarea {...control}
+                placeholder="Describe the work done or parts replaced..."
+                value={formData.description}
+                onChange={handleChange}
+                rows={3}
+              />
+            )}
+          </FormField>
 
           {/* ── Parts Toggle ── */}
-          <div>
-            <div
-              style={{
-                ...styles.partsToggle,
-                ...(showParts ? styles.partsToggleActive : {}),
-              }}
+          <Box>
+            <Row8
+              $showParts={Boolean(showParts)}
               onClick={() => {
                 const next = !showParts;
                 setShowParts(next);
@@ -933,54 +809,47 @@ const RepairForm: React.FC<{
               aria-pressed={showParts}
               aria-label="Add replaced parts with warranty"
             >
-              <div>
-                <div style={styles.partsToggleLabel}>
-                  <PackageIcon
+              <Box>
+                <StyledBox4>
+                  <StyledPackageIcon
                     size={16}
-                    style={{ marginRight: "0.375rem", verticalAlign: "middle" }}
                   />
                   Parts replaced with warranty?
-                </div>
-                <div style={styles.partsToggleHint}>
+                </StyledBox4>
+                <StyledBox2>
                   Add parts replaced during this repair (record vendor, cost,
                   purchase date and warranty).
-                </div>
-              </div>
-              <div
-                style={{
-                  fontSize: "0.75rem",
-                  color: "var(--muted-foreground)",
-                }}
+                </StyledBox2>
+              </Box>
+              <StyledBox5
               >
                 {showParts ? "▼" : "▶"}
-              </div>
-            </div>
+              </StyledBox5>
+            </Row8>
 
             {/* ── Parts Form ── */}
             {showParts && (
-              <div style={styles.partsSection}>
+              <Stack3>
                 {parts.map((part, idx) => (
-                  <div key={part._key} style={styles.partCard}>
-                    <div style={styles.partCardHeader}>
-                      <span style={styles.partCardTitle}>Part #{idx + 1}</span>
+                  <Stack4 key={part._key}>
+                    <Row9>
+                      <StyledText4>Part #{idx + 1}</StyledText4>
                       {idx > 0 && (
-                        <Button
+                        <Row10
                           variant="ghost"
                           size="icon"
                           type="button"
-                          style={styles.partRemoveButton}
                           onClick={() => removePartRow(idx)}
                           aria-label={`Remove part ${idx + 1}`}
                         >
                           <XIcon size={14} />
-                        </Button>
+                        </Row10>
                       )}
-                    </div>
+                    </Row9>
 
-                    <div style={styles.partFormGrid}>
+                    <Grid>
                       {/* Part Name */}
-                      <div style={styles.fieldGroup}>
-                        <Label>Part Name *</Label>
+                      <FormField label="Part Name" required htmlFor={`repairPartTypeahead_${part._key}`} error={fieldErrors[`part_${idx}_name`]}>
                         <Combobox
                           id={`repairPartTypeahead_${part._key}`}
                           options={partOptions}
@@ -997,15 +866,10 @@ const RepairForm: React.FC<{
                           getOptionValue={(o) => o.name}
                           getOptionLabel={(o) => o.name}
                           placeholder="Select Part"
-                          emptyMessage="No match found."
+                          emptyMessage={listEmptyMessage(partOptionList.error, "No match found.")}
                           invalid={Boolean(fieldErrors[`part_${idx}_name`])}
                           footer={
-                            <div
-                              style={{
-                                padding: "0.25rem",
-                                display: "flex",
-                                gap: "0.5rem",
-                              }}
+                            <Row11
                             >
                               <Input
                                 placeholder="Custom part name..."
@@ -1032,7 +896,6 @@ const RepairForm: React.FC<{
                                     customPartNames[part._key] || ""
                                   ).trim();
                                   if (!customName || isSavingPart) return;
-
                                   // 1. Local duplicate check — select existing without hitting API
                                   const normalizedNew = customName
                                     .toLowerCase()
@@ -1072,72 +935,53 @@ const RepairForm: React.FC<{
                                     }
                                     return;
                                   }
-
                                   // 2. Not found locally — POST to create
                                   setIsSavingPart(true);
-                                  try {
-                                    const res = await fetch(
-                                      "/api/part-options",
-                                      {
-                                        method: "POST",
-                                        headers: {
-                                          "Content-Type": "application/json",
-                                        },
-                                        body: JSON.stringify({
-                                          name: customName,
-                                        }),
-                                      },
+                                  const result = await callApi<{ partOption?: { id: number; name: string } }>("/api/part-options", {
+                                    method: "POST",
+                                    body: { name: customName },
+                                    fallbackError: "Failed to add part option",
+                                  });
+                                  setIsSavingPart(false);
+                                  const partOption = result.ok ? result.data?.partOption : undefined;
+                                  if (partOption) {
+                                    dispatch(partOptionsList.add(partOption));
+                                    handlePartChange(
+                                      idx,
+                                      "part_name",
+                                      partOption.name,
                                     );
-                                    const json = await res.json();
-                                    if (res.ok && json.data?.partOption) {
-                                      setPartOptions((prev) => [
-                                        ...prev,
-                                        json.data.partOption,
-                                      ]);
-                                      handlePartChange(
-                                        idx,
-                                        "part_name",
-                                        json.data.partOption.name,
-                                      );
-                                      setFieldErrors((prev) => ({
-                                        ...prev,
-                                        [`part_${idx}_name`]: "",
-                                      }));
-                                      setCustomPartNames((prev) => ({
-                                        ...prev,
-                                        [part._key]: "",
-                                      }));
-                                      // Close the dropdown smoothly
-                                      const input = document.getElementById(
-                                        `repairPartTypeahead_${part._key}`,
-                                      );
-                                      if (input) {
-                                        input.focus();
-                                        input.dispatchEvent(
-                                          new KeyboardEvent("keydown", {
-                                            key: "Escape",
-                                            bubbles: true,
-                                          }),
-                                        );
-                                      }
-                                    } else {
-                                      // API says already exists but local check missed it — show inline error
-                                      setFieldErrors((prev) => ({
-                                        ...prev,
-                                        [`part_${idx}_name`]:
-                                          json.error !== "This part name already exists"
-                                            ? json.error || "Failed to add part option"
-                                            : "This part already exists — search for it above",
-                                      }));
-                                    }
-                                  } catch {
                                     setFieldErrors((prev) => ({
                                       ...prev,
-                                      [`part_${idx}_name`]:
-                                        "Network error while adding part option",
+                                      [`part_${idx}_name`]: "",
                                     }));
-                                  } finally {
-                                    setIsSavingPart(false);
+                                    setCustomPartNames((prev) => ({
+                                      ...prev,
+                                      [part._key]: "",
+                                    }));
+                                    // Close the dropdown smoothly
+                                    const input = document.getElementById(
+                                      `repairPartTypeahead_${part._key}`,
+                                    );
+                                    if (input) {
+                                      input.focus();
+                                      input.dispatchEvent(
+                                        new KeyboardEvent("keydown", {
+                                          key: "Escape",
+                                          bubbles: true,
+                                        }),
+                                      );
+                                    }
+                                  } else {
+                                    // The server says it exists but the local list missed it: say so inline.
+                                    const message = result.ok
+                                      ? "Failed to add part option"
+                                      : result.status === null
+                                        ? "Network error while adding part option"
+                                        : result.error !== "This part name already exists"
+                                          ? result.error
+                                          : "This part already exists — search for it above";
+                                    setFieldErrors((prev) => ({ ...prev, [`part_${idx}_name`]: message }));
                                   }
                                 }}
                               >
@@ -1147,20 +991,15 @@ const RepairForm: React.FC<{
                                   <PlusIcon size={16} />
                                 )}
                               </Button>
-                            </div>
+                            </Row11>
                           }
                         />
-                        {fieldErrors[`part_${idx}_name`] && (
-                          <span style={styles.fieldError}>
-                            {fieldErrors[`part_${idx}_name`]}
-                          </span>
-                        )}
-                      </div>
+                      </FormField>
 
                       {/* Vendor */}
-                      <div style={styles.fieldGroup}>
-                        <Label>Vendor *</Label>
+                      <FormField label="Vendor" required htmlFor={`repair-part-vendor-${idx}`}>
                         <Combobox
+                          id={`repair-part-vendor-${idx}`}
                           options={vendors}
                           value={part.vendor_id}
                           onValueChange={(val) =>
@@ -1170,12 +1009,11 @@ const RepairForm: React.FC<{
                           getOptionLabel={(v) => v.name}
                           getOptionDescription={(v) => v.location || undefined}
                           placeholder="Search vendor..."
-                          emptyMessage="No vendors found."
+                          emptyMessage={listEmptyMessage(vendorList.error, "No vendors found.")}
                           footer={
-                            <Button
+                            <Row7
                               variant="ghost"
                               type="button"
-                              style={styles.addVendorFooterButton}
                               onPointerDown={(e) => e.stopPropagation()}
                               onClick={() => {
                                 setActiveVendorPartIdx(idx);
@@ -1184,77 +1022,51 @@ const RepairForm: React.FC<{
                             >
                               <PlusIcon size={14} />
                               Add New Vendor
-                            </Button>
+                            </Row7>
                           }
                         />
-                      </div>
+                      </FormField>
 
                       {/* Cost */}
-                      <div style={styles.fieldGroup}>
-                        <Label>Cost (₹) *</Label>
-                        <Input
-                          type="number"
-                          placeholder="0.00"
-                          min="0"
-                          step="0.01"
-                          value={part.cost}
-                          onChange={(e) =>
-                            handlePartChange(idx, "cost", e.target.value)
-                          }
-                          onWheel={(e) => e.currentTarget.blur()}
-                          style={fieldErrors[`part_${idx}_cost`] ? styles.inputError : undefined}
-                        />
-                        {fieldErrors[`part_${idx}_cost`] && (
-                          <span style={styles.fieldError}>
-                            {fieldErrors[`part_${idx}_cost`]}
-                          </span>
+                      <FormField label="Cost (₹)" required error={fieldErrors[`part_${idx}_cost`]}>
+                        {(control) => (
+                          <MoneyInput {...control}
+                            placeholder="0.00"
+                            value={part.cost === "" || part.cost === undefined ? null : Number(part.cost)}
+                            onValueChange={(n) => handlePartChange(idx, "cost", n === null ? "" : String(n))}
+                            aria-invalid={!!fieldErrors[`part_${idx}_cost`] || undefined}
+                          />
                         )}
-                      </div>
+                      </FormField>
 
                       {/* Purchase Date */}
-                      <div style={styles.fieldGroup}>
-                        <Label>Purchase Date *</Label>
-                        <Input
-                          type="date"
-                          value={part.purchase_date}
-                          onChange={(e) =>
-                            handlePartChange(
-                              idx,
-                              "purchase_date",
-                              e.target.value,
-                            )
-                          }
-                          style={fieldErrors[`part_${idx}_date`] ? styles.inputError : undefined}
-                        />
-                        {fieldErrors[`part_${idx}_date`] && (
-                          <span style={styles.fieldError}>
-                            {fieldErrors[`part_${idx}_date`]}
-                          </span>
+                      <FormField label="Purchase Date" required error={fieldErrors[`part_${idx}_date`]}>
+                        {(control) => (
+                          <DatePicker {...control}
+                            today={todayInIndia()}
+                            value={part.purchase_date || null}
+                            onValueChange={(value) => handlePartChange(idx, "purchase_date", value ?? "")}
+                            invalid={!!fieldErrors[`part_${idx}_date`]}
+                          />
                         )}
-                      </div>
+                      </FormField>
 
                       {/* Warranty Duration */}
-                      <div style={styles.fieldGroup}>
-                        <Label>Warranty *</Label>
-                        <div style={styles.warrantyInputRow}>
-                          <Input
-                            type="number"
-                            min="1"
-                            step="1"
+                      <FormField label="Warranty" required htmlFor={`repair-part-warranty-${idx}`} error={fieldErrors[`part_${idx}_warranty`]}>
+                        <Row12>
+                          <NumberInput
+                            id={`repair-part-warranty-${idx}`}
                             placeholder="12"
-                            value={part.warranty_duration}
-                            onChange={(e) =>
-                              handlePartChange(
-                                idx,
-                                "warranty_duration",
-                                e.target.value,
-                              )
+                            value={
+                              part.warranty_duration === "" || part.warranty_duration === undefined
+                                ? null
+                                : Number(part.warranty_duration)
                             }
-                            onWheel={(e) => e.currentTarget.blur()}
-                            style={{
-                              ...styles.warrantyInputFlex,
-                              ...(fieldErrors[`part_${idx}_warranty`] ? styles.inputError : {}),
-                            }}
+                            onValueChange={(n) =>
+                              handlePartChange(idx, "warranty_duration", n === null ? "" : String(n))
+                            }
+                            min={1}
+                            aria-invalid={!!fieldErrors[`part_${idx}_warranty`] || undefined}
                           />
                           <Select
                             value={part.warranty_duration_unit}
@@ -1266,121 +1078,97 @@ const RepairForm: React.FC<{
                               )
                             }
                           >
-                            <SelectTrigger style={styles.selectTriggerStyle}>
+                            <StyledSelectTrigger aria-label="Warranty unit">
                               <SelectValue placeholder="Unit" />
-                            </SelectTrigger>
+                            </StyledSelectTrigger>
                             <SelectContent>
                               <SelectItem value="months">Months</SelectItem>
                               <SelectItem value="years">Years</SelectItem>
                             </SelectContent>
                           </Select>
-                        </div>
-                        {fieldErrors[`part_${idx}_warranty`] && (
-                          <span style={styles.fieldError}>
-                            {fieldErrors[`part_${idx}_warranty`]}
-                          </span>
-                        )}
-                      </div>
+                        </Row12>
+                      </FormField>
 
                       {/* Notes */}
-                      <div style={styles.fieldGroup}>
-                        <Label>Expiry Date (auto)</Label>
-                        <Input
-                          type="date"
-                          value={part.warranty_expiry}
-                          readOnly
-                          style={styles.readOnlyInput}
-                        />
-                      </div>
-                    </div>
+                      <FormField label="Expiry Date (auto)">
+                        {(control) => (
+                          <StyledInput2 {...control} type="text" value={part.warranty_expiry ? formatDate(part.warranty_expiry) : ""} readOnly />
+                        )}
+                      </FormField>
+                    </Grid>
 
                     {/* Notes (Full Width) */}
-                    <div style={{ ...styles.fieldGroup, marginTop: "1rem" }}>
-                      <Label>Notes</Label>
-                      <Textarea
-                        placeholder="Optional"
-                        value={part.notes}
-                        onChange={(e) =>
-                          handlePartChange(idx, "notes", e.target.value)
-                        }
-                        style={styles.textareaStyle}
-                      />
-                    </div>
+                    <Stack5 label="Notes">
+                      {(control) => (
+                        <StyledTextarea {...control}
+                          placeholder="Optional"
+                          value={part.notes}
+                          onChange={(e) =>
+                            handlePartChange(idx, "notes", e.target.value)
+                          }
+                        />
+                      )}
+                    </Stack5>
 
                     {/* Part-level error display */}
                     {Object.keys(fieldErrors)
                       .filter((k) => k.startsWith(`part_${idx}_`))
                       .map((k) => (
-                        <span key={k} style={styles.fieldError}>
+                        <StyledText2 key={k}>
                           {fieldErrors[k]}
-                        </span>
+                        </StyledText2>
                       ))}
-                  </div>
+                  </Stack4>
                 ))}
 
-                <Button
+                <Row13
                   variant="ghost"
                   type="button"
-                  style={styles.addPartButton}
                   onClick={addPartRow}
                 >
                   <PlusIcon size={14} />
                   Add another part
-                </Button>
-              </div>
+                </Row13>
+              </Stack3>
             )}
-          </div>
+          </Box>
 
           {/* ── Status Toggle (edit only) ── */}
           {isEdit && (
-            <div style={styles.statusSection}>
-              <div>
-                <div style={styles.statusLabel}>Status</div>
-                <div
-                  style={{
-                    fontSize: "0.75rem",
-                    color: "var(--muted-foreground)",
-                  }}
+            <Row14>
+              <Box>
+                <StyledBox4>Status</StyledBox4>
+                <StyledBox5
                 >
                   {formData.status === "Open"
                     ? "This repair is currently open"
                     : "This repair has been closed"}
-                </div>
-              </div>
-              <Button
+                </StyledBox5>
+              </Box>
+              <StyledButton2
                 type="button"
                 variant={formData.status === "Closed" ? "default" : "outline"}
                 onClick={handleStatusToggle}
-                style={{ minWidth: "6rem" }}
               >
                 {formData.status === "Open" ? "Mark Closed" : "Reopen"}
-              </Button>
-            </div>
+              </StyledButton2>
+            </Row14>
           )}
-        </div>
+        </Stack>
 
         {/* ── Error banner ── */}
         {submitError && (
-          <div style={{ ...styles.errorBanner, marginTop: "1rem" }}>
+          <StyledError tone="danger" scrollIntoView>
             {submitError}
-          </div>
+          </StyledError>
         )}
       </ModalBody>
 
       {/* ── Footer ── */}
-      <ModalFooter>
-        <Button variant="outline" onClick={handleClose} disabled={loading}>
-          Cancel
-        </Button>
-        <Button onClick={handleSubmit} disabled={loading}>
-          {loading ? (
-            <Spinner size="sm" className="mr-2" />
-          ) : (
-            <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-          )}
-          {loading ? "Saving..." : isEdit ? "Update Record" : "Save Record"}
-        </Button>
-      </ModalFooter>
+      <ModalFooter
+        secondaryAction={{ label: "Cancel" }}
+        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update Record" : "Save Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+      />
 
       {/* ── Stacked Add Technician Modal ── */}
       <AddTechnicianModal
@@ -1421,7 +1209,7 @@ const RepairModal: React.FC<RepairModalProps> = (props) => {
 
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent style={{ maxWidth: "48rem", padding: 0 }}>
+      <StyledModalContent>
         {isOpen && (
           <RepairForm
             mode={mode}
@@ -1440,7 +1228,7 @@ const RepairModal: React.FC<RepairModalProps> = (props) => {
             onSpecializationAdded={onSpecializationAdded}
           />
         )}
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

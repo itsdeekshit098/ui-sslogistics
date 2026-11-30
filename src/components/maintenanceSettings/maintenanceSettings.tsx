@@ -1,25 +1,25 @@
 "use client";
 
+import { FormField } from "@ui/components/formField";
 import { useCallback, useEffect, useState } from "react";
+import { callApi, type ApiResult } from "@/lib/callApi";
 import { WrenchIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Textarea } from "@ui/components/textarea";
-import { Label } from "@ui/components/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@ui/components/card";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { CardDescription, CardHeader } from "@ui/components/card";
+import { SettingsCardSkeleton } from "@/components/settingsCardSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
+import { MaintenanceSettingsCard, MaintenanceStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./maintenanceSettings.styled";
 
 interface MaintenanceStatus {
   maintenanceMode: boolean;
   message: string | null;
 }
+
+const requestStatus = () =>
+  callApi<MaintenanceStatus>("/api/admin/settings/maintenance", {
+    fallbackError: "Failed to load maintenance status",
+  });
 
 export function MaintenanceSettings() {
   const [status, setStatus] = useState<MaintenanceStatus | null>(null);
@@ -28,92 +28,81 @@ export function MaintenanceSettings() {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
-  const fetchStatus = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/admin/settings/maintenance");
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to load maintenance status");
-      }
-      setStatus(json.data);
-      setMessage(json.data.message || "");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load maintenance status");
-    } finally {
-      setLoading(false);
+  // Loading is split in two, so the effect below only sets state in a
+  // callback, once the answer has arrived.
+  const applyStatus = useCallback((result: ApiResult<MaintenanceStatus>) => {
+    if (result.ok) {
+      setStatus(result.data);
+      setMessage(result.data.message || "");
+    } else {
+      setError(result.error);
     }
+    setLoading(false);
   }, []);
 
+  // The first load uses the initial state (loading, no error).
   useEffect(() => {
-    fetchStatus();
-  }, [fetchStatus]);
+    void requestStatus().then(applyStatus);
+  }, [applyStatus]);
+
+  const retry = () => {
+    setLoading(true);
+    setError(null);
+    void requestStatus().then(applyStatus);
+  };
 
   const toggle = async (next: boolean) => {
     setSaving(true);
     setError(null);
-    try {
-      const res = await fetch("/api/admin/settings/maintenance", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ maintenanceMode: next, message: message || null }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to update maintenance mode");
-      }
-      setStatus(json.data);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update maintenance mode");
-    } finally {
-      setSaving(false);
-    }
+    const result = await callApi<MaintenanceStatus>("/api/admin/settings/maintenance", {
+      method: "PUT",
+      body: { maintenanceMode: next, message: message || null },
+      fallbackError: "Failed to update maintenance mode",
+    });
+    if (result.ok) setStatus(result.data);
+    else setError(result.error);
+    setSaving(false);
   };
 
-  if (loading) return <PageSkeleton variant="admin" />;
-  if (error && !status) return <ErrorState description={error} onRetry={fetchStatus} />;
+  if (loading) return <SettingsCardSkeleton label="Loading maintenance mode" />;
+  if (error && !status) return <ErrorState description={error} onRetry={retry} />;
 
   const isOn = !!status?.maintenanceMode;
 
   return (
-    <Card className="max-w-2xl" data-testid="maintenance-settings-card">
+    <MaintenanceSettingsCard data-testid="maintenance-settings-card">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-lg sm:text-2xl">
+        <Row>
           <WrenchIcon size={20} />
           Maintenance Mode
-        </CardTitle>
+        </Row>
         <CardDescription>
           Blocks all non-admin access on web and mobile immediately — use this before making
           risky changes so no one can act on stale data mid-change.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
-        <div
-          className={
-            isOn
-              ? "rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
-              : "rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
-          }
+      <StyledCardContent>
+        <MaintenanceStatusBanner
+          $isOn={Boolean(isOn)}
           data-testid="maintenance-status-banner"
         >
           {isOn ? "Maintenance mode is ON — the app is blocked for everyone but admins." : "Maintenance mode is OFF — the app is live."}
-        </div>
+        </MaintenanceStatusBanner>
 
-        <div className="space-y-2">
-          <Label htmlFor="maintenance-message">Message shown to users (optional)</Label>
-          <Textarea
-            id="maintenance-message"
-            placeholder="We're performing scheduled maintenance. Please check back shortly."
-            value={message}
-            onChange={(e) => setMessage(e.target.value)}
-            disabled={saving}
-          />
-        </div>
+        <FormField label="Message shown to users (optional)" htmlFor="maintenance-message">
+          {(control) => (
+            <Textarea {...control}
+              placeholder="We're performing scheduled maintenance. Please check back shortly."
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              disabled={saving}
+            />
+          )}
+        </FormField>
 
-        {error && <p className="text-sm text-destructive">{error}</p>}
-      </CardContent>
-      <CardFooter className="gap-3">
+        {error && <Paragraph2>{error}</Paragraph2>}
+      </StyledCardContent>
+      <StyledCardFooter>
         {isOn ? (
           <Button
             variant="default"
@@ -133,7 +122,7 @@ export function MaintenanceSettings() {
             Turn maintenance mode on
           </Button>
         )}
-      </CardFooter>
-    </Card>
+      </StyledCardFooter>
+    </MaintenanceSettingsCard>
   );
 }

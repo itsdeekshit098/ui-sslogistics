@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
+import { renderWithStore as render } from "@test/renderWithStore";
 import { LoanModal } from "@/components/loanModal/loanModal";
 import type { Loan } from "@/components/loansPage/loansPage.types";
 
@@ -41,7 +42,11 @@ const fetchMock = vi.fn();
 beforeEach(() => {
   fetchMock.mockImplementation(async (url: string, init?: { method?: string }) => ({
     ok: true,
-    json: async () => (init?.method ? { data: {} } : { data: { data: [] } }),
+    // Every route answers in the real envelope; /api/vehicles/all is a plain list.
+    json: async () =>
+      init?.method && init.method !== "GET"
+        ? { success: true, data: {} }
+        : { success: true, data: url === "/api/vehicles/all" ? [] : { data: [] } },
   }));
   vi.stubGlobal("fetch", fetchMock);
 });

@@ -2,7 +2,7 @@ import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 
 const BUCKET_NAME = "vehicle-documents";
 
@@ -61,7 +61,9 @@ function isAllowedMimeType(mime: string): boolean {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const formData = await req.formData();
+    // A body that is not a form upload is the caller's mistake, not a server error.
+    const formData = await req.formData().catch(() => null);
+    if (!formData) return apiError("Invalid upload", 400);
     const file = formData.get("file") as File;
     const vehicleId = formData.get("vehicleId") as string;
     const vehicleNumber = formData.get("vehicleNumber") as string;
@@ -149,7 +151,8 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
     const { vehicleId, documentType, filePath } = body;
 
     if (!vehicleId || !documentType || !filePath) {

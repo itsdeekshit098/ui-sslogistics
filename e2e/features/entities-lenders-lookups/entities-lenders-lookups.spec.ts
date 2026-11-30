@@ -15,7 +15,7 @@ test.describe("Entities (Firms & Owners)", () => {
     await entities.createPerson(name);
 
     await entities.searchFor(name);
-    await expect(page.getByRole("cell", { name, exact: true })).toBeVisible();
+    await expect(page.getByRole("gridcell", { name, exact: true })).toBeVisible();
 
     // Reference it from a loan (via API — loan creation itself is loans.spec.ts's job).
     const entityRes = await apiFetch(page, `/api/entities?search=${encodeURIComponent(name)}`);

@@ -28,6 +28,16 @@ describe("ConfirmModal", () => {
     expect(confirm.querySelector("svg")).not.toBeNull();
   });
 
+  it("stays open on Escape while loading, so a refusal is not lost", () => {
+    const onClose = vi.fn();
+    const { rerender } = render(<ConfirmModal {...base} onClose={onClose} isLoading />);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).not.toHaveBeenCalled();
+    rerender(<ConfirmModal {...base} onClose={onClose} />);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("shows an error as an alert", () => {
     render(<ConfirmModal {...base} error="Network down" />);
     expect(screen.getByRole("alert")).toHaveTextContent("Network down");

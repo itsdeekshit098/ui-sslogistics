@@ -21,7 +21,8 @@ const MIN_ROOM = 160;
 
 /**
  * Where to put a popup relative to the element that opened it: below by
- * default, flipping above when there is less than ~160px below and more above.
+ * default, flipping above when there is less than `minRoom` (~160px) below and
+ * more above.
  * Measured against the visual viewport, so the on-screen keyboard is respected.
  * Recomputed on scroll and resize while open.
  */
@@ -30,6 +31,7 @@ export function usePopoverPosition(
   open: boolean,
   placement: Placement = "bottom-start",
   popupWidth = 0,
+  minRoom = MIN_ROOM,
 ): PopoverPosition | null {
   const [position, setPosition] = useState<PopoverPosition | null>(null);
 
@@ -43,7 +45,7 @@ export function usePopoverPosition(
     const below = visibleBottom - rect.bottom - MARGIN;
     const above = rect.top - visibleTop - MARGIN;
     const preferUp = placement.startsWith("top");
-    const goUp = preferUp ? !(above < MIN_ROOM && below > above) : below < MIN_ROOM && above > below;
+    const goUp = preferUp ? !(above < minRoom && below > above) : below < minRoom && above > below;
 
     let left = placement.endsWith("end") ? rect.right - popupWidth : rect.left;
     if (popupWidth) left = Math.min(Math.max(left, MARGIN), Math.max(visibleWidth - popupWidth - MARGIN, MARGIN));
@@ -59,7 +61,7 @@ export function usePopoverPosition(
           }
         : { top: rect.bottom + GAP, maxHeight: Math.max(below - GAP, 120) }),
     });
-  }, [anchor, placement, popupWidth]);
+  }, [anchor, placement, popupWidth, minRoom]);
 
   useLayoutEffect(() => {
     if (!open) return;

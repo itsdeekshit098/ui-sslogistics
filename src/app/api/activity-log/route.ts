@@ -1,4 +1,5 @@
 import { NextRequest } from "next/server";
+import { parseWholeNumber } from "@/app/api/vehicles/vehicles.utils";
 import {
   apiError,
   apiSuccess,
@@ -6,7 +7,7 @@ import {
   serverError,
 } from "@/lib/apiResponse";
 import { supabaseAdmin } from "@/lib/supabase";
-import { requireAdminAuth, requireSuperAdminAuth } from "@/lib/auth";
+import { requireStrictAdminAuth, requireSuperAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 
 /**
@@ -22,9 +23,11 @@ const MIN_RETENTION_DAYS = 60;
  */
 export async function GET(req: NextRequest) {
   try {
-    await requireAdminAuth();
-    const page = Number(req.nextUrl.searchParams.get("page") || "1");
-    const limit = Number(req.nextUrl.searchParams.get("limit") || "30");
+    // Entries carry money figures and bank accounts, which staff may not see.
+    await requireStrictAdminAuth();
+    // A negative or fractional page reached `.range()` and answered 500.
+    const page = parseWholeNumber(req.nextUrl.searchParams.get("page"), 1);
+    const limit = Math.min(200, parseWholeNumber(req.nextUrl.searchParams.get("limit"), 30));
     const offset = (page - 1) * limit;
 
     // Fetch total count

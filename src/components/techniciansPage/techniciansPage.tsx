@@ -1,28 +1,28 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import {
-  SearchIcon,
-  PencilIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  Trash2Icon,
-  XIcon,
-} from "@ui/icons";
+import { specializationsList, techniciansList } from "@/store/lists";
+import { useStoredList } from "@/hooks/useStoredList";
+import { useAppDispatch } from "@/store/hooks";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
+import { css } from "styled-components";
+import React, { useState, useEffect } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
+import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import dynamic from "next/dynamic";
-import type { Technician, SpecializationOption } from "./techniciansPage.types";
-import { Input } from "@ui/components/input";
+import type { Technician } from "./techniciansPage.types";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
+import { Box2, Box3, Box4, Box5, Box6, Box7, Row, Row2, StyledCheckCircleIcon, StyledXCircleIcon, TechniciansSearchInput, Text2, Text3 } from "./techniciansPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -39,24 +39,37 @@ const ConfirmModal = dynamic(
 const DEFAULT_PAGE_SIZE = 10;
 
 export function TechniciansPage() {
+  const { toast } = useOptionalToast();
   const { userRole, loading: authLoading } = useAuth();
+  const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
   // Edit/delete/status-toggle are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
 
-  const [technicians, setTechnicians] = useState<Technician[]>([]);
-  const [specializations, setSpecializations] = useState<
-    SpecializationOption[]
-  >([]);
-  const [total, setTotal] = useState(0);
-  const [fetching, setFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const specializationList = useStoredList(authLoading ? null : specializationsList);
+  const specializations = specializationList.list;
+  const { reload: reloadSpecializations } = specializationList;
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What the list is showing: changing any of these loads it again.
+  const [query, setQuery] = useState({ search: "", page: 1, pageSize: DEFAULT_PAGE_SIZE });
+  const { search: debouncedSearch, page, pageSize } = query;
+
+  const params = new URLSearchParams({
+    include_inactive: "true",
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  if (debouncedSearch) params.set("search", debouncedSearch);
+
+  const list = useLoadData<{ data: Technician[]; total: number }>(
+    authLoading ? null : `/api/technicians?${params}`,
+    { fallbackError: "Failed to fetch technicians" },
+  );
+  const technicians = list.data?.data ?? [];
+  const total = list.data?.total ?? 0;
+  const fetching = authLoading || list.loading;
+  const { error, reload } = list;
 
   const [showModal, setShowModal] = useState(false);
   const [technicianToEdit, setTechnicianToEdit] = useState<Technician | null>(
@@ -64,115 +77,31 @@ export function TechniciansPage() {
   );
 
   const [deleteTarget, setDeleteTarget] = useState<Technician | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
+  const toggle = useChangeData();
 
   // Debounce search
   useEffect(() => {
     if (searchQuery === debouncedSearch) return;
-
-    debounceRef.current = setTimeout(() => {
-      fetchTechnicians({ overrideSearch: searchQuery, overridePage: 1 });
+    const timer = setTimeout(() => {
+      setQuery((q) => ({ ...q, search: searchQuery, page: 1 }));
     }, 500);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
+    return () => clearTimeout(timer);
+  }, [searchQuery, debouncedSearch]);
 
-  // Fetch specializations once
-  const fetchSpecializations = useCallback(async () => {
-    try {
-      const res = await fetch("/api/specializations");
-      if (res.ok) {
-        const json = await res.json();
-        setSpecializations(json.data ?? []);
-      }
-    } catch {
-      // non-critical
-    }
-  }, []);
-
-  // Fetch technicians
-  const fetchTechnicians = useCallback(
-    async (opts?: { overrideSearch?: string; overridePage?: number; overridePageSize?: number }) => {
-      const search = opts?.overrideSearch ?? debouncedSearch;
-      const p = opts?.overridePage ?? page;
-      const ps = opts?.overridePageSize ?? pageSize;
-
-      try {
-        setFetching(true);
-        setError(null);
-
-        const params = new URLSearchParams({
-          include_inactive: "true",
-          page: String(p),
-          pageSize: String(ps),
-        });
-        if (search) params.set("search", search);
-
-        const res = await fetch(`/api/technicians?${params}`);
-        if (!res.ok) throw new Error("Failed to fetch technicians");
-
-        const json = await res.json();
-        const result = json.data ?? {};
-        setTechnicians(result.data ?? []);
-        setTotal(result.total ?? 0);
-
-        setPage(p);
-        setPageSize(ps);
-        setDebouncedSearch(search);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
-      } finally {
-        setFetching(false);
-      }
-    },
-    [page, pageSize, debouncedSearch],
-  );
-
-  // Page change handler
-  const handlePageChange = (p: number) => {
-    setPage(p);
-    fetchTechnicians({ overridePage: p });
+  const clearSearch = () => {
+    setSearchQuery("");
+    setQuery((q) => ({ ...q, search: "", page: 1 }));
   };
 
-  const handlePageSizeChange = (size: number) => {
-    setPageSize(size);
-    setPage(1);
-    fetchTechnicians({ overridePage: 1, overridePageSize: size });
-  };
-
-  useEffect(() => {
-    if (!authLoading) {
-      fetchSpecializations();
-    }
-  }, [authLoading, fetchSpecializations]);
-
-  // Initial fetch
-  const initialFetchDone = useRef(false);
-  useEffect(() => {
-    if (!authLoading && !initialFetchDone.current) {
-      initialFetchDone.current = true;
-      fetchTechnicians();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading]);
+  const handlePageChange = (p: number) => setQuery((q) => ({ ...q, page: p }));
+  const handlePageSizeChange = (size: number) => setQuery((q) => ({ ...q, page: 1, pageSize: size }));
 
   const handleSuccess = () => {
-    fetchTechnicians();
-    fetchSpecializations();
+    reload();
+    reloadSpecializations();
   };
 
-  const handleSpecializationAdded = useCallback(
-    (spec: SpecializationOption) => {
-      setSpecializations((prev) => {
-        if (prev.find((s) => s.id === spec.id)) return prev;
-        return [...prev, spec];
-      });
-    },
-    [],
-  );
 
   const handleEdit = (tech: Technician) => {
     setTechnicianToEdit(tech);
@@ -185,43 +114,28 @@ export function TechniciansPage() {
   };
 
   const toggleStatus = async (tech: Technician) => {
-    try {
-      const res = await fetch("/api/technicians", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: tech.id,
-          is_active: !tech.is_active,
-        }),
-      });
-      if (res.ok) {
-        fetchTechnicians();
-      }
-    } catch {
-      // silent fail
-    }
+    // A failed toggle is silent: the switch simply stays where it was.
+    const result = await toggle.send("/api/technicians", {
+      method: "PUT",
+      body: { id: tech.id, is_active: !tech.is_active },
+    });
+    if (!result.ok) return;
+    // Technician pickers elsewhere load the list again.
+    dispatch(techniciansList.clear());
+    reload();
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/technicians?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete");
-      } else {
-        fetchTechnicians();
-        setDeleteTarget(null);
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/technicians?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete",
+    });
+    if (!result.ok) return;
+    toast({ title: "Technician deleted", tone: "success" });
+    dispatch(techniciansList.clear());
+    reload();
+    setDeleteTarget(null);
   };
 
   // DataTable column definitions
@@ -229,32 +143,31 @@ export function TechniciansPage() {
     {
       key: "name",
       header: "Name",
-      cell: (tech) => <span className="font-medium text-foreground">{tech.name}</span>,
+      cell: (tech) => <Text2><TruncatedText text={tech.name} maxWidth="14rem" /></Text2>,
     },
     {
       key: "phone",
       header: "Phone",
-      cell: (tech) => <span className="text-muted-foreground">{tech.phone || "—"}</span>,
+      cell: (tech) => <Text3>{tech.phone || "—"}</Text3>,
     },
     {
       key: "location",
       header: "Location",
-      cell: (tech) => <span className="text-muted-foreground">{tech.location || "—"}</span>,
+      cell: (tech) => <Text3><TruncatedText text={tech.location || "—"} maxWidth="14rem" /></Text3>,
     },
     {
       key: "specializations",
       header: "Specializations",
       cell: (tech) => (
-        <div className="flex flex-wrap gap-1">
+        <Row>
           {tech.specializations.map((spec) => (
-            <span
+            <Row2
               key={spec}
-              className="inline-flex items-center rounded-[var(--badge-radius)] border px-2 py-0.5 text-xs font-semibold bg-background text-foreground"
             >
               {spec}
-            </span>
+            </Row2>
           ))}
-        </div>
+        </Row>
       ),
     },
     {
@@ -281,7 +194,7 @@ export function TechniciansPage() {
     },
     {
       key: "edit",
-      label: "Edit",
+      label: "Edit technician",
       icon: <PencilIcon size={14} />,
       hidden: () => !canManage,
       onClick: handleEdit,
@@ -289,7 +202,7 @@ export function TechniciansPage() {
     },
     {
       key: "delete",
-      label: "Delete",
+      label: "Delete technician",
       icon: <Trash2Icon size={14} />,
       variant: "danger",
       hidden: () => !canManage,
@@ -303,12 +216,12 @@ export function TechniciansPage() {
     if (action.key === "status") {
       return {
         ...action,
-        label: (tech: Technician) => (tech.is_active ? "Deactivate" : "Activate"),
+        label: (tech: Technician) => (tech.is_active ? "Deactivate technician" : "Activate technician"),
         icon: (tech: Technician) =>
           tech.is_active ? (
-            <XCircleIcon size={14} className="text-muted-foreground hover:text-amber-600" />
+            <StyledXCircleIcon size={14} />
           ) : (
-            <CheckCircleIcon size={14} className="text-muted-foreground hover:text-emerald-600" />
+            <StyledCheckCircleIcon size={14} />
           ),
       };
     }
@@ -323,13 +236,13 @@ export function TechniciansPage() {
       <ErrorState
         title="Error"
         description={error}
-        onRetry={fetchTechnicians}
+        onRetry={reload}
       />
     );
   }
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8 animate-in fade-in duration-200">
+    <Box2>
       <PageHeader
         title="Technicians"
         description="Manage your workshop technicians and their specializations"
@@ -340,42 +253,30 @@ export function TechniciansPage() {
         }
       />
 
-      <div className="ss-panel bg-card rounded-xl border shadow-sm overflow-hidden">
+      <Box3 className="ss-panel">
         {/* Search */}
-        <div className="p-4 sm:p-6 border-b border-border space-y-4">
-          <div className="relative w-full max-w-sm">
-            <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" size={16} />
-            <Input
+        <Box4>
+          <Box5>
+            <TechniciansSearchInput
               data-testid="technicians-search-input"
               placeholder="Search by name, phone or location..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-9 bg-background max-md:bg-card"
+              icon={<SearchIcon size={16} />}
+              clearable
+              clearLabel="Clear search"
+              onClear={clearSearch}
             />
-            {searchQuery && (
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  fetchTechnicians({ overrideSearch: "", overridePage: 1 });
-                }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-0 h-auto text-muted-foreground hover:bg-transparent hover:text-foreground transition-colors"
-                aria-label="Clear search"
-              >
-                <XIcon size={16} />
-              </Button>
-            )}
-          </div>
-        </div>
+          </Box5>
+        </Box4>
 
         {/* Content */}
-        <div className="p-4 pb-2 sm:p-6 sm:pb-4">
+        <Box6>
           {error ? (
             <ErrorState
               title="Couldn't load technicians"
               description={error}
-              onRetry={fetchTechnicians}
+              onRetry={reload}
             />
           ) : !fetching && technicians.length === 0 ? (
             <EmptyState
@@ -388,10 +289,7 @@ export function TechniciansPage() {
               actionLabel={debouncedSearch ? "Clear Search" : "Add Technician"}
               onAction={
                 debouncedSearch
-                  ? () => {
-                      setSearchQuery("");
-                      fetchTechnicians({ overrideSearch: "", overridePage: 1 });
-                    }
+                  ? clearSearch
                   : handleAddNew
               }
               icon={SearchIcon}
@@ -399,23 +297,33 @@ export function TechniciansPage() {
           ) : (
             <>
               {/* Desktop Table - standard UI component is DataTable */}
-              <DataTable
+              <ListTable caption="Technicians"
                 columns={columns}
                 data={technicians}
                 rowKey={(t) => String(t.id)}
                 loading={fetching}
                 showActions={canManage}
                 rowActions={formattedRowActions}
-                rowClassName={(tech) => (!tech.is_active ? "opacity-60 bg-muted/10" : "")}
+                rowCss={(tech) =>
+                  !tech.is_active
+                    ? css`
+                        background-color: var(--muted);
+                        @supports (color: color-mix(in lab, red, red)) {
+                          background-color: color-mix(in oklab, var(--muted) 10%, transparent);
+                        }
+                        opacity: 60%;
+                      `
+                    : undefined
+                }
               />
-            
+
 
               {/* Mobile Cards */}
             </>
           )}
 
           {total > 0 && (
-            <div className="mt-4">
+            <Box7>
               <Pagination
                 page={page}
                 totalCount={total}
@@ -424,17 +332,16 @@ export function TechniciansPage() {
                 onPageChange={handlePageChange}
                 onPageSizeChange={handlePageSizeChange}
               />
-            </div>
+            </Box7>
           )}
-        </div>
-      </div>
+        </Box6>
+      </Box3>
 
       <AddTechnicianModal
         isOpen={showModal}
         onClose={() => setShowModal(false)}
         onSuccess={handleSuccess}
         specializations={specializations}
-        onSpecializationAdded={handleSpecializationAdded}
         technicianToEdit={technicianToEdit}
         mode="standalone"
       />
@@ -443,15 +350,15 @@ export function TechniciansPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Technician"
         description={`Are you sure you want to delete ${deleteTarget?.name}? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
-    </div>
+    </Box2>
   );
 }

@@ -11,6 +11,8 @@ export interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "chil
   matchAnchorWidth?: boolean;
   /** Width in px when `matchAnchorWidth` is off, used to keep it on screen. */
   width?: number;
+  /** Height the content needs. With less than this on the preferred side, the popup opens on the roomier one. */
+  minRoom?: number;
   /** ARIA role of the popup. Default "dialog"; use "presentation" when the content carries its own role (a menu, say). */
   role?: "dialog" | "listbox" | "grid" | "presentation";
   children: ReactNode;

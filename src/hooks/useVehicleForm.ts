@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Vehicle } from "@/app/admin/vehicles/vehicles.types";
-import { getDefaultVehicleFormData } from "@/app/admin/vehicles/vehicles.utils";
+import { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import {
+  getDefaultVehicleFormData,
   validateVehicleForm,
   VehicleFormData,
   VehicleFormErrors,
-} from "@/app/admin/vehicles/vehicles.validation";
+} from "@/components/vehiclesPage/vehiclesPage.utils";
 import { VehicleServiceResult } from "@/services/vehiclesService";
 
 export type NumericVehicleField =

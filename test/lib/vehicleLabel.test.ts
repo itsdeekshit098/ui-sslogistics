@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { vehicleLabel } from "@/lib/vehicleLabel";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 
 describe("vehicleLabel", () => {
   it("joins company and model after the vehicle number", () => {
@@ -34,5 +34,21 @@ describe("vehicleLabel", () => {
     expect(
       vehicleLabel({ vehicle_number: "KA428059", company: "", model: "" }),
     ).toBe("KA428059");
+  });
+});
+
+describe("vehicleKeywords", () => {
+  it("gives the number, make and model as search words", () => {
+    expect(vehicleKeywords({ vehicle_number: "KA01", company: "Tata", model: "Ace" })).toEqual([
+      "KA01",
+      "Tata",
+      "Ace",
+    ]);
+  });
+
+  it("drops a missing make or model instead of passing null", () => {
+    expect(vehicleKeywords({ vehicle_number: "KA01", company: null, model: undefined })).toEqual([
+      "KA01",
+    ]);
   });
 });

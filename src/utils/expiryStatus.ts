@@ -1,20 +1,18 @@
-export type ExpiryStatus = "active" | "expiring_soon" | "expired";
+import { addDays, todayInIndia } from "@/lib/dateOnly";
+
+export const EXPIRY_STATUSES = ["active", "expiring_soon", "expired"] as const;
+export type ExpiryStatus = (typeof EXPIRY_STATUSES)[number];
 
 const EXPIRING_SOON_WINDOW_DAYS = 30;
 
-function toDateString(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-/** UTC "today" and "today + 30 days" as YYYY-MM-DD strings. */
+/**
+ * "Today" and "today + 30 days" in India, as YYYY-MM-DD strings. Taken from
+ * IST, not UTC: before 05:30 IST a UTC server still reads yesterday, so a
+ * document that expired yesterday would show as "expiring soon".
+ */
 export function getStatusDates(): { today: string; cutoff: string } {
-  const now = new Date();
-  const todayUtc = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
-  const cutoffUtc = new Date(todayUtc);
-  cutoffUtc.setUTCDate(cutoffUtc.getUTCDate() + EXPIRING_SOON_WINDOW_DAYS);
-  return { today: toDateString(todayUtc), cutoff: toDateString(cutoffUtc) };
+  const today = todayInIndia();
+  return { today, cutoff: addDays(today, EXPIRING_SOON_WINDOW_DAYS) };
 }
 
 /**

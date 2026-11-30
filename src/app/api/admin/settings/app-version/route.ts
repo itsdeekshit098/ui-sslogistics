@@ -1,5 +1,5 @@
 import { requireSuperAdminAuth } from "@/lib/auth";
-import { apiSuccess, apiError, handleApiError } from "@/lib/apiResponse";
+import { apiSuccess, apiError, handleApiError, readJsonObject } from "@/lib/apiResponse";
 import { getAppVersionConfigUncached, setMinAndroidVersionCode } from "@/lib/systemSettings";
 import { logActivity } from "@/lib/activityLog";
 
@@ -17,7 +17,8 @@ export async function PUT(req: Request) {
   try {
     const authUser = await requireSuperAdminAuth();
 
-    const body = await req.json();
+    const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
+    if (!body) return apiError("Invalid request body", 400);
     const { minAndroidVersionCode, message } = body;
 
     if (

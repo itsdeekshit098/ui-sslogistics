@@ -1,37 +1,20 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { Fragment, useState, useEffect } from "react";
+import { Accordion } from "@ui/components/accordion";
+import { actionArea, actionLabel, actionTone, dayHeading, detailRows, entrySubject, groupByDay, timeOfDay, type ActionArea } from "./activityLog.utils";
+import { todayInIndia } from "@/lib/dateOnly";
+import { callApi } from "@/lib/callApi";
+import { useLoadData } from "@/hooks/useLoadData";
 import dynamic from "next/dynamic";
-import { Button } from "@ui/components/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@ui/components/card";
-import { Badge } from "@ui/components/badge";
 import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
-import {
-  ArrowLeftIcon,
-  RefreshCwIcon,
-  TruckIcon,
-  PencilIcon,
-  Trash2Icon,
-  UploadCloudIcon,
-  FileXIcon,
-  ActivityIcon,
-  UserIcon,
-  ClockIcon,
-  AlertTriangleIcon,
-} from "@ui/icons";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { ActivityIcon, Building2Icon, CalendarIcon, FileTextIcon, FuelIcon, HandCoinsIcon, LandmarkIcon, PackageIcon, RouteIcon, SettingsIcon, ShieldIcon, SlidersIcon, Trash2Icon, TruckIcon, UserCogIcon, UserIcon, UsersIcon, WalletIcon, WrenchIcon } from "@ui/icons";
 import { useRouter } from "next/navigation";
-import { FeedSkeleton } from "@ui/patterns/feedSkeleton";
+import { Skeleton } from "@ui/components/skeleton";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Pagination } from "@ui/components/pagination";
 import {
-  ActivityLogEntry,
   ActivityLogPurgeResponse,
   ActivityLogResponse,
 } from "./activityLog.types";
@@ -39,19 +22,15 @@ import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { useAuth } from "@/context/AuthContext";
-import {
-  AL_CONTAINER,
-  AL_HEADER_TITLE,
-  AL_HEADER_DESC,
-  ACTION_STYLES,
-  ACTION_LABELS,
-} from "./activityLog.styles";
+import { TONE_STYLES } from "./activityLog.styles";
 import {
   DEFAULT_RETENTION_MONTHS,
   PURGE_CONFIRM_PHRASE,
   RETENTION_OPTIONS,
   retentionCutoff,
 } from "./activityLog.constants";
+import { Text } from "@ui/components/text";
+import { AppAdminActivityLogButton1, AppAdminActivityLogButton2, AppAdminActivityLogButton3, AppAdminActivityLogCard1, Box2, Box3, Box8, Heading2, Paragraph2, Row, Stack, Stack4, Stack5, StyledActivityIcon, StyledBadge, StyledRefreshCwIcon, StyledSelectTrigger, StyledTrash2Icon, Text2, Text6, Text7, ActionTile, ToneIcon, ActionLabel, StyledAlertTriangleIcon, StyledArrowLeftIcon, EntryItem, EntryTitle, Subject, EntryTime, NoDetails, DetailList, DetailTerm, DetailValue, SkeletonHeading, SkeletonRow, SkeletonLines, DayGroup, DayHeading, PagingBar, LogFrame } from "./page.styled";
 
 // Lazy-loaded: superadmin-only, and opened rarely even by them — it has no
 // business in the chunk that has to land before the feed can paint.
@@ -60,116 +39,90 @@ const ConfirmModal = dynamic(
   { ssr: false },
 );
 
-const ACTION_ICONS: Record<string, React.ElementType> = {
-  CREATE_VEHICLE: TruckIcon,
-  UPDATE_VEHICLE: PencilIcon,
-  DELETE_VEHICLE: Trash2Icon,
-  UPLOAD_DOCUMENT: UploadCloudIcon,
-  DELETE_DOCUMENT: FileXIcon,
+const AREA_ICONS: Record<ActionArea, React.ElementType> = {
+  vehicle: TruckIcon,
+  document: FileTextIcon,
+  diesel: FuelIcon,
+  repair: WrenchIcon,
+  technician: UserCogIcon,
+  driver: UserIcon,
+  attendance: CalendarIcon,
+  salary: WalletIcon,
+  loan: LandmarkIcon,
+  funding: HandCoinsIcon,
+  client: Building2Icon,
+  people: UsersIcon,
+  bank: LandmarkIcon,
+  trip: RouteIcon,
+  vendor: PackageIcon,
+  lookup: SlidersIcon,
+  account: ShieldIcon,
+  settings: SettingsIcon,
+  log: Trash2Icon,
+  other: ActivityIcon,
 };
 
-/**
- * Formats a detail value for display. Handles nested objects.
- */
-function formatDetailValue(value: unknown): string {
-  if (value === null || value === undefined) return "—";
-  if (typeof value === "object") return JSON.stringify(value, null, 2);
-  return String(value);
-}
-
-/**
- * Formats a detail key for display.
- * e.g., "vehicle_number" → "Vehicle Number"
- */
-function formatDetailKey(key: string): string {
-  return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
-}
-
-/**
- * Formats relative time like "2 min ago", "1 hour ago", etc.
- */
-function formatRelativeTime(dateStr: string): string {
-  const now = new Date();
-  const date = new Date(dateStr);
-  const diffMs = now.getTime() - date.getTime();
-  const diffSecs = Math.floor(diffMs / 1000);
-  const diffMins = Math.floor(diffSecs / 60);
-  const diffHours = Math.floor(diffMins / 60);
-  const diffDays = Math.floor(diffHours / 24);
-
-  if (diffSecs < 60) return "Just now";
-  if (diffMins < 60) return `${diffMins} min ago`;
-  if (diffHours < 24) return `${diffHours}h ago`;
-  if (diffDays < 7) return `${diffDays}d ago`;
-
-  return date.toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: diffDays > 365 ? "numeric" : undefined,
-  });
+/** Stands in for a page of entries while it loads: the same frame, a day heading and rows. */
+function LogSkeleton({ rows }: { rows: number }) {
+  return (
+    <LogFrame aria-busy="true" aria-label="Loading entries" data-testid="activity-log-skeleton">
+      <SkeletonHeading>
+        <Skeleton width="4rem" height="12px" />
+      </SkeletonHeading>
+      {Array.from({ length: rows }, (_, i) => (
+        <SkeletonRow key={i}>
+          <Skeleton width="2rem" height="2rem" borderRadius="0.5rem" />
+          <SkeletonLines>
+            <Skeleton width={["45%", "35%", "55%", "40%"][i % 4]} height="14px" />
+            <Skeleton width="20%" height="12px" />
+          </SkeletonLines>
+          <Skeleton width="3.5rem" height="12px" />
+        </SkeletonRow>
+      ))}
+    </LogFrame>
+  );
 }
 
 export default function ActivityLogPage() {
   const router = useRouter();
+  const today = todayInIndia();
   const { loading: authLoading, userRole } = useAuth();
-  const [entries, setEntries] = useState<ActivityLogEntry[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [fetchError, setFetchError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(10);
-  const [total, setTotal] = useState(0);
+  const [pageSize, setPageSize] = useState(20);
+  const log = useLoadData<ActivityLogResponse>(`/api/activity-log?page=${page}&limit=${pageSize}`);
+  const entries = log.data?.data ?? [];
+  const total = log.data?.total ?? 0;
+  const loading = log.loading;
+  const isMobile = useIsMobile();
+  // Is what's on screen the page asked for? If not, a new page is on its way.
+  const showsRequestedPage = log.data?.page === page && log.data?.limit === pageSize;
+  // Desktop: another page was picked, so the rows on screen are the wrong ones;
+  // show the skeleton. Phones grow the list instead ("Loading…" at the end),
+  // so the rows already loaded stay.
+  const changingPage = loading && !showsRequestedPage && !isMobile;
+  // Same page loading again (Refresh): keep the rows, dimmed, and say so.
+  const refreshing = loading && showsRequestedPage;
+  const fetchError = log.error
+    ? "We couldn\u2019t load the activity log. Please check your connection and try again."
+    : null;
 
   // Purge (superadmin only)
   const isSuperAdmin = userRole === "superadmin";
   const [purgeOpen, setPurgeOpen] = useState(false);
   const [purgeMonths, setPurgeMonths] = useState(DEFAULT_RETENTION_MONTHS);
-  const [purgePreview, setPurgePreview] = useState<number | null>(null);
-  const [previewLoading, setPreviewLoading] = useState(false);
+  // The dry-run count, remembered with the window it was counted for.
+  const [preview, setPreview] = useState<{ months: number; count: number | null } | null>(null);
   const [purgeLoading, setPurgeLoading] = useState(false);
   const [purgeError, setPurgeError] = useState<string | null>(null);
   const [confirmPhrase, setConfirmPhrase] = useState("");
 
-  const fetchLogs = useCallback(
-    async (pageNum: number, isRefresh = false) => {
-      if (isRefresh) setRefreshing(true);
-      else setLoading(true);
-      setFetchError(null);
-
-      try {
-        const res = await fetch(
-          `/api/activity-log?page=${pageNum}&limit=${pageSize}`,
-        );
-        if (!res.ok) throw new Error("Failed to fetch");
-
-        const json = await res.json();
-        const result: ActivityLogResponse = json.data ?? {};
-        setEntries(result.data ?? []);
-        setTotal(result.total ?? 0);
-      } catch {
-        setFetchError(
-          "We couldn\u2019t load the activity log. Please check your connection and try again.",
-        );
-      } finally {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    },
-    [pageSize],
-  );
-
-  useEffect(() => {
-    fetchLogs(page);
-  }, [page, pageSize, fetchLogs]);
-
-  const handleRefresh = () => {
-    fetchLogs(page, true);
-  };
+  const handleRefresh = () => log.reload();
 
   const openPurge = () => {
     setConfirmPhrase("");
     setPurgeError(null);
     setPurgeMonths(DEFAULT_RETENTION_MONTHS);
+    setPreview(null); // count again: entries may have changed since
     setPurgeOpen(true);
   };
 
@@ -183,284 +136,204 @@ export default function ActivityLogPage() {
   useEffect(() => {
     if (!purgeOpen) return;
     let cancelled = false;
-
-    const loadPreview = async () => {
-      setPreviewLoading(true);
-      setPurgePreview(null);
-      setPurgeError(null);
-      try {
-        const before = retentionCutoff(purgeMonths).toISOString();
-        const res = await fetch(
-          `/api/activity-log?before=${encodeURIComponent(before)}&dryRun=true`,
-          { method: "DELETE" },
-        );
-        const json = await res.json();
-        if (cancelled) return;
-        if (!res.ok || !json.success) {
-          throw new Error(json.error || "Failed to check");
-        }
-        const result: ActivityLogPurgeResponse = json.data ?? {};
-        setPurgePreview(result.count ?? 0);
-      } catch {
-        if (!cancelled) {
-          setPurgeError(
-            "We couldn’t check how many entries would be removed. Please try again.",
-          );
-        }
-      } finally {
-        if (!cancelled) setPreviewLoading(false);
+    const before = retentionCutoff(purgeMonths).toISOString();
+    void callApi<ActivityLogPurgeResponse>(`/api/activity-log?before=${encodeURIComponent(before)}&dryRun=true`, {
+      method: "DELETE",
+    }).then((result) => {
+      if (cancelled) return;
+      setPreview({ months: purgeMonths, count: result.ok ? (result.data?.count ?? 0) : null });
+      if (!result.ok) {
+        setPurgeError("We couldn’t check how many entries would be removed. Please try again.");
       }
-    };
-
-    loadPreview();
+    });
     return () => {
       cancelled = true;
     };
   }, [purgeOpen, purgeMonths]);
 
+  // Loading until the count for the window now chosen has arrived.
+  const previewLoading = purgeOpen && preview?.months !== purgeMonths;
+  const purgePreview = preview?.months === purgeMonths ? preview.count : null;
+
   const handlePurge = async () => {
     setPurgeLoading(true);
     setPurgeError(null);
-    try {
-      const before = retentionCutoff(purgeMonths).toISOString();
-      const res = await fetch(
-        `/api/activity-log?before=${encodeURIComponent(before)}`,
-        { method: "DELETE" },
-      );
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.error || "Failed to clear entries");
-      }
-      setPurgeOpen(false);
-      setConfirmPhrase("");
-      // Back to page 1 — the page the user was on may no longer exist.
-      setPage(1);
-      fetchLogs(1, true);
-    } catch (err: unknown) {
+    const before = retentionCutoff(purgeMonths).toISOString();
+    const result = await callApi(`/api/activity-log?before=${encodeURIComponent(before)}`, {
+      method: "DELETE",
+      fallbackError: "Failed to clear entries",
+    });
+    setPurgeLoading(false);
+    if (!result.ok) {
       setPurgeError(
-        err instanceof Error
-          ? err.message
-          : "We couldn’t clear the entries. Please try again.",
+        result.status === null ? "We couldn’t clear the entries. Please try again." : result.error,
       );
-    } finally {
-      setPurgeLoading(false);
+      return;
     }
+    setPurgeOpen(false);
+    setConfirmPhrase("");
+    setPreview(null);
+    // Back to page 1 — the page the user was on may no longer exist.
+    setPage(1);
+    log.reload();
   };
 
   if (authLoading) return <PageSkeleton variant="admin" />;
 
   return (
-    <div className={AL_CONTAINER}>
-      <Button
+    <Box2>
+      <AppAdminActivityLogButton1
         data-testid="app-admin-activity-log-button-1"
         variant="ghost"
         onClick={() => router.back()}
-        className="mb-2 w-fit -ml-2 text-muted-foreground hover:text-foreground max-md:hidden"
       >
-        <ArrowLeftIcon size={16} style={{ marginRight: "0.5rem" }} />
+        <StyledArrowLeftIcon size={16} />
         Back
-      </Button>
+      </AppAdminActivityLogButton1>
 
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div className="max-md:hidden">
-          <h1 className={AL_HEADER_TITLE}>Activity Log</h1>
-          <p className={AL_HEADER_DESC}>
+      <Stack>
+        <Box3>
+          <Heading2 level={1}>Activity Log</Heading2>
+          <Paragraph2>
             Track all actions performed across the system.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 md:flex-wrap md:gap-3">
-          <Badge variant="secondary" className="whitespace-nowrap text-sm font-medium px-3 py-1 max-md:mr-auto max-md:px-[9px] max-md:py-1 max-md:text-[11px]">
-            <ActivityIcon size={14} className="mr-1.5" />
+          </Paragraph2>
+        </Box3>
+        <Row>
+          <StyledBadge variant="secondary">
+            <StyledActivityIcon size={14} />
             {loading ? "..." : `${total} entries`}
-          </Badge>
-          <Button
+          </StyledBadge>
+          <AppAdminActivityLogButton2
             data-testid="app-admin-activity-log-button-2"
             variant="outline"
             size="sm"
             onClick={handleRefresh}
             disabled={refreshing}
             aria-label="Refresh"
-            className="max-md:h-10 max-md:w-10 max-md:px-0"
           >
-            <RefreshCwIcon
+            <StyledRefreshCwIcon
               size={16}
-              className={`mr-2 max-md:mr-0 ${refreshing ? "animate-spin" : ""}`}
+              $refreshing={Boolean(refreshing)}
             />
-            <span className="max-md:sr-only">Refresh</span>
-          </Button>
+            <Text2>{refreshing ? "Refreshing…" : "Refresh"}</Text2>
+          </AppAdminActivityLogButton2>
           {isSuperAdmin && (
-            <Button
+            <AppAdminActivityLogButton3
               data-testid="app-admin-activity-log-button-3"
               variant="outline"
               size="sm"
               onClick={openPurge}
               aria-label="Clear Old Logs"
-              className="text-destructive hover:text-destructive max-md:h-10 max-md:w-10 max-md:px-0"
             >
-              <Trash2Icon size={16} className="mr-2 max-md:mr-0" />
-              <span className="max-md:sr-only">Clear Old Logs</span>
-            </Button>
+              <StyledTrash2Icon size={16} />
+              <Text2>Clear Old Logs</Text2>
+            </AppAdminActivityLogButton3>
           )}
-        </div>
-      </div>
+        </Row>
+      </Stack>
 
       {/* Activity Feed */}
-      <Card
+      <AppAdminActivityLogCard1
         data-testid="app-admin-activity-log-card-1"
-        className="flex flex-col overflow-hidden shadow-sm max-md:shadow-[var(--m-card-shadow)]"
       >
-        <CardHeader className="p-4 md:p-6 pb-2 md:pb-3 shrink-0 sm:p-6">
-          <CardTitle className="text-lg md:text-xl">Recent Activity</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col p-0 sm:p-6 sm:pt-0">
-          {/* Phones: no inner scroll box — the page itself scrolls, so the
-              auto-load trigger below is only reached at the real end. */}
-          <div className="overflow-y-auto max-h-[calc(100vh-300px)] min-h-[300px] p-4 md:p-6 pt-0 md:pt-0 animate-in fade-in duration-200 max-md:max-h-none max-md:min-h-0 max-md:overflow-visible">
-            {loading && entries.length === 0 ? (
-              <FeedSkeleton count={8} />
-            ) : fetchError ? (
-              <ErrorState
-                title="Couldn\u2019t load activity log"
-                description={fetchError}
-                onRetry={() => fetchLogs(page)}
-              />
-            ) : entries.length === 0 ? (
-              <EmptyState
-                icon={ActivityIcon}
-                title="No Activity Recorded Yet"
-                description="Actions will appear here as you use the system. Try adding a vehicle or creating a diesel record."
-              />
-            ) : (
-              <div className="space-y-1">
-                {entries.map((entry) => {
-                  // Theme tokens, not slate-50/700: unmapped actions (the loan,
-                  // funding and attachment ones) rendered as a white tile with
-                  // near-invisible text in dark mode.
-                  const style = ACTION_STYLES[entry.action] || {
-                    bg: "bg-muted",
-                    text: "text-foreground",
-                    icon: "text-muted-foreground",
-                  };
-                  // "CREATE_LOAN" → "Create loan" when there's no curated label.
-                  const label =
-                    ACTION_LABELS[entry.action] ||
-                    entry.action.charAt(0) + entry.action.slice(1).toLowerCase().replace(/_/g, " ");
-                  const Icon = ACTION_ICONS[entry.action] || ActivityIcon;
+        {(loading && !log.data) || changingPage ? (
+          <LogSkeleton rows={Math.min(pageSize, 10)} />
+        ) : fetchError ? (
+          <ErrorState
+            title="Couldn\u2019t load activity log"
+            description={fetchError}
+            onRetry={() => log.reload()}
+          />
+        ) : entries.length === 0 ? (
+          <EmptyState
+            icon={ActivityIcon}
+            title="No activity yet"
+            description="Changes made anywhere in the system will be listed here."
+          />
+        ) : (
+          <LogFrame $busy={refreshing} aria-busy={refreshing}>
+          {groupByDay(entries).map((group) => (
+            <DayGroup key={group.day}>
+              <DayHeading level={2}>{dayHeading(group.day, today)}</DayHeading>
+              <Accordion>
+                {group.entries.map((entry) => {
+                  const style = TONE_STYLES[actionTone(entry.action)];
+                  const Icon = AREA_ICONS[actionArea(entry.action, entry.table_name)];
                   const details = entry.details || {};
-                  const vehicleNumber =
-                    (details.vehicle_number as string) ||
-                    ((details.changes as Record<string, unknown>)
-                      ?.vehicle_number as string) ||
-                    null;
+                  const subject = entrySubject(details, entry.record_id);
+                  const rows = detailRows(details);
 
                   return (
-                    <div
+                    <EntryItem
                       key={entry.id}
-                      className="group flex gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors"
+                      data-testid={`activity-log-entry-${entry.id}`}
+                      icon={
+                        <ActionTile $tone={style.bg}>
+                          <ToneIcon as={Icon} size={16} $tone={style.icon} />
+                        </ActionTile>
+                      }
+                      title={
+                        <EntryTitle>
+                          <ActionLabel $tone={style.text}>{actionLabel(entry.action)}</ActionLabel>
+                          {subject && <Subject>{subject}</Subject>}
+                        </EntryTitle>
+                      }
+                      description={entry.user_display_name || entry.user_email || "System"}
+                      trailing={
+                        <EntryTime
+                          title={new Date(entry.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                        >
+                          {timeOfDay(entry.created_at)}
+                        </EntryTime>
+                      }
                     >
-                      {/* Icon */}
-                      <div
-                        className={`shrink-0 flex items-center justify-center w-10 h-10 rounded-xl ${style.bg}`}
-                      >
-                        <Icon size={18} className={style.icon} />
-                      </div>
-
-                      {/* Content */}
-                      <div className="flex-1 min-w-0">
-                        <div className="flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-2">
-                          <span
-                            className={`text-sm font-semibold ${style.text}`}
-                          >
-                            {label}
-                          </span>
-                          {vehicleNumber && (
-                            <span className="text-sm text-foreground font-medium">
-                              · {vehicleNumber}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Details */}
-                        <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground w-full">
-                          {Object.entries(details)
-                            .filter(
-                              ([key]) =>
-                                key !== "vehicle_number" && key !== "changes",
-                            )
-                            .map(([key, value]) => (
-                              <span
-                                key={key}
-                                className="inline-flex max-w-full truncate items-baseline pr-1"
-                              >
-                                <span className="shrink-0">
-                                  {formatDetailKey(key)}:
-                                </span>{" "}
-                                <span className="text-foreground/70 truncate ml-1">
-                                  {formatDetailValue(value)}
-                                </span>
-                              </span>
-                            ))}
-                          {!!details.changes &&
-                            typeof details.changes === "object" &&
-                            Object.entries(
-                              details.changes as Record<string, unknown>,
-                            )
-                              .filter(([key]) => key !== "updated_by")
-                              .slice(0, 4)
-                              .map(([key, value]) => (
-                                <span
-                                  key={key}
-                                  className="inline-flex max-w-full truncate items-baseline pr-1"
-                                >
-                                  <span className="shrink-0">
-                                    {formatDetailKey(key)}:
-                                  </span>{" "}
-                                  <span className="text-foreground/70 truncate ml-1">
-                                    {formatDetailValue(value)}
-                                  </span>
-                                </span>
-                              ))}
-                        </div>
-
-                        {/* User + Time */}
-                        <div className="mt-1.5 flex items-center gap-3 text-xs text-muted-foreground/70">
-                          <span className="flex items-center gap-1">
-                            <UserIcon size={12} />
-                            {entry.user_display_name || entry.user_email || "System"}
-                          </span>
-                          <span className="flex items-center gap-1">
-                            <ClockIcon size={12} />
-                            {formatRelativeTime(entry.created_at)}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
+                      {rows.length === 0 ? (
+                        <NoDetails>No other details were recorded.</NoDetails>
+                      ) : (
+                        <DetailList>
+                          {rows.map((row) => (
+                            <Fragment key={row.key}>
+                              <DetailTerm>{row.label}</DetailTerm>
+                              <DetailValue>{row.value}</DetailValue>
+                            </Fragment>
+                          ))}
+                        </DetailList>
+                      )}
+                    </EntryItem>
                   );
                 })}
-              </div>
-            )}
-          </div>
+              </Accordion>
+            </DayGroup>
+          ))}
+          </LogFrame>
+        )}
 
-          {/* Pagination */}
-          {total > 0 && (
-            <div className="relative z-20 shrink-0 border-t border-border bg-background px-4 py-2 shadow-[0_-4px_6px_-4px_rgba(0,0,0,0.05)]">
-              <Pagination
-                page={page}
-                totalCount={total}
-                pageSize={pageSize}
-                loading={loading}
-                autoLoad
-                pageSizeOptions={[10, 20, 50, 100]}
-                onPageChange={(p) => setPage(p)}
-                onPageSizeChange={(newSize) => {
-                  setPageSize(newSize);
-                  setPage(1); // Reset to page 1
-                }}
-              />
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        {total > 0 && (
+          <PagingBar>
+            <Pagination
+              page={page}
+              totalCount={total}
+              pageSize={pageSize}
+              loading={loading}
+              autoLoad
+              pageSizeOptions={[10, 20, 50, 100]}
+              onPageChange={(p) => {
+                setPage(p);
+                // The new page starts at the top of the list, not where the pager was.
+                if (!isMobile) {
+                  document
+                    .querySelector('[data-testid="app-admin-activity-log-card-1"]')
+                    ?.scrollIntoView({ block: "start", behavior: "smooth" });
+                }
+              }}
+              onPageSizeChange={(newSize) => {
+                setPageSize(newSize);
+                setPage(1);
+              }}
+            />
+          </PagingBar>
+        )}
+      </AppAdminActivityLogCard1>
 
       {isSuperAdmin && purgeOpen && (
         <ConfirmModal
@@ -482,70 +355,66 @@ export default function ActivityLogPage() {
             confirmPhrase !== PURGE_CONFIRM_PHRASE
           }
           error={purgeError}
-          icon={<AlertTriangleIcon size={24} style={{ color: "#dc2626" }} />}
+          icon={<StyledAlertTriangleIcon size={24} />}
         >
-          <div className="flex w-full flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="purge-window">Delete entries</Label>
-              <Select
-                data-testid="app-admin-activity-log-select-1"
-                value={String(purgeMonths)}
-                onValueChange={(v) => setPurgeMonths(Number(v))}
-              >
-                <SelectTrigger id="purge-window" className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {RETENTION_OPTIONS.map((opt) => (
-                    <SelectItem key={opt.months} value={String(opt.months)}>
-                      {opt.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Nothing from the last 60 days can be deleted.
-              </p>
-            </div>
+          <Stack4>
+            <Stack5 label="Delete entries" htmlFor="purge-window" hint="Nothing from the last 60 days can be deleted.">
+              {(control) => (
+                <Select
+                  data-testid="app-admin-activity-log-select-1"
+                  value={String(purgeMonths)}
+                  onValueChange={(v) => setPurgeMonths(Number(v))}
+                >
+                  <StyledSelectTrigger {...control}>
+                    <SelectValue />
+                  </StyledSelectTrigger>
+                  <SelectContent>
+                    {RETENTION_OPTIONS.map((opt) => (
+                      <SelectItem key={opt.months} value={String(opt.months)}>
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </Stack5>
 
-            <div className="rounded-xl border border-border bg-muted/40 px-3 py-2 text-sm">
+            <Box8>
               {previewLoading ? (
-                <span className="text-muted-foreground">Checking…</span>
+                <Text6>Checking…</Text6>
               ) : purgePreview === null ? (
-                <span className="text-muted-foreground">—</span>
+                <Text6>—</Text6>
               ) : purgePreview === 0 ? (
-                <span className="text-muted-foreground">
+                <Text6>
                   No entries are older than this. Nothing to delete.
-                </span>
+                </Text6>
               ) : (
-                <span>
-                  <span className="font-semibold text-destructive">
+                <Text>
+                  <Text7>
                     {purgePreview}
-                  </span>{" "}
+                  </Text7>{" "}
                   of {total} entries will be permanently deleted, leaving{" "}
                   {total - purgePreview}.
-                </span>
+                </Text>
               )}
-            </div>
+            </Box8>
 
             {purgePreview !== null && purgePreview > 0 && (
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="purge-confirm">
-                  Type {PURGE_CONFIRM_PHRASE} to confirm
-                </Label>
-                <Input
-                  id="purge-confirm"
-                  value={confirmPhrase}
-                  autoComplete="off"
-                  disabled={purgeLoading}
-                  onChange={(e) => setConfirmPhrase(e.target.value)}
-                  placeholder={PURGE_CONFIRM_PHRASE}
-                />
-              </div>
+              <Stack5 label={<>Type {PURGE_CONFIRM_PHRASE} to confirm</>} htmlFor="purge-confirm">
+                {(control) => (
+                  <Input {...control}
+                    value={confirmPhrase}
+                    autoComplete="off"
+                    disabled={purgeLoading}
+                    onChange={(e) => setConfirmPhrase(e.target.value)}
+                    placeholder={PURGE_CONFIRM_PHRASE}
+                  />
+                )}
+              </Stack5>
             )}
-          </div>
+          </Stack4>
         </ConfirmModal>
       )}
-    </div>
+    </Box2>
   );
 }

@@ -1,4 +1,4 @@
-import type { VehicleType } from "@/app/admin/vehicles/vehicles.types";
+import type { VehicleType } from "@/components/vehiclesPage/vehiclesPage.types";
 
 export type TripBookingStatus = "confirmed" | "completed" | "cancelled";
 

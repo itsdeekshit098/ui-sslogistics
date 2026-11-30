@@ -651,3 +651,216 @@ describe("DELETE /api/vehicles", () => {
     expect(res.status).toBe(200);
   });
 });
+
+/** The query builder of the Nth `.from(table)` call, to inspect its chain calls. */
+function builderOf(supa: ReturnType<typeof mockSupabaseAdmin>, index = 0) {
+  return supa.from.mock.results[index].value as Record<string, { mock: { calls: unknown[][] } }>;
+}
+
+describe("GET /api/vehicles — query checks", () => {
+  const okList = () =>
+    mockSupabaseAdmin(
+      { vehicles: [{ data: [], error: null, count: 0 }] },
+      { get_vehicles_summary: [{ data: [], error: null }] },
+    );
+
+  it("treats a fractional page as page 1 instead of sending a fractional range", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    const supa = okList();
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest("http://localhost/api/vehicles?page=1.5&pageSize=10"));
+
+    expect(res.status).toBe(200);
+    expect(builderOf(supa).range.mock.calls[0]).toEqual([0, 9]);
+  });
+
+  it("caps the page size at 200", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    const supa = okList();
+    const { GET } = await importRoute();
+
+    await GET(new NextRequest("http://localhost/api/vehicles?pageSize=500"));
+
+    expect(builderOf(supa).range.mock.calls[0]).toEqual([0, 199]);
+  });
+
+  it("400s on an unknown fcStatus or insuranceStatus instead of ignoring it", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    okList();
+    const { GET } = await importRoute();
+
+    const fc = await GET(new NextRequest("http://localhost/api/vehicles?fcStatus=soon"));
+    const ins = await GET(new NextRequest("http://localhost/api/vehicles?insuranceStatus=x"));
+
+    expect(fc.status).toBe(400);
+    expect(ins.status).toBe(400);
+  });
+
+  it("escapes a backslash in the search text, not only % and _", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    const supa = okList();
+    const { GET } = await importRoute();
+
+    await GET(new NextRequest("http://localhost/api/vehicles?search=" + encodeURIComponent("KA\\_1")));
+
+    expect(builderOf(supa).ilike.mock.calls[0]).toEqual(["vehicle_number", "%KA\\\\\\_1%"]);
+  });
+
+  it("asks for the stats at the same time as the list, not after it", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin(
+      { vehicles: [{ data: null, error: { message: "timeout" } }] },
+      { get_vehicles_summary: [{ data: [], error: null }] },
+    );
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest("http://localhost/api/vehicles"));
+
+    expect(res.status).toBe(500);
+    // Sequential code never reached the RPC when the list failed.
+    expect(supa.rpcCallCount("get_vehicles_summary")).toBe(1);
+  });
+});
+
+describe("POST /api/vehicles — body checks", () => {
+  const post = async (body: unknown) => {
+    const { POST } = await importRoute();
+    return POST(jsonRequest("http://localhost/api/vehicles", "POST", body));
+  };
+
+  beforeEach(() => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+  });
+
+  it("400s on malformed JSON instead of a 500", async () => {
+    mockSupabaseAdmin({});
+    const { POST } = await importRoute();
+
+    const res = await POST(
+      new NextRequest("http://localhost/api/vehicles", { method: "POST", body: "{not json" }),
+    );
+
+    expect(res.status).toBe(400);
+  });
+
+  it("400s on a body that is not an object", async () => {
+    mockSupabaseAdmin({});
+    expect((await post([MINIMAL_CAR])).status).toBe(400);
+    expect((await post(null)).status).toBe(400);
+  });
+
+  it("400s when the vehicle number is missing or blank", async () => {
+    mockSupabaseAdmin({});
+    expect((await post({ vehicle_type: "CAR", seating_capacity: 4 })).status).toBe(400);
+    expect((await post({ ...MINIMAL_CAR, vehicle_number: "   " })).status).toBe(400);
+  });
+
+  it("400s when a text field is not text, rather than storing [object Object]", async () => {
+    mockSupabaseAdmin({});
+    expect((await post({ ...MINIMAL_CAR, company: { a: 1 } })).status).toBe(400);
+    expect((await post({ ...MINIMAL_CAR, vehicle_number: 1234 })).status).toBe(400);
+  });
+
+  it("400s when a text field is too long", async () => {
+    mockSupabaseAdmin({});
+    expect((await post({ ...MINIMAL_CAR, model: "x".repeat(101) })).status).toBe(400);
+    expect((await post({ ...MINIMAL_CAR, vehicle_number: "K".repeat(21) })).status).toBe(400);
+  });
+
+  it("400s on out-of-range or malformed numbers", async () => {
+    mockSupabaseAdmin({});
+    expect((await post({ ...MINIMAL_CAR, seating_capacity: 4.5 })).status).toBe(400);
+    expect((await post({ ...MINIMAL_CAR, seating_capacity: "12abc" })).status).toBe(400);
+    expect((await post({ ...MINIMAL_CAR, seating_capacity: 1000 })).status).toBe(400);
+    expect((await post({ ...MINIMAL_CAR, expected_kml: -3 })).status).toBe(400);
+    expect((await post({ ...MINIMAL_CAR, tank_capacity: 1e20 })).status).toBe(400);
+    expect((await post({ ...MINIMAL_CAR, tank_capacity: true })).status).toBe(400);
+  });
+
+  it("accepts numeric strings and stores them as numbers", async () => {
+    const supa = mockSupabaseAdmin({ vehicles: [{ data: { id: 7 }, error: null }] });
+
+    const res = await post({ ...MINIMAL_CAR, seating_capacity: "7", expected_kml: "12.5" });
+
+    expect(res.status).toBe(201);
+    const inserted = (builderOf(supa).insert.mock.calls[0][0] as Record<string, unknown>[])[0];
+    expect(inserted.seating_capacity).toBe(7);
+    expect(inserted.expected_kml).toBe(12.5);
+  });
+
+  it("400s on a fractional owner id instead of querying with it", async () => {
+    const supa = mockSupabaseAdmin({});
+
+    const res = await post({ ...MINIMAL_CAR, owner_entity_id: 1.5 });
+
+    expect(res.status).toBe(400);
+    expect(supa.callCount("entities")).toBe(0);
+  });
+});
+
+describe("PUT /api/vehicles — id and body checks", () => {
+  const put = async (body: unknown) => {
+    const { PUT } = await importRoute();
+    return PUT(jsonRequest("http://localhost/api/vehicles", "PUT", body));
+  };
+
+  beforeEach(() => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+  });
+
+  it("400s on malformed JSON instead of a 500", async () => {
+    mockSupabaseAdmin({});
+    const { PUT } = await importRoute();
+
+    const res = await PUT(
+      new NextRequest("http://localhost/api/vehicles", { method: "PUT", body: "{not json" }),
+    );
+
+    expect(res.status).toBe(400);
+  });
+
+  it("400s on an id that is not a whole positive number", async () => {
+    mockSupabaseAdmin({});
+    expect((await put({ id: 1.5, status: "Active" })).status).toBe(400);
+    expect((await put({ id: "abc", status: "Active" })).status).toBe(400);
+    expect((await put({ id: -2, status: "Active" })).status).toBe(400);
+  });
+
+  it("404s when the vehicle does not exist", async () => {
+    mockSupabaseAdmin({ vehicles: [{ data: null, error: { code: "PGRST116" } }] });
+
+    const res = await put({ id: 999, status: "Active" });
+
+    expect(res.status).toBe(404);
+  });
+
+  it("400s when renaming the vehicle number to blank", async () => {
+    mockSupabaseAdmin({});
+    expect((await put({ id: 1, vehicle_number: "" })).status).toBe(400);
+  });
+
+  it("applies the same text and number checks as POST", async () => {
+    mockSupabaseAdmin({});
+    expect((await put({ id: 1, model: ["x"] })).status).toBe(400);
+    expect((await put({ id: 1, tank_capacity: -1 })).status).toBe(400);
+  });
+
+  it("still accepts an id sent as a numeric string", async () => {
+    mockSupabaseAdmin({ vehicles: [{ data: { vehicle_number: "KA01AB1234" }, error: null }] });
+    expect((await put({ id: "1", status: "Active" })).status).toBe(200);
+  });
+});
+
+describe("DELETE /api/vehicles — id checks", () => {
+  it("400s on an id that is not a whole positive number", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({});
+    const { DELETE } = await importRoute();
+
+    const res = await DELETE(new NextRequest("http://localhost/api/vehicles?id=1.5"));
+
+    expect(res.status).toBe(400);
+    expect(supa.callCount("vehicles")).toBe(0);
+  });
+});

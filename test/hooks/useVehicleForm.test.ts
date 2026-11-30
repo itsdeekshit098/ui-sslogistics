@@ -2,7 +2,7 @@
 import { describe, it, expect, vi } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { useVehicleForm } from "@/hooks/useVehicleForm";
-import { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 
 function baseVehicle(overrides: Partial<Vehicle> = {}): Vehicle {
   return {

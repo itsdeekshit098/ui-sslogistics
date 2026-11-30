@@ -1,18 +1,19 @@
 "use client";
-
-import { Sidebar } from "@/components/layout/sidebar";
+import { ToastProvider } from "@ui/components/toast";
 import { SignOutButton } from "@/components/signOutButton";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { Button } from "@ui/components/button";
-import { MobileTopBar } from "@/components/layout/mobileTopBar";
 import { RouteAccent } from "@/components/layout/routeAccent";
 import { MobileDrawer, MobileDrawerContext } from "@/components/layout/mobileDrawer";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { callApi } from "@/lib/callApi";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { ThemeToggle } from "@/components/themeToggle";
 import { NotificationBell } from "@/components/notificationBell";
+import { StoreProvider } from "@/components/storeProvider";
+import { Spinner } from "@ui/components/spinner";
+import { AdminBoot, AdminLayout2, AdminMain, Box2, Box3, Box4, Box5, Box6, Box7, Row, Row2, Stack, Stack2, StyledMobileTopBar, StyledSidebar, Text2, Text3 } from "./layout.styled";
 
 /** 15 minutes idle → silent auto-logout */
 const IDLE_MS = 15 * 60 * 1000;
@@ -84,15 +85,11 @@ export default function AdminLayout({
   // ── Idle Timeout — silent logout after 15 min ─────────
   const handleIdleTimeout = useCallback(async () => {
     idleTimeoutTriggeredRef.current = true;
-    try {
-      await fetch("/api/auth/signout", { method: "POST" });
-    } catch {
-      // Best-effort sign out
-    } finally {
-      await refreshSession();
-      router.push("/login?reason=idle_timeout");
-      router.refresh();
-    }
+    // Best-effort sign out: the user is sent to the login page either way.
+    await callApi("/api/auth/signout", { method: "POST" });
+    await refreshSession();
+    router.push("/login?reason=idle_timeout");
+    router.refresh();
   }, [router, refreshSession]);
 
   useIdleTimeout({
@@ -100,82 +97,93 @@ export default function AdminLayout({
     onTimeout: handleIdleTimeout,
   });
 
+  // Until we know who is signed in, the menu and the page can't be drawn for
+  // the right role, so the whole screen shows one spinner instead of a shell
+  // of placeholder bars.
+  if (loading) {
+    return (
+      <AdminBoot role="status" aria-label="Loading" data-testid="admin-boot">
+        <Spinner size="lg" centered label="Loading…" />
+      </AdminBoot>
+    );
+  }
+
   return (
-    <div className="flex h-[100dvh] w-full flex-col md:flex-row overflow-hidden bg-background">
+    <StoreProvider>
+    <ToastProvider>
+    <Stack>
         {/* Desktop Sidebar */}
-        <Sidebar
-          className="hidden md:block h-[100dvh] border-r border-border/50"
+        <StyledSidebar
           collapsed={isSidebarCollapsed}
           onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
         />
 
-        <div
-          className="relative flex flex-1 flex-col min-w-0 overflow-hidden"
+        <AdminLayout2
           data-testid="admin-layout"
         >
           {/* Mobile app bar — replaces the desktop header below md. The
               dashboard draws its own header with the menu button in it. */}
           {isMobile && pathname !== "/admin" && (
-            <MobileTopBar className="md:hidden" onOpenMenu={openMobileMenu} />
+            <StyledMobileTopBar onOpenMenu={openMobileMenu} />
           )}
 
           {/* Desktop Header */}
-          <header className="hidden md:flex h-14 shrink-0 items-center justify-end gap-3 bg-card px-6 z-30 border-b border-border shadow-sm">
+          <Row forwardedAs="header">
             <NotificationBell />
             <ThemeToggle />
-            <div className="h-6 w-px bg-border" />
-            <div
-              className="relative"
+            <Box2 />
+            <Box3
               onMouseEnter={handleUserMenuEnter}
               onMouseLeave={handleUserMenuLeave}
             >
-              <Button
+              <Row2
                 variant="outline"
                 type="button"
                 onClick={() => setIsUserMenuOpen((prev) => !prev)}
                 aria-expanded={isUserMenuOpen}
                 aria-haspopup="true"
                 aria-label="User Account Menu"
-                className="flex h-9 w-9 p-0 items-center justify-center rounded-xl bg-primary text-sm font-bold text-primary-foreground cursor-pointer hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-all"
               >
                 {(user?.displayName || user?.email)?.charAt(0).toUpperCase() || "U"}
-              </Button>
+              </Row2>
 
               {isUserMenuOpen && (
-                <div className="absolute top-full right-0 pt-2 z-[9999] animate-in fade-in-0 zoom-in-95 duration-100">
+                <Box4>
                   {/* Custom Beak Arrow pointing to user icon */}
-                  <div className="absolute top-[3px] right-[13px] w-2.5 h-2.5 bg-card border-l border-t border-border rotate-45 z-30" />
+                  <Box5 />
 
-                  <div className="p-2 bg-card border border-border rounded-md shadow-2xl drop-shadow-sm flex flex-col gap-1 min-w-[200px] text-card-foreground relative z-20">
-                    <div className="px-2 py-1.5">
-                      <span className="text-[11px] font-medium text-muted-foreground block mb-0.5 uppercase tracking-wider">
+                  <Stack2>
+                    <Box6>
+                      <Text2>
                         Account
-                      </span>
-                      <span className="text-sm font-semibold truncate block">
+                      </Text2>
+                      <Text3>
                         {user?.displayName || user?.email || "User"}
-                      </span>
-                    </div>
-                    <div className="h-px w-full bg-border my-0.5"></div>
+                      </Text3>
+                    </Box6>
+                    <Box7></Box7>
                     <SignOutButton variant="mobile" />
-                  </div>
-                </div>
+                  </Stack2>
+                </Box4>
               )}
-            </div>
-          </header>
+            </Box3>
+          </Row>
 
-          <main
+          <AdminMain forwardedAs="main"
             // Phones: globals.css gives this extra bottom padding so the
             // last row can scroll clear of the floating "+".
-            className="flex-1 overflow-y-auto p-4 md:p-6 bg-background transition-colors duration-300 scrollbar-custom"
+            className="scrollbar-custom"
             data-testid="admin-main"
           >
             <MobileDrawerContext.Provider value={openMobileMenu}>
               <RouteAccent>{children}</RouteAccent>
             </MobileDrawerContext.Provider>
-          </main>
-        </div>
+          </AdminMain>
+        </AdminLayout2>
 
         {isMobile && <MobileDrawer open={isMobileMenuOpen} onClose={closeMobileMenu} />}
-    </div>
+    </Stack>
+    </ToastProvider>
+    </StoreProvider>
   );
 }

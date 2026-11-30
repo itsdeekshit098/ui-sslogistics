@@ -1,11 +1,16 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
+import { driversList as storedDrivers } from "@/store/lists";
+import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
+import { Alert } from "@ui/components/alert";
+import { useOptionalToast } from "@ui/components/toast";
+import { FormField } from "@ui/components/formField";
+import React, { useState, useMemo } from "react";
+import { callApi } from "@/lib/callApi";
 import { CreateDieselModalProps } from "./createDieselModal.types";
-import { SaveIcon, AlertTriangleIcon, UserPlusIcon } from "@ui/icons";
-import { Spinner } from "@ui/components/spinner";
+import { SaveIcon, UserPlusIcon } from "@ui/icons";
 import { Combobox } from "@ui/components/combobox";
-import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
 import { Textarea } from "@ui/components/textarea";
@@ -16,27 +21,20 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
-import {
-  Modal,
-  ModalContent,
-  ModalHeader,
-  ModalTitle,
-  ModalDescription,
-  ModalBody,
-} from "@ui/components/modal";
+import { Modal, ModalHeader, ModalTitle, ModalBody, ModalFooter } from "@ui/components/modal";
 import { AddDriverModal } from "@/components/addDriverModal";
 import type { Driver } from "@/components/driversPage/driversPage.types";
 import type {
   FillType,
   PaymentMethod,
 } from "@/app/admin/diesel-records/dieselRecords.types";
-import { vehicleLabel } from "@/lib/vehicleLabel";
-
-const MODAL_GRID = "grid grid-cols-1 sm:grid-cols-2 gap-4";
-const MODAL_LABEL_SPACE = "space-y-2";
+import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
+import { Box2, Box3, Box4, Box5, Box6, ComponentsCreateDieselModalCreateDieselModalButton1, Grid, Row, Row2, Row3, StyledAlertTriangleIcon, StyledModalContent, StyledModalDescription, Text2, Text3 } from "./createDieselModal.styled";
+import { todayInIndia } from "@/lib/dateOnly";
+import { DatePicker } from "@ui/components/datePicker";
 
 const getDefaultFormData = () => ({
-  date: new Date().toISOString().split("T")[0],
+  date: todayInIndia(),
   time: new Date().toTimeString().split(" ")[0].substring(0, 5),
   vehicleId: "",
   driverName: "",
@@ -59,6 +57,8 @@ const CreateDieselForm: React.FC<{
   vehicles: CreateDieselModalProps["vehicles"];
   defaultVehicleId?: string;
 }> = ({ onClose, onSuccess, vehicles, defaultVehicleId }) => {
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const { toast } = useOptionalToast();
   const [formData, setFormData] = useState(() => ({
     ...getDefaultFormData(),
     vehicleId: defaultVehicleId ?? "",
@@ -66,36 +66,16 @@ const CreateDieselForm: React.FC<{
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-  const [driversList, setDriversList] = useState<Driver[]>([]);
+  // Drivers for the name picker. A failed load just leaves it empty: the name can still be typed.
+  // Every driver, inactive included, from the store; the picker filters what it offers.
+  const driverList = useStoredList(storedDrivers);
+  const driversList = driverList.list;
   const [showAddDriver, setShowAddDriver] = useState(false);
 
-  useEffect(() => {
-    fetch("/api/drivers?pageSize=100")
-      .then((res) => res.json())
-      .then((json) => {
-        const arr = json.data?.data ?? json.data;
-        if (Array.isArray(arr)) setDriversList(arr);
-      })
-      .catch(() => {});
-  }, []);
-
   const handleDriverAdded = (newDriver: Driver) => {
-    setDriversList((prev) => [...prev, newDriver]);
     setFormData((prev) => ({ ...prev, driverName: newDriver.name }));
     setShowAddDriver(false);
   };
-
-  const handleClose = useCallback(() => {
-    if (!loading) onClose();
-  }, [loading, onClose]);
-
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !showAddDriver) handleClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleClose, showAddDriver]);
 
   const selectedVehicle = vehicles.find(
     (v) => v.id.toString() === formData.vehicleId,
@@ -156,43 +136,36 @@ const CreateDieselForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    try {
-      const fillDate = new Date(
-        `${formData.date}T${formData.time}:00`,
-      ).toISOString();
+    const fillDate = new Date(
+      `${formData.date}T${formData.time}:00`,
+    ).toISOString();
 
-      const payload = {
-        vehicle_id: parseInt(formData.vehicleId),
-        driver_name: formData.driverName,
-        fill_date: fillDate,
-        fill_type: formData.fillType,
-        fuel_litres: parseFloat(formData.fuelLitres),
-        price_per_l: formData.pricePerL ? parseFloat(formData.pricePerL) : 0,
-        current_odo: parseFloat(formData.currentOdo),
-        station: formData.station || undefined,
-        payment_method: formData.paymentMethod || undefined,
-        receipt_number: formData.receiptNumber || undefined,
-        notes: formData.notes || undefined,
-      };
+    const payload = {
+      vehicle_id: parseInt(formData.vehicleId),
+      driver_name: formData.driverName,
+      fill_date: fillDate,
+      fill_type: formData.fillType,
+      fuel_litres: parseFloat(formData.fuelLitres),
+      price_per_l: formData.pricePerL ? parseFloat(formData.pricePerL) : 0,
+      current_odo: parseFloat(formData.currentOdo),
+      station: formData.station || undefined,
+      payment_method: formData.paymentMethod || undefined,
+      receipt_number: formData.receiptNumber || undefined,
+      notes: formData.notes || undefined,
+    };
 
-      const response = await fetch("/api/diesel-records", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      const data = await response.json();
-
-      if (response.ok) {
-        await onSuccess();
-        setLoading(false);
-        onClose();
-      } else {
-        setSubmitError(data.error || "Failed to save record");
-        setLoading(false);
-      }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : "Network error");
+    const result = await callApi("/api/diesel-records", {
+      method: "POST",
+      body: payload,
+      fallbackError: "Failed to save record",
+    });
+    if (result.ok) {
+      toast({ title: "Diesel record added", tone: "success" });
+      await onSuccess();
+      setLoading(false);
+      onClose();
+    } else {
+      setSubmitError(result.error);
       setLoading(false);
     }
   };
@@ -208,78 +181,60 @@ const CreateDieselForm: React.FC<{
     <>
       <ModalHeader>
         <ModalTitle>New Diesel Entry</ModalTitle>
-        <ModalDescription className="hidden sm:block">
+        <StyledModalDescription>
           Record fuel consumption for a vehicle.
-        </ModalDescription>
+        </StyledModalDescription>
       </ModalHeader>
       <ModalBody>
-        <div className="space-y-6">
+        <Box2>
         {/* Warnings */}
         {warnings.length > 0 && (
-          <div className="bg-warning/10 border border-warning/20 px-4 py-3 rounded-md space-y-1">
+          <Box3>
             {warnings.map((w, i) => (
-              <div
+              <Row
                 key={i}
-                className="flex items-center gap-2 text-sm text-warning"
               >
-                <AlertTriangleIcon size={16} className="shrink-0" />
+                <StyledAlertTriangleIcon size={16} />
                 {w}
-              </div>
+              </Row>
             ))}
-          </div>
+          </Box3>
         )}
 
         {/* Form Fields */}
-        <div className="space-y-4">
+        <Box4>
           {/* Date & Time */}
-          <div className={MODAL_GRID}>
-            <div className={MODAL_LABEL_SPACE}>
-              <Label htmlFor="date">
-                Date <span className="text-destructive">*</span>
-              </Label>
-              <Input disabled={loading}
-                data-testid="components-createDieselModal-createDieselModal-input-1"
-                id="date"
-                type="date"
-                value={formData.date}
-                onChange={handleChange}
-                className={
-                  fieldErrors.date
-                    ? "border-destructive focus-visible:ring-destructive"
-                    : ""
-                }
-              />
-              {fieldErrors.date && (
-                <p className="text-xs text-destructive">{fieldErrors.date}</p>
+          <Grid>
+            <FormField label="Date" required htmlFor="date" error={fieldErrors.date}>
+              {(control) => (
+                <DatePicker {...control} disabled={loading}
+                  data-testid="components-createDieselModal-createDieselModal-input-1"
+                  today={todayInIndia()}
+                  max={todayInIndia()}
+                  value={formData.date || null}
+                  onValueChange={(value) => {
+                    setFormData((prev) => ({ ...prev, date: value ?? "" }));
+                    setSubmitError(null);
+                    setFieldErrors((prev) => ({ ...prev, date: "" }));
+                  }}
+                  invalid={Boolean(fieldErrors.date)}
+                />
               )}
-            </div>
-            <div className={MODAL_LABEL_SPACE}>
-              <Label htmlFor="time">
-                Time <span className="text-destructive">*</span>
-              </Label>
-              <Input disabled={loading}
-                data-testid="components-createDieselModal-createDieselModal-input-2"
-                id="time"
-                type="time"
-                value={formData.time}
-                onChange={handleChange}
-                className={
-                  fieldErrors.time
-                    ? "border-destructive focus-visible:ring-destructive"
-                    : ""
-                }
-              />
-              {fieldErrors.time && (
-                <p className="text-xs text-destructive">{fieldErrors.time}</p>
+            </FormField>
+            <FormField label="Time" required htmlFor="time" error={fieldErrors.time}>
+              {(control) => (
+                <Input {...control} disabled={loading}
+                  data-testid="components-createDieselModal-createDieselModal-input-2"
+                  type="time"
+                  value={formData.time}
+                  onChange={handleChange}
+                />
               )}
-            </div>
-          </div>
+            </FormField>
+          </Grid>
 
           {/* Vehicle */}
-          <div className={MODAL_LABEL_SPACE}>
-            <Label htmlFor="vehicleId">
-              Vehicle <span className="text-destructive">*</span>
-            </Label>
+          <FormField label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId} hint={selectedVehicle ? <>Tank: {selectedVehicle.tank_capacity ?? "—"}L · Exp Km/L:{" "}{selectedVehicle.expected_kml ?? "—"}</> : undefined}>
             <Combobox disabled={loading}
               id="vehicleId"
               data-testid="components-createDieselModal-createDieselModal-select-1"
@@ -294,31 +249,15 @@ const CreateDieselForm: React.FC<{
               getOptionLabel={(vehicle) =>
                 vehicleLabel(vehicle)
               }
-              getOptionKeywords={(vehicle) => [
-                vehicle.vehicle_number,
-                vehicle.company,
-                vehicle.model,
-              ]}
+              getOptionKeywords={vehicleKeywords}
               placeholder="Search vehicle..."
-              emptyMessage="No vehicles found."
+              emptyMessage={vehicleEmptyMessage}
               invalid={Boolean(fieldErrors.vehicleId)}
             />
-            {fieldErrors.vehicleId && (
-              <p className="text-xs text-destructive">{fieldErrors.vehicleId}</p>
-            )}
-            {selectedVehicle && (
-              <p className="text-xs text-muted-foreground">
-                Tank: {selectedVehicle.tank_capacity ?? "—"}L · Exp Km/L:{" "}
-                {selectedVehicle.expected_kml ?? "—"}
-              </p>
-            )}
-          </div>
+          </FormField>
 
           {/* Driver */}
-          <div className={MODAL_LABEL_SPACE}>
-            <Label htmlFor="driverName">
-              Driver Name <span className="text-destructive">*</span>
-            </Label>
+          <FormField label="Driver Name" required htmlFor="driverName" error={fieldErrors.driverName}>
             <Combobox disabled={loading}
               id="driverName"
               data-testid="components-createDieselModal-createDieselModal-driver-typeahead"
@@ -344,13 +283,14 @@ const CreateDieselForm: React.FC<{
               }
               getOptionKeywords={(d) => [d.name, d.phone || "", d.place || ""]}
               placeholder="Search drivers..."
-              emptyMessage="No drivers found."
+              loading={driverList.loading}
+              loadingMessage="Loading drivers…"
+              emptyMessage={listEmptyMessage(driverList.error, "No drivers found.")}
               invalid={Boolean(fieldErrors.driverName)}
               footer={
-                <Button
+                <Row2
                   variant="ghost"
                   type="button"
-                  className="flex items-center justify-start gap-2 w-full px-3 py-2 text-sm text-primary hover:bg-muted transition-colors rounded-none h-auto"
                   onPointerDown={(e) => {
                     e.stopPropagation();
                   }}
@@ -358,225 +298,180 @@ const CreateDieselForm: React.FC<{
                 >
                   <UserPlusIcon size={14} />
                   Add New Driver
-                </Button>
+                </Row2>
               }
             />
-            {fieldErrors.driverName && (
-              <p className="text-xs text-destructive">{fieldErrors.driverName}</p>
-            )}
-          </div>
+          </FormField>
 
           {/* Fill Type & Odometer */}
-          <div className={MODAL_GRID}>
-            <div className={MODAL_LABEL_SPACE}>
+          <Grid>
+            <Box5>
               <Label>
-                Fill Type <span className="text-destructive">*</span>
+                Fill Type <Text2>*</Text2>
               </Label>
-              <div className="flex gap-2">
-                <Button
+              <Row3>
+                <ComponentsCreateDieselModalCreateDieselModalButton1
                   data-testid="components-createDieselModal-createDieselModal-button-1"
                   type="button"
                   disabled={loading}
                   variant={formData.fillType === "full" ? "default" : "outline"}
-                  className="flex-1"
                   onClick={() =>
                     setFormData((prev) => ({ ...prev, fillType: "full" }))
                   }
                 >
                   Full Fill
-                </Button>
-                <Button
+                </ComponentsCreateDieselModalCreateDieselModalButton1>
+                <ComponentsCreateDieselModalCreateDieselModalButton1
                   data-testid="components-createDieselModal-createDieselModal-button-2"
                   type="button"
                   disabled={loading}
                   variant={
                     formData.fillType === "partial" ? "default" : "outline"
                   }
-                  className="flex-1"
                   onClick={() =>
                     setFormData((prev) => ({ ...prev, fillType: "partial" }))
                   }
                 >
                   Partial Fill
-                </Button>
-              </div>
-            </div>
-            <div className={MODAL_LABEL_SPACE}>
-              <Label htmlFor="currentOdo">
-                Current Odometer (km) <span className="text-destructive">*</span>
-              </Label>
-              <Input disabled={loading}
-                data-testid="components-createDieselModal-createDieselModal-input-4"
-                id="currentOdo"
-                type="number"
-                placeholder="0"
-                min="0"
-                value={formData.currentOdo}
-                onChange={handleChange}
-                onWheel={(e) => e.currentTarget.blur()}
-                className={
-                  fieldErrors.currentOdo
-                    ? "border-destructive focus-visible:ring-destructive"
-                    : ""
-                }
-              />
-              {fieldErrors.currentOdo && (
-                <p className="text-xs text-destructive">{fieldErrors.currentOdo}</p>
+                </ComponentsCreateDieselModalCreateDieselModalButton1>
+              </Row3>
+            </Box5>
+            <FormField label="Current Odometer (km)" required htmlFor="currentOdo" error={fieldErrors.currentOdo}>
+              {(control) => (
+                <Input {...control} disabled={loading}
+                  data-testid="components-createDieselModal-createDieselModal-input-4"
+                  type="number"
+                  placeholder="0"
+                  min="0"
+                  value={formData.currentOdo}
+                  onChange={handleChange}
+                  onWheel={(e) => e.currentTarget.blur()}
+                />
               )}
-            </div>
-          </div>
+            </FormField>
+          </Grid>
 
           {/* Fuel & Price */}
-          <div className={MODAL_GRID}>
-            <div className={MODAL_LABEL_SPACE}>
-              <Label htmlFor="fuelLitres">
-                Fuel Added (Litres) <span className="text-destructive">*</span>
-              </Label>
-              <Input disabled={loading}
-                data-testid="components-createDieselModal-createDieselModal-input-5"
-                id="fuelLitres"
-                type="number"
-                placeholder="0.00"
-                step="0.01"
-                min="0"
-                value={formData.fuelLitres}
-                onChange={handleChange}
-                onWheel={(e) => e.currentTarget.blur()}
-                className={
-                  fieldErrors.fuelLitres
-                    ? "border-destructive focus-visible:ring-destructive"
-                    : ""
-                }
-              />
-              {fieldErrors.fuelLitres && (
-                <p className="text-xs text-destructive">{fieldErrors.fuelLitres}</p>
+          <Grid>
+            <FormField label="Fuel Added (Litres)" required htmlFor="fuelLitres" error={fieldErrors.fuelLitres}>
+              {(control) => (
+                <Input {...control} disabled={loading}
+                  data-testid="components-createDieselModal-createDieselModal-input-5"
+                  type="number"
+                  placeholder="0.00"
+                  step="0.01"
+                  min="0"
+                  value={formData.fuelLitres}
+                  onChange={handleChange}
+                  onWheel={(e) => e.currentTarget.blur()}
+                />
               )}
-            </div>
-            <div className={MODAL_LABEL_SPACE}>
-              <Label htmlFor="pricePerL">Price per L (₹)</Label>
-              <Input disabled={loading}
-                data-testid="components-createDieselModal-createDieselModal-input-6"
-                id="pricePerL"
-                type="number"
-                placeholder="0.00"
-                step="0.01"
-                min="0"
-                value={formData.pricePerL}
-                onChange={handleChange}
-                onWheel={(e) => e.currentTarget.blur()}
-                className={
-                  fieldErrors.pricePerL
-                    ? "border-destructive focus-visible:ring-destructive"
-                    : ""
-                }
-              />
-              {fieldErrors.pricePerL && (
-                <p className="text-xs text-destructive">{fieldErrors.pricePerL}</p>
+            </FormField>
+            <FormField label="Price per L (₹)" htmlFor="pricePerL" error={fieldErrors.pricePerL}>
+              {(control) => (
+                <Input {...control} disabled={loading}
+                  data-testid="components-createDieselModal-createDieselModal-input-6"
+                  type="number"
+                  placeholder="0.00"
+                  step="0.01"
+                  min="0"
+                  value={formData.pricePerL}
+                  onChange={handleChange}
+                  onWheel={(e) => e.currentTarget.blur()}
+                />
               )}
-            </div>
-          </div>
+            </FormField>
+          </Grid>
 
           {/* Computed Amount */}
           {computedAmount && (
-            <div className="bg-muted/50 p-3 rounded-md text-sm">
-              Amount: <span className="font-semibold">₹{computedAmount}</span>
-            </div>
+            <Box6>
+              Amount: <Text3>₹{computedAmount}</Text3>
+            </Box6>
           )}
 
           {/* Station */}
-          <div className={MODAL_LABEL_SPACE}>
-            <Label htmlFor="station">Fuel Station</Label>
-            <Input disabled={loading}
-              data-testid="components-createDieselModal-createDieselModal-input-7"
-              id="station"
-              placeholder="Station Name / Location"
-              value={formData.station}
-              onChange={handleChange}
-            />
-          </div>
-
-          {/* Payment & Receipt */}
-          <div className={MODAL_GRID}>
-            <div className={MODAL_LABEL_SPACE}>
-              <Label>Payment Method</Label>
-              <Select disabled={loading}
-                data-testid="components-createDieselModal-createDieselModal-select-2"
-                value={formData.paymentMethod}
-                onValueChange={(v) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    paymentMethod: v as PaymentMethod,
-                  }))
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select Payment" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Cash">Cash</SelectItem>
-                  <SelectItem value="Card">Card</SelectItem>
-                  <SelectItem value="UPI">UPI</SelectItem>
-                  <SelectItem value="Fleet">Fleet Card</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className={MODAL_LABEL_SPACE}>
-              <Label htmlFor="receiptNumber">Receipt Number</Label>
-              <Input disabled={loading}
-                data-testid="components-createDieselModal-createDieselModal-input-8"
-                id="receiptNumber"
-                placeholder="Receipt / Bill No."
-                value={formData.receiptNumber}
+          <FormField label="Fuel Station" htmlFor="station">
+            {(control) => (
+              <Input {...control} disabled={loading}
+                data-testid="components-createDieselModal-createDieselModal-input-7"
+                placeholder="Station Name / Location"
+                value={formData.station}
                 onChange={handleChange}
               />
-            </div>
-          </div>
+            )}
+          </FormField>
+
+          {/* Payment & Receipt */}
+          <Grid>
+            <FormField label="Payment Method">
+              {(control) => (
+                <Select disabled={loading}
+                  data-testid="components-createDieselModal-createDieselModal-select-2"
+                  value={formData.paymentMethod}
+                  onValueChange={(v) =>
+                    setFormData((prev) => ({
+                      ...prev,
+                      paymentMethod: v as PaymentMethod,
+                    }))
+                  }
+                >
+                  <SelectTrigger {...control}>
+                    <SelectValue placeholder="Select Payment" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Cash">Cash</SelectItem>
+                    <SelectItem value="Card">Card</SelectItem>
+                    <SelectItem value="UPI">UPI</SelectItem>
+                    <SelectItem value="Fleet">Fleet Card</SelectItem>
+                  </SelectContent>
+                </Select>
+              )}
+            </FormField>
+            <FormField label="Receipt Number" htmlFor="receiptNumber">
+              {(control) => (
+                <Input {...control} disabled={loading}
+                  data-testid="components-createDieselModal-createDieselModal-input-8"
+                  placeholder="Receipt / Bill No."
+                  value={formData.receiptNumber}
+                  onChange={handleChange}
+                />
+              )}
+            </FormField>
+          </Grid>
 
           {/* Notes */}
-          <div className={MODAL_LABEL_SPACE}>
-            <Label htmlFor="notes">Notes</Label>
-            <Textarea disabled={loading}
-              id="notes"
-              placeholder="Any additional notes..."
-              value={formData.notes}
-              onChange={handleChange}
-              rows={2}
-            />
-          </div>
-        </div>
+          <FormField label="Notes" htmlFor="notes">
+            {(control) => (
+              <Textarea {...control} disabled={loading}
+                placeholder="Any additional notes..."
+                value={formData.notes}
+                onChange={handleChange}
+                rows={2}
+              />
+            )}
+          </FormField>
+        </Box4>
 
         {/* Footer */}
         {submitError && (
-          <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-3 text-sm text-destructive">
+          <Alert tone="danger" scrollIntoView>
             {submitError}
-          </div>
+          </Alert>
         )}
-        <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 sm:gap-4 pt-4 pb-2 border-t mt-4">
-          <Button
-            data-testid="components-createDieselModal-createDieselModal-button-3"
-            variant="outline"
-            onClick={handleClose}
-            disabled={loading}
-            className="w-full sm:w-auto"
-          >
-            Cancel
-          </Button>
-          <Button
-            data-testid="components-createDieselModal-createDieselModal-button-4"
-            onClick={handleSubmit}
-            disabled={loading}
-            className="w-full sm:w-auto"
-          >
-            {loading ? (
-              <Spinner size="sm" className="mr-2" />
-            ) : (
-              <SaveIcon size={16} style={{ marginRight: "0.5rem" }} />
-            )}
-            {loading ? "Saving..." : "Save Record"}
-          </Button>
-        </div>
-        </div>
+        </Box2>
       </ModalBody>
+
+      <ModalFooter
+        secondaryAction={{ label: "Cancel", "data-testid": "components-createDieselModal-createDieselModal-button-3" }}
+        primaryAction={{
+          label: loading ? "Saving..." : "Save Record",
+          onClick: handleSubmit,
+          icon: <SaveIcon size={16} />,
+          loading,
+          "data-testid": "components-createDieselModal-createDieselModal-button-4",
+        }}
+      />
 
       {/* ── Stacked Add Driver Modal ── */}
       <AddDriverModal
@@ -601,14 +496,14 @@ const CreateDieselModal: React.FC<CreateDieselModalProps> = ({
 }) => {
   return (
     <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <ModalContent className="w-[95vw] sm:max-w-2xl rounded-xl sm:rounded-2xl scrollbar-custom">
+      <StyledModalContent className="scrollbar-custom">
         <CreateDieselForm
           onClose={onClose}
           onSuccess={onSuccess}
           vehicles={vehicles}
           defaultVehicleId={defaultVehicleId}
         />
-      </ModalContent>
+      </StyledModalContent>
     </Modal>
   );
 };

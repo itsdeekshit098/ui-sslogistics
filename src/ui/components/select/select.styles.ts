@@ -5,6 +5,7 @@ import {
   color,
   control,
   fontWeight,
+  motion,
   radius,
   shadow,
   space,
@@ -12,10 +13,11 @@ import {
 } from "../../tokens/tokens";
 import { onDesktop, playOnce, text } from "../../styles/mixins";
 import { ChevronDownIcon } from "../../icons";
+import type { FieldSize } from "../input";
 
 // ─── Trigger ─────────────────────────────────────────────────────────────────
 
-export const Trigger = styled(SelectPrimitive.Trigger)`
+export const Trigger = styled(SelectPrimitive.Trigger)<{ $fieldSize?: FieldSize }>`
   @layer ui {
     display: flex;
     height: ${control.height};
@@ -33,8 +35,8 @@ export const Trigger = styled(SelectPrimitive.Trigger)`
     color: ${color.foreground};
     box-shadow: ${shadow.sm};
     transition-property: border-color, box-shadow;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 150ms;
+    transition-timing-function: ${motion.easing};
+    transition-duration: ${motion.duration};
 
     &[data-placeholder] {
       color: ${color.placeholderForeground};
@@ -54,6 +56,11 @@ export const Trigger = styled(SelectPrimitive.Trigger)`
       opacity: 50%;
     }
 
+    /* A FormField marks a control with an error aria-invalid. */
+    &[aria-invalid="true"] {
+      border-color: ${color.destructive};
+    }
+
     /* The selected value is one line, ellipsised. */
     & > span {
       overflow: hidden;
@@ -66,6 +73,27 @@ export const Trigger = styled(SelectPrimitive.Trigger)`
   ${onDesktop(css`
     ${text("sm")}
   `)}
+
+  ${(p) => p.$fieldSize === "sm" && `height: ${control.heightSm};`}
+  ${(p) => p.$fieldSize === "lg" && `height: ${control.heightLg};`}
+`;
+
+/** Holds `icon` beside the value. */
+export const TriggerValue = styled.div`
+  @layer ui {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: ${space[2]};
+  }
+`;
+
+export const TriggerIcon = styled.i`
+  @layer ui {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: ${color.mutedForeground};
+  }
 `;
 
 export const TriggerChevron = styled(ChevronDownIcon)`
@@ -111,11 +139,12 @@ const exit = exitTo({ opacity: 0, scale: SCALE });
 export const Content = styled(SelectPrimitive.Content)<{
   $position: "popper" | "item-aligned";
   $matchTriggerWidth: boolean;
+  $maxHeight?: number;
 }>`
   @layer ui {
     position: relative;
     z-index: ${zIndex.popover};
-    max-height: 24rem;
+    max-height: ${(p) => (p.$maxHeight ? `${p.$maxHeight}px` : "24rem")};
     min-width: 8rem;
     overflow: hidden;
     border-radius: ${radius.input};
@@ -124,7 +153,7 @@ export const Content = styled(SelectPrimitive.Content)<{
     border-color: ${color.border};
     background-color: ${color.background};
     color: ${color.foreground};
-    box-shadow: 0 24px 80px -48px rgba(15, 23, 42, 0.32);
+    box-shadow: ${shadow.md};
 
     &[data-state="open"][data-side="bottom"] {
       ${playOnce(enter.bottom)}
@@ -229,8 +258,8 @@ export const Item = styled(SelectPrimitive.Item)<{ $hideIndicator: boolean; $com
     color: ${color.foreground};
     outline-style: none;
     transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke;
-    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
-    transition-duration: 150ms;
+    transition-timing-function: ${motion.easing};
+    transition-duration: ${motion.duration};
 
     &:focus,
     &[data-highlighted] {

@@ -212,16 +212,49 @@ describe("PUT /api/trip-bookings", () => {
     expect(res.status).toBe(404);
   });
 
-  it("400s when trying to edit a completed booking", async () => {
+  const COMPLETED = { id: 1, status: "completed", vehicle_type: "CAR", start_date: "2026-07-01", end_date: null, driver_id: 4 };
+
+  it("corrects a completed booking and adds up its costs again", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
-    mockSupabaseAdmin({
-      trip_bookings: [{ data: { id: 1, status: "completed", vehicle_type: "CAR" }, error: null }],
+    const supabase = mockSupabaseAdmin({
+      trip_bookings: [
+        { data: COMPLETED, error: null },
+        { data: { id: 1 }, error: null },
+      ],
+      drivers: [{ data: { id: 4, is_active: false }, error: null }],
     });
     const { PUT } = await importRoute();
 
     const res = await PUT(
-      jsonRequest("http://localhost/api/trip-bookings", "PUT", { id: 1, notes: "new note" }),
+      jsonRequest("http://localhost/api/trip-bookings", "PUT", {
+        id: 1,
+        driver_id: 4, // the same driver, since gone inactive
+        trip_type: "external_user",
+        cost_items: [{ label: "Diesel", amount: 700 }, { label: "Driver", amount: 300 }],
+        amount_received: 1500,
+      }),
     );
+
+    expect(res.status).toBe(200);
+    // The second query on trip_bookings is the write.
+    const write = supabase.from.mock.calls.map(([table], i) => [table, supabase.from.mock.results[i].value]).filter(([table]) => table === "trip_bookings")[1][1];
+    expect(write.update).toHaveBeenCalledWith(
+      expect.objectContaining({ total_cost: 1000, amount_received: 1500, trip_type: "external_user" }),
+    );
+  });
+
+  it.each([
+    [{ status: "cancelled" }],
+    [{ vehicle_id: null }],
+    [{ trip_type: "other" }],
+    [{ cost_items: [{ label: "Diesel", amount: 700 }] }],
+    [{ amount_received: "" }],
+  ])("400s on %j for a completed booking", async (change) => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({ trip_bookings: [{ data: COMPLETED, error: null }] });
+    const { PUT } = await importRoute();
+
+    const res = await PUT(jsonRequest("http://localhost/api/trip-bookings", "PUT", { id: 1, ...change }));
 
     expect(res.status).toBe(400);
   });
@@ -255,6 +288,37 @@ describe("PUT /api/trip-bookings", () => {
     );
 
     expect(res.status).toBe(200);
+  });
+
+  it("still cancels a booking whose stored end date is before its start", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      trip_bookings: [
+        { data: { id: 1, status: "confirmed", vehicle_type: "CAR", start_date: "2026-07-05", end_date: "2026-07-01" }, error: null },
+        { data: { id: 1, status: "cancelled" }, error: null },
+      ],
+    });
+    const { PUT } = await importRoute();
+
+    const res = await PUT(
+      jsonRequest("http://localhost/api/trip-bookings", "PUT", { id: 1, status: "cancelled" }),
+    );
+
+    expect(res.status).toBe(200);
+  });
+
+  it("400s when a new end date is before the stored start date", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      trip_bookings: [{ data: { id: 1, status: "confirmed", vehicle_type: "CAR", start_date: "2026-07-05", end_date: null }, error: null }],
+    });
+    const { PUT } = await importRoute();
+
+    const res = await PUT(
+      jsonRequest("http://localhost/api/trip-bookings", "PUT", { id: 1, end_date: "2026-07-01" }),
+    );
+
+    expect(res.status).toBe(400);
   });
 
   it("400s when seating_capacity doesn't apply to the effective vehicle_type", async () => {

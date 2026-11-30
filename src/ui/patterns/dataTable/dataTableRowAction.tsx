@@ -18,7 +18,6 @@ export function RowActionButton<TData>({ action, row }: { action: RowAction<TDat
   const buttonNode = (
     <ActionBtn
       type="button"
-      title={label}
       aria-label={label}
       data-testid={testId}
       disabled={isDisabled}
@@ -43,5 +42,5 @@ export function RowActionButton<TData>({ action, row }: { action: RowAction<TDat
     );
   }
 
-  return buttonNode;
+  return <Tooltip content={label}>{buttonNode}</Tooltip>;
 }

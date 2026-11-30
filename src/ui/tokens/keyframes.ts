@@ -6,9 +6,9 @@ export const spin = keyframes`
   to { transform: rotate(360deg); }
 `;
 
-/** A placeholder block fading in and out while content loads. */
-export const pulse = keyframes`
-  50% { opacity: 0.5; }
+/** A band of light crossing a placeholder while content loads. Starts one width to the left. */
+export const shimmer = keyframes`
+  to { transform: translateX(100%); }
 `;
 
 /** Three loading dots bouncing in turn. */
@@ -20,7 +20,7 @@ export const bounceDot = keyframes`
 /** Shared timing for the animations above. */
 export const animation = {
   spin: "1s linear infinite",
-  pulse: "2s cubic-bezier(0.4, 0, 0.6, 1) infinite",
+  shimmer: "1.5s infinite",
   bounceDot: "1.4s ease-in-out infinite",
 } as const;
 

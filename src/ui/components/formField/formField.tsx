@@ -1,6 +1,6 @@
 "use client";
 
-import { useId } from "react";
+import { useEffect, useId } from "react";
 import { ErrorText, FieldLabel, Hint, Required, Root } from "./formField.styles";
 import type { FormControlProps, FormFieldProps } from "./formField.types";
 
@@ -31,6 +31,22 @@ export function FormField({
     "aria-invalid": error ? true : undefined,
     "aria-required": required ? true : undefined,
   };
+
+  // An element child (a Combobox, a custom picker) never receives `control`, so tie the
+  // message and "required" to it here. Runs after each render, so a later one cannot lose them.
+  const linksByHand = typeof children !== "function";
+  useEffect(() => {
+    if (!linksByHand) return;
+    const element = document.getElementById(id);
+    if (!element) return;
+    const own = (element.getAttribute("aria-describedby") ?? "")
+      .split(" ")
+      .filter((part) => part && part !== errorId && part !== hintId);
+    const next = [...own, ...(describedBy ? describedBy.split(" ") : [])].join(" ");
+    if (next) element.setAttribute("aria-describedby", next);
+    else element.removeAttribute("aria-describedby");
+    if (required) element.setAttribute("aria-required", "true");
+  });
 
   return (
     <Root data-ui="form-field" {...props}>

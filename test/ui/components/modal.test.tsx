@@ -264,7 +264,7 @@ describe("Modal styles", () => {
 
   it("sizes the header, title, body and footer", () => {
     open();
-    expect(styleOf(screen.getByText("Title"))["font-size"]).toBe("18px");
+    expect(styleOf(screen.getByText("Title"))["font-size"]).toBe("1.25rem");
     expect(styleOf(screen.getByText("Body"))["overflow-y"]).toBe("auto");
     expect(styleOf(screen.getByText("Foot"))["justify-content"]).toBe("flex-end");
     expect(screen.getByText("Foot")).toHaveAttribute("data-ui", "modal-footer");
@@ -275,5 +275,147 @@ describe("Modal styles", () => {
     const close = screen.getByRole("button", { name: "Close" });
     expect(styleOf(close, { media: narrow }).width).toBe("2.5rem");
     expect(styleOf(close, { state: ":hover" }).opacity).toBe("1");
+  });
+});
+describe("Modal, ready-made layout", () => {
+  it("draws its own header, body and footer from `title` and the actions", () => {
+    const onSave = vi.fn();
+    const onOpenChange = vi.fn();
+    render(
+      <Modal
+        open
+        onOpenChange={onOpenChange}
+        title="Add driver"
+        description="Fill in the details"
+        primaryAction={{ label: "Save", onClick: onSave }}
+        secondaryAction={{ label: "Cancel" }}
+      >
+        <p>Form here</p>
+      </Modal>,
+    );
+    expect(screen.getByRole("dialog", { name: "Add driver" })).toBeInTheDocument();
+    expect(screen.getByText("Fill in the details")).toBeInTheDocument();
+    expect(screen.getByText("Form here")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onOpenChange).not.toHaveBeenCalled(); // the primary action does not close by default
+
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false); // the secondary one does
+  });
+
+  it("`closes` overrides which action closes the modal", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Modal open onOpenChange={onOpenChange} title="T" primaryAction={{ label: "Done", closes: true }}>
+        x
+      </Modal>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("danger tone makes the primary action destructive and shows an alert icon", () => {
+    render(
+      <Modal open onOpenChange={vi.fn()} title="Delete?" tone="danger" primaryAction={{ label: "Delete" }}>
+        x
+      </Modal>,
+    );
+    const title = screen.getByRole("heading", { name: "Delete?" });
+    expect(title.querySelector("svg")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+  });
+
+  it("shows an error as an alert above the body", () => {
+    render(
+      <Modal open onOpenChange={vi.fn()} title="T" error="Could not save">
+        body
+      </Modal>,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("Could not save");
+  });
+
+  it("while busy, nothing closes it and the actions are disabled", () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Modal open busy onOpenChange={onOpenChange} title="T" primaryAction={{ label: "Save" }} secondaryAction={{ label: "Cancel" }}>
+        x
+      </Modal>,
+    );
+    fireEvent.click(document.querySelector('[data-ui="modal-overlay"]')!);
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onOpenChange).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeDisabled();
+  });
+
+  it("calls onClose after the modal asks to close", () => {
+    const onClose = vi.fn();
+    render(
+      <Modal open onOpenChange={vi.fn()} onClose={onClose} title="T">
+        x
+      </Modal>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("`hideCloseButton` removes the X, `footerStart` sits at the left of the footer", () => {
+    render(
+      <Modal open onOpenChange={vi.fn()} title="T" hideCloseButton footerStart={<span>Left</span>} primaryAction={{ label: "OK" }}>
+        x
+      </Modal>,
+    );
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+    expect(screen.getByText("Left")).toBeInTheDocument();
+  });
+
+  it("sets the width from `size` or `width`, and the height from `height`", () => {
+    const { rerender } = render(
+      <Modal open onOpenChange={vi.fn()} title="T" size="lg">x</Modal>,
+    );
+    const dialog = () => screen.getByRole("dialog");
+    expect(dialog().style.getPropertyValue("--modal-max-width")).toBe("720px");
+    rerender(<Modal open onOpenChange={vi.fn()} title="T" size="lg" width={640} height="50vh">x</Modal>);
+    expect(dialog().style.getPropertyValue("--modal-max-width")).toBe("640px");
+    expect(dialog().style.getPropertyValue("--modal-height")).toBe("50vh");
+  });
+
+  it("`placement=\"right\"` makes a side panel", () => {
+    render(<Modal open onOpenChange={vi.fn()} title="T" placement="right">x</Modal>);
+    expect(screen.getByRole("dialog")).toHaveAttribute("data-placement", "right");
+    expect(styleOf(document.querySelector('[data-ui="modal-overlay"]')!)["justify-content"]).toBe("flex-end");
+  });
+
+  it("holds the page still while open and gives focus back to the opener on close", () => {
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    opener.focus();
+    const { rerender } = render(<Modal open onOpenChange={vi.fn()} title="T">x</Modal>);
+    expect(document.body.style.overflow).toBe("hidden");
+    rerender(<Modal open={false} onOpenChange={vi.fn()} title="T">x</Modal>);
+    expect(document.body.style.overflow).toBe("");
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it("two stacked modals keep the page locked until the last one closes", () => {
+    const { rerender } = render(
+      <>
+        <Modal open onOpenChange={vi.fn()} title="A">a</Modal>
+        <Modal open nested onOpenChange={vi.fn()} title="B">b</Modal>
+      </>,
+    );
+    rerender(
+      <>
+        <Modal open onOpenChange={vi.fn()} title="A">a</Modal>
+        <Modal open={false} nested onOpenChange={vi.fn()} title="B">b</Modal>
+      </>,
+    );
+    expect(document.body.style.overflow).toBe("hidden");
+    cleanup();
+    expect(document.body.style.overflow).toBe("");
   });
 });

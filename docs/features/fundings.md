@@ -1,5 +1,7 @@
 # Fundings (private borrowing and lending)
 
+On a funding's page the Entries and Rate History tabs show how many rows each holds (web and app).
+
 ## Purpose
 
 Money handled outside a bank: **borrowed** from a private funder (the "Private Fundings" tab on the Loans page) or **lent out** to someone (the "Lent Out" tab). Interest is simple and never compounds: ₹1,00,000 at 2% a month accrues ₹2,000 a month whether or not last month's interest was paid, and part months are charged by the day (a month is 30 days). Nothing about interest is stored; every figure is worked out from the funding's entries and rate history each time.
@@ -14,7 +16,7 @@ Money handled outside a bank: **borrowed** from a private funder (the "Private F
 
 ## The screen
 
-**List** (Loans page, "Private Fundings" and "Lent Out" tabs): one row or card per funding with the funder (or borrower), principal outstanding, current rate, monthly interest and interest due, sortable. The button at the top is "Add Funding" or "Lend Money" depending on the tab.
+**List** (Loans page, "Private Fundings" and "Lent Out" tabs): one row or card per funding with the funder (or borrower), principal outstanding, current rate, monthly interest and interest due. A **Filters** button above the list opens a drawer with Status (All / Open / Settled), Funder (Private Fundings only) and **Sort by**; each tab keeps its own, the button counts the filters in use (not the sort), and "Clear all" removes them. The mobile app has the same sheet behind the button beside the search box. The button at the top is "Add Funding" or "Lend Money" depending on the tab.
 
 **Detail** (`/admin/fundings/<id>`): the name, an Open/Settled badge and "2.5% per month · since 1 Sept 2026"; four buttons (Pay Interest, Repay Principal, Borrow More, Change Rate); tiles for principal outstanding, interest accrued, interest due and total owed; then three tabs: **Interest** (one card per month: days, average principal, rate, interest, balance), **Entries** (the ledger; a reversed entry is struck through and its reversal shows a "Reversal of #n" badge) and **Rate History**. Hover a row in Entries to get **Reverse** (a touch screen always shows it).
 

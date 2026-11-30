@@ -3,12 +3,9 @@
 import { usePathname, useRouter } from "next/navigation";
 import { ArrowLeftIcon, MenuIcon } from "@ui/icons";
 import { NotificationBell } from "@/components/notificationBell";
-import { cn } from "@/lib/utils";
 import { matchNavItem } from "../navConfig";
 import type { MobileTopBarProps } from "./mobileTopBar.types";
-
-const iconButton =
-  "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+import { AdminMobileAvatarBtn, AdminMobileTopbar, Heading2, Row, Row2 } from "./mobileTopBar.styled";
 
 /**
  * Phone-width app bar, matching the Flutter app's: back arrow, page title,
@@ -33,39 +30,30 @@ export function MobileTopBar({ onOpenMenu, className }: MobileTopBarProps) {
   };
 
   return (
-    <header
-      className={cn(
-        // Solid, no backdrop-blur: page content scrolls inside <main>, never
-        // under the bar, and a backdrop-filter would turn the bar into the
-        // containing block for `fixed` children — the notification panel's
-        // tap-outside-to-close layer then covered only the bar itself.
-        "z-[35] shrink-0 bg-[var(--m-appbar)] pt-[env(safe-area-inset-top)]",
-        className,
-      )}
+    <AdminMobileTopbar forwardedAs="header"
+      className={className}
       data-testid="admin-mobile-topbar"
     >
-      <div className="flex h-14 items-center gap-1 px-1">
-        <button
+      <Row>
+        <Row2
           type="button"
           onClick={handleBack}
-          className={iconButton}
           aria-label={match?.isDetail ? `Back to ${title}` : "Back to dashboard"}
         >
           <ArrowLeftIcon size={22} />
-        </button>
-        <h1 className="min-w-0 flex-1 truncate pl-1 text-lg font-bold text-foreground">{title}</h1>
+        </Row2>
+        <Heading2 level={1}>{title}</Heading2>
         <NotificationBell variant="ghost" />
-        <button
+        <AdminMobileAvatarBtn
           type="button"
           onClick={onOpenMenu}
           aria-label="Open menu"
           aria-haspopup="dialog"
           data-testid="admin-mobile-avatar-btn"
-          className={cn(iconButton, "mr-1")}
         >
           <MenuIcon size={22} />
-        </button>
-      </div>
-    </header>
+        </AdminMobileAvatarBtn>
+      </Row>
+    </AdminMobileTopbar>
   );
 }

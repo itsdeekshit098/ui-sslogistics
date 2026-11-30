@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button } from "@ui/components/button";
 import { BellIcon } from "@ui/icons";
 import { useNotifications, type NotificationItem } from "@/hooks/useNotifications";
 import type { NotificationBellProps } from "./notificationBell.types";
+import { Box2, Box3, Box4, Box5, Box6, Box7, Paragraph2, Paragraph3, Paragraph4, Pressable, Pressable2, Pressable3, Row, Row2, Row3, Row4, Row5, Stack, Stack2, Text2, Text3 } from "./notificationBell.styled";
 
 function timeAgo(iso: string): string {
   const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
@@ -20,7 +20,7 @@ function timeAgo(iso: string): string {
 
 export function NotificationBell({ className, variant = "default" }: NotificationBellProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const { notifications, unreadCount, markRead, markAllRead } = useNotifications();
+  const { notifications, unreadCount, status, refresh, markRead, markAllRead } = useNotifications();
   const router = useRouter();
 
   useEffect(() => {
@@ -39,101 +39,98 @@ export function NotificationBell({ className, variant = "default" }: Notificatio
   };
 
   return (
-    <div className={`relative ${className ?? ""}`}>
-      <Button
+    <Box2 className={className}>
+      <Row
         variant="outline"
         type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          // Opening after a failed load tries again.
+          if (!isOpen && status === "failed") void refresh();
+          setIsOpen((prev) => !prev);
+        }}
         aria-expanded={isOpen}
         aria-haspopup="true"
         aria-label="Notifications"
-        className={
-          variant === "ghost"
-            ? "relative flex h-10 w-10 p-0 items-center justify-center rounded-full border-0 bg-transparent text-foreground shadow-none cursor-pointer hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
-            : variant === "glass"
-              ? "relative flex h-10 w-10 p-0 items-center justify-center rounded-xl border border-white/20 bg-white/15 text-white shadow-none backdrop-blur-md cursor-pointer hover:bg-white/20 hover:text-white active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 transition-transform"
-              : "relative flex h-9 w-9 p-0 items-center justify-center rounded-xl border border-border bg-muted text-muted-foreground cursor-pointer hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-all"
-        }
+        $variantGhost={Boolean(variant === "ghost")}
+        $variantGlass={Boolean(!(variant === "ghost") && (variant === "glass"))}
       >
         <BellIcon size={variant === "default" ? 18 : 20} />
         {unreadCount > 0 &&
           (variant === "default" ? (
-            <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-destructive-foreground">
+            <Row2>
               {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
+            </Row2>
           ) : (
-            <span
-              className={`absolute flex h-4 min-w-4 items-center justify-center rounded-full border-[1.5px] border-white bg-red-600 px-1 text-[9px] font-bold text-white ${
-                variant === "glass" ? "-top-1 -right-1" : "top-0.5 right-0.5"
-              }`}
+            <Row3
+              $variantGlass={Boolean(variant === "glass")}
             >
               {unreadCount > 99 ? "99+" : unreadCount}
-            </span>
+            </Row3>
           ))}
-      </Button>
+      </Row>
 
       {isOpen && (
         <>
-          <button
+          <Pressable
             type="button"
             aria-label="Close notifications"
-            className="fixed inset-0 z-[9998] cursor-default appearance-none border-0 bg-transparent p-0"
             onClick={() => setIsOpen(false)}
           />
-          <div className="absolute top-full right-0 pt-2 z-[9999] animate-in fade-in-0 zoom-in-95 duration-100 max-md:fixed max-md:inset-x-3 max-md:top-[calc(3.5rem+env(safe-area-inset-top))]">
-            <div className="max-md:hidden absolute top-[3px] right-[13px] w-2.5 h-2.5 bg-card border-l border-t border-border rotate-45 z-30" />
+          <Box3>
+            <Box4 />
 
-            <div className="p-2 bg-card border border-border rounded-xl shadow-2xl drop-shadow-sm flex flex-col gap-1 w-full md:w-[340px] max-h-[min(420px,70dvh)] text-card-foreground relative z-20">
-              <div className="flex items-center justify-between px-2 py-1.5">
-                <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+            <Stack>
+              <Row4>
+                <Text2>
                   Notifications
-                </span>
+                </Text2>
                 {unreadCount > 0 && (
-                  <button
+                  <Pressable2
                     type="button"
                     onClick={() => markAllRead()}
-                    className="text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
                   >
                     Mark all read
-                  </button>
+                  </Pressable2>
                 )}
-              </div>
-              <div className="h-px w-full bg-border my-0.5" />
+              </Row4>
+              <Box5 />
 
-              <div className="overflow-y-auto flex flex-col gap-1">
+              <Stack2>
                 {notifications.length === 0 && (
-                  <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-                    No notifications yet
-                  </div>
+                  <Box6>
+                    {status === "loading"
+                      ? "Loading…"
+                      : status === "failed"
+                        ? "Couldn't load notifications. Close this and open it again."
+                        : "No notifications yet"}
+                  </Box6>
                 )}
                 {notifications.map((n) => (
-                  <button
+                  <Pressable3
                     key={n.id}
                     type="button"
                     onClick={() => handleClick(n)}
-                    className={`text-left px-2 py-2 rounded-md transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
-                      !n.read_at ? "bg-slate-50 dark:bg-slate-900/50" : ""
-                    }`}
+                    $notNReadAt={Boolean(!n.read_at)}
                   >
-                    <div className="flex items-start gap-2">
+                    <Row5>
                       {!n.read_at && (
-                        <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-primary" />
+                        <Text3 />
                       )}
-                      <div className={`flex-1 min-w-0 ${n.read_at ? "pl-3.5" : ""}`}>
-                        <p className="text-sm font-medium truncate">{n.title}</p>
-                        <p className="text-xs text-muted-foreground line-clamp-2">{n.body}</p>
-                        <p className="text-[11px] text-muted-foreground mt-0.5">
+                      <Box7 $nReadAt={Boolean(n.read_at)}>
+                        <Paragraph2>{n.title}</Paragraph2>
+                        <Paragraph3>{n.body}</Paragraph3>
+                        <Paragraph4>
                           {timeAgo(n.created_at)}
-                        </p>
-                      </div>
-                    </div>
-                  </button>
+                        </Paragraph4>
+                      </Box7>
+                    </Row5>
+                  </Pressable3>
                 ))}
-              </div>
-            </div>
-          </div>
+              </Stack2>
+            </Stack>
+          </Box3>
         </>
       )}
-    </div>
+    </Box2>
   );
 }

@@ -1,8 +1,9 @@
 "use client";
 
+import { css, type RuleSet } from "styled-components";
 import React from "react";
-import { cn } from "@/lib/utils";
 import { SHIFTS, type AttendanceFilter, type Shift } from "./attendancePage.types";
+import { Box2, Paragraph2, Row, Row2, Row3, Row4, Row5, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledPressable } from "./attendanceRollCall.styled";
 
 export interface AttendanceRollCallCounts {
   total: number;
@@ -27,23 +28,31 @@ export interface AttendanceRollCallProps {
 interface Segment {
   key: "present" | "absent" | "leave" | "holiday" | "unmarked";
   label: string;
-  tone: string;
+  tone: RuleSet<object>;
   filter: AttendanceFilter;
 }
 
 const SEGMENTS: Segment[] = [
-  { key: "present", label: "Present", tone: "bg-success-subtle-foreground", filter: "present" },
-  { key: "absent", label: "Absent", tone: "bg-destructive", filter: "off" },
-  { key: "leave", label: "Leave", tone: "bg-warning", filter: "off" },
+  { key: "present", label: "Present", tone: css`background-color: var(--success-subtle-foreground);`, filter: "present" },
+  { key: "absent", label: "Absent", tone: css`background-color: var(--destructive);`, filter: "off" },
+  { key: "leave", label: "Leave", tone: css`background-color: var(--warning);`, filter: "off" },
   // A lighter tone than Leave: a holiday is paid, not a gap in the roster —
   // it shouldn't read with the same weight as a day actually missed.
-  { key: "holiday", label: "Holiday", tone: "bg-warning/50", filter: "holiday" },
+  { key: "holiday", label: "Holiday", tone: css`
+      background-color: var(--warning);
+      @supports (color: color-mix(in lab, red, red)) {
+        background-color: color-mix(in oklab, var(--warning) 50%, transparent);
+      }
+    `, filter: "holiday" },
   {
     key: "unmarked",
     label: "Not marked",
     // Hatched rather than flat grey: an empty stretch of the bar is the work
     // still to do, so it should look unfinished.
-    tone: "bg-muted [background-image:repeating-linear-gradient(135deg,transparent_0_4px,var(--border)_4px_5px)]",
+    tone: css`
+      background-color: var(--muted);
+      background-image: repeating-linear-gradient(135deg, transparent 0 4px, var(--border) 4px 5px);
+    `,
     filter: "unmarked",
   },
 ];
@@ -65,28 +74,25 @@ export function AttendanceRollCall({
   const done = total > 0 && counts.unmarked === 0;
 
   return (
-    <div className={cn("min-w-0", !compact && "space-y-3")}>
-      <div className={cn("flex items-center gap-3", compact ? "text-[0.6875rem]" : "justify-between")}>
+    <Box2 $notCompact={Boolean(!compact)}>
+      <Row $compact={Boolean(compact)}>
         {!compact && (
-          <p className="text-sm text-muted-foreground">
-            <span className="text-2xl font-semibold tabular-nums text-foreground">{marked}</span>
-            <span className="tabular-nums"> of {total} drivers marked</span>
-            {done && <span className="ml-2 font-medium text-success-subtle-foreground">All done</span>}
-          </p>
+          <Paragraph2>
+            <Text2>{marked}</Text2>
+            <Text3> of {total} drivers marked</Text3>
+            {done && <Text4>All done</Text4>}
+          </Paragraph2>
         )}
-        <div
+        <Row2
           role="group"
           aria-label="Roll call"
-          className={cn(
-            "flex min-w-0 flex-1 gap-0.5 overflow-hidden rounded-full",
-            compact ? "h-1.5" : "h-3",
-          )}
+          $compact={Boolean(compact)}
         >
           {SEGMENTS.map((segment) => {
             const value = counts[segment.key];
             if (value === 0) return null;
             return (
-              <button
+              <StyledPressable
                 key={segment.key}
                 type="button"
                 title={`${segment.label}: ${value}`}
@@ -95,51 +101,45 @@ export function AttendanceRollCall({
                 disabled={disabled}
                 onClick={() => onFilter(filter === segment.filter ? "all" : segment.filter)}
                 // Width eases so marking a driver visibly moves the bar.
-                style={{ flexGrow: value, flexBasis: 0 }}
-                className={cn(
-                  "min-w-1 transition-[flex-grow] duration-300 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1",
-                  segment.tone,
-                  filter !== "all" && filter !== segment.filter && "opacity-45",
-                )}
+                $flexGrow={value}
+                $tone={segment.tone}
+                $segmentFilter={Boolean(filter !== "all" && filter !== segment.filter)}
               />
             );
           })}
-        </div>
+        </Row2>
         {compact && (
-          <span className="shrink-0 tabular-nums text-muted-foreground">
+          <Text5>
             {marked} of {total} marked
-          </span>
+          </Text5>
         )}
-      </div>
+      </Row>
 
       {!compact && (
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+        <Row3>
           {SEGMENTS.map((segment) => (
-            <div key={segment.key} className="flex items-center gap-2">
-              <span className={cn("h-2.5 w-2.5 rounded-[3px]", segment.tone)} aria-hidden="true" />
-              <span className="text-muted-foreground">{segment.label}</span>
-              <span className="font-semibold tabular-nums text-foreground">{counts[segment.key]}</span>
-            </div>
+            <Row4 key={segment.key}>
+              <Text9 $tone={segment.tone} aria-hidden="true" />
+              <Text6>{segment.label}</Text6>
+              <Text7>{counts[segment.key]}</Text7>
+            </Row4>
           ))}
-          <span className="hidden h-4 w-px bg-border xl:block" aria-hidden="true" />
+          <Text8 aria-hidden="true" />
           {SHIFTS.map((shift) => (
-            <button
+            <Row5
               key={shift}
               type="button"
               aria-pressed={filter === shift}
               disabled={disabled}
               onClick={() => onFilter(filter === shift ? "all" : shift)}
-              className={cn(
-                "flex items-center gap-2 rounded-md px-1.5 py-0.5 -mx-1.5 transition-colors enabled:hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60",
-                filter === shift && "bg-muted",
-              )}
+              $filterShift={Boolean(filter === shift)}
             >
-              <span className="text-muted-foreground">Shift {shift}</span>
-              <span className="font-semibold tabular-nums text-foreground">{counts.shift[shift]}</span>
-            </button>
+              <Text6>Shift {shift}</Text6>
+              <Text7>{counts.shift[shift]}</Text7>
+            </Row5>
           ))}
-        </div>
+        </Row3>
       )}
-    </div>
+    </Box2>
   );
 }

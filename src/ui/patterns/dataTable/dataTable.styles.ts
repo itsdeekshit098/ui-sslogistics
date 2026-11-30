@@ -1,6 +1,7 @@
-import styled, { css } from "styled-components";
+import styled, { css, type RuleSet } from "styled-components";
 import {
   color,
+  fontSize,
   fontWeight,
   leading,
   mix,
@@ -8,7 +9,6 @@ import {
   radius,
   shadow,
   space,
-  tracking,
 } from "../../tokens/tokens";
 import { colorTransition, onDesktop, setLeading, stack, text } from "../../styles/mixins";
 
@@ -87,10 +87,8 @@ const headCell = css`
   background-color: ${color.muted};
   padding-inline: ${space[4]};
   padding-block: ${space[3]};
-  ${text("xs")}
-  font-weight: ${fontWeight.semibold};
-  text-transform: uppercase;
-  letter-spacing: ${tracking.wide};
+  ${text("caption")}
+  font-weight: ${fontWeight.medium};
   color: ${color.mutedForeground};
 `;
 
@@ -139,7 +137,7 @@ export const SortGlyph = styled.span<{ $active: boolean }>`
   }
 `;
 
-export const BodyRow = styled.tr<{ $clickable: boolean; $striped: boolean }>`
+export const BodyRow = styled.tr<{ $clickable: boolean; $striped: boolean; $css?: RuleSet<object> }>`
   @layer ui {
     border-bottom-style: solid;
     border-bottom-width: 1px;
@@ -160,17 +158,23 @@ export const BodyRow = styled.tr<{ $clickable: boolean; $striped: boolean }>`
 
     ${(p) => p.$striped && `background-color: ${color.muted};`}
   }
+  /* A caller's own rules (rowCss / column css): unlayered, so they win over the layer above. */
+  ${(p) => p.$css}
 `;
 
-export const Td = styled.td<{ $dense: boolean; $align: Align }>`
+export const Td = styled.td<{ $dense: boolean; $align: Align; $css?: RuleSet<object> }>`
   @layer ui {
     padding-block: ${(p) => (p.$dense ? space[2] : space[3.5])};
     padding-inline: ${space[4]};
     vertical-align: middle;
+    /* Digits are the same width, so a column of amounts lines up. */
+    font-variant-numeric: tabular-nums;
     ${setLeading(leading.relaxed)}
     color: ${color.foreground};
     text-align: ${(p) => p.$align};
   }
+  /* A caller's own rules (rowCss / column css): unlayered, so they win over the layer above. */
+  ${(p) => p.$css}
 `;
 
 export const TdTrailing = styled.td<{ $dense: boolean }>`
@@ -224,7 +228,7 @@ export const EmptyColumn = styled.div`
 
 export const EmptyText = styled.p`
   @layer ui {
-    font-size: 0.9rem;
+    font-size: ${fontSize.sm};
     font-weight: ${fontWeight.medium};
   }
 `;
@@ -258,9 +262,9 @@ export const ActionBtn = styled.button<{ $danger: boolean; $disabled: boolean }>
     align-items: center;
     justify-content: center;
     border-radius: ${radius.base};
-    transition-property: all;
+    transition-property: color, background-color, box-shadow;
     transition-timing-function: ${motion.easing};
-    transition-duration: 150ms;
+    transition-duration: ${motion.duration};
 
     &:focus-visible {
       outline-style: none;
@@ -362,7 +366,7 @@ export const CardList = styled.div<{ $timeline: boolean; $loading: boolean }>`
   `)}
 `;
 
-export const Card = styled.div<{ $clickable: boolean }>`
+export const Card = styled.div<{ $clickable: boolean; $css?: RuleSet<object> }>`
   @layer ui {
     /* Same reason as TimelineRow: long unbroken text wraps. */
     overflow-wrap: anywhere;
@@ -389,6 +393,8 @@ export const Card = styled.div<{ $clickable: boolean }>`
         }
       `}
   }
+  /* A caller's own rules (rowCss / column css): unlayered, so they win over the layer above. */
+  ${(p) => p.$css}
 `;
 
 export const CardHeader = styled.div`
@@ -424,15 +430,15 @@ export const Titles = styled.div`
 
 export const Title = styled.div<{ $timeline: boolean }>`
   @layer ui {
-    font-size: 0.9375rem;
-    font-weight: ${(p) => (p.$timeline ? fontWeight.semibold : fontWeight.extrabold)};
+    font-size: ${fontSize.phoneBody};
+    font-weight: ${(p) => (p.$timeline ? fontWeight.semibold : fontWeight.semibold)};
     color: ${color.foreground};
   }
 `;
 
 export const Subtitle = styled.div`
   @layer ui {
-    font-size: 12.5px;
+    font-size: ${fontSize.caption};
     color: ${color.mutedForeground};
   }
 `;
@@ -525,14 +531,14 @@ export const Fields = styled.dl`
 
 export const FieldLabel = styled.dt`
   @layer ui {
-    font-size: 10.5px;
+    font-size: ${fontSize.xs};
     color: ${color.mutedForeground};
   }
 `;
 
 export const FieldValue = styled.dd`
   @layer ui {
-    font-size: 13px;
+    font-size: ${fontSize.caption};
     font-weight: ${fontWeight.semibold};
     color: ${color.foreground};
   }
@@ -567,7 +573,7 @@ export const TimelineDot = styled.span`
   }
 `;
 
-export const TimelineRow = styled.div<{ $clickable: boolean }>`
+export const TimelineRow = styled.div<{ $clickable: boolean; $css?: RuleSet<object> }>`
   @layer ui {
     border-radius: ${radius.base};
     /* A long unbroken value (a reference number, pasted text) wraps instead of
@@ -584,6 +590,8 @@ export const TimelineRow = styled.div<{ $clickable: boolean }>`
         }
       `}
   }
+  /* A caller's own rules (rowCss / column css): unlayered, so they win over the layer above. */
+  ${(p) => p.$css}
 `;
 
 export const TimelineFields = styled.dl`
@@ -719,7 +727,7 @@ export const MenuItem = styled.button<{ $danger: boolean }>`
     padding-inline: ${space[3]};
     padding-block: ${space[2]};
     text-align: left;
-    font-size: 15px;
+    font-size: ${fontSize.phoneBody};
     font-weight: ${fontWeight.medium};
     color: ${(p) => (p.$danger ? color.destructive : color.foreground)};
     ${colorTransition}

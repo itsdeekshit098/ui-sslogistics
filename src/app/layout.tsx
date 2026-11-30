@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
-import { NavigationProgress } from "@ui/components/navigationProgress";
 import { ThemeProvider } from "@wrksz/themes/next";
 import { AuthProvider } from "@/context/AuthContext";
 import { MaintenanceProvider } from "@/context/MaintenanceContext";
@@ -64,11 +63,8 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="overscroll-y-none" suppressHydrationWarning>
-      <body
-        className={`${inter.variable} h-[100dvh] overflow-hidden overscroll-y-none bg-background font-sans antialiased`}
-        suppressHydrationWarning
-      >
+    <html lang="en" suppressHydrationWarning>
+      <body className={inter.variable} suppressHydrationWarning>
         <StyledComponentsRegistry>
           <ThemeProvider
             attribute="class"
@@ -78,7 +74,6 @@ export default function RootLayout({
           >
             <AuthProvider>
               <MaintenanceProvider>
-                <NavigationProgress />
                 <MaintenanceGate>{children}</MaintenanceGate>
               </MaintenanceProvider>
             </AuthProvider>

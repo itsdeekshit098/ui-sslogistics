@@ -5,9 +5,21 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { notifyRoles } from "@/lib/notifications";
-import { apiSuccess, apiError, handleApiError, serverError } from "@/lib/apiResponse";
-import { VEHICLE_STATUSES } from "@/app/admin/vehicles/vehicles.types";
-import { computeExpiryStatus, getStatusDates, type ExpiryStatus } from "@/utils/expiryStatus";
+import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
+import { VEHICLE_STATUSES } from "@/components/vehiclesPage/vehiclesPage.types";
+import { computeExpiryStatus, getStatusDates, EXPIRY_STATUSES, type ExpiryStatus } from "@/utils/expiryStatus";
+import { escapeLike } from "@/lib/escapeLike";
+import { parseId } from "@/app/api/loans/loans.utils";
+import {
+  DEFAULT_PAGE_SIZE,
+  FUTURE_SERVICE_DATE_MESSAGE,
+  isFutureServiceDate,
+  MAX_VEHICLES,
+  parseWholeNumber,
+  validateVehicleChoices,
+  validateVehicleNumbers,
+  validateVehicleText,
+} from "./vehicles.utils";
 
 /** Allowed columns for vehicle insert/update — prevents mass assignment */
 const ALLOWED_VEHICLE_FIELDS = [
@@ -76,12 +88,13 @@ async function validateOwnerFields(body: Record<string, unknown>): Promise<Respo
 
     // Prefer the id when supplied; fall back to a name lookup for callers that
     // only know the name (older mobile builds, the legacy owner dropdowns).
+    // parseId, not Number(): 1.5 and "" used to pass and reach the query.
+    const entityId = hasEntityId ? parseId(body.owner_entity_id) : null;
+    if (hasEntityId && entityId === null) {
+      return apiError("Invalid owner", 400);
+    }
     let ownerQuery = supabaseAdmin.from("entities").select("id, name, relationship");
-    if (hasEntityId) {
-      const entityId = Number(body.owner_entity_id);
-      if (!Number.isFinite(entityId)) {
-        return apiError("Invalid owner", 400);
-      }
+    if (entityId !== null) {
       ownerQuery = ownerQuery.eq("id", entityId);
     } else {
       ownerQuery = ownerQuery.eq("name", ownerName);
@@ -266,6 +279,8 @@ function pickAllowedFields(body: Record<string, unknown>) {
 const PG_UNIQUE_VIOLATION = "23505";
 /** Postgres check_violation */
 const PG_CHECK_VIOLATION = "23514";
+/** PostgREST: `.single()` found no row */
+const PG_NO_ROWS = "PGRST116";
 
 /**
  * The database backstop for the start <= end rule (sql/52): two saves that
@@ -289,10 +304,10 @@ export async function GET(req: Request) {
     await requireUserAuth();
 
     const { searchParams } = new URL(req.url);
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
+    const page = parseWholeNumber(searchParams.get("page"), 1);
     const pageSize = Math.min(
-      200,
-      Math.max(1, Number(searchParams.get("pageSize")) || 50),
+      MAX_VEHICLES,
+      parseWholeNumber(searchParams.get("pageSize"), DEFAULT_PAGE_SIZE),
     );
     const search = searchParams.get("search")?.trim() ?? "";
     const type = searchParams.get("type")?.trim() ?? "";
@@ -300,8 +315,20 @@ export async function GET(req: Request) {
     const ownerType = searchParams.get("ownerType")?.trim() ?? "";
     const ownerName = searchParams.get("ownerName")?.trim() ?? "";
     const fuelType = searchParams.get("fuelType")?.trim() ?? "";
-    const fcStatus = searchParams.get("fcStatus") as ExpiryStatus | null;
-    const insuranceStatus = searchParams.get("insuranceStatus") as ExpiryStatus | null;
+
+    // An unknown value used to be ignored, quietly returning the whole fleet.
+    const expiryFilter = (name: string): ExpiryStatus | null | Response => {
+      const value = searchParams.get(name)?.trim();
+      if (!value) return null;
+      if (!(EXPIRY_STATUSES as readonly string[]).includes(value)) {
+        return apiError(`Invalid ${name}. Allowed values: ${EXPIRY_STATUSES.join(", ")}`, 400);
+      }
+      return value as ExpiryStatus;
+    };
+    const fcStatus = expiryFilter("fcStatus");
+    if (fcStatus instanceof Response) return fcStatus;
+    const insuranceStatus = expiryFilter("insuranceStatus");
+    if (insuranceStatus instanceof Response) return insuranceStatus;
 
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
@@ -313,9 +340,8 @@ export async function GET(req: Request) {
       .order("id", { ascending: false });
 
     if (search) {
-      // Escape Postgres LIKE wildcards to prevent pattern injection
-      const escaped = search.replace(/[%_]/g, "\\$&");
-      query = query.ilike("vehicle_number", `%${escaped}%`);
+      // Escape Postgres LIKE wildcards (%, _ and \) to prevent pattern injection
+      query = query.ilike("vehicle_number", `%${escapeLike(search)}%`);
     }
     if (type) {
       query = query.eq("vehicle_type", type);
@@ -349,27 +375,27 @@ export async function GET(req: Request) {
 
     query = query.range(from, to);
 
-    const { data, error, count } = await query;
-
-    if (error) {
-      return serverError(error);
-    }
-
+    // The list and the stats tiles don't depend on each other, so they run
+    // together rather than one after the other.
     // Stats — get aggregated counts via RPC for optimization. Requires
     // sql/18_extend_get_vehicles_summary_filters.sql applied in
     // Supabase (adds p_owner_type/p_owner_name/p_fuel_type, all optional)
     // so the tiles reflect every active filter, not just search/type/status.
-    const { data: statsData, error: statsError } = await supabaseAdmin.rpc(
-      "get_vehicles_summary",
-      {
+    const [{ data, error, count }, { data: statsData, error: statsError }] = await Promise.all([
+      query,
+      supabaseAdmin.rpc("get_vehicles_summary", {
         p_search: search || null,
         p_type: type || null,
         p_status: status || null,
         p_owner_type: ownerType || null,
         p_owner_name: ownerName || null,
         p_fuel_type: fuelType || null,
-      }
-    );
+      }),
+    ]);
+
+    if (error) {
+      return serverError(error);
+    }
 
     // The list query above already succeeded — don't fail the whole request
     // over a broken/unapplied stats RPC. Degrade to zeroed stat tiles instead
@@ -406,7 +432,21 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   try {
     const authUser = await requireAdminAuth();
-    const body = await req.json();
+    const body = await readJsonObject(req);
+    if (!body) return apiError("Invalid request body", 400);
+
+    const textError = validateVehicleText(body);
+    if (textError) return textError;
+    const numberError = validateVehicleNumbers(body);
+    if (numberError) return numberError;
+    const choiceError = validateVehicleChoices(body);
+    if (choiceError) return choiceError;
+    if (isFutureServiceDate(body.last_service_date)) {
+      return apiError(FUTURE_SERVICE_DATE_MESSAGE, 400);
+    }
+    if (typeof body.vehicle_number !== "string" || body.vehicle_number.trim() === "") {
+      return apiError("Vehicle Number is required", 400);
+    }
 
     // Server-side validation for conditional required sub-fields
     if (body.vehicle_type === "TRUCK" && !body.truck_type) {
@@ -424,12 +464,12 @@ export async function POST(req: Request) {
       }
     }
     if (
-      (SEATING_CAPACITY_VEHICLE_TYPES as readonly string[]).includes(body.vehicle_type) &&
+      (SEATING_CAPACITY_VEHICLE_TYPES as readonly string[]).includes(String(body.vehicle_type)) &&
       (body.seating_capacity === null || body.seating_capacity === undefined || body.seating_capacity === "")
     ) {
       return apiError("Seating Capacity is required for this vehicle type", 400);
     }
-    if (body.fuel_type && !(VALID_FUEL_TYPES as readonly string[]).includes(body.fuel_type)) {
+    if (body.fuel_type && !(VALID_FUEL_TYPES as readonly string[]).includes(String(body.fuel_type))) {
       return apiError(`Invalid fuel type. Allowed values: ${VALID_FUEL_TYPES.join(", ")}`, 400);
     }
     const statusError = validateStatus(body);
@@ -500,11 +540,41 @@ export async function POST(req: Request) {
 export async function PUT(req: Request) {
   try {
     const authUser = await requireStrictAdminAuth();
-    const body = await req.json();
-    const { id } = body;
+    const body = await readJsonObject(req);
+    if (!body) return apiError("Invalid request body", 400);
 
-    if (!id) {
+    if (body.id === undefined || body.id === null || body.id === "") {
       return apiError("Missing vehicle ID", 400);
+    }
+    const id = parseId(body.id);
+    if (id === null) {
+      return apiError("Invalid vehicle ID", 400);
+    }
+
+    const textError = validateVehicleText(body);
+    if (textError) return textError;
+    const numberError = validateVehicleNumbers(body);
+    if (numberError) return numberError;
+    const choiceError = validateVehicleChoices(body);
+    if (choiceError) return choiceError;
+    // An edit form sends every field back, so a future date already stored must not
+    // block other edits; only a new one is refused.
+    if (isFutureServiceDate(body.last_service_date)) {
+      const { data: stored, error: storedError } = await supabaseAdmin
+        .from("vehicles")
+        .select("last_service_date")
+        .eq("id", id)
+        .maybeSingle();
+      if (storedError) return serverError(storedError);
+      if (stored?.last_service_date !== body.last_service_date) {
+        return apiError(FUTURE_SERVICE_DATE_MESSAGE, 400);
+      }
+    }
+    if (
+      "vehicle_number" in body &&
+      (typeof body.vehicle_number !== "string" || body.vehicle_number.trim() === "")
+    ) {
+      return apiError("Vehicle Number cannot be empty", 400);
     }
 
     // Server-side validation for conditional required sub-fields
@@ -523,21 +593,21 @@ export async function PUT(req: Request) {
       }
     }
     if (
-      (SEATING_CAPACITY_VEHICLE_TYPES as readonly string[]).includes(body.vehicle_type) &&
+      (SEATING_CAPACITY_VEHICLE_TYPES as readonly string[]).includes(String(body.vehicle_type)) &&
       (body.seating_capacity === null || body.seating_capacity === undefined || body.seating_capacity === "")
     ) {
       return apiError("Seating Capacity is required for this vehicle type", 400);
     }
-    if (body.fuel_type && !(VALID_FUEL_TYPES as readonly string[]).includes(body.fuel_type)) {
+    if (body.fuel_type && !(VALID_FUEL_TYPES as readonly string[]).includes(String(body.fuel_type))) {
       return apiError(`Invalid fuel type. Allowed values: ${VALID_FUEL_TYPES.join(", ")}`, 400);
     }
     const statusError = validateStatus(body);
     if (statusError) return statusError;
     const dateError = validateDocumentDates(body);
     if (dateError) return dateError;
-    const docPrereqError = await validateDateRequiresDocument(body, Number(id));
+    const docPrereqError = await validateDateRequiresDocument(body, id);
     if (docPrereqError) return docPrereqError;
-    const dateOrderError = await validateDateOrderAgainstStored(body, Number(id));
+    const dateOrderError = await validateDateOrderAgainstStored(body, id);
     if (dateOrderError) return dateOrderError;
     const ownerError = await validateOwnerFields(body);
     if (ownerError) return ownerError;
@@ -558,6 +628,10 @@ export async function PUT(req: Request) {
       }
       const orderError = dateOrderViolation(error);
       if (orderError) return orderError;
+      // `.single()` on an update that matched no row: the vehicle isn't there.
+      if (error.code === PG_NO_ROWS) {
+        return apiError("Vehicle not found", 404);
+      }
       return serverError(error);
     }
 
@@ -598,10 +672,14 @@ export async function DELETE(req: Request) {
     const authUser = await requireStrictAdminAuth();
 
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
+    const rawId = searchParams.get("id");
 
-    if (!id) {
+    if (!rawId) {
       return apiError("Missing vehicle ID", 400);
+    }
+    const id = parseId(rawId);
+    if (id === null) {
+      return apiError("Invalid vehicle ID", 400);
     }
 
     // Fetch vehicle details before deleting (for the audit log, and the

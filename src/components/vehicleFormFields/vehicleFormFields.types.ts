@@ -1,6 +1,6 @@
-import { VehicleFormData, VehicleFormErrors } from "@/app/admin/vehicles/vehicles.validation";
+import { VehicleFormData, VehicleFormErrors } from "@/components/vehiclesPage/vehiclesPage.utils";
 import { NumericVehicleField } from "@/hooks/useVehicleForm";
-import { VehicleOwner } from "@/app/admin/vehicles/vehicles.types";
+import { VehicleOwner } from "@/components/vehiclesPage/vehiclesPage.types";
 
 export interface VehicleFormFieldsProps {
   formData: VehicleFormData;
@@ -8,6 +8,9 @@ export interface VehicleFormFieldsProps {
   disabled: boolean;
   /** Owners fetched by the parent modal — filtered client-side by formData.owner_type. */
   owners: VehicleOwner[];
+  /** The owner list is still on its way, or didn't arrive. */
+  ownersLoading?: boolean;
+  ownersFailed?: boolean;
   onChange: (e: React.ChangeEvent<HTMLInputElement>) => void;
   onSelectChange: (field: string, value: string) => void;
   onVehicleTypeChange: (value: string) => void;

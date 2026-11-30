@@ -9,9 +9,9 @@ src/ui/
   components/<name>/      one folder per component: name.tsx, name.styles.ts, name.types.ts,
                           optional name.utils.ts, index.ts (the only importable file)
   patterns/<name>/        compositions of components: DataTable, PageHeader, StatCard, EmptyState,
-                          ErrorState, FilterDrawer, ConfirmModal, PageSkeleton,
+                          ErrorState, FilterDrawer, ConfirmModal, PageSkeleton, EnterpriseTable,
                           CardListSkeleton, FeedSkeleton (each its own folder)
-  icons/                  87 icons from one factory (createIcon)
+  icons/                  89 icons from one factory (createIcon)
   hooks/                  useControllableState, useOutsideClick, useEscapeKey, usePopoverPosition,
                           useIsMobile, useScrollFade
   styles/                 mixins.ts (text, onPhone, onSm, onDesktop, locked…), tone.ts, segment.ts,
@@ -35,38 +35,52 @@ import { PlusIcon } from "@ui/icons";
 
 | Need | Use |
 |---|---|
-| Buttons, badges, cards, text fields, labels | `Button`, `Badge`, `Card…`, `Input`, `Textarea`, `Label` |
+| Buttons, badges, cards, text fields, labels | `Button` (icons, icon-only, full width, loading), `Badge`, `Card…`, `Input` (prefix, suffix, icons, clear button, loading), `Textarea`, `Label` |
+| A password field with show/hide | `PasswordInput` |
+| The button that opens a list's filters | `FilterButton` (pattern) |
+| Previous / next around a month or day | `PeriodStepper` (pattern) |
 | A labelled field with hint and error (replaces `fieldGroup`/`fieldLabel`) | `FormField` (+ `FormGrid` for columns) |
 | A number / an amount in rupees | `NumberInput`, `MoneyInput` (no `1e20`, ≤ 2 decimals, never silently altered) |
 | A date / a month | `DatePicker`, `MonthPicker` (`YYYY-MM-DD` / `YYYY-MM` strings, no time zones; pass `today`) |
-| One of a list | `Select` (Radix), `Combobox` (searchable), `SegmentedControl`, `Tabs` |
-| Yes/no | `Checkbox`, `Switch` |
+| One of a list | `Select` (Radix), `Combobox` (searchable; server search, groups, disabled options, highlighted matches), `SegmentedControl` (filters a list), `Tabs` (switches panels; spread `tabPanelProps` on the panel; counts, tones, link tabs, scroll buttons) |
+| Yes/no, or one of a few | `Checkbox`, `Switch`, `RadioGroup` |
 | A menu of actions ("⋯") | `Menu` (a bottom sheet on phones) · anchored panels: `Popover` |
-| Overlays | `Modal…`, `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip` |
-| Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` + `useToast()` (transient) |
-| Status | `Chip` (filter/tag, removable), `Badge`, `Avatar` |
-| Lists and tables | `DataTable` (cards on phones), `Table…`, `Pagination` |
+| Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/… and give `ModalFooter` its `primaryAction` and `secondaryAction`), `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip` |
+| Pick several from a list | `MultiSelect`; for a few visible choices, `CheckboxGroup` |
+| Sections that open and close | `Accordion` / `AccordionItem` |
+| Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` (mounted in the admin layout) + `useOptionalToast()` / `useToast()` (transient) |
+| Status | `Chip` (filter/tag, removable), `Badge`, `Avatar`, `StatusDot` (a dot and a word), `Highlight` (marks the part of a text a search matched), `TruncatedText` (one line ending in "…", the whole text in a tooltip when cut off) |
+| Lists and tables | `DataTable` (cards on phones; the everyday list), `EnterpriseTable` (the list and data grid: selection, expansion, pinned columns, resizing, editing, reordering, server paging, row actions, phone cards), `ListTable` (`DataTable`'s props on the grid; what most list screens use), `Table…`, `Pagination` |
 | Loading / empty / error | `Spinner`, `Skeleton` (the one loading block; every placeholder is built from it), `PageSkeleton`, `LoadingOverlay`, `EmptyState`, `ErrorState` |
-| Page chrome | `PageHeader`, `StatCard`, `FloatingActionButton` |
+| Page chrome | `PageHeader`, `PageContainer`, `Panel`, `StatCard` + `StatStrip`, `FloatingActionButton` |
+| A plain element, no look of its own (structure around the things above) | `Box` (`div`; `as` for `section`, `header`, `footer`, `nav`, `main`, `aside`, `article`, `fieldset`, `figure`, `label`) · `Text` (`span`; `as` for `strong`, `em`, `mark`, `small`, `code`) · `Paragraph` · `Heading level={1–6}` · `LineBreak` · `Preformatted` · `List` / `ListItem` · `DescriptionList` / `DescriptionTerm` / `DescriptionDetails` · `Anchor` · `Image` · `Form` · `ButtonBase` · `FileInput` · `NativeDateInput` · `PlainTable…` · `Frame` · `Disclosure` / `DisclosureSummary` · `Svg…` · `MotionBox`, `MotionText`, `MotionButton`, `MotionAnchor`, `MotionSvgPath` |
+
+### No bare HTML in app code
+
+Nothing outside `src/ui` writes `<div>`, `<span>`, `<button>`, `<p>`, `<h2>`, `<ul>`, `<a>`, `<input>`, `<table>`, `<svg>`… ESLint (`react/forbid-elements`) rejects them and names the replacement. The element primitives above have no CSS, so `<Box className="flex gap-2">` is exactly the `div` it replaced; they exist so there is one place that writes each element. Pick by meaning: a look-alike control is `Button` / `Input` / `Checkbox`; a clickable thing drawn by its caller is `ButtonBase`; a link out of the app is `Anchor` (in-app links stay `next/link`). If nothing fits, add a component here rather than an exception. `html` and `body` stay in the root layout and `global-error` (Next.js needs them). Why: [decision 0013](../decisions/0013-no-bare-html-in-app-code.md).
+
+## Looking at them: `/admin/ui-library`
+
+A page in the app (admin and superadmin) that shows each component live: the list on the left, the component with dummy data in the middle and its options on the right. Change an option and the component and its code change. It is built from `src/components/uiGallery/`, and a story there is one component: its options, a live preview, and the code. **A new component needs a story** (a test fails otherwise, unless it is listed as exempt, with a reason, in `test/components/uiGallery/uiGallery.test.tsx`).
 
 ## How a component is styled
 
 - Styles live **only** in `name.styles.ts`, as styled-components wrapped in `@layer ui { … }`. Colours, radii and spacing come from `tokens.ts` (`color.primary` is `var(--primary)`), so light/dark and the phone overrides work with no JavaScript theme. Raw hex values and magic pixel numbers are a review comment.
-- **Phone rules** use `onPhone(css\`…\`)` (below 768px, Tailwind's `max-md:`), `onSm`, `onDesktop`. Desktop pixels never change for a phone-only edit.
+- **Phone rules** use `onPhone(css\`…\`)` (below 768px), `onSm`, `onDesktop`. Desktop pixels never change for a phone-only edit.
 - **No inline styles.** A value that changes continuously (a tooltip's position, a progress width) is set as CSS custom properties with `.attrs` in the styles file; nothing else.
 - **`locked(css…)`** is for a rule a caller's class must not change (the old inline styles). Use it sparingly; it is for keeping an existing behaviour, not for new components.
 - **`data-ui="name"`** on a component's root is its stable hook for global rules and tests. Existing `data-testid`s never change.
 - ESLint (`eslint.config.mjs`) rejects `style=`, class-name strings and app imports anywhere in `src/ui`.
 
-### A caller's `className` wins
+### Feature styles beat the library
 
-The library's rules are in the `ui` layer, below Tailwind's `utilities`, so `<Button className="w-full">` still works and a caller's class beats the component's own. Two consequences worth knowing:
+A screen's own styled-components are unlayered CSS, and the library's rules are in `@layer ui`, so an unlayered rule always wins: `styled(Button)` with `width: 100%` overrides the button's own width, with no specificity tricks. A caller can still pass a plain `className` to a library component, but for a look use a styled wrapper. `DataTable` takes `css` fragments for rows (`rowCss`) and columns (`css`) instead of class strings.
 
-1. Tailwind used to sort a component's `sm:`/`max-md:` classes after a caller's *plain* class, so the component's media rule won. It now loses. Where an existing call site depended on that, it carries the class explicitly (81 sites, found by simulating the old `tailwind-merge`).
-2. A caller's `text-lg` on a component that sets a fixed line height: `text-*` sizes read `--tw-leading`, which `leading-tight/snug/normal/relaxed` set but `leading-none` does not. Use `text()` and `setLeading()` from `styles/mixins.ts`; they follow the same rule.
+Two details from the Tailwind years that still matter: `font-size` and `line-height` travel together, so a styled `font-size` on a component that fixes its own line height should set both (`text()` and `setLeading()` in `styles/mixins.ts`); and the old `--tw-*` custom properties (rings, shadows) are registered in `src/app/registeredProperties.css`, which is why `box-shadow: var(--tw-ring-shadow)` in compiled rules still works.
 
 ## API conventions
 
+- **Options before new components.** A variation of an existing control is an option on it, not a new component: `Button` takes `icon`, `trailingIcon`, `hiddenLabel`, `fullWidth`, `loading`; `Tooltip` takes `placement` (12 spots), `appearance`, `trigger`, `open`, `interactive`; `Combobox` takes `onSearch`, `filter`, `minChars`, `maxOptions`, `highlightMatches`, `getOptionGroup`, `getOptionDisabled`, `renderOption`, `loading`; `Input` takes `prefix`, `suffix`, `icon`, `clearable`, `loading`, `fieldSize` (a search box is `icon` + `clearable`, not a hand-placed magnifier); `Button` also takes `href`; `Chip`, `Alert` and toasts take icons, sizes and positions. The options were referenced from elsewhere and use our names ([decision 0019](../decisions/0019-component-options-from-a-reference.md)). Every one defaults to the old behaviour.
 - **New components** use `tone` (what it means: `neutral | primary | info | success | warning | danger`, from `styles/tone.ts`), `variant` (how it is drawn) and `size` (`sm | md | lg`). Button and Badge keep their original variant names for now.
 - **Controlled and uncontrolled:** `value` / `defaultValue` / `onValueChange` (and `checked` / `onCheckedChange`) through `useControllableState`.
 - Refs are forwarded; rest props go to the root; `className` is for outer layout only.
@@ -91,7 +105,7 @@ The library's rules are in the `ui` layer, below Tailwind's `utilities`, so `<Bu
 | Done | Left |
 |---|---|
 | All 31 existing components moved and restyled; 14 new components; tokens, hooks, tone vocabulary; lint boundary; 120-shot visual suite; 2,262 unit tests | **Feature screens still use native `type="date"`/`"month"`/`"number"` inputs (the money modules are done; the rest of the 46, 7 and 53), hand-built menus and message blocks, `fieldGroup`/`fieldLabel` (17 files) and 68 icon `style=` props.** Moving each module onto the new components is its own change, with a live pass on the money modules. |
-| Loans (New/Edit Loan, Record Payment, EMI calendar month) moved onto `FormField`, `MoneyInput`, `NumberInput`, `DatePicker`, `MonthPicker`, `Alert`; driven in a real browser | Fundings, clients and salaries (every money form) moved the same way. The phone salaries header still uses a native month input behind its title, to keep the Flutter-style header. | The other modules (attendance, trips, diesel, repairs, warranty, vehicles, diesel pages) are next. |
+| Loans (New/Edit Loan, Record Payment, EMI calendar month) moved onto `FormField`, `MoneyInput`, `NumberInput`, `DatePicker`, `MonthPicker`, `Alert`; driven in a real browser | Fundings, clients and salaries (every money form) moved the same way. The phone salaries header opens `MonthCalendar` from its own title, keeping the Flutter-style header. | The other modules (attendance, trips, diesel, repairs, warranty, vehicles, diesel pages) are next. |
 | Select restyled | `Select` still wraps Radix (`@radix-ui/react-select`) for its listbox behaviour; replacing it needs the Combobox listbox engine. |
 | Button/Badge restyled, `tone` on new components | Re-express Button/Badge variants as `variant` + `tone` (about 100 call sites, codemod-able). |
-| `.ss-modal-*`, `.ss-fab`, `.ss-filter-panel` moved into their components | `.ss-panel` (16 files) and `.ss-stat-strip` are still page-level classes in `globals.css`; `RadioGroup`, `FileInput`, `Panel` and `StatStrip` are not built. |
+| `.ss-modal-*`, `.ss-fab`, `.ss-filter-panel` moved into their components | `.ss-panel` (16 files) and `.ss-stat-strip` are still page-level classes in `globals.css`; `Panel`, `StatStrip` and `RadioGroup` now exist and the pages move onto them in the page-migration step; `FileInput` is not built. |

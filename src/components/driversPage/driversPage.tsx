@@ -1,27 +1,25 @@
 "use client";
 
-import React, { useState, useEffect, useCallback, useRef } from "react";
-import {
-  SearchIcon,
-  PencilIcon,
-  CheckCircleIcon,
-  XCircleIcon,
-  Trash2Icon,
-  XIcon,
-} from "@ui/icons";
+import { driversList } from "@/store/lists";
+import { useAppDispatch } from "@/store/hooks";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { useOptionalToast } from "@ui/components/toast";
+import React, { useState, useEffect } from "react";
+import { useLoadData } from "@/hooks/useLoadData";
+import { useChangeData } from "@/hooks/useChangeData";
+import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import dynamic from "next/dynamic";
 import type { Driver } from "./driversPage.types";
-import { Input } from "@ui/components/input";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
+import { Box2, Box3, Box4, Box5, Box6, Box7, DriversSearchInput, StyledCheckCircleIcon, StyledXCircleIcon, Text2 } from "./driversPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -38,110 +36,59 @@ const ConfirmModal = dynamic(
 const DEFAULT_PAGE_SIZE = 10;
 
 export function DriversPage() {
+  const { toast } = useOptionalToast();
   const { userRole, loading: authLoading } = useAuth();
+  const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
   // Edit/delete/status-toggle are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
 
-  const [drivers, setDrivers] = useState<Driver[]>([]);
-  const [fetching, setFetching] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [total, setTotal] = useState(0);
-
   const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // What the list is showing: changing any of these loads it again.
+  const [query, setQuery] = useState({ search: "", page: 1, pageSize: DEFAULT_PAGE_SIZE });
+  const { search: debouncedSearch, page, pageSize } = query;
+
+  const params = new URLSearchParams({
+    include_inactive: "true",
+    page: String(page),
+    pageSize: String(pageSize),
+  });
+  if (debouncedSearch) params.set("search", debouncedSearch);
+
+  const list = useLoadData<{ data: Driver[]; total: number }>(
+    authLoading ? null : `/api/drivers?${params}`,
+    { fallbackError: "Failed to fetch drivers" },
+  );
+  const drivers = list.data?.data ?? [];
+  const total = list.data?.total ?? 0;
+  const fetching = authLoading || list.loading;
+  const { error, reload } = list;
 
   const [showModal, setShowModal] = useState(false);
   const [driverToEdit, setDriverToEdit] = useState<Driver | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const remove = useChangeData();
+  const toggle = useChangeData();
 
   // Debounce search
   useEffect(() => {
-    // Skip if search hasn't actually changed from what was fetched
     if (searchQuery === debouncedSearch) return;
-
-    debounceRef.current = setTimeout(() => {
-      fetchData({ overrideSearch: searchQuery, overridePage: 1 });
+    const timer = setTimeout(() => {
+      setQuery((q) => ({ ...q, search: searchQuery, page: 1 }));
     }, 300);
-    return () => {
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchQuery]);
+    return () => clearTimeout(timer);
+  }, [searchQuery, debouncedSearch]);
 
-  const fetchData = useCallback(
-    async (opts?: {
-      overrideSearch?: string;
-      overridePage?: number;
-      overridePageSize?: number;
-    }) => {
-      const search = opts?.overrideSearch ?? debouncedSearch;
-      const p = opts?.overridePage ?? page;
-      const ps = opts?.overridePageSize ?? pageSize;
-
-      try {
-        setFetching(true);
-        setError(null);
-
-        const params = new URLSearchParams({
-          include_inactive: "true",
-          page: String(p),
-          pageSize: String(ps),
-        });
-        if (search) params.set("search", search);
-
-        const res = await fetch(`/api/drivers?${params}`);
-        if (!res.ok) throw new Error("Failed to fetch drivers");
-
-        const json = await res.json();
-        const result = json.data ?? {};
-        setDrivers(result.data ?? []);
-        setTotal(result.total ?? 0);
-
-        // Sync state on success
-        setPage(p);
-        setPageSize(ps);
-        setDebouncedSearch(search);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
-      } finally {
-        setFetching(false);
-      }
-    },
-    [page, pageSize, debouncedSearch],
-  );
-
-  // Page change handlers — set state immediately for visual feedback
-  const handlePageChange = (p: number) => {
-    setPage(p);
-    fetchData({ overridePage: p });
+  const clearSearch = () => {
+    setSearchQuery("");
+    setQuery((q) => ({ ...q, search: "", page: 1 }));
   };
 
-  const handlePageSizeChange = (size: number) => {
-    setPageSize(size);
-    setPage(1);
-    fetchData({ overridePage: 1, overridePageSize: size });
-  };
+  const handlePageChange = (p: number) => setQuery((q) => ({ ...q, page: p }));
+  const handlePageSizeChange = (size: number) => setQuery((q) => ({ ...q, page: 1, pageSize: size }));
 
-  // Initial fetch
-  const initialFetchDone = useRef(false);
-  useEffect(() => {
-    if (!authLoading && !initialFetchDone.current) {
-      initialFetchDone.current = true;
-      fetchData();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading]);
-
-  const handleSuccess = () => {
-    fetchData();
-  };
+  const handleSuccess = () => reload();
 
   const handleEdit = (driver: Driver) => {
     setDriverToEdit(driver);
@@ -154,51 +101,36 @@ export function DriversPage() {
   };
 
   const toggleStatus = async (driver: Driver) => {
-    try {
-      const res = await fetch("/api/drivers", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: driver.id,
-          is_active: !driver.is_active,
-        }),
-      });
-      if (res.ok) {
-        fetchData();
-      }
-    } catch {
-      // toggle failed silently
-    }
+    // A failed toggle is silent: the switch simply stays where it was.
+    const result = await toggle.send("/api/drivers", {
+      method: "PUT",
+      body: { id: driver.id, is_active: !driver.is_active },
+    });
+    if (!result.ok) return;
+    // Driver pickers elsewhere load the list again.
+    dispatch(driversList.clear());
+    reload();
   };
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
-    setDeleteLoading(true);
-    setDeleteError(null);
-    try {
-      const res = await fetch(`/api/drivers?id=${deleteTarget.id}`, {
-        method: "DELETE",
-      });
-      if (!res.ok) {
-        const data = await res.json();
-        setDeleteError(data.error || "Failed to delete");
-      } else {
-        fetchData();
-        setDeleteTarget(null);
-      }
-    } catch {
-      setDeleteError("Network error");
-    } finally {
-      setDeleteLoading(false);
-    }
+    const result = await remove.send(`/api/drivers?id=${deleteTarget.id}`, {
+      method: "DELETE",
+      fallbackError: "Failed to delete",
+    });
+    if (!result.ok) return;
+    toast({ title: "Driver deleted", tone: "success" });
+    dispatch(driversList.clear());
+    reload();
+    setDeleteTarget(null);
   };
 
   if (authLoading) return <PageSkeleton variant="admin" />;
   if (error && drivers.length === 0)
-    return <ErrorState title="Error" description={error} onRetry={fetchData} />;
+    return <ErrorState title="Error" description={error} onRetry={reload} />;
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8">
+    <Box2>
       <PageHeader
         title="Drivers"
         description="Manage your fleet drivers and their details"
@@ -209,45 +141,30 @@ export function DriversPage() {
         }
       />
 
-      <div className="ss-panel bg-card rounded-xl border shadow-sm overflow-hidden">
+      <Box3 className="ss-panel">
         {/* Search */}
-        <div className="p-4 sm:p-6 border-b border-border space-y-4">
-          <div className="relative w-full max-w-sm">
-            <SearchIcon
-              size={16}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-            />
-            <Input
+        <Box4>
+          <Box5>
+            <DriversSearchInput
               data-testid="drivers-search-input"
               placeholder="Search by name, phone, place or DL..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-9 pr-9 bg-background max-md:bg-card"
+              icon={<SearchIcon size={16} />}
+              clearable
+              clearLabel="Clear search"
+              onClear={clearSearch}
             />
-            {searchQuery && (
-              <Button
-                variant="ghost"
-                type="button"
-                onClick={() => {
-                  setSearchQuery("");
-                  fetchData({ overrideSearch: "", overridePage: 1 });
-                }}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-0 h-auto text-muted-foreground hover:bg-transparent hover:text-foreground transition-colors"
-                aria-label="Clear search"
-              >
-                <XIcon size={16} />
-              </Button>
-            )}
-          </div>
-        </div>
+          </Box5>
+        </Box4>
 
         {/* Content */}
-        <div className="p-4 pb-2 sm:p-6 sm:pb-4">
+        <Box6>
           {error ? (
             <ErrorState
               title="Couldn't load drivers"
               description={error}
-              onRetry={fetchData}
+              onRetry={reload}
             />
           ) : !fetching && drivers.length === 0 ? (
             <EmptyState
@@ -260,26 +177,21 @@ export function DriversPage() {
               actionLabel={debouncedSearch ? "Clear Search" : "Add Driver"}
               onAction={
                 debouncedSearch
-                  ? () => {
-                      setSearchQuery("");
-                      fetchData({ overrideSearch: "", overridePage: 1 });
-                    }
+                  ? clearSearch
                   : handleAddNew
               }
               icon={SearchIcon}
             />
           ) : (
             <>
-              {/* Table — DataTable renders it as cards below md */}
-              <DataTable<Driver>
+              {/* Table — ListTable renders it as cards below md */}
+              <ListTable<Driver> caption="Drivers"
                 columns={[
                   {
                     key: "name",
                     header: "Name",
                     cell: (row) => (
-                      <span className="font-medium text-foreground">
-                        {row.name}
-                      </span>
+                      <Text2><TruncatedText text={row.name} maxWidth="14rem" /></Text2>
                     ),
                   },
                   {
@@ -290,12 +202,12 @@ export function DriversPage() {
                   {
                     key: "place",
                     header: "Place",
-                    cell: (row) => row.place || "—",
+                    cell: (row) => <TruncatedText text={row.place || "—"} maxWidth="14rem" />,
                   },
                   {
                     key: "dl_number",
                     header: "DL Number",
-                    cell: (row) => row.dl_number || "—",
+                    cell: (row) => <TruncatedText text={row.dl_number || "—"} maxWidth="14rem" />,
                   },
                   {
                     key: "status",
@@ -324,13 +236,7 @@ export function DriversPage() {
                     }
                     onAction={
                       debouncedSearch
-                        ? () => {
-                            setSearchQuery("");
-                            fetchData({
-                              overrideSearch: "",
-                              overridePage: 1,
-                            });
-                          }
+                        ? clearSearch
                         : handleAddNew
                     }
                     icon={SearchIcon}
@@ -341,14 +247,13 @@ export function DriversPage() {
                   {
                     key: "toggle",
                     label: (row) =>
-                      row.is_active ? "Deactivate" : "Activate",
+                      row.is_active ? "Deactivate driver" : "Activate driver",
                     icon: (row) =>
                       row.is_active ? (
-                        <XCircleIcon size={14} className="text-amber-600" />
+                        <StyledXCircleIcon size={14} />
                       ) : (
-                        <CheckCircleIcon
+                        <StyledCheckCircleIcon
                           size={14}
-                          className="text-emerald-600"
                         />
                       ),
                     onClick: (row) => toggleStatus(row),
@@ -357,7 +262,7 @@ export function DriversPage() {
                   },
                   {
                     key: "edit",
-                    label: "Edit",
+                    label: "Edit driver",
                     icon: <PencilIcon size={14} />,
                     onClick: (row) => handleEdit(row),
                     hidden: () => !canManage,
@@ -365,7 +270,7 @@ export function DriversPage() {
                   },
                   {
                     key: "delete",
-                    label: "Delete",
+                    label: "Delete driver",
                     icon: <Trash2Icon size={14} />,
                     variant: "danger",
                     onClick: (row) => setDeleteTarget(row),
@@ -374,14 +279,14 @@ export function DriversPage() {
                   },
                 ]}
               />
-            
+
 
               {/* Mobile Cards */}
             </>
           )}
 
           {total > 0 && (
-            <div className="mt-4">
+            <Box7>
               <Pagination
                 page={page}
                 totalCount={total}
@@ -390,10 +295,10 @@ export function DriversPage() {
                 onPageChange={handlePageChange}
                 onPageSizeChange={handlePageSizeChange}
               />
-            </div>
+            </Box7>
           )}
-        </div>
-      </div>
+        </Box6>
+      </Box3>
 
       <AddDriverModal
         isOpen={showModal}
@@ -407,15 +312,15 @@ export function DriversPage() {
         isOpen={!!deleteTarget}
         onClose={() => {
           setDeleteTarget(null);
-          setDeleteError(null);
+          remove.clearError();
         }}
         onConfirm={handleDelete}
         title="Delete Driver"
         description={`Are you sure you want to delete ${deleteTarget?.name}? This action cannot be undone.`}
         confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
+        isLoading={remove.loading}
+        error={remove.error}
       />
-    </div>
+    </Box2>
   );
 }

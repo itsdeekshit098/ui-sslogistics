@@ -30,7 +30,7 @@ export function ConfirmModal({
   children,
 }: ConfirmModalProps) {
   return (
-    <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
+    <Modal open={isOpen} onOpenChange={(open) => !open && onClose()} busy={isLoading}>
       <Content>
         <Column>
           <IconWrapper>{icon ? icon : <DefaultIcon size={24} />}</IconWrapper>

@@ -2,17 +2,14 @@
 
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import Image from "next/image";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "@wrksz/themes/client";
-import { LockIcon, MoonIcon, SunIcon } from "@ui/icons";
 import { SignOutButton } from "@/components/signOutButton";
 import { useAuth } from "@/context/AuthContext";
 import type { UserRole } from "@/lib/routePermissions";
-import { cn } from "@/lib/utils";
 import { filterNavSections, matchNavItem } from "../navConfig";
 import type { MobileDrawerProps } from "./mobileDrawer.types";
+import { Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, MobileDrawerThemeToggle, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Paragraph6, Row, Row2, Row3, Row4, Row5, Stack, StyledImage, StyledLockIcon, StyledMoonIcon, StyledSunIcon, Text2, Text3, Text4, Text5, DrawerIcon, StyledAdminMobileMenu } from "./mobileDrawer.styled";
 
 /**
  * Phone navigation: the Flutter app's navy glass drawer, sliding in from the
@@ -88,119 +85,106 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
 
   return createPortal(
     <>
-      <div
+      <Box2
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 z-40 bg-black/50 animate-in fade-in-0 duration-200"
       />
-      <div
+      <StyledAdminMobileMenu
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label="Menu"
         tabIndex={-1}
         data-testid="admin-mobile-menu"
-        className="fixed inset-y-0 left-0 z-[41] flex w-[272px] max-w-[85vw] flex-col overflow-hidden rounded-r-[var(--m-radius-sheet)] text-white shadow-2xl outline-none animate-in slide-in-from-left duration-300"
-        style={{ background: "var(--m-drawer-gradient)" }}
       >
-        <span
+        <Text2
           aria-hidden="true"
-          className="pointer-events-none absolute -right-[60px] -top-[50px] h-40 w-40 rounded-full bg-white/[0.08]"
         />
-        <span
+        <Text3
           aria-hidden="true"
-          className="pointer-events-none absolute bottom-[120px] -left-[50px] h-[130px] w-[130px] rounded-full bg-white/[0.06]"
         />
 
-        <div className="relative flex min-h-0 flex-1 flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]">
-          <div className="flex items-center gap-3 px-5 py-[18px]">
-            <Image
+        <Stack>
+          <Row>
+            <StyledImage
               src="/favicon.png"
               alt=""
               width={38}
               height={38}
-              className="h-[38px] w-[38px] shrink-0 object-contain"
             />
-            <div className="min-w-0">
-              <p className="text-base font-bold leading-tight">SS Logistics</p>
-              <p className="text-[11px] text-[var(--m-drawer-text)]">Operations Platform</p>
-            </div>
-          </div>
-          <div className="h-px bg-white/[0.08]" />
+            <Box3>
+              <Paragraph2>SS Logistics</Paragraph2>
+              <Paragraph3>Operations Platform</Paragraph3>
+            </Box3>
+          </Row>
+          <Box4 />
 
-          <nav aria-label="Primary" className="min-h-0 flex-1 overflow-y-auto py-2.5">
+          <Box5 forwardedAs="nav" aria-label="Primary">
             {enabled.map((item) => {
               const active = item.href === activeHref;
               return (
-                <Link
+                <Row2
                   key={item.href}
                   href={item.href}
                   onClick={onClose}
                   aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "mx-2 my-0.5 flex items-center gap-3 rounded-[10px] border px-3 py-2.5 text-sm transition-colors",
-                    active
-                      ? "border-white/20 bg-white/[0.14] font-semibold text-white backdrop-blur-sm"
-                      : "border-transparent text-[var(--m-drawer-text)] active:bg-white/[0.08]",
-                  )}
+                  $active={Boolean(active)}
                 >
-                  <item.icon size={18} className="shrink-0" />
-                  <span className="truncate">{item.name}</span>
-                </Link>
+                  <DrawerIcon as={item.icon} size={18} />
+                  <Text4>{item.name}</Text4>
+                </Row2>
               );
             })}
 
             {locked.length > 0 && (
               <>
-                <p className="mt-3 mb-1 px-5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-white/40">
+                <Paragraph4>
                   More modules
-                </p>
+                </Paragraph4>
                 {locked.map((item) => (
-                  <div
+                  <Row3
                     key={item.href}
                     aria-disabled="true"
-                    className="mx-2 my-0.5 flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-sm text-[var(--m-drawer-text-muted)]"
                   >
-                    <item.icon size={18} className="shrink-0" />
-                    <span className="flex-1 truncate">{item.name}</span>
-                    <LockIcon size={13} className="shrink-0" />
-                  </div>
+                    <DrawerIcon as={item.icon} size={18} />
+                    <Text5>{item.name}</Text5>
+                    <StyledLockIcon size={13} />
+                  </Row3>
                 ))}
               </>
             )}
-          </nav>
+          </Box5>
 
-          <div className="h-px bg-white/[0.08]" />
-          <div className="p-4">
-            <div className="rounded-[14px] border border-white/[0.14] bg-white/[0.08] p-3 backdrop-blur-md">
-              <div className="flex items-center gap-2.5">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] border border-white/20 bg-white/15 text-xs font-bold">
+          <Box4 />
+          <Box6>
+            <Box7>
+              <Row4>
+                <Row5>
                   {name.charAt(0).toUpperCase()}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs font-semibold">{name}</p>
+                </Row5>
+                <Box8>
+                  <Paragraph5>{name}</Paragraph5>
                   {userRole && (
-                    <p className="text-[10px] uppercase text-[var(--m-drawer-text)]">{userRole}</p>
+                    <Paragraph6>{userRole}</Paragraph6>
                   )}
-                </div>
-                <button
+                </Box8>
+                <MobileDrawerThemeToggle
                   type="button"
                   onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
                   aria-label="Toggle theme"
                   data-testid="mobile-drawer-theme-toggle"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] border border-white/20 bg-white/10 text-[var(--m-drawer-text)] transition-colors active:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
                 >
-                  <SunIcon size={17} className="dark:hidden" />
-                  <MoonIcon size={17} className="hidden dark:block" />
-                </button>
-              </div>
-              <div className="mt-1.5">
+                  <StyledSunIcon size={17} />
+                  <StyledMoonIcon size={17} />
+                </MobileDrawerThemeToggle>
+              </Row4>
+              <Box9>
                 <SignOutButton variant="drawer" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+              </Box9>
+            </Box7>
+          </Box6>
+        </Stack>
+      </StyledAdminMobileMenu>
     </>,
     document.body,
   );

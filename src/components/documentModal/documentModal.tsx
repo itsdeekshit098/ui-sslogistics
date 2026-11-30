@@ -1,156 +1,27 @@
-import { useState, useEffect, useRef } from "react";
-import {
-  Modal,
-  ModalContent,
-  ModalDescription,
-  ModalHeader,
-  ModalTitle,
-} from "@ui/components/modal";
-import { Button } from "@ui/components/button";
-import { EyeIcon, Trash2Icon, UploadCloudIcon, XIcon } from "@ui/icons";
+import { useState } from "react";
+import { DatePicker } from "@ui/components/datePicker";
+import { todayInIndia } from "@/lib/dateOnly";
+import { callApi } from "@/lib/callApi";
+import { Modal, ModalDescription, ModalHeader, ModalTitle } from "@ui/components/modal";
+import { Trash2Icon } from "@ui/icons";
 import { DocumentModalProps } from "./documentModal.types";
-import { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import { Skeleton } from "@ui/components/skeleton";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { DocumentPreviewModal } from "@/components/documentPreviewModal";
-import {
-  DM_DIALOG_CONTENT,
-  DM_GRID_CONTAINER,
-  DM_CARD_CONTAINER,
-  DM_CARD_HEADER,
-  DM_ACTIVE_DOC_WRAPPER,
-  DM_BUTTON_VIEW,
-  DM_BUTTON_DELETE,
-  DM_UPLOAD_WRAPPER,
-  DM_UPLOAD_DROPZONE,
-  DM_UPLOAD_INPUT_FIELD,
-  DM_UPLOAD_ICON_CONTAINER,
-  DM_UPLOAD_SUBTITLE,
-  DM_ERROR_WRAPPER,
-  DM_ERROR_CLOSE,
-  DM_DATE_ROW,
-  DM_DATE_LABEL,
-  DM_DATE_INPUT,
-} from "./documentModal.style";
+import { Box } from "@ui/components/box";
+import { Text } from "@ui/components/text";
+import { Box2, Box3, Box4, ComponentsDocumentModalDocumentModalButton1, ComponentsDocumentModalDocumentModalButton2, Grid, Paragraph2, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, StyledFileInput, StyledModalContent, StyledUploadCloudIcon, Text2, StyledEyeIcon } from "./documentModal.styled";
 
 interface DocumentApiResponse {
   error?: string;
   filePath?: string;
 }
 
-/** Years a validity date can plausibly have; anything else is a half-typed year. */
-const MIN_YEAR = 1900;
-const MAX_YEAR = 2100;
-const DATE_SAVE_DELAY_MS = 700;
+/** Years a validity date can plausibly have. */
+const MIN_DATE = "1900-01-01";
+const MAX_DATE = "2100-12-31";
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-
-/**
- * Date input that keeps what the user types in a draft and saves once the
- * value is a whole, plausible date (or cleared). Typing "2025" passes through
- * 0002, 0020, 0202 on the way, and each of those is a valid date to the browser,
- * so saving on every change stored junk and — by disabling the field mid-save —
- * dropped focus after the first digit.
- */
-function DateField({
-  value,
-  disabled,
-  onCommit,
-}: {
-  value: string;
-  disabled: boolean;
-  onCommit: (value: string) => void;
-}) {
-  const [draft, setDraft] = useState(value);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // A change waiting out the delay; flushed on blur and on unmount so closing
-  // the dialog right after typing (Escape never blurs) doesn't lose it.
-  const pending = useRef<string | null>(null);
-  const latest = useRef({ value, onCommit });
-  useEffect(() => {
-    latest.current = { value, onCommit };
-  });
-
-  // Follow the saved value when it changes from outside (delete, reopen).
-  useEffect(() => {
-    setDraft(value);
-  }, [value]);
-
-  const flush = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    const next = pending.current;
-    pending.current = null;
-    if (next !== null && next !== latest.current.value) latest.current.onCommit(next);
-  };
-
-  useEffect(() => flush, []);
-
-  const isWholeDate = (v: string) => {
-    const year = Number(v.slice(0, 4));
-    return /^\d{4}-\d{2}-\d{2}$/.test(v) && year >= MIN_YEAR && year <= MAX_YEAR;
-  };
-
-  const schedule = (next: string) => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    pending.current = null;
-    // An empty value is what the browser reports while a segment is being
-    // retyped, so only a whole date is ever saved from typing.
-    if (next === value || !isWholeDate(next)) return;
-    pending.current = next;
-    timer.current = setTimeout(flush, DATE_SAVE_DELAY_MS);
-  };
-
-  const cancelPending = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    pending.current = null;
-  };
-
-  return (
-    <div className="flex flex-1 items-center gap-1">
-      <input
-        type="date"
-        className={DM_DATE_INPUT}
-        value={draft}
-        min={`${MIN_YEAR}-01-01`}
-        max={`${MAX_YEAR}-12-31`}
-        disabled={disabled}
-        onChange={(e) => {
-          setDraft(e.target.value);
-          schedule(e.target.value);
-        }}
-        onBlur={() => {
-          if (isWholeDate(draft)) {
-            pending.current = draft;
-            flush();
-          } else {
-            // Empty or half-typed: never saved, so show what is. Clearing a
-            // date is the button's job — a blur can't tell "retyping a
-            // segment" from "meant to clear".
-            cancelPending();
-            setDraft(value);
-          }
-        }}
-      />
-      {value && !disabled && (
-        <button
-          type="button"
-          aria-label="Clear date"
-          title="Clear date"
-          className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
-          onClick={() => {
-            cancelPending();
-            setDraft("");
-            onCommit("");
-          }}
-        >
-          <XIcon size={14} />
-        </button>
-      )}
-    </div>
-  );
-}
 
 export function DocumentModal({
   isOpen,
@@ -159,7 +30,7 @@ export function DocumentModal({
   onUpdate,
 }: DocumentModalProps) {
   const [loadingFields, setLoadingFields] = useState<string[]>([]);
-  const [localVehicle, setLocalVehicle] = useState<Vehicle | null>(null);
+  const [localVehicle, setLocalVehicle] = useState<Vehicle | null>(vehicle);
   const [deleteDocTarget, setDeleteDocTarget] = useState<{
     key: string;
     filePath: string;
@@ -172,10 +43,12 @@ export function DocumentModal({
     label: string;
   } | null>(null);
 
-  // Sync prop to local state so we can mutate cleanly without parent waterfall
-  useEffect(() => {
+  // A local copy, so a change shows at once; a new vehicle from the page replaces it.
+  const [seenVehicle, setSeenVehicle] = useState(vehicle);
+  if (seenVehicle !== vehicle) {
+    setSeenVehicle(vehicle);
     setLocalVehicle(vehicle);
-  }, [vehicle]);
+  }
 
   // FC and Insurance are the two document types with validity dates, which
   // makes their cards taller (two date inputs, plus a helper line when
@@ -211,36 +84,30 @@ export function DocumentModal({
     );
     setErrorMsg(null);
 
-    try {
-      const res = await fetch("/api/vehicles", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: localVehicle.id, [field]: value || null }),
-      });
+    const result = await callApi("/api/vehicles", {
+      method: "PUT",
+      body: { id: localVehicle.id, [field]: value || null },
+      fallbackError: "Failed to save date",
+    });
 
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || "Failed to save date");
-      }
-
+    if (result.ok) {
       // fc_status/insurance_status are computed server-side from these
       // dates, so a plain local patch of the raw date can't refresh them —
       // tell the parent to refetch.
       onUpdate(field, value || null);
-    } catch (error: unknown) {
-      // Put back what the server still has so the field doesn't show a date
-      // that was refused.
-      // Only if the field still holds the value that failed: a later edit may
-      // have already replaced it, and must not be undone by this older failure.
-      setLocalVehicle((prev) =>
-        prev && ((prev as unknown as Record<string, unknown>)[field] ?? "") === value
-          ? ({ ...prev, [field]: previous ?? null } as Vehicle)
-          : prev,
-      );
-      setErrorMsg(
-        `Failed to save date: ${error instanceof Error ? error.message : String(error)}`,
-      );
+      return;
     }
+
+    // Put back what the server still has so the field doesn't show a date
+    // that was refused.
+    // Only if the field still holds the value that failed: a later edit may
+    // have already replaced it, and must not be undone by this older failure.
+    setLocalVehicle((prev) =>
+      prev && ((prev as unknown as Record<string, unknown>)[field] ?? "") === value
+        ? ({ ...prev, [field]: previous ?? null } as Vehicle)
+        : prev,
+    );
+    setErrorMsg(`Failed to save date: ${result.error}`);
   };
 
   /**
@@ -268,46 +135,40 @@ export function DocumentModal({
       prev.includes(documentType) ? prev : [...prev, documentType],
     );
 
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("vehicleId", vehicle.id.toString());
-      // Package the human-readable number securely, formatting spaces out for URLs
-      formData.append(
-        "vehicleNumber",
-        vehicle.vehicle_number.replace(/\s+/g, "-").toUpperCase(),
-      );
-      formData.append("documentType", documentType);
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("vehicleId", vehicle.id.toString());
+    // Package the human-readable number securely, formatting spaces out for URLs
+    formData.append(
+      "vehicleNumber",
+      vehicle.vehicle_number.replace(/\s+/g, "-").toUpperCase(),
+    );
+    formData.append("documentType", documentType);
 
-      const res = await fetch("/api/vehicles/documents", {
-        method: "POST",
-        body: formData,
-      });
+    const result = await callApi<DocumentApiResponse | null>("/api/vehicles/documents", {
+      method: "POST",
+      body: formData,
+      fallbackError: "Upload failed",
+    });
+    setLoadingFields((prev) => prev.filter((key) => key !== documentType));
+    e.target.value = ""; // Reset input
 
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || json.data?.error || "Upload failed");
-      }
-      const resData: DocumentApiResponse = json.data ?? {};
-
-      // Immediately update the local state with the file path
-      if (resData.filePath) {
-        setLocalVehicle((prev) =>
-          prev
-            ? ({ ...prev, [documentType]: resData.filePath } as Vehicle)
-            : null,
-        );
-      }
-
-      onUpdate(documentType, resData.filePath); // Pass updated file path to parent
-    } catch (error: unknown) {
-      setErrorMsg(
-        `Upload failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    } finally {
-      setLoadingFields((prev) => prev.filter((key) => key !== documentType));
-      e.target.value = ""; // Reset input
+    if (!result.ok) {
+      setErrorMsg(`Upload failed: ${result.error}`);
+      return;
     }
+    const resData: DocumentApiResponse = result.data ?? {};
+
+    // Immediately update the local state with the file path
+    if (resData.filePath) {
+      setLocalVehicle((prev) =>
+        prev
+          ? ({ ...prev, [documentType]: resData.filePath } as Vehicle)
+          : null,
+      );
+    }
+
+    onUpdate(documentType, resData.filePath); // Pass updated file path to parent
   };
 
   const executeDelete = async () => {
@@ -319,50 +180,38 @@ export function DocumentModal({
     setLoadingFields((prev) =>
       prev.includes(documentType) ? prev : [...prev, documentType],
     );
-    try {
-      const res = await fetch("/api/vehicles/documents", {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          vehicleId: vehicle.id,
-          documentType,
-          filePath,
-        }),
-      });
+    const result = await callApi("/api/vehicles/documents", {
+      method: "DELETE",
+      body: { vehicleId: vehicle.id, documentType, filePath },
+      fallbackError: "Delete failed",
+    });
+    setLoadingFields((prev) => prev.filter((key) => key !== documentType));
+    if (!result.ok) {
+      setErrorMsg(`Delete failed: ${result.error}`);
+      return;
+    }
 
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || json.data?.error || "Delete failed");
-      }
+    // The API also clears the paired start/end validity dates for
+    // fc_url/insurance_url (a deleted document shouldn't leave a stale
+    // expiry date behind) — mirror that locally and tell the parent.
+    const dateFields = docTypes.find((d) => d.key === documentType)
+      ?.dateFields;
 
-      // The API also clears the paired start/end validity dates for
-      // fc_url/insurance_url (a deleted document shouldn't leave a stale
-      // expiry date behind) — mirror that locally and tell the parent.
-      const dateFields = docTypes.find((d) => d.key === documentType)
-        ?.dateFields;
-
-      setLocalVehicle((prev) => {
-        if (!prev) return null;
-        const next = { ...prev, [documentType]: null } as Vehicle;
-        if (dateFields) {
-          (next as unknown as Record<string, unknown>)[dateFields.start] =
-            null;
-          (next as unknown as Record<string, unknown>)[dateFields.end] = null;
-        }
-        return next;
-      });
-
-      onUpdate(documentType, null);
+    setLocalVehicle((prev) => {
+      if (!prev) return null;
+      const next = { ...prev, [documentType]: null } as Vehicle;
       if (dateFields) {
-        onUpdate(dateFields.start, null);
-        onUpdate(dateFields.end, null);
+        (next as unknown as Record<string, unknown>)[dateFields.start] =
+          null;
+        (next as unknown as Record<string, unknown>)[dateFields.end] = null;
       }
-    } catch (error: unknown) {
-      setErrorMsg(
-        `Delete failed: ${error instanceof Error ? error.message : String(error)}`,
-      );
-    } finally {
-      setLoadingFields((prev) => prev.filter((key) => key !== documentType));
+      return next;
+    });
+
+    onUpdate(documentType, null);
+    if (dateFields) {
+      onUpdate(dateFields.start, null);
+      onUpdate(dateFields.end, null);
     }
   };
 
@@ -370,8 +219,8 @@ export function DocumentModal({
 
   return (
     <Modal open={isOpen} onOpenChange={onClose}>
-      <ModalContent className={DM_DIALOG_CONTENT}>
-        <div className="max-h-[85vh] overflow-y-auto p-4 md:p-6 scrollbar-custom">
+      <StyledModalContent>
+        <Box2 className="scrollbar-custom">
           <ModalHeader>
             <ModalTitle>Document Management</ModalTitle>
             <ModalDescription>
@@ -381,20 +230,19 @@ export function DocumentModal({
           </ModalHeader>
 
           {errorMsg && (
-            <div className={DM_ERROR_WRAPPER}>
-              <span>{errorMsg}</span>
-              <Button
+            <Row2>
+              <Text>{errorMsg}</Text>
+              <StyledButton
                 variant="ghost"
                 size="icon"
                 onClick={() => setErrorMsg(null)}
-                className={DM_ERROR_CLOSE}
               >
                 &times;
-              </Button>
-            </div>
+              </StyledButton>
+            </Row2>
           )}
 
-          <div className={DM_GRID_CONTAINER}>
+          <Grid>
             {docTypes.map((doc) => {
               const filePath = localVehicle[doc.key as keyof Vehicle] as
                 | string
@@ -402,101 +250,109 @@ export function DocumentModal({
               const isLoading = loadingFields.includes(doc.key);
 
               return (
-                <div key={doc.key} className={DM_CARD_CONTAINER}>
-                  <div>
-                    <h4 className={DM_CARD_HEADER}>{doc.label}</h4>
-                  </div>
+                <Stack key={doc.key}>
+                  <Box>
+                    <Row3 level={4}>{doc.label}</Row3>
+                  </Box>
 
                   {isLoading ? (
-                    <div className="mt-auto w-full h-[88px]">
+                    <Box3>
                       <Skeleton width="100%" height="100%" borderRadius="8px" />
-                    </div>
+                    </Box3>
                   ) : filePath ? (
-                    <div className={DM_ACTIVE_DOC_WRAPPER}>
-                      <Button
+                    <Row4>
+                      <ComponentsDocumentModalDocumentModalButton1
                         data-testid="components-documentModal-documentModal-button-1"
                         variant="outline"
                         size="sm"
-                        className={DM_BUTTON_VIEW}
                         onClick={() => handleView(filePath, doc.label)}
                       >
-                        <EyeIcon size={16} style={{ marginRight: "0.5rem" }} />
+                        <StyledEyeIcon size={16} />
                         View
-                      </Button>
-                      <Button
+                      </ComponentsDocumentModalDocumentModalButton1>
+                      <ComponentsDocumentModalDocumentModalButton2
                         data-testid="components-documentModal-documentModal-button-2"
                         variant="outline"
                         size="icon"
-                        className={DM_BUTTON_DELETE}
+                        aria-label={`Delete ${doc.label}`}
+                        title={`Delete ${doc.label}`}
                         onClick={() =>
                           setDeleteDocTarget({ key: doc.key, filePath })
                         }
                         disabled={isLoading}
                       >
                         <Trash2Icon size={16} />
-                      </Button>
-                    </div>
+                      </ComponentsDocumentModalDocumentModalButton2>
+                    </Row4>
                   ) : (
-                    <div className={DM_UPLOAD_WRAPPER}>
-                      <div className={DM_UPLOAD_DROPZONE}>
-                        <input
-                          type="file"
-                          className={DM_UPLOAD_INPUT_FIELD}
+                    <Box>
+                      <Stack2>
+                        <StyledFileInput
                           accept=".pdf,.png,.jpg,.jpeg"
                           onChange={(e) => handleUpload(e, doc.key)}
                           disabled={isLoading}
                         />
-                        <UploadCloudIcon size={20} className={DM_UPLOAD_ICON_CONTAINER} />
-                        <span className={DM_UPLOAD_SUBTITLE}>
+                        <StyledUploadCloudIcon size={20} />
+                        <Text2>
                           Upload Document
-                        </span>
-                      </div>
-                    </div>
+                        </Text2>
+                      </Stack2>
+                    </Box>
                   )}
 
                   {doc.dateFields && (
-                    <div className="flex flex-col gap-1.5 pt-1">
-                      <div className={DM_DATE_ROW}>
-                        <label className={DM_DATE_LABEL}>Start</label>
-                        <DateField
+                    <Stack3>
+                      <Row5>
+                        <Box4 forwardedAs="label">Start</Box4>
+                        <DatePicker
+                          aria-label={`${doc.label} start date`}
                           value={
                             (localVehicle[
                               doc.dateFields.start as keyof Vehicle
-                            ] as string | undefined) ?? ""
+                            ] as string | undefined) ?? null
                           }
                           disabled={!filePath}
-                          onCommit={(v) =>
-                            handleDateChange(doc.dateFields!.start, v)
+                          today={todayInIndia()}
+                          min={MIN_DATE}
+                          max={MAX_DATE}
+                          clearable
+                          onValueChange={(value) =>
+                            handleDateChange(doc.dateFields!.start, value ?? "")
                           }
                         />
-                      </div>
-                      <div className={DM_DATE_ROW}>
-                        <label className={DM_DATE_LABEL}>End</label>
-                        <DateField
+                      </Row5>
+                      <Row5>
+                        <Box4 forwardedAs="label">End</Box4>
+                        <DatePicker
+                          aria-label={`${doc.label} end date`}
                           value={
                             (localVehicle[
                               doc.dateFields.end as keyof Vehicle
-                            ] as string | undefined) ?? ""
+                            ] as string | undefined) ?? null
                           }
                           disabled={!filePath}
-                          onCommit={(v) =>
-                            handleDateChange(doc.dateFields!.end, v)
+                          today={todayInIndia()}
+                          min={MIN_DATE}
+                          max={MAX_DATE}
+                          clearable
+                          onValueChange={(value) =>
+                            handleDateChange(doc.dateFields!.end, value ?? "")
                           }
                         />
-                      </div>
+                      </Row5>
                       {!filePath && (
-                        <p className="text-xs text-muted-foreground">
+                        <Paragraph2>
                           Upload the document to set validity dates.
-                        </p>
+                        </Paragraph2>
                       )}
-                    </div>
+                    </Stack3>
                   )}
-                </div>
+                </Stack>
               );
             })}
-          </div>
-        </div>
-      </ModalContent>
+          </Grid>
+        </Box2>
+      </StyledModalContent>
 
       <ConfirmModal
         isOpen={!!deleteDocTarget}

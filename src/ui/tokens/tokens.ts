@@ -32,6 +32,7 @@ export const color = {
   ring: v("ring"),
   overlay: v("overlay-background"),
   skeleton: v("skeleton"),
+  skeletonShine: v("skeleton-shine"),
   popupBorder: v("popup-border"),
   // Meaning colours. `subtle` is the soft background + readable text pair.
   destructive: v("destructive"),
@@ -80,6 +81,8 @@ export const radius = {
   modal: v("modal-radius"),
   input: v("input-radius"),
   badge: v("badge-radius"),
+  /** Avatars, switches and radio buttons only. Nothing else is a pill. */
+  full: "9999px",
   // Smaller steps, derived from the base radius.
   xs: "calc(var(--radius) - 4px)",
   sm: "calc(var(--radius) - 2px)",
@@ -125,6 +128,11 @@ export const font = {
  */
 export const fontSize = {
   xs: "0.75rem",
+  /** 13px: dense table cells and secondary lines. */
+  caption: "0.8125rem",
+  /** 15px and 17px: the two sizes the Flutter app uses for phone body text and sheet titles. */
+  phoneBody: "0.9375rem",
+  phoneTitle: "1.0625rem",
   sm: "0.875rem",
   base: "1rem",
   lg: "1.125rem",
@@ -142,6 +150,9 @@ export const fontSize = {
  */
 export const lineHeight = {
   xs: "calc(1 / 0.75)",
+  caption: "calc(1.25 / 0.8125)",
+  phoneBody: "calc(1.375 / 0.9375)",
+  phoneTitle: "calc(1.5 / 1.0625)",
   sm: "calc(1.25 / 0.875)",
   base: "calc(1.5 / 1)",
   lg: "calc(1.75 / 1.125)",
@@ -166,17 +177,21 @@ export const tracking = {
   wider: "0.05em",
 } as const;
 
+/** Three weights. Hierarchy comes from size and colour; nothing is heavier than 600. */
 export const fontWeight = {
   normal: 400,
   medium: 500,
   semibold: 600,
-  bold: 700,
-  extrabold: 800,
 } as const;
 
+/**
+ * 120ms for feedback (hover, focus, press), 180ms for things that open or
+ * close, one ease-out curve. Reduced motion is handled in globals.css.
+ */
 export const motion = {
-  duration: "150ms",
-  easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+  duration: "var(--motion-fast)",
+  durationBase: "var(--motion-base)",
+  easing: "var(--motion-ease)",
 } as const;
 
 /** A theme colour at the given opacity, e.g. `mix(color.success, 20)`. */

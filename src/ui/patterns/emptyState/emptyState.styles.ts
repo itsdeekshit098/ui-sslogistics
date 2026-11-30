@@ -1,5 +1,5 @@
 import styled, { css } from "styled-components";
-import { color, fontWeight, radius, space } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, radius, space } from "../../tokens/tokens";
 import { onPhone, text } from "../../styles/mixins";
 import { Button } from "../../components/button";
 
@@ -81,7 +81,7 @@ export const Action = styled(Button)`
     margin-top: ${space[5]};
     height: ${space[12]};
     width: 100%;
-    font-size: 15px;
+    font-size: ${fontSize.phoneBody};
     font-weight: ${fontWeight.semibold};
   `)}
 `;

@@ -62,6 +62,7 @@ export function DataTable<TData>({
   onRowClick,
   rowClickable = false,
   rowClassName,
+  rowCss,
   rowStyle,
   rowActions,
   actionsLabel = "Actions",
@@ -138,6 +139,7 @@ export function DataTable<TData>({
         onRowClick={onRowClick}
         clickable={clickable}
         rowClassName={rowClassName}
+        rowCss={rowCss}
         rowStyle={rowStyle}
         rowActions={hasMobileActions ? rowActions : undefined}
         className={className}
@@ -233,6 +235,7 @@ export function DataTable<TData>({
                     tabIndex={clickable ? 0 : undefined}
                     $clickable={clickable}
                     $striped={striped && index % 2 === 0}
+                    $css={rowCss?.(row)}
                     {...callerProps}
                     onClick={() => clickable && handleRowClick(row)}
                     onKeyDown={(e) => clickable && handleRowKeyDown(e, row)}
@@ -242,6 +245,7 @@ export function DataTable<TData>({
                         key={col.key}
                         $dense={dense}
                         $align={col.align ?? "left"}
+                        $css={col.css}
                         // The column's own class and inline style, as the caller wrote them.
                         {...{ className: col.className, style: col.style }}
                       >

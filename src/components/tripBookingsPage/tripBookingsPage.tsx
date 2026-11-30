@@ -1,17 +1,11 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import { callApi } from "@/lib/callApi";
+import { useChangeData } from "@/hooks/useChangeData";
 import { useSearchParams } from "next/navigation";
-import {
-  PencilIcon,
-  XIcon,
-  CheckCircleIcon,
-  ClockIcon,
-  EyeIcon,
-  EyeOffIcon,
-  SlidersHorizontalIcon,
-  SearchIcon,
-} from "@ui/icons";
+import { TruncatedText } from "@ui/components/truncatedText";
+import { PencilIcon, XIcon, CheckCircleIcon, ClockIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import {
@@ -24,27 +18,23 @@ import type {
   TripBookingFilters,
   TripBookingSummary,
 } from "./tripBookingsPage.types";
-import type { Vehicle } from "@/app/admin/vehicles/vehicles.types";
+import { useVehicles } from "@/hooks/useVehicles";
 import dynamic from "next/dynamic";
-import { Input } from "@ui/components/input";
-import { Label } from "@ui/components/label";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { Button } from "@ui/components/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@ui/components/select";
-import { FilterDrawer, fieldGroup as filterFieldGroup, fieldLabel as filterFieldLabel } from "@ui/patterns/filterDrawer";
+import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { Pagination } from "@ui/components/pagination";
-import { DataTable } from "@ui/patterns/dataTable";
+import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
-import * as styles from "./tripBookingsPage.style";
+import { css } from "styled-components";
+import { Box } from "@ui/components/box";
+import { Input } from "@ui/components/input";
+import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledDatePicker, StyledSelectTrigger, Text2, Text3, Text4, Text5, Text7, Row4, Row5, Stack2, Stack3, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
+import { todayInIndia } from "@/lib/dateOnly";
+import { formatDate } from "@/lib/format";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -63,7 +53,7 @@ const ConfirmModal = dynamic(
 );
 
 function todayStr(): string {
-  return new Date().toISOString().slice(0, 10);
+  return todayInIndia();
 }
 
 function isOverdue(booking: TripBookingWithDetails): boolean {
@@ -74,17 +64,6 @@ function isToday(booking: TripBookingWithDetails): boolean {
   return booking.status === "confirmed" && booking.start_date === todayStr();
 }
 
-function statusBadgeStyle(status: TripBookingStatus): React.CSSProperties {
-  switch (status) {
-    case "confirmed":
-      return { ...styles.statusBadgeBase, ...styles.statusConfirmed };
-    case "completed":
-      return { ...styles.statusBadgeBase, ...styles.statusCompleted };
-    case "cancelled":
-      return { ...styles.statusBadgeBase, ...styles.statusCancelled };
-  }
-}
-
 export function TripBookingsPage() {
   const { userRole, loading: authLoading } = useAuth();
   const canEdit = canEditRole(userRole);
@@ -92,7 +71,8 @@ export function TripBookingsPage() {
   const searchParams = useSearchParams();
 
   const [bookings, setBookings] = useState<TripBookingWithDetails[]>([]);
-  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  // The Assigned Vehicle typeahead filters the whole fleet client-side.
+  const { vehicles } = useVehicles();
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,20 +87,28 @@ export function TripBookingsPage() {
     totalProfit: 0,
   });
   const [totalRecords, setTotalRecords] = useState(0);
+  // Until the server answers, the strip shows dashes rather than zeros.
+  const [summaryLoaded, setSummaryLoaded] = useState(false);
 
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerFilters, setDrawerFilters] = useState<TripBookingFilters>(
     getDefaultTripBookingFilters,
   );
 
+  // What is in the search box; `filters.search` is what the list on screen was loaded with.
+  const [searchText, setSearchText] = useState("");
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The last filters asked for, which may still be loading, and their number: an
+  // older answer that arrives late is dropped.
+  const requested = useRef<TripBookingFilters>(getDefaultTripBookingFilters());
+  const requestNumber = useRef(0);
   const [showModal, setShowModal] = useState(false);
   const [editRecord, setEditRecord] = useState<TripBookingWithDetails | null>(null);
+  const [completedEdit, setCompletedEdit] = useState<TripBookingWithDetails | null>(null);
   const [completeTarget, setCompleteTarget] = useState<TripBookingWithDetails | null>(null);
   const [showDirectComplete, setShowDirectComplete] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<TripBookingWithDetails | null>(null);
-  const [cancelLoading, setCancelLoading] = useState(false);
-  const [cancelError, setCancelError] = useState<string | null>(null);
-  const [showFinancials, setShowFinancials] = useState(false);
+  const cancel = useChangeData();
 
   const buildApiUrl = useCallback(
     (f: TripBookingFilters, includeSummary = true) => {
@@ -141,59 +129,44 @@ export function TripBookingsPage() {
     [],
   );
 
-  const fetchBookings = useCallback(
-    async (
+  // Sets state only once the answer is in, so the first load can run from an effect.
+  const loadBookings = useCallback(
+    (
       f: TripBookingFilters,
       opts: { includeSummary?: boolean } = {},
     ) => {
       const { includeSummary = true } = opts;
-      try {
-        setFetching(true);
-        setError(null);
-        const res = await fetch(buildApiUrl(f, includeSummary));
-        if (!res.ok) throw new Error("Failed to fetch trip bookings");
-        const json = await res.json();
-        const result = json.data ?? {};
-        setBookings(result.data || []);
-        setTotalRecords(result.total ?? 0);
-        if (result.summary) {
-          setSummary(result.summary);
+      requested.current = f;
+      const number = ++requestNumber.current;
+      return callApi<{ data: TripBookingWithDetails[]; total: number; summary?: TripBookingSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trip bookings" }).then((result) => {
+        if (number !== requestNumber.current) return;
+        if (result.ok) {
+          setBookings(result.data.data || []);
+          setTotalRecords(result.data.total ?? 0);
+          if (result.data.summary) {
+            setSummary(result.data.summary);
+            setSummaryLoaded(true);
+          }
+          setFilters(f);
+        } else {
+          setError(result.error);
+          setBookings([]);
+          setTotalRecords(0);
         }
-        setFilters(f);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Network error");
-        setBookings([]);
-        setTotalRecords(0);
-      } finally {
         setFetching(false);
-      }
+      });
     },
     [buildApiUrl],
   );
 
-  const fetchVehicles = useCallback(async () => {
-    try {
-      // The Assigned Vehicle typeahead in tripBookingsModal filters this list
-      // client-side, so it needs the whole fleet, not just page 1 — /api/vehicles
-      // caps pageSize at 100, so page through it until every vehicle is loaded.
-      const pageSize = 100;
-      let page = 1;
-      let all: Vehicle[] = [];
-      while (true) {
-        const res = await fetch(`/api/vehicles?page=${page}&pageSize=${pageSize}`);
-        if (!res.ok) break;
-        const json = await res.json();
-        const pageData: Vehicle[] = json.data?.data ?? [];
-        all = all.concat(pageData);
-        const total = json.data?.total ?? all.length;
-        if (pageData.length === 0 || all.length >= total) break;
-        page += 1;
-      }
-      setVehicles(all);
-    } catch {
-      /* non-fatal */
-    }
-  }, []);
+  const fetchBookings = useCallback(
+    (f: TripBookingFilters, opts?: { includeSummary?: boolean }) => {
+      setFetching(true);
+      setError(null);
+      return loadBookings(f, opts);
+    },
+    [loadBookings],
+  );
 
   useEffect(() => {
     if (!authLoading) {
@@ -201,8 +174,7 @@ export function TripBookingsPage() {
       const initial = bookingIdParam
         ? { ...getDefaultTripBookingFilters(), status: "all" as const }
         : getDefaultTripBookingFilters();
-      fetchBookings(initial);
-      fetchVehicles();
+      void loadBookings(initial);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading]);
@@ -213,12 +185,20 @@ export function TripBookingsPage() {
   };
 
   const applyDrawerFilters = () => {
-    const next: TripBookingFilters = { ...drawerFilters, page: 1 };
+    stopSearchTimer();
+    const next: TripBookingFilters = { ...drawerFilters, search: searchText, page: 1 };
     fetchBookings(next);
     setDrawerOpen(false);
   };
 
+  const stopSearchTimer = () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = null;
+  };
+
   const clearAllFilters = () => {
+    stopSearchTimer();
+    setSearchText("");
     const defaults = getDefaultTripBookingFilters();
     setDrawerFilters(defaults);
     fetchBookings(defaults);
@@ -234,14 +214,33 @@ export function TripBookingsPage() {
   };
 
   const runSearch = (search: string) => {
-    fetchBookings({ ...filters, search, page: 1 });
+    stopSearchTimer();
+    // The same words again are a retry after a failure, otherwise nothing to do.
+    if (search === requested.current.search && !error) return;
+    fetchBookings({ ...requested.current, search, page: 1 });
   };
+
+  // Searches once typing pauses.
+  const handleSearchChange = (search: string) => {
+    setSearchText(search);
+    stopSearchTimer();
+    searchTimer.current = setTimeout(() => runSearch(search), 300);
+  };
+
+  useEffect(() => () => {
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+  }, []);
 
   const handleSuccess = async () => {
     await fetchBookings(filters);
   };
 
   const handleEdit = (b: TripBookingWithDetails) => {
+    // A completed trip has costs and a result, so it opens the completion form.
+    if (b.status === "completed") {
+      setCompletedEdit(b);
+      return;
+    }
     setEditRecord(b);
     setShowModal(true);
   };
@@ -253,26 +252,14 @@ export function TripBookingsPage() {
 
   const handleCancel = async () => {
     if (!cancelTarget) return;
-    setCancelLoading(true);
-    setCancelError(null);
-    try {
-      const res = await fetch("/api/trip-bookings", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: cancelTarget.id, status: "cancelled" }),
-      });
-      if (!res.ok) {
-        const d = await res.json();
-        setCancelError(d.error || "Failed to cancel booking");
-      } else {
-        await fetchBookings(filters);
-        setCancelTarget(null);
-      }
-    } catch {
-      setCancelError("Network error");
-    } finally {
-      setCancelLoading(false);
-    }
+    const result = await cancel.send("/api/trip-bookings", {
+      method: "PUT",
+      body: { id: cancelTarget.id, status: "cancelled" },
+      fallbackError: "Failed to cancel booking",
+    });
+    if (!result.ok) return;
+    await fetchBookings(filters);
+    setCancelTarget(null);
   };
 
   const displayData = bookings;
@@ -288,20 +275,18 @@ export function TripBookingsPage() {
   const hasActiveFilters = activeFilterCount > 0;
 
   const fmtCurrency = (v: number) => `₹${Number(v).toLocaleString("en-IN")}`;
-  const financialValue = (value: number) =>
-    showFinancials ? fmtCurrency(value) : "•••••";
 
   const columns: ColumnDef<TripBookingWithDetails>[] = [
     {
       key: "customer",
       header: "Customer",
       cell: (b) => (
-        <div>
-          <div className="font-medium text-foreground whitespace-nowrap">{b.customer_name}</div>
+        <Box>
+          <Box2><TruncatedText text={b.customer_name} maxWidth="14rem" /></Box2>
           {b.customer_phone && (
-            <div className="text-xs text-muted-foreground">{b.customer_phone}</div>
+            <Box3>{b.customer_phone}</Box3>
           )}
-        </div>
+        </Box>
       ),
     },
     {
@@ -310,9 +295,7 @@ export function TripBookingsPage() {
       cell: (b) => {
         const route = [b.from_location, b.to_location].filter(Boolean).join(" → ");
         return (
-          <span className="text-muted-foreground max-w-[180px] truncate block" title={route}>
-            {route || "—"}
-          </span>
+          <Text2><TruncatedText text={route || "—"} maxWidth="16rem" /></Text2>
         );
       },
     },
@@ -320,28 +303,28 @@ export function TripBookingsPage() {
       key: "start_date",
       header: "Start Date",
       cell: (b) => (
-        <div className="flex items-center gap-2 whitespace-nowrap">
-          <span className="text-muted-foreground">{b.start_date}</span>
-          {isOverdue(b) && <span style={styles.overdueBadge}>Overdue</span>}
-          {isToday(b) && <span style={styles.todayBadge}>Today</span>}
-        </div>
+        <Row>
+          <Text3>{formatDate(b.start_date)}</Text3>
+          {isOverdue(b) && <Row4>Overdue</Row4>}
+          {isToday(b) && <Row5>Today</Row5>}
+        </Row>
       ),
     },
     {
       key: "vehicle",
       header: "Vehicle",
       cell: (b) => (
-        <span className="text-muted-foreground whitespace-nowrap">
+        <Text4>
           {b.vehicles?.vehicle_number ||
             `${b.vehicle_type}${b.seating_capacity ? ` · ${b.seating_capacity} seats` : ""} — not assigned yet`}
-        </span>
+        </Text4>
       ),
     },
     {
       key: "driver",
       header: "Driver",
       cell: (b) => (
-        <span className="text-muted-foreground whitespace-nowrap">{b.drivers?.name || "—"}</span>
+        <Text4><TruncatedText text={b.drivers?.name || "—"} maxWidth="14rem" /></Text4>
       ),
     },
     {
@@ -352,17 +335,17 @@ export function TripBookingsPage() {
         b.status === "completed" &&
         b.amount_received != null &&
         b.total_cost != null ? (
-          <div className="text-right whitespace-nowrap">
-            <div className="text-foreground">Received {financialValue(b.amount_received)}</div>
-            <div className={b.amount_received - b.total_cost >= 0 ? "text-xs text-emerald-600" : "text-xs text-destructive"}>
-              Profit {financialValue(b.amount_received - b.total_cost)}
-            </div>
-          </div>
+          <Box4>
+            <Box5>Received {fmtCurrency(b.amount_received)}</Box5>
+            <Box6 $bTotalCost={Boolean(b.amount_received - b.total_cost >= 0)}>
+              Profit {fmtCurrency(b.amount_received - b.total_cost)}
+            </Box6>
+          </Box4>
         ) : (
-          <span className="text-foreground whitespace-nowrap">
-            {b.quoted_amount != null ? financialValue(b.quoted_amount) : "—"} /{" "}
-            {financialValue(b.advance_amount || 0)}
-          </span>
+          <Text5>
+            {b.quoted_amount != null ? fmtCurrency(b.quoted_amount) : "—"} /{" "}
+            {fmtCurrency(b.advance_amount || 0)}
+          </Text5>
         ),
     },
     {
@@ -370,7 +353,7 @@ export function TripBookingsPage() {
       header: "Status",
       mobile: "trailing",
       cell: (b) => (
-        <span style={statusBadgeStyle(b.status)}>{TRIP_BOOKING_STATUS_LABELS[b.status]}</span>
+        <Row7 $statusConfirmed={Boolean((b.status) === "confirmed")} $statusCompleted={Boolean(!((b.status) === "confirmed") && ((b.status) === "completed"))}>{TRIP_BOOKING_STATUS_LABELS[b.status]}</Row7>
       ),
     },
   ];
@@ -378,7 +361,7 @@ export function TripBookingsPage() {
   const rowActions: RowAction<TripBookingWithDetails>[] = [
     {
       key: "complete",
-      label: "Complete",
+      label: "Complete trip",
       icon: <CheckCircleIcon size={14} />,
       hidden: (b) => !canEdit || b.status !== "confirmed",
       onClick: (b) => setCompleteTarget(b),
@@ -386,15 +369,15 @@ export function TripBookingsPage() {
     },
     {
       key: "edit",
-      label: "Edit",
+      label: "Edit trip",
       icon: <PencilIcon size={14} />,
-      hidden: (b) => !canManage || b.status !== "confirmed",
+      hidden: (b) => !canManage || b.status === "cancelled",
       onClick: handleEdit,
       testId: (b) => `trip-bookings-edit-btn-${b.id}`,
     },
     {
       key: "cancel",
-      label: "Cancel",
+      label: "Cancel booking",
       icon: <XIcon size={14} />,
       variant: "danger",
       hidden: (b) => !canManage || b.status !== "confirmed",
@@ -409,33 +392,21 @@ export function TripBookingsPage() {
       <ErrorState
         title="Error"
         description={error}
-        onRetry={() => fetchBookings(filters)}
+        onRetry={() => fetchBookings(requested.current)}
       />
     );
 
   return (
-    <div className="container mx-auto space-y-6 md:space-y-8 animate-in fade-in duration-200">
+    <Box7>
       <PageHeader
         title="Trips"
         description="Plan trips, complete them, and review final costs and profit in one place."
         actions={
           canEdit ? (
             <>
-              {canManage && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  onClick={() => setShowFinancials((visible) => !visible)}
-                  title={showFinancials ? "Hide financial values" : "Show financial values"}
-                  aria-label={showFinancials ? "Hide financial values" : "Show financial values"}
-                >
-                  {showFinancials ? <EyeOffIcon size={16} /> : <EyeIcon size={16} />}
-                </Button>
-              )}
-              <Button variant="outline" onClick={() => setShowDirectComplete(true)} className="flex-1 sm:flex-none">
-                <CheckCircleIcon size={16} style={{ marginRight: "0.5rem" }} /> Record Completed Trip
-              </Button>
+              <StyledButton variant="outline" onClick={() => setShowDirectComplete(true)} icon={<CheckCircleIcon size={16} />}>
+                Record Completed Trip
+              </StyledButton>
             </>
           ) : undefined
         }
@@ -446,94 +417,75 @@ export function TripBookingsPage() {
         }
       />
 
-      <div className="ss-panel bg-card rounded-xl border shadow-sm overflow-hidden flex flex-col min-h-[500px]">
+      <Stack className="ss-panel">
         {/* ── Summary Strip ── */}
-        <div className="px-4 sm:px-6 pt-4">
-          <div
+        <Box8>
+          <Grid
             className="ss-stat-strip"
-            style={{
-              ...styles.summaryStrip,
-              opacity: fetching ? 0.5 : 1,
-              transition: "opacity 0.2s ease",
-            }}
+            $fetching={Boolean(fetching)}
           >
-            <div style={styles.summaryCard}>
-              <span style={styles.summaryLabel}>Upcoming</span>
-              <span style={styles.summaryValue}>{summary.upcomingCount}</span>
-            </div>
-            <div style={styles.summaryCard}>
-              <span style={styles.summaryLabel}>Overdue</span>
-              <span style={{ ...styles.summaryValue, ...styles.overdueValue }}>
-                {summary.overdueCount}
-              </span>
-            </div>
-            <div style={styles.summaryCard}>
-              <span style={styles.summaryLabel}>Completed</span>
-              <span style={styles.summaryValue}>{summary.completedCount}</span>
-            </div>
-            <div style={styles.summaryCard}>
-              <span style={styles.summaryLabel}>Cancelled</span>
-              <span style={styles.summaryValue}>{summary.cancelledCount}</span>
-            </div>
-            {showFinancials && (
-              <>
-                <div style={styles.summaryCard}>
-                  <span style={styles.summaryLabel}>Completed Revenue</span>
-                  <span style={styles.summaryValue}>{fmtCurrency(summary.totalReceived)}</span>
-                </div>
-                <div style={styles.summaryCard}>
-                  <span style={styles.summaryLabel}>Completed Profit</span>
-                  <span style={{
-                    ...styles.summaryValue,
-                    color: summary.totalProfit >= 0 ? "#16a34a" : "#dc2626",
-                  }}>
-                    {fmtCurrency(summary.totalProfit)}
-                  </span>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
+            <Stack2>
+              <StyledText>Upcoming</StyledText>
+              <StyledText2>{summaryLoaded ? summary.upcomingCount : "—"}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Overdue</StyledText>
+              <StyledText3>
+                {summaryLoaded ? summary.overdueCount : "—"}
+              </StyledText3>
+            </Stack2>
+            <Stack2>
+              <StyledText>Completed</StyledText>
+              <StyledText2>{summaryLoaded ? summary.completedCount : "—"}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Cancelled</StyledText>
+              <StyledText2>{summaryLoaded ? summary.cancelledCount : "—"}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Completed Revenue</StyledText>
+              <StyledText2>{summaryLoaded ? fmtCurrency(summary.totalReceived) : "—"}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Completed Profit</StyledText>
+              <StyledText4 $summaryTotalProfit={Boolean(summary.totalProfit >= 0)}>
+                {summaryLoaded ? fmtCurrency(summary.totalProfit) : "—"}
+              </StyledText4>
+            </Stack2>
+          </Grid>
+        </Box8>
 
         {/* ── Content ── */}
-        <div className="flex-1 p-4 sm:p-6">
-          <div className="flex flex-row items-center justify-between gap-2 mb-4">
-            <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
-              <SearchIcon
-                size={16}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"
-              />
+        <Box9>
+          <Row2>
+            <Box10>
               <Input
                 data-testid="trip-bookings-search-input"
                 placeholder="Search customer name or phone..."
-                defaultValue={filters.search}
+                value={searchText}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                clearable
+                clearLabel="Clear search"
+                onClear={() => runSearch("")}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") runSearch((e.target as HTMLInputElement).value);
                 }}
-                onBlur={(e) => runSearch(e.target.value)}
-                className="pl-9"
+                icon={<SearchIcon size={16} />}
               />
-            </div>
-            <div className="flex items-center justify-end gap-2">
+            </Box10>
+            <Row3>
               {hasActiveFilters && (
-                <Button variant="ghost" size="sm" onClick={clearAllFilters} className="text-primary">
+                <StyledButton2 variant="ghost" size="sm" onClick={clearAllFilters}>
                   Clear all
-                </Button>
+                </StyledButton2>
               )}
-              <Button
-                variant="outline"
+              <StyledButton3
                 onClick={openDrawer}
-                aria-label="Filters"
-                className="gap-2 max-sm:h-11 max-sm:gap-1.5 max-sm:px-3"
-              >
-                <SlidersHorizontalIcon size={16} />
-                <span className="max-sm:sr-only">Filters</span>
-                {activeFilterCount > 0 && (
-                  <span style={styles.activeFilterBadge}>{activeFilterCount}</span>
-                )}
-              </Button>
-            </div>
-          </div>
+                showLabel="desktop"
+                count={activeFilterCount}
+              />
+            </Row3>
+          </Row2>
 
           {error ? (
             <ErrorState
@@ -555,20 +507,20 @@ export function TripBookingsPage() {
             />
           ) : (
             <>
-              {/* Table — DataTable renders it as cards below md */}
-              <DataTable
+              {/* Table — ListTable renders it as cards below md */}
+              <ListTable caption="Trip bookings"
                 columns={columns}
                 data={displayData}
                 rowKey={(b) => String(b.id)}
                 loading={fetching}
                 showActions={canEdit}
                 rowActions={rowActions}
-                rowStyle={(b) =>
+                rowCss={(b) =>
                   isOverdue(b)
-                    ? styles.rowHighlightOverdue
+                    ? css`background-color: rgba(220, 38, 38, 0.04);`
                     : isToday(b)
-                      ? styles.rowHighlightToday
-                      : {}
+                      ? css`background-color: rgba(217, 119, 6, 0.05);`
+                      : undefined
                 }
               />
             
@@ -577,7 +529,7 @@ export function TripBookingsPage() {
           )}
 
           {totalRecords > 0 && (
-            <div className="mt-4">
+            <Box11>
               <Pagination
                 page={filters.page}
                 totalCount={totalRecords}
@@ -586,24 +538,24 @@ export function TripBookingsPage() {
                 onPageChange={handlePageChange}
                 onPageSizeChange={handlePageSizeChange}
               />
-            </div>
+            </Box11>
           )}
-        </div>
-      </div>
+        </Box9>
+      </Stack>
 
       {/* ── Filter Drawer ── */}
       <FilterDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} onApply={applyDrawerFilters}>
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>Status</Label>
+        <Stack3>
+          <StyledLabel>Status</StyledLabel>
           <Select
             value={drawerFilters.status}
             onValueChange={(v) =>
               setDrawerFilters((p) => ({ ...p, status: v as TripBookingStatus | "all" }))
             }
           >
-            <SelectTrigger className="bg-background">
+            <StyledSelectTrigger>
               <SelectValue placeholder="All Statuses" />
-            </SelectTrigger>
+            </StyledSelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Statuses</SelectItem>
               {(Object.entries(TRIP_BOOKING_STATUS_LABELS) as [TripBookingStatus, string][]).map(
@@ -615,44 +567,45 @@ export function TripBookingsPage() {
               )}
             </SelectContent>
           </Select>
-        </div>
+        </Stack3>
 
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>On Date</Label>
-          <Input
-            type="date"
-            value={drawerFilters.onDate}
-            onChange={(e) =>
-              setDrawerFilters((p) => ({ ...p, onDate: e.target.value }))
-            }
-            className="bg-background max-md:bg-card"
+        <Stack3>
+          <StyledLabel htmlFor="booking-filter-on-date">On Date</StyledLabel>
+          <StyledDatePicker
+            id="booking-filter-on-date"
+            today={todayInIndia()}
+            clearable
+            value={drawerFilters.onDate || null}
+            onValueChange={(v) => setDrawerFilters((p) => ({ ...p, onDate: v ?? "" }))}
           />
-          <span className="text-xs text-muted-foreground">
+          <Text7>
             Shows bookings starting exactly on this date — overrides the range below.
-          </span>
-        </div>
+          </Text7>
+        </Stack3>
 
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>From Date</Label>
-          <Input
-            type="date"
-            value={drawerFilters.fromDate}
-            onChange={(e) => setDrawerFilters((p) => ({ ...p, fromDate: e.target.value }))}
-            className="bg-background max-md:bg-card"
+        <Stack3>
+          <StyledLabel htmlFor="booking-filter-from-date">From Date</StyledLabel>
+          <StyledDatePicker
+            id="booking-filter-from-date"
+            today={todayInIndia()}
+            clearable
             disabled={!!drawerFilters.onDate}
+            value={drawerFilters.fromDate || null}
+            onValueChange={(v) => setDrawerFilters((p) => ({ ...p, fromDate: v ?? "" }))}
           />
-        </div>
+        </Stack3>
 
-        <div style={filterFieldGroup}>
-          <Label style={filterFieldLabel}>To Date</Label>
-          <Input
-            type="date"
-            value={drawerFilters.toDate}
-            onChange={(e) => setDrawerFilters((p) => ({ ...p, toDate: e.target.value }))}
-            className="bg-background max-md:bg-card"
+        <Stack3>
+          <StyledLabel htmlFor="booking-filter-to-date">To Date</StyledLabel>
+          <StyledDatePicker
+            id="booking-filter-to-date"
+            today={todayInIndia()}
+            clearable
             disabled={!!drawerFilters.onDate}
+            value={drawerFilters.toDate || null}
+            onValueChange={(v) => setDrawerFilters((p) => ({ ...p, toDate: v ?? "" }))}
           />
-        </div>
+        </Stack3>
       </FilterDrawer>
 
       {/* ── Modals ── */}
@@ -702,6 +655,18 @@ export function TripBookingsPage() {
         />
       )}
 
+      {completedEdit && (
+        <ExternalTripsModal
+          mode="edit"
+          saveTo="booking"
+          record={completedEdit}
+          isOpen={!!completedEdit}
+          onClose={() => setCompletedEdit(null)}
+          onSuccess={handleSuccess}
+          vehicles={vehicles}
+        />
+      )}
+
       {showDirectComplete && (
         <ExternalTripsModal
           mode="create"
@@ -717,15 +682,15 @@ export function TripBookingsPage() {
         isOpen={!!cancelTarget}
         onClose={() => {
           setCancelTarget(null);
-          setCancelError(null);
+          cancel.clearError();
         }}
         onConfirm={handleCancel}
         title="Cancel Booking"
         description={`Are you sure you want to cancel the booking for ${cancelTarget?.customer_name || "this customer"}? This action cannot be undone.`}
         confirmText="Cancel Booking"
-        isLoading={cancelLoading}
-        error={cancelError}
+        isLoading={cancel.loading}
+        error={cancel.error}
       />
-    </div>
+    </Box7>
   );
 }

@@ -32,12 +32,13 @@ describe("Skeleton", () => {
     expect(css.height).toBe("2rem");
   });
 
-  it("uses the theme's skeleton fill and pulses, with no inline style", () => {
+  it("uses the theme's skeleton fill with a sweeping band, and no inline style", () => {
     const { container } = render(<Skeleton />);
     const el = skeleton(container);
     expect(isInUiLayer(el)).toBe(true);
     expect(styleOf(el)["background-color"]).toBe("var(--skeleton)");
-    expect(styleOf(el).animation).toContain("2s");
+    expect(styleOf(el).overflow).toBe("hidden");
+    expect(document.head.textContent).toContain("translateX(100%)");
     expect(el.getAttribute("style")).toBeNull();
   });
 
