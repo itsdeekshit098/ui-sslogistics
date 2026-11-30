@@ -16,6 +16,8 @@ A client is who our vehicles run for, and what they owe. Each has a **statement*
 
 ## The screen
 
+**While loading,** the list's summary tiles and the client page's tiles are shown with placeholders for their figures.
+
 **List** (`/admin/clients`): summary tiles (total clients, total outstanding, clients with dues, advance held), a search (name, location, GST), a Filters button (client type, "Owes money") that opens a drawer, with a count and "Clear all", and one row or card per client with type, vehicles, outstanding and last payment. Hover a row for Edit and Delete. The "Owes money" filter counts and pages only the clients that owe.
 
 **Detail** (`/admin/clients/<id>`): name and type, "Add Bill" and "Record Payment", tiles for outstanding, total billed and total received, then tabs **Statement** (every entry with a running balance, newest first; a reversed entry is struck through), **Contacts** (not shown for an individual) and **Vehicles** (deployments).

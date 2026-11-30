@@ -33,8 +33,6 @@ export const Box2 = styled(Box)`
     margin-block-start: calc(1rem * var(--tw-space-y-reverse));
     margin-block-end: calc(1rem * calc(1 - var(--tw-space-y-reverse)));
   }
-  padding-inline: 0.75rem;
-  padding-block: 0.75rem;
   @media (width >= 48rem) {
     :where(& > :not(:last-child)) {
       --tw-space-y-reverse: 0;
@@ -42,28 +40,10 @@ export const Box2 = styled(Box)`
       margin-block-end: calc(2rem * calc(1 - var(--tw-space-y-reverse)));
     }
   }
-  @media (width >= 48rem) {
-    padding: 1.5rem;
-  }
   [data-ui="card-cell"] & {
     max-width: none !important;
     overflow: visible !important;
     text-overflow: clip !important;
-  }
-`;
-
-export const DieselBackBtn = styled(Button)`
-  margin-bottom: 0.5rem;
-  margin-left: -0.5rem;
-  width: fit-content;
-  color: var(--muted-foreground);
-  &:hover {
-    @media (hover: hover) {
-      color: var(--foreground);
-    }
-  }
-  @media (width < 48rem) {
-    display: none;
   }
 `;
 

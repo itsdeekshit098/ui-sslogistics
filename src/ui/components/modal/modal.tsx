@@ -62,6 +62,8 @@ const ModalContext = createContext<{
   requestClose: () => void;
   /** A footer says a save is in progress. */
   setFooterBusy: (busy: boolean) => void;
+  /** Something was typed or picked in the dialog. */
+  markEdited: () => void;
 }>({
   open: false,
   onOpenChange: () => {},
@@ -72,7 +74,11 @@ const ModalContext = createContext<{
   hideCloseButton: false,
   requestClose: () => {},
   setFooterBusy: () => {},
+  markEdited: () => {},
 });
+
+/** Picking one of these is an answer, like typing: custom pickers fire no input event. */
+const PICKABLE = '[role="option"], [role="gridcell"], [role="radio"], [role="checkbox"], [role="switch"]';
 
 const SIZE_WIDTH: Record<ModalSize, string> = {
   sm: "400px",
@@ -183,9 +189,25 @@ export const Modal: FC<ModalProps> = ({
     onClose?.();
   };
 
+  // A stray click or Escape must not throw away what was typed: it asks first.
+  // Cancel and × are deliberate, so they close straight away.
+  const editedRef = useRef(false);
+  const [askDiscard, setAskDiscard] = useState(false);
+  const markEdited = () => {
+    editedRef.current = true;
+  };
+  useEffect(() => {
+    if (!open) editedRef.current = false;
+  }, [open]);
+  const dismiss = () => {
+    if (busy || footerBusy) return;
+    if (editedRef.current) setAskDiscard(true);
+    else requestClose();
+  };
+
   // The topmost open layer takes Escape: a nested modal, or a popover inside
   // this one, closes before this modal does (see useEscapeKey).
-  useEscapeKey(requestClose, open && !disableEscapeClose);
+  useEscapeKey(dismiss, open && !disableEscapeClose);
   useModalSideEffects(open);
 
   if (!open) return null;
@@ -194,7 +216,7 @@ export const Modal: FC<ModalProps> = ({
     // A drag that starts inside the dialog (selecting text in a field) and ends
     // on the backdrop is not a click on the backdrop.
     if (takePressStartedInside()) return;
-    if (!disableBackdropClose) requestClose();
+    if (!disableBackdropClose) dismiss();
   };
 
   const renderAction = (action: ModalAction, kind: "primary" | "secondary") =>
@@ -258,11 +280,34 @@ export const Modal: FC<ModalProps> = ({
         hideCloseButton,
         requestClose,
         setFooterBusy,
+        markEdited,
       }}
     >
       <Overlay data-ui="modal-overlay" $nested={nested} $placement={placement} onClick={handleOverlayClick}>
         {layout}
       </Overlay>
+      {askDiscard && (
+        <Modal
+          open
+          nested
+          size="sm"
+          disableBackdropClose
+          onOpenChange={(next) => !next && setAskDiscard(false)}
+          title="Discard your changes?"
+          description="What you've entered here hasn't been saved."
+          secondaryAction={{ label: "Keep editing" }}
+          primaryAction={{
+            label: "Discard",
+            variant: "destructive",
+            onClick: () => {
+              setAskDiscard(false);
+              requestClose();
+            },
+          }}
+        >
+          {null}
+        </Modal>
+      )}
     </ModalContext.Provider>
   );
 
@@ -274,7 +319,7 @@ export const Modal: FC<ModalProps> = ({
 };
 
 export const ModalContent: FC<ModalContentProps> = ({ children, ...rest }) => {
-  const { titleId, pressStartedInside, takePressStartedInside, size, width, height, placement, hideCloseButton, requestClose } =
+  const { titleId, pressStartedInside, takePressStartedInside, size, width, height, placement, hideCloseButton, requestClose, markEdited } =
     useContext(ModalContext);
   const contentRef = useRef<HTMLDivElement>(null);
 
@@ -283,6 +328,18 @@ export const ModalContent: FC<ModalContentProps> = ({ children, ...rest }) => {
   useEffect(() => {
     contentRef.current?.focus();
   }, []);
+
+  // After a save is refused, bring the first wrong field into view: in a long
+  // form it is often above or below what is on screen. Waits a moment so the
+  // errors are drawn, and so it wins over a summary message scrolling itself.
+  const revealFirstError = () => {
+    setTimeout(() => {
+      const wrong = contentRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      wrong?.scrollIntoView?.({ block: "center" });
+      // A search dropdown opens its list on focus, which would cover the form.
+      if (wrong?.getAttribute("role") !== "combobox") wrong?.focus?.({ preventScroll: true });
+    }, 80);
+  };
 
   // Trap Tab/Shift+Tab focus within the dialog so keyboard focus can't
   // escape into the page behind the overlay while it's open.
@@ -329,6 +386,13 @@ export const ModalContent: FC<ModalContentProps> = ({ children, ...rest }) => {
         takePressStartedInside();
       }}
       onKeyDown={handleKeyDown}
+      // Capture, so pickers drawn in a popover outside this box still count.
+      onInput={markEdited}
+      onClickCapture={(e) => {
+        const target = e.target as Element;
+        if (target.closest?.(PICKABLE)) markEdited();
+        if (target.closest?.('[data-ui="modal-footer"] button, button[type="submit"]')) revealFirstError();
+      }}
     >
       {!hideCloseButton && (
         <CloseButton data-ui="modal-close" onClick={requestClose} aria-label="Close">

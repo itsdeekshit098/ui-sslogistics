@@ -1,5 +1,6 @@
 "use client";
 
+import { formatAmount } from "@/lib/format";
 import { driversList as storedDrivers } from "@/store/lists";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { Alert } from "@ui/components/alert";
@@ -245,7 +246,7 @@ const EditDieselForm: React.FC<{
           {/* Computed Amount */}
           {computedAmount && (
             <Box7>
-              Amount: <Text4>₹{computedAmount}</Text4>
+              Amount: <Text4>{formatAmount(computedAmount)}</Text4>
             </Box7>
           )}
 

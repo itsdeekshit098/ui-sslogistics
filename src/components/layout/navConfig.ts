@@ -1,9 +1,7 @@
 import {
   TruckIcon,
-  FileTextIcon,
   FuelIcon,
   UsersIcon,
-  BarChart3Icon,
   LayoutDashboardIcon,
   Building2Icon,
   WrenchIcon,
@@ -47,7 +45,6 @@ export const navSections: NavSection[] = [
     items: [
       { name: "Dashboard", href: "/admin", icon: LayoutDashboardIcon, enabled: true },
       { name: "Vehicles", href: "/admin/vehicles", accent: "#2563eb", icon: TruckIcon, enabled: true },
-      { name: "Trip Sheets", href: "/admin/trip-sheets", accent: "#4f46e5", icon: FileTextIcon, enabled: false },
       { name: "Diesel Records", href: "/admin/diesel-records", accent: "#ea580c", icon: FuelIcon, enabled: true },
       { name: "Repair Records", href: "/admin/repair-records", accent: "#dc2626", icon: WrenchIcon, enabled: true },
       { name: "Warranty", href: "/admin/warranty", accent: "#e11d48", icon: PackageIcon, enabled: true },
@@ -77,7 +74,6 @@ export const navSections: NavSection[] = [
   {
     label: "Administration",
     items: [
-      { name: "Reports", href: "/admin/reports", accent: "#0891b2", icon: BarChart3Icon, enabled: false },
       { name: "Activity Log", href: "/admin/activity-log", accent: "#0d9488", icon: ActivityIcon, enabled: true },
       { name: "Sessions", href: "/admin/sessions", accent: "#0d9488", icon: ShieldIcon, enabled: true },
       { name: "Settings", href: "/admin/settings", accent: "#64748b", icon: SettingsIcon, enabled: true },

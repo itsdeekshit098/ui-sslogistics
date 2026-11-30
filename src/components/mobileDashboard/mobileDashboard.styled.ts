@@ -2,7 +2,7 @@
 
 import styled, { css, type RuleSet } from "styled-components";
 import { Heading, Text, Paragraph } from "@ui/components/text";
-import { LockIcon, CheckCircleIcon, ChevronRightIcon } from "@ui/icons";
+import { LockIcon } from "@ui/icons";
 import { Box } from "@ui/components/box";
 import Link from "next/link";
 import { ButtonBase } from "@ui/components/buttonBase";
@@ -332,113 +332,6 @@ export const Text9 = styled(Text)`
   --tw-backdrop-blur: blur(12px);
   -webkit-backdrop-filter: var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);
   backdrop-filter: var(--tw-backdrop-blur,) var(--tw-backdrop-brightness,) var(--tw-backdrop-contrast,) var(--tw-backdrop-grayscale,) var(--tw-backdrop-hue-rotate,) var(--tw-backdrop-invert,) var(--tw-backdrop-opacity,) var(--tw-backdrop-saturate,) var(--tw-backdrop-sepia,);
-`;
-
-export const Row7 = styled(Box)`
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  border-radius: var(--m-radius-card);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--border);
-  background-color: var(--card);
-  padding: 1rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  color: var(--muted-foreground);
-  --tw-shadow: var(--m-card-shadow);
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-`;
-
-export const StyledCheckCircleIcon = styled(CheckCircleIcon)`
-  flex-shrink: 0;
-  color: var(--success-subtle-foreground);
-`;
-
-export const Box4 = styled(Box)`
-  :where(& > :not(:last-child)) {
-    --tw-divide-y-reverse: 0;
-    border-bottom-style: var(--tw-border-style);
-    border-top-style: var(--tw-border-style);
-    border-top-width: calc(1px * var(--tw-divide-y-reverse));
-    border-bottom-width: calc(1px * calc(1 - var(--tw-divide-y-reverse)));
-  }
-  :where(& > :not(:last-child)) {
-    border-color: var(--border);
-  }
-  overflow: hidden;
-  border-radius: var(--m-radius-card);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--border);
-  background-color: var(--card);
-  --tw-shadow: var(--m-card-shadow);
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-`;
-
-export const Row8 = styled(Link)`
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 1rem;
-  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
-  transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
-  transition-duration: var(--tw-duration, 150ms);
-  &:active {
-    background-color: var(--muted);
-  }
-`;
-
-export const Row9 = styled(Text)<{ $toneCritical?: boolean }>`
-  display: flex;
-  height: 2.25rem;
-  width: 2.25rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius);
-  ${(p) => (p.$toneCritical) && css`
-    background-color: var(--destructive-subtle);
-  `}
-  ${(p) => (!p.$toneCritical) && css`
-    background-color: var(--warning-subtle);
-  `}
-  ${(p) => (p.$toneCritical) && css`
-    color: var(--destructive);
-  `}
-  ${(p) => (!p.$toneCritical) && css`
-    color: var(--warning-subtle-foreground);
-  `}
-`;
-
-export const Text10 = styled(Text)`
-  min-width: 0rem;
-  flex: 1;
-`;
-
-export const Text11 = styled(Text)`
-  display: block;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  --tw-font-weight: 600;
-  font-weight: 600;
-  color: var(--foreground);
-`;
-
-export const Text12 = styled(Text)`
-  display: block;
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  color: var(--muted-foreground);
-`;
-
-export const StyledChevronRightIcon = styled(ChevronRightIcon)`
-  flex-shrink: 0;
-  color: var(--muted-foreground);
-  @supports (color: color-mix(in lab, red, red)) {
-    color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
-  }
 `;
 
 export const Grid = styled(Box)`

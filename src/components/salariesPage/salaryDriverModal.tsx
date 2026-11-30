@@ -551,6 +551,14 @@ function SettlementSection({
           <Paragraph9>
             Settle {formatMonth(month)}&apos;s pay
           </Paragraph9>
+          {/* Unmarked days are paid, not cut, so say so before the money goes out. */}
+          {row.pay_type !== "PER_TRIP" && row.unmarked_days > 0 && (
+            <Alert tone="warning">
+              {row.unmarked_days} {row.unmarked_days === 1 ? "day has" : "days have"} no
+              attendance marked. {row.unmarked_days === 1 ? "It is" : "They are"} being paid in
+              full. Mark attendance first if the driver was absent.
+            </Alert>
+          )}
           <FormField label="Amount actually paid (₹)">
             {(control) => (
               <MoneyInput

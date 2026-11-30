@@ -6,7 +6,6 @@ import { Box } from "@ui/components/box";
 import { Paragraph } from "@ui/components/text";
 
 export const AppVersionSettingsCard = styled(Card)`
-  max-width: 42rem;
 `;
 
 export const Row = styled(CardTitle)`

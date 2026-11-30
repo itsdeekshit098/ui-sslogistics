@@ -6,7 +6,7 @@
 
 // formatCurrency / formatCurrencyPrecise are defined in the UI library (the
 // <Money> primitive needs them) and re-exported here so callers don't change.
-export { formatCurrency, formatCurrencyPrecise } from "@ui/utils/formatCurrency";
+export { formatCurrency, formatCurrencyPrecise, formatAmount } from "@ui/utils/formatCurrency";
 
 /** "12 Aug 2026" — parsed as UTC so a date-only value can't shift a day. */
 export function formatDate(value: string | null | undefined): string {
@@ -45,4 +45,15 @@ export function formatMonth(value: string): string {
 /** Today as YYYY-MM-DD, matching how the API compares date-only columns. */
 export function todayString(): string {
   return new Date().toISOString().slice(0, 10);
+}
+
+/**
+ * A stored code as people read it: "PERSONAL" → "Personal", "TEMPO_TRAVELLER" →
+ * "Tempo traveller". Text someone typed in mixed case is left as it is.
+ */
+export function labelFromCode(value: string | null | undefined): string {
+  if (!value) return "—";
+  if (value !== value.toUpperCase()) return value;
+  const words = value.replace(/_/g, " ").toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }

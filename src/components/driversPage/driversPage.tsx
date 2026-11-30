@@ -186,6 +186,8 @@ export function DriversPage() {
             <>
               {/* Table — ListTable renders it as cards below md */}
               <ListTable<Driver> caption="Drivers"
+                rowClickable={canManage}
+                onRowClick={canManage ? handleEdit : undefined}
                 columns={[
                   {
                     key: "name",

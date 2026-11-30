@@ -43,7 +43,7 @@ test.describe("Client lifecycle", () => {
     // Reverse the bill while a payment already sits against it — the real
     // arithmetic case, not just "reverse the only entry".
     await page
-      .getByRole("row", { name: /BILL/ })
+      .getByRole("row", { name: /Bill/ })
       .getByRole("button", { name: "Reverse entry" })
       .click();
     await page.getByRole("dialog").getByRole("button", { name: "Reverse", exact: true }).click();

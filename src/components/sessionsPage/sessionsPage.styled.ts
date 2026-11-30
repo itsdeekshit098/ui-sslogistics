@@ -4,7 +4,7 @@ import { FormField } from "@ui/components/formField";
 import styled, { css } from "styled-components";
 import { ShieldIcon, ShieldCheckIcon, LogOutIcon, KeyRoundIcon, MonitorIcon } from "@ui/icons";
 import { Box } from "@ui/components/box";
-import { Text, Heading, Paragraph } from "@ui/components/text";
+import { Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
 import { PlainTable, PlainTableRow, PlainTableHeaderCell, PlainTableCell } from "@ui/components/plainTable";
 
@@ -93,27 +93,9 @@ export const Stack3 = styled(Box)`
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-`;
-
-export const Box2 = styled(Box)`
-  @media (width < 48rem) {
-    display: none !important;
+  @media (width >= 48rem) {
+    gap: 2rem;
   }
-`;
-
-export const Heading2 = styled(Heading)`
-  font-size: 1.5rem;
-  line-height: var(--tw-leading, calc(2 / 1.5));
-  --tw-font-weight: 600;
-  font-weight: 600;
-  color: var(--foreground);
-`;
-
-export const Paragraph2 = styled(Paragraph)`
-  margin-top: 0.25rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  color: var(--muted-foreground);
 `;
 
 export const Box3 = styled(Box)`
@@ -328,33 +310,3 @@ export const Stack7 = styled(FormField)`
 
 
 // ── Loading skeleton ──
-export const SkeletonHeader = styled(Box)`
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-`;
-
-export const SkeletonTable = styled(Box)`
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background-color: var(--card);
-  overflow: hidden;
-`;
-
-export const SkeletonRow = styled(Box)<{ $head?: boolean }>`
-  display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1fr 1.5fr 2fr;
-  align-items: center;
-  gap: 1rem;
-  padding: ${(p) => (p.$head ? "0.875rem 1rem" : "1.125rem 1rem")};
-  background-color: ${(p) => (p.$head ? "var(--muted)" : "transparent")};
-  &:not(:last-child) {
-    border-bottom: 1px solid var(--border);
-  }
-  @media (width < 48rem) {
-    grid-template-columns: 1fr 1fr;
-    & > :nth-child(n + 3) {
-      display: none;
-    }
-  }
-`;

@@ -310,7 +310,7 @@ export const StyledLabel = styled(Label)`
   color: var(--foreground);
 `;
 
-export const Grid = styled(Box)<{ $fetching?: boolean }>`
+export const Grid = styled(Box)`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 0.75rem;
@@ -318,13 +318,6 @@ export const Grid = styled(Box)<{ $fetching?: boolean }>`
   border-radius: var(--card-radius, 0.625rem);
   border: 1px solid var(--border);
   background-color: var(--card);
-  ${(p) => (p.$fetching) && css`
-    opacity: 0.5;
-  `}
-  ${(p) => (!p.$fetching) && css`
-    opacity: 1;
-  `}
-  transition: opacity 0.2s ease;
 `;
 
 export const StyledText4 = styled(Text)<{ $summaryTotalProfit?: boolean }>`

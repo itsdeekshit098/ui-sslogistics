@@ -17,7 +17,7 @@ import { PageHeader } from "@ui/patterns/pageHeader";
 import { StatCard } from "@ui/patterns/statCard";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { ErrorState } from "@ui/patterns/errorState";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { formatMonthShort } from "@/components/attendancePage/attendancePage.utils";
 import { SalaryMobileList, SalaryMobileSummary } from "./salaryMobileList";
@@ -25,11 +25,17 @@ import type { SalaryRow, SalarySheet } from "./salariesPage.types";
 import { Text } from "@ui/components/text";
 import { MonthCalendar } from "@ui/components/monthPicker";
 import { Popover } from "@ui/components/popover";
-import { Box10, Box2, Box3, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row3, Row4, Row5, Row6, Row7, Row8, Row9, MonthLabel, SalariesMonthInput2, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, Text7, Text8, StyledStepper } from "./salariesPage.styled";
+import { Box10, Box2, Box3, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row3, Row4, Row5, Row6, Row7, Row8, Row9, MonthLabel, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, Text7, StyledStepper } from "./salariesPage.styled";
 
 // Lazy-loaded: only needed once a driver is opened.
 const SalaryDriverModal = dynamic(
   () => import("./salaryDriverModal").then((m) => m.SalaryDriverModal),
+  { ssr: false },
+);
+
+// Lazy-loaded: only needed when several salaries are being set.
+const SetSalariesModal = dynamic(
+  () => import("./setSalariesModal").then((m) => m.SetSalariesModal),
   { ssr: false },
 );
 
@@ -38,6 +44,9 @@ const AddAdvanceModal = dynamic(
   () => import("./addAdvanceModal").then((m) => m.AddAdvanceModal),
   { ssr: false },
 );
+
+const DESCRIPTION =
+  "Each driver's monthly pay, worked out from attendance, advances and deductions.";
 
 /**
  * The month's salary sheet: one line per driver, worked out by the server
@@ -58,6 +67,7 @@ export function SalariesPage() {
   const [monthAnchor, setMonthAnchor] = useState<HTMLButtonElement | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const [openDriverId, setOpenDriverId] = useState<number | null>(null);
+  const [settingSalaries, setSettingSalaries] = useState(false);
   const [advanceDriver, setAdvanceDriver] = useState<SalaryRow | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -123,7 +133,26 @@ export function SalariesPage() {
     setExporting(false);
   };
 
-  if (authLoading || (fetching && !sheet)) return <PageSkeleton variant="admin" />;
+  // First load: the page's own shape, with placeholders where the figures go.
+  if (authLoading || (fetching && !sheet)) {
+    return isMobile ? (
+      <Box2>
+        <SalaryMobileSummary loading />
+        <RowsSkeleton />
+      </Box2>
+    ) : (
+      <Box5>
+        <PageHeader title="Salaries" description={DESCRIPTION} />
+        <Grid data-testid="salaries-summary">
+          <StatCard title="Monthly Salaries" loading value="" icon={<WalletIcon size={18} />} />
+          <StatCard title="Attendance Cuts" loading value="" icon={<AlertTriangleIcon size={18} />} />
+          <StatCard title="Advances & Deductions" loading value="" icon={<HandCoinsIcon size={18} />} />
+          <StatCard title="Net Payable" loading value="" icon={<WalletIcon size={18} />} tone="positive" />
+        </Grid>
+        <RowsSkeleton />
+      </Box5>
+    );
+  }
   if (!sheet) {
     return (
       <ErrorState
@@ -299,13 +328,33 @@ export function SalariesPage() {
       />
     ) : null;
 
+  const unsalaried = sheet.drivers.filter(
+    (d) => d.is_active && d.pay_type === "MONTHLY" && d.monthly_salary == null && !d.is_settled,
+  );
+
   const driverModal = (
-    <SalaryDriverModal
-      driverId={openDriverId}
-      month={sheet.month}
-      onClose={() => setOpenDriverId(null)}
-      onChanged={() => fetchSheet(sheet.month)}
-    />
+    <>
+      <SalaryDriverModal
+        driverId={openDriverId}
+        month={sheet.month}
+        onClose={() => setOpenDriverId(null)}
+        onChanged={() => fetchSheet(sheet.month)}
+      />
+      {settingSalaries && (
+        <SetSalariesModal
+          drivers={unsalaried}
+          month={sheet.month}
+          onClose={() => setSettingSalaries(false)}
+          onSaved={() => fetchSheet(sheet.month)}
+        />
+      )}
+    </>
+  );
+
+  const setSalariesButton = unsalaried.length > 0 && (
+    <Button variant="outline" size="sm" disabled={fetching} onClick={() => setSettingSalaries(true)}>
+      Set salaries
+    </Button>
   );
 
   if (isMobile) {
@@ -408,15 +457,16 @@ export function SalariesPage() {
         {exportError && <Paragraph2>{exportError}</Paragraph2>}
         {error && <Paragraph2>{error}</Paragraph2>}
 
-        <LoadingOverlay busy={fetching}>
-          {!query && <SalaryMobileSummary sheet={sheet} />}
+        {!query && <SalaryMobileSummary sheet={sheet} loading={fetching} />}
 
+        <LoadingOverlay busy={fetching}>
           {!query && withoutSalary > 0 && (
             <Paragraph3>
               {withoutSalary} {withoutSalary === 1 ? "driver has" : "drivers have"} no salary set
               yet and {withoutSalary === 1 ? "is" : "are"} not in these totals.
             </Paragraph3>
           )}
+          {!query && setSalariesButton}
 
           {emptyState ?? (
             <SalaryMobileList rows={rows} onOpen={setOpenDriverId} onAddAdvance={setAdvanceDriver} />
@@ -439,42 +489,41 @@ export function SalariesPage() {
 
   return (
     <Box5>
-      <PageHeader
-        title="Salaries"
-        description="Each driver's monthly pay, worked out from attendance, advances and deductions."
-      />
+      <PageHeader title="Salaries" description={DESCRIPTION} />
 
-      <LoadingOverlay busy={fetching}>
-        <Grid>
-          <StatCard
-            title="Monthly Salaries"
-            value={<Money value={totals.monthly_salary} />}
-            icon={<WalletIcon size={18} />}
-          />
-          <StatCard
-            title="Attendance Cuts"
-            value={<Money value={totals.attendance_cut} />}
-            icon={<AlertTriangleIcon size={18} />}
-          />
-          <StatCard
-            title="Advances & Deductions"
-            value={<Money value={totals.advances + totals.deductions} />}
-            subtext={
-              <>
-                <Money value={totals.advances} /> advances · <Money value={totals.deductions} /> other
-              </>
-            }
-            icon={<HandCoinsIcon size={18} />}
-          />
-          <StatCard
-            title="Net Payable"
-            value={<Money value={totals.net_pay} />}
-            subtext={sheet.is_provisional ? "So far this month" : undefined}
-            icon={<WalletIcon size={18} />}
-            tone="positive"
-          />
-        </Grid>
-      </LoadingOverlay>
+      <Grid data-testid="salaries-summary">
+        <StatCard
+          loading={fetching}
+          title="Monthly Salaries"
+          value={<Money value={totals.monthly_salary} />}
+          icon={<WalletIcon size={18} />}
+        />
+        <StatCard
+          loading={fetching}
+          title="Attendance Cuts"
+          value={<Money value={totals.attendance_cut} />}
+          icon={<AlertTriangleIcon size={18} />}
+        />
+        <StatCard
+          loading={fetching}
+          title="Advances & Deductions"
+          value={<Money value={totals.advances + totals.deductions} />}
+          subtext={
+            <>
+              <Money value={totals.advances} /> advances · <Money value={totals.deductions} /> other
+            </>
+          }
+          icon={<HandCoinsIcon size={18} />}
+        />
+        <StatCard
+          loading={fetching}
+          title="Net Payable"
+          value={<Money value={totals.net_pay} />}
+          subtext={sheet.is_provisional ? "So far this month" : undefined}
+          icon={<WalletIcon size={18} />}
+          tone="positive"
+        />
+      </Grid>
 
       <Box6 className="ss-panel">
         <Row7>
@@ -487,19 +536,31 @@ export function SalariesPage() {
               nextDisabled={sheet.month >= currentMonth}
               disabled={fetching}
             >
-              <Text8>
-                {formatMonth(sheet.month)}
-              </Text8>
+              {/* One month control: the label opens the months. */}
+              <MonthLabel
+                type="button"
+                ref={setMonthAnchor}
+                data-testid="salaries-month-input"
+                aria-label={`Choose month, ${formatMonth(sheet.month)} selected`}
+                aria-haspopup="dialog"
+                aria-expanded={monthsOpen}
+                disabled={fetching}
+                onClick={() => setMonthsOpen((open) => !open)}
+              >
+                <Text7>{formatMonth(sheet.month)}</Text7>
+              </MonthLabel>
+              <Popover open={monthsOpen && !fetching} onOpenChange={setMonthsOpen} anchor={monthAnchor} width={288}>
+                <MonthCalendar
+                  value={sheet.month}
+                  currentMonth={currentMonth}
+                  max={currentMonth}
+                  onSelect={(month) => {
+                    setMonthsOpen(false);
+                    if (month) void fetchSheet(month);
+                  }}
+                />
+              </Popover>
             </StyledStepper>
-            <SalariesMonthInput2
-              data-testid="salaries-month-input"
-              aria-label="Choose month"
-              disabled={fetching}
-              currentMonth={currentMonth}
-              value={sheet.month}
-              max={currentMonth}
-              onValueChange={(month) => month && fetchSheet(month)}
-            />
           </Row8>
 
           <Row9>
@@ -542,9 +603,10 @@ export function SalariesPage() {
               {totals.drivers_without_salary}{" "}
               {totals.drivers_without_salary === 1 ? "driver has" : "drivers have"} no salary set and{" "}
               {totals.drivers_without_salary === 1 ? "is" : "are"} left out of the totals. Open a
-              driver to set one.
+              driver to set one, or set several together.
             </Paragraph5>
           )}
+          {setSalariesButton}
 
           {emptyState ?? (
             <>

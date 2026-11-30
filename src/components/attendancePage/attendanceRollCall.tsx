@@ -2,6 +2,7 @@
 
 import { css, type RuleSet } from "styled-components";
 import React from "react";
+import { Skeleton } from "@ui/components/skeleton";
 import { SHIFTS, type AttendanceFilter, type Shift } from "./attendancePage.types";
 import { Box2, Paragraph2, Row, Row2, Row3, Row4, Row5, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledPressable } from "./attendanceRollCall.styled";
 
@@ -23,6 +24,8 @@ export interface AttendanceRollCallProps {
   compact?: boolean;
   /** Locks the bar and shift counts as filters, e.g. while a save is in flight. */
   disabled?: boolean;
+  /** The day is being fetched: labels stay, with placeholders for the counts. */
+  loading?: boolean;
 }
 
 interface Segment {
@@ -68,19 +71,27 @@ export function AttendanceRollCall({
   onFilter,
   compact,
   disabled = false,
+  loading = false,
 }: AttendanceRollCallProps) {
   const { total } = counts;
   const marked = total - counts.unmarked;
   const done = total > 0 && counts.unmarked === 0;
+  const count = (value: number) => (loading ? <Skeleton width="1.5rem" height="0.875rem" /> : value);
 
   return (
-    <Box2 $notCompact={Boolean(!compact)}>
+    <Box2 $notCompact={Boolean(!compact)} data-testid="attendance-roll-call" aria-busy={loading}>
       <Row $compact={Boolean(compact)}>
         {!compact && (
           <Paragraph2>
-            <Text2>{marked}</Text2>
-            <Text3> of {total} drivers marked</Text3>
-            {done && <Text4>All done</Text4>}
+            {loading ? (
+              <Skeleton width="11rem" height="1.5rem" />
+            ) : (
+              <>
+                <Text2>{marked}</Text2>
+                <Text3> of {total} drivers marked</Text3>
+                {done && <Text4>All done</Text4>}
+              </>
+            )}
           </Paragraph2>
         )}
         <Row2
@@ -88,7 +99,8 @@ export function AttendanceRollCall({
           aria-label="Roll call"
           $compact={Boolean(compact)}
         >
-          {SEGMENTS.map((segment) => {
+          {loading && <Skeleton width="100%" height="100%" />}
+          {!loading && SEGMENTS.map((segment) => {
             const value = counts[segment.key];
             if (value === 0) return null;
             return (
@@ -110,7 +122,7 @@ export function AttendanceRollCall({
         </Row2>
         {compact && (
           <Text5>
-            {marked} of {total} marked
+            {loading ? <Skeleton width="5rem" height="0.75rem" /> : <>{marked} of {total} marked</>}
           </Text5>
         )}
       </Row>
@@ -121,7 +133,7 @@ export function AttendanceRollCall({
             <Row4 key={segment.key}>
               <Text9 $tone={segment.tone} aria-hidden="true" />
               <Text6>{segment.label}</Text6>
-              <Text7>{counts[segment.key]}</Text7>
+              <Text7>{count(counts[segment.key])}</Text7>
             </Row4>
           ))}
           <Text8 aria-hidden="true" />
@@ -135,7 +147,7 @@ export function AttendanceRollCall({
               $filterShift={Boolean(filter === shift)}
             >
               <Text6>Shift {shift}</Text6>
-              <Text7>{counts.shift[shift]}</Text7>
+              <Text7>{count(counts.shift[shift])}</Text7>
             </Row5>
           ))}
         </Row3>

@@ -12,7 +12,7 @@ Read this to continue the work without re-exploring. Written 2026-10-26. The des
 ## Done (web)
 
 - Navigation: Flutter-style navy drawer (`src/components/layout/mobileDrawer/`) replaces the bottom nav, section chips and More sheet (all deleted). App bar (`mobileTopBar`): back arrow, title, bell, menu. `/admin` has no app bar; the gradient hero in `mobileDashboard` carries the menu button (`useOpenMobileDrawer` context).
-- Dashboard: gradient hero, "Needs attention" (overdue EMIs, expiring FC/insurance), "Quick Access" tiles with per-module colours (`accent` in `src/app/admin/page.tsx`).
+- Dashboard: gradient hero, "Quick Access" tiles with per-module colours (`accent` in `src/app/admin/page.tsx`).
 - Phone tokens `--m-*` and phone dark surfaces at the end of `globals.css`. `--mobile-dock-*` variables are gone; use `--mobile-bottom-clearance`.
 - Primitives restyled with `max-md:` classes: StatCard (summary strip), Tabs/SegmentedControl (chips), Badge (pill), Card, Input fill, DataTable cards, EmptyState, Pagination "Load more", modals/BottomSheet, PageFab (module colour from `navConfig` `accent`).
 - DataTable gained an optional `mobileCard` prop; Loans uses it (`loansPage/loanMobileCard.tsx`).
@@ -21,7 +21,7 @@ Read this to continue the work without re-exploring. Written 2026-10-26. The des
 
 ## Done (Flutter)
 
-- "Needs attention" on the dashboard: `lib/features/dashboard/widgets/needs_attention_section.dart`, `providers/needs_attention_provider.dart`, wording identical to web. `/vehicles?fcStatus=` and `?insuranceStatus=` open pre-filtered (`app_router.dart`, `vehicles_screen.dart`). Test: `test/features/dashboard/needs_attention_test.dart`. `flutter test` passes (94).
+- `/vehicles?fcStatus=` and `?insuranceStatus=` open pre-filtered (`app_router.dart`, `vehicles_screen.dart`).
 
 ## Verified against the real dev server (your dev Supabase)
 

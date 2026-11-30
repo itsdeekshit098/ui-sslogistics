@@ -315,6 +315,10 @@ export async function GET(req: Request) {
     const ownerType = searchParams.get("ownerType")?.trim() ?? "";
     const ownerName = searchParams.get("ownerName")?.trim() ?? "";
     const fuelType = searchParams.get("fuelType")?.trim() ?? "";
+    // One vehicle, for its own page.
+    const rawId = searchParams.get("id");
+    const onlyId = rawId === null ? null : parseId(rawId);
+    if (rawId !== null && onlyId === null) return apiError("Invalid vehicle id", 400);
 
     // An unknown value used to be ignored, quietly returning the whole fleet.
     const expiryFilter = (name: string): ExpiryStatus | null | Response => {
@@ -339,6 +343,7 @@ export async function GET(req: Request) {
       .select("*", { count: "exact" })
       .order("id", { ascending: false });
 
+    if (onlyId !== null) query = query.eq("id", onlyId);
     if (search) {
       // Escape Postgres LIKE wildcards (%, _ and \) to prevent pattern injection
       query = query.ilike("vehicle_number", `%${escapeLike(search)}%`);

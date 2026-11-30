@@ -1,5 +1,6 @@
 "use client";
 
+import { labelFromCode } from "@/lib/format";
 import { css } from "styled-components";
 import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
@@ -13,7 +14,8 @@ import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
 import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { StatCard } from "@ui/patterns/statCard";
-import { PageSkeleton } from "@ui/patterns/pageSkeleton";
+import { Skeleton } from "@ui/components/skeleton";
+import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { ErrorState } from "@ui/patterns/errorState";
 import { PageHeader } from "@ui/patterns/pageHeader";
@@ -108,8 +110,34 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
     fetchLoan();
   };
 
+  const heroSkeleton = (
+    <Stack3 aria-busy="true">
+      <Row3>
+        <Row4>
+          <HandCoinsIcon size={18} />
+        </Row4>
+        <Text7>Outstanding</Text7>
+      </Row3>
+      <Skeleton block width="10rem" height="2.5rem" />
+      <Skeleton block width="100%" height="4rem" />
+    </Stack3>
+  );
+
   if (authLoading || (fetching && !loan)) {
-    return <PageSkeleton variant="admin" />;
+    return (
+      <Box2 aria-busy="true">
+        <Skeleton block width="14rem" height="2.25rem" />
+        <Grid>
+          {heroSkeleton}
+          <Grid3>
+            <StatCard title="Total Paid" loading value="" icon={<CheckCircleIcon size={18} />} />
+            <StatCard title="EMI" loading value="" icon={<ReceiptIcon size={18} />} />
+            <StatCard title="Overdue" loading value="" icon={<AlertTriangleIcon size={18} />} />
+          </Grid3>
+        </Grid>
+        <RowsSkeleton />
+      </Box2>
+    );
   }
 
   if (error && !loan) {
@@ -303,14 +331,14 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
       <PageHeader
         backHref="/admin/loans"
         backLabel="Back to loans"
-        title={loan.lenders?.name ?? loan.loan_type}
+        title={loan.lenders?.name ?? labelFromCode(loan.loan_type)}
         badge={
           <Badge variant={loan.status === "ACTIVE" ? "secondary" : "outline"}>
             {getLoanStatusLabel(loan.status)}
           </Badge>
         }
         description={[
-          loan.loan_type,
+          labelFromCode(loan.loan_type),
           loan.entities ? `in the name of ${loan.entities.name}` : null,
           collateral,
           loan.loan_number ? `Loan No. ${loan.loan_number}` : null,
@@ -356,97 +384,102 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
         }
       />
 
-      <Grid
-        $refreshing={Boolean(refreshing)}
-      >
+      <Grid>
         {/* Outstanding is the one number this page exists to communicate —
             it gets a hero treatment with the progress bar folded directly
             in, instead of sitting in a same-size card as "EMI." */}
-        <Stack3>
-          <Row3>
-            <Row4>
-              <HandCoinsIcon size={18} />
-            </Row4>
-            <Text7>
-              Outstanding
-            </Text7>
-            {loan.outstanding_override != null && (
-              <Badge variant="outline">Overridden</Badge>
-            )}
-          </Row3>
+        {refreshing ? (
+          heroSkeleton
+        ) : (
+          <Stack3>
+            <Row3>
+              <Row4>
+                <HandCoinsIcon size={18} />
+              </Row4>
+              <Text7>
+                Outstanding
+              </Text7>
+              {loan.outstanding_override != null && (
+                <Badge variant="outline">Overridden</Badge>
+              )}
+            </Row3>
 
-          <Text8>
-            <Money value={balance.outstanding} />
-          </Text8>
+            <Text8>
+              <Money value={balance.outstanding} />
+            </Text8>
 
-          <Grid2>
-            <Stack2>
-              <Text5>Principal</Text5>
-              <Text9>
-                <Money value={loan.principal_amount} />
-              </Text9>
-            </Stack2>
-            <Stack2>
-              <Text5>Total Payable</Text5>
-              <Text9>
-                <Money value={balance.total_payable} />
-              </Text9>
-            </Stack2>
-            <Stack2>
-              <Text5>Flat ROI</Text5>
-              <Text9>
-                {(() => {
-                  const roi = flatRoiFromSchedule(
-                    loan.principal_amount,
-                    balance.total_payable,
-                    loan.total_installments,
-                  );
-                  return roi != null ? `${roi.toFixed(2)}% p.a.` : "—";
-                })()}
-              </Text9>
-            </Stack2>
-          </Grid2>
+            <Grid2>
+              <Stack2>
+                <Text5>Principal</Text5>
+                <Text9>
+                  <Money value={loan.principal_amount} />
+                </Text9>
+              </Stack2>
+              <Stack2>
+                <Text5>Total Payable</Text5>
+                <Text9>
+                  <Money value={balance.total_payable} />
+                </Text9>
+              </Stack2>
+              <Stack2>
+                <Text5>Flat ROI</Text5>
+                <Text9>
+                  {(() => {
+                    const roi = flatRoiFromSchedule(
+                      loan.principal_amount,
+                      balance.total_payable,
+                      loan.total_installments,
+                    );
+                    return roi != null ? `${roi.toFixed(2)}% p.a.` : "—";
+                  })()}
+                </Text9>
+              </Stack2>
+            </Grid2>
 
-          <Box>
-            <Row5>
-              <Text2>
-                {balance.installments_paid} of {loan.total_installments} installments paid
-              </Text2>
-              <Text2>
-                {balance.next_due_date
-                  ? `${daysFromToday(balance.next_due_date) < 0 ? "Overdue since" : "Next"} ${formatDate(balance.next_due_date)} (${relativeDueLabel(balance.next_due_date)})`
-                  : "Nothing outstanding"}
-              </Text2>
-            </Row5>
-            <Box3>
-              <StyledBox4
-                $width={`${progressPercent(balance.installments_paid, loan.total_installments)}%`}
-              />
-            </Box3>
-            {loan.outstanding_override != null && (
-              <Paragraph2>
-                Overridden to match the lender&rsquo;s statement — the calculated
-                figure from the schedule is{" "}
-                <Money value={balance.total_payable - balance.total_paid} />.
-              </Paragraph2>
-            )}
-          </Box>
-        </Stack3>
+            <Box>
+              <Row5>
+                <Text2>
+                  {balance.installments_paid} of {loan.total_installments} installments paid
+                </Text2>
+                <Text2>
+                  {balance.next_due_date
+                    ? `${daysFromToday(balance.next_due_date) < 0 ? "Overdue since" : "Next"} ${formatDate(balance.next_due_date)} (${relativeDueLabel(balance.next_due_date)})`
+                    : "Nothing outstanding"}
+                </Text2>
+              </Row5>
+              <Box3>
+                <StyledBox4
+                  $width={`${progressPercent(balance.installments_paid, loan.total_installments)}%`}
+                />
+              </Box3>
+              {loan.outstanding_override != null && (
+                <Paragraph2>
+                  Overridden to match the lender&rsquo;s statement — the calculated
+                  figure from the schedule is{" "}
+                  <Money value={balance.total_payable - balance.total_paid} />.
+                </Paragraph2>
+              )}
+            </Box>
+          </Stack3>
+        )}
 
         <Grid3>
           <StatCard
+            loading={refreshing}
             title="Total Paid"
             value={<Money value={balance.total_paid} />}
             icon={<CheckCircleIcon size={18} />}
             tone="positive"
           />
           <StatCard
+            loading={refreshing}
             title="EMI"
             value={<Money value={loan.emi_amount} />}
             subtext={`Due day ${loan.emi_day_of_month} of each month`}
             icon={<ReceiptIcon size={18} />}
           />
           <StatCard
+            loading={refreshing}
             title="Overdue"
             value={balance.overdue_count > 0 ? balance.overdue_count : "None"}
             subtext={

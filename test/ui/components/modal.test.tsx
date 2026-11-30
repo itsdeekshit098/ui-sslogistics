@@ -419,3 +419,88 @@ describe("Modal, ready-made layout", () => {
     expect(document.body.style.overflow).toBe("");
   });
 });
+
+describe("Modal with something typed into it", () => {
+  const typed = () => {
+    const onOpenChange = vi.fn();
+    render(
+      <Modal open onOpenChange={onOpenChange}>
+        <ModalContent>
+          <ModalTitle>Booking</ModalTitle>
+          <input aria-label="Customer" />
+        </ModalContent>
+      </Modal>,
+    );
+    fireEvent.input(screen.getByLabelText("Customer"), { target: { value: "Ravi" } });
+    return onOpenChange;
+  };
+  const backdrop = () => document.querySelector('[data-ui="modal-overlay"]') as HTMLElement;
+
+  it("asks before an outside click throws it away", () => {
+    const onOpenChange = typed();
+    fireEvent.click(backdrop());
+    expect(screen.getByText("Discard your changes?")).toBeInTheDocument();
+    expect(onOpenChange).not.toHaveBeenCalled();
+  });
+
+  it("keeps the dialog on Keep editing, closes it on Discard", () => {
+    const onOpenChange = typed();
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Keep editing" }));
+    expect(screen.queryByText("Discard your changes?")).toBeNull();
+    expect(onOpenChange).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it("closes at once from the × button", () => {
+    const onOpenChange = typed();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("Modal after a refused save", () => {
+  it("brings the first wrong field into view", async () => {
+    const scrolled = vi.fn();
+    render(
+      <Modal open onOpenChange={vi.fn()}>
+        <ModalContent>
+          <ModalTitle>Entry</ModalTitle>
+          <input aria-label="Vehicle" aria-invalid="true" />
+          <input aria-label="Driver" aria-invalid="true" />
+          <ModalFooter>
+            <button type="button">Save</button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>,
+    );
+    const first = screen.getByLabelText("Vehicle");
+    first.scrollIntoView = scrolled;
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(first).toHaveFocus());
+    expect(scrolled).toHaveBeenCalled();
+  });
+
+  it("scrolls to a wrong search dropdown without opening it", async () => {
+    const scrolled = vi.fn();
+    render(
+      <Modal open onOpenChange={vi.fn()}>
+        <ModalContent>
+          <ModalTitle>Entry</ModalTitle>
+          <input role="combobox" aria-expanded="false" aria-controls="lender-list" aria-label="Lender" aria-invalid="true" />
+          <ModalFooter>
+            <button type="button">Save</button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>,
+    );
+    const field = screen.getByLabelText("Lender");
+    field.scrollIntoView = scrolled;
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(scrolled).toHaveBeenCalled());
+    expect(field).not.toHaveFocus();
+  });
+});

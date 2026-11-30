@@ -1,5 +1,6 @@
 "use client";
 
+import { labelFromCode } from "@/lib/format";
 import { entitiesList, lendersList } from "@/store/lists";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { TruncatedText } from "@ui/components/truncatedText";
@@ -53,7 +54,6 @@ import {
   monthBounds,
   progressPercent,
   relativeDueLabel,
-  relativeEndLabel,
   shiftMonth,
   type FundingSortKey,
   type LoanSortKey,
@@ -309,15 +309,19 @@ export function LoansPage() {
   };
 
   const loanColumns: ColumnDef<Loan>[] = [
+    // Lender, type and number in one column, so the money columns fit the screen.
     {
-      key: "loan_type",
-      header: "Type",
+      key: "lender",
+      header: "Loan",
       cell: (loan) => (
         <Stack>
-          <Text2>{loan.loan_type}</Text2>
-          {loan.loan_number && (
-            <Text3><TruncatedText text={loan.loan_number} maxWidth="14rem" /></Text3>
-          )}
+          <Text2><TruncatedText text={loan.lenders?.name ?? "—"} maxWidth="11rem" /></Text2>
+          <Text3>
+            <TruncatedText
+              text={[labelFromCode(loan.loan_type), loan.vehicles?.vehicle_number ?? loan.collateral_description, loan.loan_number].filter(Boolean).join(" · ")}
+              maxWidth="11rem"
+            />
+          </Text3>
         </Stack>
       ),
     },
@@ -326,7 +330,7 @@ export function LoansPage() {
       header: "In Whose Name",
       cell: (loan) => (
         <Stack>
-          <Text><TruncatedText text={loan.entities?.name ?? "—"} maxWidth="14rem" /></Text>
+          <Text><TruncatedText text={loan.entities?.name ?? "—"} maxWidth="9rem" /></Text>
           {loan.entities && (
             <Text3>
               {loan.entities.entity_kind === "FIRM" ? "Firm" : "Person"}
@@ -336,41 +340,10 @@ export function LoansPage() {
       ),
     },
     {
-      key: "lender",
-      header: "Lender / Collateral",
-      cell: (loan) => (
-        <Stack>
-          <Text><TruncatedText text={loan.lenders?.name ?? "—"} maxWidth="14rem" /></Text>
-          <Text3>
-            <TruncatedText text={loan.vehicles?.vehicle_number ?? loan.collateral_description ?? ""} maxWidth="14rem" />
-          </Text3>
-        </Stack>
-      ),
-    },
-    {
       key: "emi_amount",
       header: "EMI",
       align: "right",
       cell: (loan) => <Money value={loan.emi_amount} />,
-    },
-    {
-      key: "progress",
-      header: "Paid",
-      cell: (loan) => {
-        const paid = loan.balance.installments_paid;
-        const pct = progressPercent(paid, loan.total_installments);
-        return (
-          <Stack2>
-            <Text3>
-              {paid} / {loan.total_installments}
-              {loan.balance.installments_left > 0 && ` - ${loan.balance.installments_left} rem`}
-            </Text3>
-            <Box2>
-              <StyledBox3 $width={`${pct}%`} />
-            </Box2>
-          </Stack2>
-        );
-      },
     },
     {
       key: "outstanding",
@@ -407,18 +380,26 @@ export function LoansPage() {
       },
     },
     {
-      key: "last_emi",
-      header: "Last EMI",
+      key: "progress",
+      header: "Paid",
       cell: (loan) => {
-        const last = loan.balance.final_due_date;
-        if (!last) return <Text5>—</Text5>;
+        const paid = loan.balance.installments_paid;
+        const pct = progressPercent(paid, loan.total_installments);
         return (
-          <Stack3>
-            <Text title={formatDate(last)}>{formatDateCompact(last)}</Text>
-            {loan.status === "ACTIVE" && (
-              <Text3>{relativeEndLabel(last)}</Text3>
+          <Stack2>
+            <Text3>
+              {paid} / {loan.total_installments}
+              {loan.balance.installments_left > 0 && ` - ${loan.balance.installments_left} rem`}
+            </Text3>
+            <Box2>
+              <StyledBox3 $width={`${pct}%`} />
+            </Box2>
+            {loan.balance.final_due_date && (
+              <Text3 title={formatDate(loan.balance.final_due_date)}>
+                ends {formatDateCompact(loan.balance.final_due_date)}
+              </Text3>
             )}
-          </Stack3>
+          </Stack2>
         );
       },
     },
@@ -635,33 +616,39 @@ export function LoansPage() {
         }
       />
 
-      {summary && (
-        <Grid>
+      {(summary || fetching) && (
+        <Grid data-testid="loans-summary">
           <StatCard
             title="Total Outstanding"
-            value={<Money value={summary.totalOutstanding} />}
+            loading={fetching}
+            value={<Money value={summary?.totalOutstanding ?? 0} />}
             icon={<LandmarkIcon size={18} />}
           />
           <StatCard
             title="Monthly EMI Outgo"
-            value={<Money value={summary.totalMonthlyEmi} />}
+            loading={fetching}
+            value={<Money value={summary?.totalMonthlyEmi ?? 0} />}
             icon={<CalendarIcon size={18} />}
           />
           <StatCard
             title="Due This Month"
-            value={summary.dueThisMonth}
+            loading={fetching}
+            value={summary?.dueThisMonth}
             icon={<CalendarIcon size={18} />}
           />
           <StatCard
             title="Overdue"
-            value={summary.overdueCount > 0 ? summary.overdueCount : "None"}
+            loading={fetching}
+            value={summary && summary.overdueCount > 0 ? summary.overdueCount : "None"}
             subtext={
-              summary.overdueCount > 0 ? <Money value={summary.overdueAmount} /> : undefined
+              summary && summary.overdueCount > 0 ? (
+                <Money value={summary.overdueAmount} />
+              ) : undefined
             }
             icon={<AlertTriangleIcon size={18} />}
-            tone={summary.overdueCount > 0 ? "critical" : "neutral"}
+            tone={summary && summary.overdueCount > 0 ? "critical" : "neutral"}
             onClick={
-              summary.overdueCount > 0
+              summary && summary.overdueCount > 0
                 ? () => {
                     setActiveTab("loans");
                     setOverdueOnly(true);
@@ -672,7 +659,8 @@ export function LoansPage() {
           />
           <StatCard
             title="Active Loans"
-            value={summary.activeLoans}
+            loading={fetching}
+            value={summary?.activeLoans}
             icon={<LandmarkIcon size={18} />}
           />
         </Grid>
@@ -1113,7 +1101,7 @@ export function LoansPage() {
           loanId={attachmentsTarget.id}
           loanLabel={
             attachmentsTarget.loan_number
-              ? `${attachmentsTarget.loan_type} · ${attachmentsTarget.loan_number}`
+              ? `${labelFromCode(attachmentsTarget.loan_type)} · ${attachmentsTarget.loan_number}`
               : attachmentsTarget.loan_type
           }
           canManage={canManage}

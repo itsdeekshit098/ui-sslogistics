@@ -1,6 +1,6 @@
 "use client";
 
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 import { Text, Paragraph } from "@ui/components/text";
 import { Box } from "@ui/components/box";
 
@@ -118,18 +118,10 @@ export const Box2 = styled(Box)`
   }
 `;
 
-export const Grid = styled(Box)<{ $refreshing?: boolean }>`
+export const Grid = styled(Box)`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
-  ${(p) => (p.$refreshing) && css`
-    opacity: 60%;
-  `}
-  transition-property: opacity;
-  transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
-  transition-duration: var(--tw-duration, 150ms);
-  --tw-duration: 200ms;
-  transition-duration: 200ms;
   @media (width >= 40rem) {
     gap: 1rem;
   }

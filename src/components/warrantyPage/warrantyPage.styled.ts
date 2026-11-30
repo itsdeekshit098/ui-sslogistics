@@ -2,28 +2,15 @@
 
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
-import { Heading, Text } from "@ui/components/text";
+import { Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
 import { SelectTrigger } from "@ui/components/select";
-import { PackageIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-
-export const Box2 = styled(Box)`
-  @media (width >= 48rem) {
-    padding: 1.5rem;
-  }
-`;
 
 export const Box3 = styled(Box)`
   @media (width < 48rem) {
     display: none !important;
-  }
-`;
-
-export const Heading2 = styled(Heading)`
-  @media (width < 48rem) {
-    display: none;
   }
 `;
 
@@ -87,30 +74,13 @@ export const StyledButton2 = styled(Button)<{ $refDataError?: boolean }>`
   `}
 `;
 
-export const Stack = styled(Box2)`
+export const Stack = styled(Box)`
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-`;
-
-export const Row2 = styled(Box3)`
-  display: flex;
-  align-items: center;
-`;
-
-export const StyledHeading2 = styled(Heading2)`
-  font-size: 1.5rem;
-  font-weight: 600;
-  /* Icon beside the title. Desktop only, so the phone rule above still hides it. */
   @media (width >= 48rem) {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
+    gap: 2rem;
   }
-`;
-
-export const StyledPackageIcon = styled(PackageIcon)`
-  flex-shrink: 0;
 `;
 
 export const Row3 = styled(Box)`

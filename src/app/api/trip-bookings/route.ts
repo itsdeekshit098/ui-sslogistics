@@ -134,6 +134,12 @@ export async function GET(req: Request) {
     if (status && VALID_STATUSES.includes(status as TripBookingStatus)) {
       dataQuery = dataQuery.eq("status", status);
     }
+    const vehicleParam = searchParams.get("vehicle_id");
+    if (vehicleParam !== null) {
+      const vehicleId = parseId(vehicleParam);
+      if (vehicleId === null) return apiError("Invalid vehicle_id", 400);
+      dataQuery = dataQuery.eq("vehicle_id", vehicleId);
+    }
     if (onDate) {
       // Exact-date match takes precedence over the from/to range — the two
       // are alternative ways to narrow by date, not meant to be combined.

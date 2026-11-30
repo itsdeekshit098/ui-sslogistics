@@ -2,8 +2,7 @@
 
 import styled from "styled-components";
 import { Box } from "@ui/components/box";
-import { Button } from "@ui/components/button";
-import { ArrowLeftIcon, ArrowRightIcon } from "@ui/icons";
+import { ArrowRightIcon } from "@ui/icons";
 import { Heading, Paragraph } from "@ui/components/text";
 import Link from "next/link";
 import { Card, CardHeader, CardContent, CardTitle } from "@ui/components/card";
@@ -47,24 +46,6 @@ export const Box3 = styled(Box)`
   }
 `;
 
-export const AppAdminButton1 = styled(Button)`
-  margin-left: -0.5rem;
-  width: fit-content;
-  color: var(--muted-foreground);
-  &:hover {
-    @media (hover: hover) {
-      color: var(--foreground);
-    }
-  }
-  @media (width < 48rem) {
-    display: none;
-  }
-`;
-
-export const StyledArrowLeftIcon = styled(ArrowLeftIcon)`
-  margin-right: 0.5rem;
-`;
-
 export const Box4 = styled(Box)`
   @media (width < 48rem) {
     display: none;
@@ -84,21 +65,6 @@ export const Paragraph2 = styled(Paragraph)`
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   color: var(--muted-foreground);
-`;
-
-export const StyledLink = styled(Link)`
-  --tw-font-weight: 500;
-  font-weight: 500;
-  &:hover {
-    @media (hover: hover) {
-      text-decoration-line: underline;
-    }
-  }
-`;
-
-/** One line of the desktop "Needs attention" list. */
-export const AttentionItem = styled(Box)`
-  padding-block: 0.125rem;
 `;
 
 export const Grid = styled(Box)`
@@ -244,3 +210,4 @@ export const HoverIcon = styled.svg`
 export const MutedIcon = styled.svg`
   color: var(--muted-foreground);
 `;
+

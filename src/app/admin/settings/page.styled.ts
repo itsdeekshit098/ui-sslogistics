@@ -10,3 +10,13 @@ export const Box2 = styled(Box)`
     margin-block-end: calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));
   }
 `;
+
+export const Columns = styled(Box)`
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+  @media (width >= 80rem) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+`;

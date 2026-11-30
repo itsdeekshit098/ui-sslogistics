@@ -15,6 +15,17 @@ describe("StatCard", () => {
     expect(screen.getByText("₹1,000")).toBeInTheDocument();
   });
 
+  it("holds the figure and its subtext back while loading", () => {
+    const { container } = render(
+      <StatCard title="Revenue" value="₹1,000" subtext="3 overdue" icon={icon} loading />,
+    );
+    expect(screen.getByText("Revenue")).toBeInTheDocument();
+    expect(screen.queryByText("₹1,000")).toBeNull();
+    expect(screen.queryByText("3 overdue")).toBeNull();
+    expect(container.querySelector('[data-ui="skeleton"]')).not.toBeNull();
+    expect(container.querySelector('[data-ui="stat-card"]')).toHaveAttribute("aria-busy", "true");
+  });
+
   it("is not a button/interactive element without onClick", () => {
     render(<StatCard title="Revenue" value="₹1,000" icon={icon} />);
     expect(screen.queryByRole("button")).toBeNull();

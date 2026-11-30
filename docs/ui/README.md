@@ -48,11 +48,11 @@ import { PlusIcon } from "@ui/icons";
 | Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/… and give `ModalFooter` its `primaryAction` and `secondaryAction`), `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip` |
 | Pick several from a list | `MultiSelect`; for a few visible choices, `CheckboxGroup` |
 | Sections that open and close | `Accordion` / `AccordionItem` |
-| Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` (mounted in the admin layout) + `useOptionalToast()` / `useToast()` (transient) |
+| Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` (mounted in the admin layout; a `Modal` with something typed or picked in it asks before a stray click or Escape discards it, and brings the first wrong field into view after a refused save) + `useOptionalToast()` / `useToast()` (transient) |
 | Status | `Chip` (filter/tag, removable), `Badge`, `Avatar`, `StatusDot` (a dot and a word), `Highlight` (marks the part of a text a search matched), `TruncatedText` (one line ending in "…", the whole text in a tooltip when cut off) |
 | Lists and tables | `DataTable` (cards on phones; the everyday list), `EnterpriseTable` (the list and data grid: selection, expansion, pinned columns, resizing, editing, reordering, server paging, row actions, phone cards), `ListTable` (`DataTable`'s props on the grid; what most list screens use), `Table…`, `Pagination` |
 | Loading / empty / error | `Spinner`, `Skeleton` (the one loading block; every placeholder is built from it), `PageSkeleton`, `LoadingOverlay`, `EmptyState`, `ErrorState` |
-| Page chrome | `PageHeader`, `PageContainer`, `Panel`, `StatCard` + `StatStrip`, `FloatingActionButton` |
+| Page chrome | `PageHeader`, `PageContainer`, `Panel`, `StatCard` + `StatStrip` (`loading` keeps the card and puts a placeholder where the value goes; use it for any summary being fetched), `FloatingActionButton` |
 | A plain element, no look of its own (structure around the things above) | `Box` (`div`; `as` for `section`, `header`, `footer`, `nav`, `main`, `aside`, `article`, `fieldset`, `figure`, `label`) · `Text` (`span`; `as` for `strong`, `em`, `mark`, `small`, `code`) · `Paragraph` · `Heading level={1–6}` · `LineBreak` · `Preformatted` · `List` / `ListItem` · `DescriptionList` / `DescriptionTerm` / `DescriptionDetails` · `Anchor` · `Image` · `Form` · `ButtonBase` · `FileInput` · `NativeDateInput` · `PlainTable…` · `Frame` · `Disclosure` / `DisclosureSummary` · `Svg…` · `MotionBox`, `MotionText`, `MotionButton`, `MotionAnchor`, `MotionSvgPath` |
 
 ### No bare HTML in app code

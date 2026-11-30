@@ -230,7 +230,9 @@ export const Value = styled.span<{ $tone: Tone }>`
 
   ${onPhone(css<{ $tone: Tone }>`
     order: 1;
-    white-space: nowrap;
+    /* An outsized figure wraps inside its tile rather than over the next one. */
+    max-width: 100%;
+    overflow-wrap: anywhere;
     ${text("sm")}
     font-weight: ${fontWeight.semibold};
     ${(p) => (p.$tone.phoneValue ? `color: ${p.$tone.phoneValue};` : "")}

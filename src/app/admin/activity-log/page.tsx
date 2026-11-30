@@ -1,5 +1,10 @@
 "use client";
 
+import { Button } from "@ui/components/button";
+import { FilterButton } from "@ui/patterns/filterButton";
+import { FilterDrawer } from "@ui/patterns/filterDrawer";
+import { FormField } from "@ui/components/formField";
+import { DatePicker } from "@ui/components/datePicker";
 import { Fragment, useState, useEffect } from "react";
 import { Accordion } from "@ui/components/accordion";
 import { actionArea, actionLabel, actionTone, dayHeading, detailRows, entrySubject, groupByDay, timeOfDay, type ActionArea } from "./activityLog.utils";
@@ -8,9 +13,8 @@ import { callApi } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
 import dynamic from "next/dynamic";
 import { Input } from "@ui/components/input";
-import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui/components/select";
 import { ActivityIcon, Building2Icon, CalendarIcon, FileTextIcon, FuelIcon, HandCoinsIcon, LandmarkIcon, PackageIcon, RouteIcon, SettingsIcon, ShieldIcon, SlidersIcon, Trash2Icon, TruckIcon, UserCogIcon, UserIcon, UsersIcon, WalletIcon, WrenchIcon } from "@ui/icons";
-import { useRouter } from "next/navigation";
 import { Skeleton } from "@ui/components/skeleton";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Pagination } from "@ui/components/pagination";
@@ -30,7 +34,7 @@ import {
   retentionCutoff,
 } from "./activityLog.constants";
 import { Text } from "@ui/components/text";
-import { AppAdminActivityLogButton1, AppAdminActivityLogButton2, AppAdminActivityLogButton3, AppAdminActivityLogCard1, Box2, Box3, Box8, Heading2, Paragraph2, Row, Stack, Stack4, Stack5, StyledActivityIcon, StyledBadge, StyledRefreshCwIcon, StyledSelectTrigger, StyledTrash2Icon, Text2, Text6, Text7, ActionTile, ToneIcon, ActionLabel, StyledAlertTriangleIcon, StyledArrowLeftIcon, EntryItem, EntryTitle, Subject, EntryTime, NoDetails, DetailList, DetailTerm, DetailValue, SkeletonHeading, SkeletonRow, SkeletonLines, DayGroup, DayHeading, PagingBar, LogFrame } from "./page.styled";
+import { AppAdminActivityLogButton2, AppAdminActivityLogButton3, AppAdminActivityLogCard1, Box2, Box3, Box8, Heading2, Paragraph2, Row, Stack, Stack4, Stack5, StyledActivityIcon, StyledBadge, StyledRefreshCwIcon, StyledSelectTrigger, StyledTrash2Icon, Text2, Text6, Text7, ActionTile, ToneIcon, ActionLabel, StyledAlertTriangleIcon, EntryItem, EntryTitle, Subject, EntryTime, NoDetails, DetailList, DetailTerm, DetailValue, SkeletonHeading, SkeletonRow, SkeletonLines, DayGroup, DayHeading, PagingBar, LogFrame } from "./page.styled";
 
 // Lazy-loaded: superadmin-only, and opened rarely even by them — it has no
 // business in the chunk that has to land before the feed can paint.
@@ -83,13 +87,23 @@ function LogSkeleton({ rows }: { rows: number }) {
   );
 }
 
+const NO_FILTERS = { person: "", kind: "", from: "", to: "" };
+
 export default function ActivityLogPage() {
-  const router = useRouter();
   const today = todayInIndia();
   const { loading: authLoading, userRole } = useAuth();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
-  const log = useLoadData<ActivityLogResponse>(`/api/activity-log?page=${page}&limit=${pageSize}`);
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const [draft, setDraft] = useState(NO_FILTERS);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterQuery = new URLSearchParams(
+    Object.entries(filters).filter(([, value]) => value) as [string, string][],
+  ).toString();
+  const activeFilters = Object.values(filters).filter(Boolean).length;
+  const log = useLoadData<ActivityLogResponse>(
+    `/api/activity-log?page=${page}&limit=${pageSize}${filterQuery ? `&${filterQuery}` : ""}`,
+  );
   const entries = log.data?.data ?? [];
   const total = log.data?.total ?? 0;
   const loading = log.loading;
@@ -182,15 +196,6 @@ export default function ActivityLogPage() {
 
   return (
     <Box2>
-      <AppAdminActivityLogButton1
-        data-testid="app-admin-activity-log-button-1"
-        variant="ghost"
-        onClick={() => router.back()}
-      >
-        <StyledArrowLeftIcon size={16} />
-        Back
-      </AppAdminActivityLogButton1>
-
       <Stack>
         <Box3>
           <Heading2 level={1}>Activity Log</Heading2>
@@ -203,6 +208,15 @@ export default function ActivityLogPage() {
             <StyledActivityIcon size={14} />
             {loading ? "..." : `${total} entries`}
           </StyledBadge>
+          <FilterButton
+            data-testid="activity-log-filters-btn"
+            count={activeFilters}
+            showLabel="desktop"
+            onClick={() => {
+              setDraft(filters);
+              setFiltersOpen(true);
+            }}
+          />
           <AppAdminActivityLogButton2
             data-testid="app-admin-activity-log-button-2"
             variant="outline"
@@ -232,6 +246,67 @@ export default function ActivityLogPage() {
         </Row>
       </Stack>
 
+      <FilterDrawer
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        onApply={() => {
+          setFilters(draft);
+          setPage(1);
+          setFiltersOpen(false);
+        }}
+      >
+        <Button variant="ghost" size="sm" onClick={() => setDraft(NO_FILTERS)}>
+          Clear all
+        </Button>
+        <FormField label="Person" htmlFor="log-person">
+          <Input
+            id="log-person"
+            placeholder="Name or email"
+            maxLength={100}
+            value={draft.person}
+            onChange={(e) => setDraft({ ...draft, person: e.target.value })}
+          />
+        </FormField>
+        <FormField label="What happened" htmlFor="log-kind">
+          <Select value={draft.kind || "all"} onValueChange={(v) => setDraft({ ...draft, kind: v === "all" ? "" : v })}>
+            <SelectTrigger id="log-kind">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Everything</SelectItem>
+              <SelectItem value="create">Added</SelectItem>
+              <SelectItem value="update">Changed</SelectItem>
+              <SelectItem value="delete">Deleted or reversed</SelectItem>
+            </SelectContent>
+          </Select>
+        </FormField>
+        <FormField label="From">
+          {(control) => (
+            <DatePicker
+              {...control}
+              clearable
+              today={today}
+              max={draft.to || today}
+              value={draft.from || null}
+              onValueChange={(v) => setDraft({ ...draft, from: v ?? "" })}
+            />
+          )}
+        </FormField>
+        <FormField label="To">
+          {(control) => (
+            <DatePicker
+              {...control}
+              clearable
+              today={today}
+              min={draft.from || undefined}
+              max={today}
+              value={draft.to || null}
+              onValueChange={(v) => setDraft({ ...draft, to: v ?? "" })}
+            />
+          )}
+        </FormField>
+      </FilterDrawer>
+
       {/* Activity Feed */}
       <AppAdminActivityLogCard1
         data-testid="app-admin-activity-log-card-1"
@@ -247,8 +322,21 @@ export default function ActivityLogPage() {
         ) : entries.length === 0 ? (
           <EmptyState
             icon={ActivityIcon}
-            title="No activity yet"
-            description="Changes made anywhere in the system will be listed here."
+            title={activeFilters ? "Nothing matches" : "No activity yet"}
+            description={
+              activeFilters
+                ? "No entry fits these filters."
+                : "Changes made anywhere in the system will be listed here."
+            }
+            actionLabel={activeFilters ? "Clear filters" : undefined}
+            onAction={
+              activeFilters
+                ? () => {
+                    setFilters(NO_FILTERS);
+                    setPage(1);
+                  }
+                : undefined
+            }
           />
         ) : (
           <LogFrame $busy={refreshing} aria-busy={refreshing}>
@@ -260,7 +348,7 @@ export default function ActivityLogPage() {
                   const style = TONE_STYLES[actionTone(entry.action)];
                   const Icon = AREA_ICONS[actionArea(entry.action, entry.table_name)];
                   const details = entry.details || {};
-                  const subject = entrySubject(details, entry.record_id);
+                  const subject = entrySubject(details, entry.record_id, entry.subject_name);
                   const rows = detailRows(details);
 
                   return (

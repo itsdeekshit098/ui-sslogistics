@@ -250,7 +250,7 @@ export function EntitiesPage() {
         description="Our proprietorships and the people behind them, plus external parties whose vehicles we run. Loans are recorded against these names."
         primaryAction={
           canEdit
-            ? { label: "Add Entity", testId: "entities-add-btn", onClick: handleAddNew }
+            ? { label: "Add Firm or Person", testId: "entities-add-btn", onClick: handleAddNew }
             : undefined
         }
       />
@@ -319,7 +319,7 @@ export function EntitiesPage() {
                   ? "Try adjusting your search query."
                   : "Add your firms and the people behind them to get started."
               }
-              actionLabel={debouncedSearch ? "Clear Search" : "Add Entity"}
+              actionLabel={debouncedSearch ? "Clear Search" : "Add Firm or Person"}
               onAction={debouncedSearch ? clearSearch : handleAddNew}
               icon={SearchIcon}
             />

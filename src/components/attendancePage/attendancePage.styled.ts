@@ -94,10 +94,6 @@ export const Paragraph2 = styled(Paragraph)`
   color: var(--muted-foreground);
 `;
 
-export const Box3 = styled(Box)`
-  height: 10rem;
-`;
-
 export const Box4 = styled(Box)`
   position: relative;
   width: 100%;

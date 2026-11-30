@@ -13,6 +13,8 @@ export interface StatCardProps {
   title: string;
   value: ReactNode;
   icon: ReactNode;
+  /** The figure is still being fetched: a placeholder stands where the value goes. */
+  loading?: boolean;
   /** Small line under the value for extra context, e.g. "3 overdue". */
   subtext?: ReactNode;
   tone?: StatCardTone;

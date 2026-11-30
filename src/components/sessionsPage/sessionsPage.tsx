@@ -1,6 +1,5 @@
 "use client";
 
-import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { PasswordInput } from "@ui/components/passwordInput";
 import React, { useState, useEffect } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
@@ -9,7 +8,8 @@ import { ShieldOffIcon, ShieldCheckIcon, ChevronDownIcon, ChevronRightIcon, LogO
 import dynamic from "next/dynamic";
 import { useAuth } from "@/context/AuthContext";
 import { isSuperAdmin } from "@/lib/routePermissions";
-import { SessionsPageSkeleton } from "./sessionsPageSkeleton";
+import { SessionCardsSkeleton, SessionRowsSkeleton } from "./sessionsPageSkeleton";
+import { PageHeader } from "@ui/patterns/pageHeader";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import type { SessionUser } from "./sessionsPage.types";
@@ -17,7 +17,7 @@ import { Button } from "@ui/components/button";
 import { Badge, type BadgeVariant } from "@ui/components/badge";
 import { StatusDot } from "@ui/components/statusDot";
 import { PlainTableBody, PlainTableHead } from "@ui/components/plainTable";
-import { Box2, Box3, Heading2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Stack, Stack2, Stack3, Stack4, Stack5, Stack6, Stack7, StyledButton, StyledButton2, StyledButton3, StyledKeyRoundIcon, StyledLogOutIcon, StyledMonitorIcon, StyledPlainTable, StyledPlainTableCell, StyledPlainTableCell2, StyledPlainTableCell3, StyledPlainTableHeaderCell, StyledPlainTableHeaderCell2, StyledPlainTableRow, StyledPlainTableRow2, StyledPlainTableRow3, StyledShieldCheckIcon, StyledShieldIcon, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./sessionsPage.styled";
+import { Box3, Row, Row2, Row3, Row4, Row5, Row6, Stack, Stack2, Stack3, Stack4, Stack5, Stack6, Stack7, StyledButton, StyledButton2, StyledButton3, StyledKeyRoundIcon, StyledLogOutIcon, StyledMonitorIcon, StyledPlainTable, StyledPlainTableCell, StyledPlainTableCell2, StyledPlainTableCell3, StyledPlainTableHeaderCell, StyledPlainTableHeaderCell2, StyledPlainTableRow, StyledPlainTableRow2, StyledPlainTableRow3, StyledShieldCheckIcon, StyledShieldIcon, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./sessionsPage.styled";
 
 // Lazy-loaded: only needed once a user opens it, so it shouldn't bloat the
 // initial page chunk that has to load before anything (including the
@@ -196,17 +196,14 @@ export function SessionsPage() {
   };
 
   // ── Loading / Error / Auth states ──
-  // The whole page is a skeleton only the first time; turning a page keeps the
-  // heading and rows on screen, dimmed.
-  if (authLoading || (loading && !list.data)) {
-    return <SessionsPageSkeleton />;
-  }
+  // The heading and column headings are always real; only the data cells wait.
+  const busy = authLoading || loading;
 
   if (error) {
     return <ErrorState description={error} onRetry={fetchUsers} />;
   }
 
-  if (!isAdmin) {
+  if (!authLoading && !isAdmin) {
     return <ErrorState description="You do not have permission to view this page" />;
   }
 
@@ -263,16 +260,12 @@ export function SessionsPage() {
 
   return (
     <Stack3>
-      {/* Header */}
-      <Box2>
-        <Heading2 level={1}>Session management</Heading2>
-        <Paragraph2>
-          View all registered users, their active sessions, and manage access.
-        </Paragraph2>
-      </Box2>
+      <PageHeader
+        title="Session management"
+        description="View all registered users, their active sessions, and manage access."
+      />
 
-      <LoadingOverlay busy={loading}>
-      {users.length === 0 && !loading ? (
+      {users.length === 0 && !busy ? (
         <EmptyState title="No users found" />
       ) : (
         <>
@@ -290,7 +283,7 @@ export function SessionsPage() {
                 </StyledPlainTableRow>
               </PlainTableHead>
               <PlainTableBody>
-                {users.map((user) => {
+                {busy ? <SessionRowsSkeleton /> : users.map((user) => {
                   const isExpanded = expandedUsers.has(user.id);
                   const sessionCount = user.sessions?.length || 0;
 
@@ -344,7 +337,7 @@ export function SessionsPage() {
 
           {/* ── Phone cards ── */}
           <Stack4>
-            {users.map((user) => {
+            {busy ? <SessionCardsSkeleton /> : users.map((user) => {
               const sessionCount = user.sessions?.length || 0;
               const isExpanded = expandedUsers.has(user.id);
 
@@ -398,7 +391,7 @@ export function SessionsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
+                disabled={busy || page === 1}
               >
                 Previous
               </Button>
@@ -409,7 +402,7 @@ export function SessionsPage() {
                 variant="outline"
                 size="sm"
                 onClick={() => setPage((p) => p + 1)}
-                disabled={page >= Math.ceil(total / perPage)}
+                disabled={busy || page >= Math.ceil(total / perPage)}
               >
                 Next
               </Button>
@@ -417,7 +410,6 @@ export function SessionsPage() {
           )}
         </>
       )}
-      </LoadingOverlay>
 
       {/* ── Confirm modal ── */}
       {modalConfig && (

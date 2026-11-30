@@ -24,7 +24,8 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  // Starts as the icon rail; stays as the user leaves it until the next load.
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
   const pathname = usePathname();
   const router = useRouter();
   const { user, loading, refreshSession } = useAuth();
