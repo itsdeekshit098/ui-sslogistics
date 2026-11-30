@@ -4,6 +4,9 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/mobile-web-parity`, not yet pushed)
 
+- **Trips list (web):** clicking a row or phone card no longer opens the form (use the edit button or the ⋯ menu), the ">" is gone and the Actions column is only as wide as its buttons.
+- **Page width (web):** pages now fill the space beside the sidebar instead of leaving wide empty bands on both sides.
+- **Trip and booking forms:** a clearer, larger button for swapping From and To.
 - **Loan terms:** changing the EMI amount, day or count no longer deletes any payment history; unpaid installments are updated in place, and the schedule can't be shortened past one with payment history. Apply `sql/54` by hand.
 - **Activity log:** staff can no longer open it, in the web or the mobile app (admins and super admins only).
 - **Dashboard (desktop):** a "Needs attention" list shows overdue EMIs and expiring FC and insurance, as phones already did.

@@ -18,6 +18,12 @@
   }
 }
 
+/* How wide a signed-in page's column may grow. Pages fill the space beside the
+   sidebar; the cap only stops very wide monitors stretching rows too far. */
+:root {
+  --page-max-width: 120rem;
+}
+
 /*
   ─── Enter/Exit motion ───
   The keyframes behind the `animate-in` / `animate-out` look (fade, zoom and

@@ -403,6 +403,11 @@ export function TripBookingsPage() {
     },
   ];
 
+  // The actions column is as wide as its buttons, so leave out any that no listed trip offers.
+  const shownActions = displayData.length
+    ? rowActions.filter((a) => displayData.some((b) => !a.hidden?.(b)))
+    : rowActions;
+
   // A placeholder while anything is being fetched; "—" if the totals never came.
   const total = (value: string | number) =>
     fetching ? <Skeleton width="4rem" height="1.25rem" /> : summaryLoaded ? value : "—";
@@ -530,14 +535,12 @@ export function TripBookingsPage() {
             <>
               {/* Table — ListTable renders it as cards below md */}
               <ListTable caption="Trip bookings"
-                rowClickable={canManage}
-                onRowClick={canManage ? (b) => b.status !== "cancelled" && handleEdit(b) : undefined}
                 columns={columns}
                 data={displayData}
                 rowKey={(b) => String(b.id)}
                 loading={fetching}
                 showActions={canEdit}
-                rowActions={rowActions}
+                rowActions={shownActions}
                 rowCss={(b) =>
                   isOverdue(b)
                     ? css`background-color: rgba(220, 38, 38, 0.04);`

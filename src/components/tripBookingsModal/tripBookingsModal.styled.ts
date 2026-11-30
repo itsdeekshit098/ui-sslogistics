@@ -12,15 +12,6 @@ import { ModalContent } from "@ui/components/modal";
 import { Input } from "@ui/components/input";
 import { Textarea } from "@ui/components/textarea";
 
-export const Pressable = styled(ButtonBase)`
-  @media (width < 48rem) {
-    height: 2.25rem !important;
-  }
-  @media (width < 48rem) {
-    width: 2.25rem !important;
-  }
-`;
-
 export const StyledSelectTrigger = styled(SelectTrigger)`
   background-color: var(--background);
 `;
@@ -80,19 +71,21 @@ export const Row = styled(Box)`
   margin: -0.25rem 0;
 `;
 
-export const Row2 = styled(Pressable)`
+export const Row2 = styled(ButtonBase)`
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  padding: 0;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
   flex-shrink: 0;
   line-height: 1;
-  border-radius: 50%;
+  border-radius: 999px;
   border: 1px solid var(--border);
   background-color: var(--card);
-  color: var(--muted-foreground);
+  color: var(--foreground);
   cursor: pointer;
   transition: color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
 `;

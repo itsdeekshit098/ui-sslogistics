@@ -9,7 +9,7 @@ export const Page = styled(Box)`
   flex-direction: column;
   gap: 1.5rem;
   width: 100%;
-  max-width: 80rem;
+  max-width: var(--page-max-width);
   margin-inline: auto;
 `;
 
