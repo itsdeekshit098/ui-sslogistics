@@ -149,7 +149,7 @@ export const ArrowLeftIcon = createIcon(
 export const ArrowUpDownIcon = createIcon(
   "ArrowUpDownIcon",
   <>
-    <path d="M7 4v16m10-1V4m-7 3S7.79 4 7 4S4 7 4 7m16 10s-2.21 3-3 3s-3-3-3-3" />
+    <path d="M7 20V4M3 8l4-4l4 4m6-4v16m-4-4l4 4l4-4" />
   </>,
 );
 export const ArrowRightIcon = createIcon(

@@ -6,25 +6,8 @@ import { Heading, Paragraph } from "@ui/components/text";
 
 export const Box2 = styled(Box)`
   width: 100%;
-  @media (width >= 40rem) {
-    max-width: 40rem;
-  }
-  @media (width >= 48rem) {
-    max-width: 48rem;
-  }
-  @media (width >= 64rem) {
-    max-width: 64rem;
-  }
-  @media (width >= 80rem) {
-    max-width: 80rem;
-  }
-  @media (width >= 96rem) {
-    max-width: 96rem;
-  }
+  max-width: var(--page-max-width);
   margin-inline: auto;
-  @media (width >= 48rem) {
-    padding: 1.5rem;
-  }
 `;
 
 export const Heading2 = styled(Heading)`

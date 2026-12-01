@@ -86,21 +86,7 @@ export const Text5 = styled(Text)`
 
 export const Box7 = styled(Box)`
   width: 100%;
-  @media (width >= 40rem) {
-    max-width: 40rem;
-  }
-  @media (width >= 48rem) {
-    max-width: 48rem;
-  }
-  @media (width >= 64rem) {
-    max-width: 64rem;
-  }
-  @media (width >= 80rem) {
-    max-width: 80rem;
-  }
-  @media (width >= 96rem) {
-    max-width: 96rem;
-  }
+  max-width: var(--page-max-width);
   margin-inline: auto;
   :where(& > :not(:last-child)) {
     --tw-space-y-reverse: 0;

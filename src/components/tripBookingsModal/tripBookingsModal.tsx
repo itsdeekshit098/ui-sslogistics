@@ -297,7 +297,8 @@ const TripBookingsForm: React.FC<{
                 title="Swap From/To"
                 aria-label="Swap From and To locations"
               >
-                <ArrowUpDownIcon size={14} />
+                <ArrowUpDownIcon size={16} />
+                Swap
               </Row2>
             </Row>
             <FormField label="To Location" required htmlFor="booking-to-location" error={fieldErrors.toLocation}>

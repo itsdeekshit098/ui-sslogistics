@@ -516,7 +516,8 @@ const ExternalTripsForm: React.FC<{
                   title="Swap From/To"
                   aria-label="Swap From and To locations"
                 >
-                  <ArrowUpDownIcon size={14} />
+                  <ArrowUpDownIcon size={16} />
+                  Swap
                 </Row4>
               </Row3>
               <FormField label="To Location" htmlFor="toLocation" required={editsBooking} error={fieldErrors.toLocation}>
