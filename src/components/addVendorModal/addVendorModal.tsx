@@ -1,6 +1,7 @@
 "use client";
 
 import { vendorsList } from "@/store/lists";
+import { phoneDigits } from "@/lib/phone";
 import { useAppDispatch } from "@/store/hooks";
 import { useOptionalToast } from "@ui/components/toast";
 import { FormField } from "@ui/components/formField";
@@ -31,7 +32,8 @@ const AddVendorForm: React.FC<{
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { id, value } = e.target;
+    const { id } = e.target;
+    const value = id === "phone" ? phoneDigits(e.target.value) : e.target.value;
     setFormData((prev) => ({ ...prev, [id]: value }));
     setFieldErrors((prev) => ({ ...prev, [id]: "" }));
     setSubmitError(null);
@@ -102,6 +104,7 @@ const AddVendorForm: React.FC<{
             {(control) => (
               <Input {...control} disabled={loading}
                 type="tel"
+                inputMode="numeric"
                 autoComplete="tel"
                 placeholder="e.g. 9876543210"
                 value={formData.phone}

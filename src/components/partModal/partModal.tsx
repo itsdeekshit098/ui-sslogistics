@@ -96,9 +96,8 @@ const PartForm: React.FC<{
     setShowAddVendor(false);
   };
 
-  const handleSubmit = async () => {
-    if (loading) return;
-
+  /** Everything wrong with the form as it stands; empty means it can be saved. */
+  const collectErrors = (): Record<string, string> => {
     const errors: Record<string, string> = {};
 
     if (!formData.vehicleId) errors.vehicleId = "Vehicle is required";
@@ -119,6 +118,14 @@ const PartForm: React.FC<{
       errors.warrantyDuration = "Valid warranty duration required";
     }
 
+    return errors;
+  };
+  const canSave = Object.keys(collectErrors()).length === 0;
+
+  const handleSubmit = async () => {
+    if (loading) return;
+
+    const errors = collectErrors();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -207,7 +214,7 @@ const PartForm: React.FC<{
                 }}
                 getOptionValue={(o) => o.name}
                 getOptionLabel={(o) => o.name}
-                placeholder="Select Part"
+                placeholder="Search part..."
                 emptyMessage="No match found."
                 invalid={Boolean(fieldErrors.partName)}
                 footer={
@@ -458,7 +465,7 @@ const PartForm: React.FC<{
           <FormField label="Notes">
             {(control) => (
               <StyledTextarea {...control} disabled={loading}
-                placeholder="Optional"
+                placeholder="Any additional details..."
                 value={formData.notes}
                 onChange={(e) =>
                   setFormData((p) => ({ ...p, notes: e.target.value }))
@@ -477,7 +484,7 @@ const PartForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : mode === "edit" ? "Update Part" : "Add Part", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: loading ? "Saving..." : mode === "edit" ? "Update Part" : "Add Part", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !canSave }}
       />
 
       <AddVendorModal

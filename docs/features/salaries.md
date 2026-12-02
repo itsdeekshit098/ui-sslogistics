@@ -27,7 +27,7 @@ Money here is admin-only on every method, GET included. The Flutter app hides it
 - Header "Salaries".
 - Four summary cards: **Monthly Salaries**, **Attendance Cuts**, **Advances & Deductions** (with "advances · other" underneath) and **Net Payable** (labelled "So far this month" while the month is running).
 - A panel with: previous / next month buttons, the month name, a month picker (a small calendar of months, not the browser's own control; later months than the current one are greyed out), a search box ("Search driver or place...") and **Export** (CSV).
-- Banners: an amber one while the month isn't over ("…Absences and advances recorded later this month will change these figures"); a grey one "N drivers have no salary set and are left out of the totals".
+- Banners: an amber one while the month isn't over ("…Absences and advances recorded later this month will change these figures"); a grey one "N drivers have no pay worked out (no salary set, or no trips entered) and are left out of the totals".
 - The table, one row per driver: Driver (name, place, "Inactive"), **Salary / Rate** (a rupee amount, `₹x/trip`, or a blue "Set salary" / "Set rate" prompt), **Unpaid Days / Trips** (e.g. "2 of 30" with "1 absent · 1 leave", an amber "N not marked" badge, or "12 trips", or "Enter trips"), Attendance Cut, Advances, Deductions, **Net Pay** (red if negative, green "Paid" badge once settled).
 - Click a row to open that driver. A row action **Add advance** opens a quick form; it is disabled once the month is settled ("This month is settled — undo it first to add an advance").
 - Below `lg` (tablet widths) the table becomes the same slim list as on a phone, because seven columns don't fit beside the sidebar.

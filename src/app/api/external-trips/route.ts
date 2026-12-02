@@ -1,6 +1,7 @@
 import { tripInputProblem } from "@/app/api/external-trips/trip.utils";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
+import { parsePageParams } from "@/lib/pagination";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
@@ -75,11 +76,10 @@ export async function GET(req: Request) {
     const toDate = searchParams.get("to_date");
     const vehicleId = searchParams.get("vehicle_id");
     const tripType = searchParams.get("trip_type");
-    const page = Math.max(1, Number(searchParams.get("page") || "1"));
-    const pageSize = Math.min(
-      200,
-      Math.max(1, Number(searchParams.get("page_size") || "10")),
-    );
+    const { from: offset, to: rangeEnd, pageSize } = parsePageParams(searchParams, {
+      defaultPageSize: 10,
+      maxPageSize: 200,
+    });
 
     const includeSummary = searchParams.get("include_summary") !== "false";
 
@@ -115,7 +115,6 @@ export async function GET(req: Request) {
     }
 
     // ── Build paginated data query ──
-    const offset = (page - 1) * pageSize;
 
     let dataQuery = supabaseAdmin
       .from("external_trips")
@@ -128,7 +127,7 @@ export async function GET(req: Request) {
         { count: "exact" },
       )
       .order("created_at", { ascending: false })
-      .range(offset, offset + pageSize - 1);
+      .range(offset, rangeEnd);
 
     if (fromDate) {
       dataQuery = dataQuery.gte("start_date", fromDate);

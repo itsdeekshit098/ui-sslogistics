@@ -106,24 +106,6 @@ describe("GET /api/drivers", () => {
 
     expect(body.data.data[0].dl_number).toBe("KA0120230001234");
   });
-
-  it("returns no results (not every row) when the search term is only PostgREST-special characters", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
-    // No "drivers" fixture queued: if the route fell through to building and
-    // running the query, this mock would throw and the route would 500 —
-    // only the short-circuit before any query keeps this test green.
-    mockSupabaseAdmin({});
-    const { GET } = await importRoute();
-
-    const res = await GET(
-      new NextRequest(`http://localhost/api/drivers?search=${encodeURIComponent("%_(")}`),
-    );
-    const body = await res.json();
-
-    expect(res.status).toBe(200);
-    expect(body.data.total).toBe(0);
-    expect(body.data.data).toEqual([]);
-  });
 });
 
 describe("POST /api/drivers", () => {

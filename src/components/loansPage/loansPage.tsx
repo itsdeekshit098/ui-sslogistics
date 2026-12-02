@@ -63,7 +63,6 @@ import {
   formatDate,
   formatDateCompact,
   formatMonth,
-  todayString,
 } from "@/lib/format";
 import { Text } from "@ui/components/text";
 import { Box10, Box13, Box14, Box15, Box16, Box17, Box18, Box2, Box5, Box6, Box7, Box8, Box9, Grid, LoansSearchInput, Paragraph2, Row, Row2, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledList, StyledLookupSelect, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, FilterCombobox, StyledBox3, SkeletonInstallment, ToolbarActions, DrawerSelectTrigger } from "./loansPage.styled";
@@ -164,7 +163,7 @@ export function LoansPage() {
     useState<FundingDirection>("BORROWED");
 
   // Defaults to the current month, so the tab opens on something useful.
-  const [calendarMonth, setCalendarMonth] = useState(() => monthBounds(new Date()).from);
+  const [calendarMonth, setCalendarMonth] = useState(() => monthBounds(new Date(todayInIndia())).from);
 
   // The other three tabs load when visited rather than up front — most sessions
   // only look at the loans list. Sorting is server-side: principal, rate and
@@ -999,7 +998,7 @@ export function LoansPage() {
                       return a.date.localeCompare(b.date);
                     })
                     .map((day) => {
-                      const isToday = day.date.slice(0, 10) === todayString();
+                      const isToday = day.date.slice(0, 10) === todayInIndia();
                       return (
                     <Box15
                       key={day.date}

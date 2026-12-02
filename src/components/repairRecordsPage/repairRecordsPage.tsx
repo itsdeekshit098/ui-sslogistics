@@ -627,8 +627,6 @@ export function RepairRecordsPage() {
                 />
                 )
               }
-              rowClickable={canManage}
-              onRowClick={(row) => canManage && openEdit(row)}
               showActions={canManage}
               rowActions={[
                 {

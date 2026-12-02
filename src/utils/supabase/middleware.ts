@@ -29,6 +29,9 @@ const PUBLIC_API_PATHS = new Set([
   // Force-update check must work pre-login — a user stuck on a build too
   // old to log in at all still needs to find out they must update.
   "/api/system/app-version",
+  // Signed-out people on /login and /maintenance listen to this to learn when
+  // maintenance starts or ends; it carries only a flag and a message.
+  "/api/system/maintenance-stream",
 ]);
 
 export async function updateSession(request: NextRequest) {

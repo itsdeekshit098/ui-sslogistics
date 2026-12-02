@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptionalToast } from "@ui/components/toast";
+import { phoneDigits } from "@/lib/phone";
 import { FormField } from "@ui/components/formField";
 import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
@@ -139,10 +140,11 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
             {(control) => (
               <Input {...control}
                 inputMode="numeric"
+                maxLength={10}
                 disabled={loading}
                 value={phone}
                 onChange={(e) => {
-                  setPhone(e.target.value);
+                  setPhone(phoneDigits(e.target.value));
                   setFieldErrors((p) => ({ ...p, phone: "" }));
                 }}
               />
@@ -153,10 +155,11 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
             {(control) => (
               <Input {...control}
                 inputMode="numeric"
+                maxLength={10}
                 disabled={loading}
                 value={altPhone}
                 onChange={(e) => {
-                  setAltPhone(e.target.value);
+                  setAltPhone(phoneDigits(e.target.value));
                   setFieldErrors((p) => ({ ...p, altPhone: "" }));
                 }}
               />

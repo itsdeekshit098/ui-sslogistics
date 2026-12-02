@@ -22,6 +22,9 @@ function round2(n: number): number {
 
 const VALID_CATEGORIES: RepairCategory[] = ["electrical", "mechanical"];
 
+/** An id that was left out: absent, null or an empty string. */
+const isBlankId = (value: unknown): boolean => value === null || value === undefined || value === "";
+
 const isBlankString = (value: unknown): value is string =>
   typeof value === "string" && value.trim() === "";
 
@@ -72,6 +75,9 @@ function validateParts(
       return { error: `Part #${idx}: name is required` };
     }
 
+    if (isBlankId(p.vendor_id)) {
+      return { error: `Part #${idx}: vendor is required` };
+    }
     const vendorId = parseFiniteNumber(p.vendor_id);
     if (vendorId === null || !Number.isInteger(vendorId) || vendorId <= 0) {
       return { error: `Part #${idx}: invalid vendor` };
@@ -416,6 +422,9 @@ export async function POST(req: Request) {
       return apiError("At least one issue must be selected", 400);
     }
 
+    if (isBlankId(body.technician_id)) {
+      return apiError("Technician is required", 400);
+    }
     const technicianId = parseFiniteNumber(body.technician_id);
     if (
       technicianId === null ||
@@ -583,6 +592,9 @@ export async function PUT(req: Request) {
     }
 
     if (fields.technician_id !== undefined) {
+      if (isBlankId(fields.technician_id)) {
+        return apiError("Technician is required", 400);
+      }
       const technicianId = parseFiniteNumber(fields.technician_id);
       if (
         technicianId === null ||

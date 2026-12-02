@@ -7,9 +7,14 @@ import { styleOf, isInUiLayer } from "@test/uiStyles";
 afterEach(cleanup);
 
 describe("Money", () => {
-  it("renders the rounded currency format by default", () => {
+  it("renders whole rupees without paise by default", () => {
+    render(<Money value={1234} />);
+    expect(screen.getByText("₹1,234")).toBeInTheDocument();
+  });
+
+  it("shows paise by default when the amount has them", () => {
     render(<Money value={1234.5} />);
-    expect(screen.getByText("₹1,235")).toBeInTheDocument();
+    expect(screen.getByText("₹1,234.50")).toBeInTheDocument();
   });
 
   it("renders the precise (2-decimal) format when precise=true", () => {

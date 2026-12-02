@@ -124,9 +124,9 @@ describe("POST /api/vehicles/documents", () => {
   it("uploads, saves the file path, and logs the audit entry", async () => {
     requireAdminAuth.mockResolvedValue(ADMIN_USER);
     const supa = mockSupabaseAdmin(
-      { vehicles: [{ error: null }] },
+      { vehicles: [{ data: { id: 1, vehicle_number: "KA01AB1234", rc_url: null }, error: null }, { error: null }] },
       {},
-      { "vehicle-documents": [{ data: { path: "KA01AB1234/rc_url.pdf" }, error: null }] },
+      { "vehicle-documents": [{ data: { path: "1/rc_url.pdf" }, error: null }] },
     );
     const { POST } = await importRoute();
 
@@ -141,7 +141,7 @@ describe("POST /api/vehicles/documents", () => {
     const body = await res.json();
 
     expect(res.status).toBe(201);
-    expect(body.data.filePath).toBe("KA01AB1234/rc_url.pdf");
+    expect(body.data.filePath).toBe("1/rc_url.pdf");
     expect(supa.storageUploadCallCount("vehicle-documents")).toBe(1);
     expect(logActivity).toHaveBeenCalledWith(
       expect.objectContaining({ action: "UPLOAD_DOCUMENT" }),
@@ -151,7 +151,7 @@ describe("POST /api/vehicles/documents", () => {
   it("surfaces a 500 when storage upload fails", async () => {
     requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
-      {},
+      { vehicles: [{ data: { id: 1, vehicle_number: "KA01AB1234", rc_url: null }, error: null }] },
       {},
       { "vehicle-documents": [{ data: null, error: { message: "storage down" } }] },
     );
@@ -188,7 +188,7 @@ describe("DELETE /api/vehicles/documents", () => {
     mockSupabaseAdmin({});
     const { DELETE } = await importRoute();
 
-    const res = await DELETE(jsonRequest({ vehicleId: "1", documentType: "rc_url" }));
+    const res = await DELETE(jsonRequest({ vehicleId: "1" }));
 
     expect(res.status).toBe(400);
   });
@@ -208,7 +208,7 @@ describe("DELETE /api/vehicles/documents", () => {
   it("clears the insurance validity dates alongside insurance_url", async () => {
     requireAdminAuth.mockResolvedValue(ADMIN_USER);
     const supa = mockSupabaseAdmin(
-      { vehicles: [{ error: null }] },
+      { vehicles: [{ data: { id: 1, vehicle_number: "KA01AB1234", insurance_url: "1/insurance_url.pdf" }, error: null }, { error: null }] },
       {},
       { "vehicle-documents": [{ error: null }] },
     );
@@ -219,13 +219,14 @@ describe("DELETE /api/vehicles/documents", () => {
     );
 
     expect(res.status).toBe(200);
-    expect(supa.callCount("vehicles")).toBe(1);
+    expect(supa.callCount("vehicles")).toBe(2);
+    expect(supa.storageRemoveCallCount("vehicle-documents")).toBe(1);
   });
 
   it("does not touch date columns for a document type with no validity dates", async () => {
     requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
-      { vehicles: [{ error: null }] },
+      { vehicles: [{ data: { id: 1, vehicle_number: "KA01AB1234", rc_url: "1/rc_url.pdf" }, error: null }, { error: null }] },
       {},
       { "vehicle-documents": [{ error: null }] },
     );
@@ -241,7 +242,7 @@ describe("DELETE /api/vehicles/documents", () => {
   it("logs the audit entry on success", async () => {
     requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
-      { vehicles: [{ error: null }] },
+      { vehicles: [{ data: { id: 1, vehicle_number: "KA01AB1234", rc_url: "1/rc_url.pdf" }, error: null }, { error: null }] },
       {},
       { "vehicle-documents": [{ error: null }] },
     );
@@ -257,7 +258,7 @@ describe("DELETE /api/vehicles/documents", () => {
   it("surfaces a 500 when storage removal fails", async () => {
     requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
-      {},
+      { vehicles: [{ data: { id: 1, vehicle_number: "KA01AB1234", rc_url: "1/rc_url.pdf" }, error: null }] },
       {},
       { "vehicle-documents": [{ data: null, error: { message: "storage down" } }] },
     );

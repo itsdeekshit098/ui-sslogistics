@@ -8,7 +8,16 @@ const path = require("path");
 // Environment Variables required from GitHub Actions
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const SUPABASE_BUCKET = process.env.SUPABASE_BUCKET || "documents";
+// The app's two buckets. SUPABASE_BUCKETS (comma separated) can override; the old
+// single SUPABASE_BUCKET secret is deliberately ignored (it pointed at "documents").
+const SUPABASE_BUCKETS = (
+  process.env.SUPABASE_BUCKETS || "vehicle-documents,attachments"
+)
+  .split(",")
+  .map((b) => b.trim())
+  .filter(Boolean);
+const failures = [];
+let downloadedCount = 0;
 const GDRIVE_CLIENT_ID = process.env.GDRIVE_CLIENT_ID;
 const GDRIVE_CLIENT_SECRET = process.env.GDRIVE_CLIENT_SECRET;
 const GDRIVE_REFRESH_TOKEN = process.env.GDRIVE_REFRESH_TOKEN;
@@ -51,6 +60,7 @@ async function downloadFolder(bucketName, folderPath = "") {
 
     if (error) {
       console.error("Error listing files:", error);
+      failures.push(`list ${bucketName}/${folderPath}`);
       return;
     }
 
@@ -89,19 +99,21 @@ async function downloadFolder(bucketName, folderPath = "") {
 
     if (downloadError) {
       console.error(`Failed to download ${fullPath}:`, downloadError);
+      failures.push(`download ${bucketName}/${fullPath}`);
       continue;
     }
 
     const buffer = Buffer.from(await fileData.arrayBuffer());
 
     // Create local directory if needed
-    const localDir = path.join(STORAGE_DUMP_DIR, folderPath);
+    const localDir = path.join(STORAGE_DUMP_DIR, bucketName, folderPath);
     if (!fs.existsSync(localDir)) {
       fs.mkdirSync(localDir, { recursive: true });
     }
 
-    const localPath = path.join(STORAGE_DUMP_DIR, fullPath);
+    const localPath = path.join(STORAGE_DUMP_DIR, bucketName, fullPath);
     fs.writeFileSync(localPath, buffer);
+    downloadedCount++;
   }
 }
 
@@ -203,7 +215,17 @@ async function main() {
     }
 
     console.log("========= [1/3] Downloading Supabase Storage =========");
-    await downloadFolder(SUPABASE_BUCKET);
+    for (const bucket of SUPABASE_BUCKETS) {
+      await downloadFolder(bucket);
+    }
+    console.log(
+      `Downloaded ${downloadedCount} files from ${SUPABASE_BUCKETS.join(", ")}.`,
+    );
+    if (failures.length > 0) {
+      throw new Error(
+        `${failures.length} storage listing/download failures, refusing to upload an incomplete backup:\n${failures.join("\n")}`,
+      );
+    }
 
     console.log("\n========= [2/3] Zipping Files =========");
     await createZip();

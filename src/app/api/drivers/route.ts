@@ -1,5 +1,6 @@
 import { after, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
+import { likeOrPattern } from "@/lib/escapeLike";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import {
@@ -116,17 +117,6 @@ export async function GET(req: Request) {
     );
     const search = searchParams.get("search")?.trim() ?? "";
 
-    // Strip characters that have special meaning in PostgREST filter syntax
-    // before anything else. A search term made up only of those (e.g.
-    // "%_(") would otherwise strip down to "", which turns into "ilike.%%"
-    // — matching every row instead of none — so an empty result after
-    // stripping short-circuits to "nothing can match" rather than silently
-    // becoming "no filter", and does it before any query is even built.
-    const safeSearch = search ? search.replace(/[,.*()%_]/g, "") : "";
-    if (search && !safeSearch) {
-      return apiSuccess({ data: [], total: 0 });
-    }
-
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
@@ -140,9 +130,10 @@ export async function GET(req: Request) {
       query = query.eq("is_active", true);
     }
 
-    if (safeSearch) {
+    if (search) {
+      const pattern = likeOrPattern(search);
       query = query.or(
-        `name.ilike.%${safeSearch}%,phone.ilike.%${safeSearch}%,place.ilike.%${safeSearch}%,dl_number.ilike.%${safeSearch}%`,
+        `name.ilike.${pattern},phone.ilike.${pattern},place.ilike.${pattern},dl_number.ilike.${pattern}`,
       );
     }
 

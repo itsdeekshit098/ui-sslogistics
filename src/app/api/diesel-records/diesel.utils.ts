@@ -9,6 +9,9 @@ export const MAX_ODOMETER = 9_999_999;
 
 const TEXT_LIMITS = { driver_name: 200, station: 200, payment_method: 50, receipt_number: 100, notes: 500 };
 
+/** What the form offers, and what the table's check constraint accepts. */
+export const PAYMENT_METHODS = ["Cash", "Card", "UPI", "Fleet"] as const;
+
 /** A clock set a little differently, or a later time today, is fine; next week is not. */
 const AHEAD_MS = 24 * 60 * 60 * 1000;
 
@@ -21,6 +24,12 @@ export function dieselInputProblem(input: object, now = Date.now()): Response | 
   const body = input as Record<string, unknown>;
   const textError = textFieldsProblem(body, TEXT_LIMITS);
   if (textError) return textError;
+
+  // Anything else reaches the table's check constraint and comes back as a 500.
+  const method = body.payment_method;
+  if (method !== null && method !== undefined && method !== "" && !(PAYMENT_METHODS as readonly unknown[]).includes(method)) {
+    return apiError(`Payment method must be one of ${PAYMENT_METHODS.join(", ")}`, 400);
+  }
 
   const limits: [string, number, string][] = [
     ["fuel_litres", MAX_FUEL_LITRES, "Fuel litres"],

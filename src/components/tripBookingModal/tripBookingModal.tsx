@@ -1,6 +1,7 @@
 "use client";
 
 import { driversList as storedDrivers } from "@/store/lists";
+import { phoneDigits } from "@/lib/phone";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
 import { useOptionalToast } from "@ui/components/toast";
@@ -9,7 +10,7 @@ import { FormField } from "@ui/components/formField";
 import React, { useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { ArrowUpDownIcon, SaveIcon, UserPlusIcon } from "@ui/icons";
-import type { TripBookingsModalProps } from "./tripBookingsModal.types";
+import type { TripBookingModalProps } from "./tripBookingModal.types";
 import {
   getDefaultTripBookingFormData,
   NOTES_MAX_LENGTH,
@@ -31,13 +32,13 @@ import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { todayInIndia } from "@/lib/dateOnly";
-import { StyledButton, Grid, Row, Row2, Row3, Stack, Stack3, StyledModalContent, StyledText2, StyledText3, StyledInput, StyledInput2, StyledInput3, StyledInput4, StyledSelectTrigger2, StyledTextarea, StyledError } from "./tripBookingsModal.styled";
+import { StyledButton, Grid, Row, Row2, Row3, Stack, Stack3, StyledModalContent, StyledText2, StyledText3, StyledInput, StyledInput2, StyledInput3, StyledInput4, StyledSelectTrigger2, StyledTextarea, StyledError } from "./tripBookingModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 // ─── Inner Form ───
 
-const TripBookingsForm: React.FC<{
+const TripBookingForm: React.FC<{
   mode: "create" | "edit";
   record?: TripBookingWithDetails;
   onClose: () => void;
@@ -104,7 +105,8 @@ const TripBookingsForm: React.FC<{
     ? vehicles.filter((v) => v.vehicle_type === formData.vehicleType)
     : vehicles;
 
-  const handleSubmit = async () => {
+  /** Everything wrong with the form as it stands; empty means it can be saved. */
+  const collectErrors = (): Record<string, string> => {
     const errors: Record<string, string> = {};
 
     if (!formData.customerName.trim()) {
@@ -161,6 +163,15 @@ const TripBookingsForm: React.FC<{
       errors.notes = `Notes must be ${NOTES_MAX_LENGTH} characters or fewer`;
     }
 
+    return errors;
+  };
+  const canSave = Object.keys(collectErrors()).length === 0;
+  // Shown the moment the dates disagree, not only after Save is pressed.
+  const endBeforeStart = Boolean(formData.startDate && formData.endDate && formData.endDate < formData.startDate);
+  const endDateError = endBeforeStart ? "End date can't be before the start date" : fieldErrors.endDate;
+
+  const handleSubmit = async () => {
+    const errors = collectErrors();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -266,9 +277,11 @@ const TripBookingsForm: React.FC<{
                 <StyledInput2 {...control}
                   disabled={loading}
                   placeholder="10-digit mobile"
+                  inputMode="numeric"
+                  maxLength={10}
                   value={formData.customerPhone}
                   onChange={(e) => {
-                    setFormData((prev) => ({ ...prev, customerPhone: e.target.value }));
+                    setFormData((prev) => ({ ...prev, customerPhone: phoneDigits(e.target.value) }));
                     setFieldErrors((prev) => ({ ...prev, customerPhone: "" }));
                   }}
                 />
@@ -335,17 +348,18 @@ const TripBookingsForm: React.FC<{
                 )}
               </>
             </FormField>
-            <FormField label="End Date" error={fieldErrors.endDate}>
+            <FormField label="End Date" error={endDateError}>
               {(control) => (
                 <DatePicker {...control}
                   disabled={loading}
                   today={todayInIndia()}
+                  min={formData.startDate || undefined}
                   value={formData.endDate || null}
                   onValueChange={(value) => {
                     setFormData((prev) => ({ ...prev, endDate: value ?? "" }));
                     setFieldErrors((prev) => ({ ...prev, endDate: "" }));
                   }}
-                  invalid={!!fieldErrors.endDate}
+                  invalid={!!endDateError}
                 />
               )}
             </FormField>
@@ -533,7 +547,7 @@ const TripBookingsForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: isEdit ? "Update Booking" : "Save Booking", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: isEdit ? "Update Booking" : "Save Booking", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !canSave }}
       />
 
       <AddDriverModal
@@ -546,12 +560,12 @@ const TripBookingsForm: React.FC<{
   );
 };
 
-export const TripBookingsModal: React.FC<TripBookingsModalProps> = (props) => {
+export const TripBookingModal: React.FC<TripBookingModalProps> = (props) => {
   return (
     <Modal open={props.isOpen} onOpenChange={(open) => !open && props.onClose()}>
       <StyledModalContent>
         {props.isOpen && (
-          <TripBookingsForm
+          <TripBookingForm
             mode={props.mode}
             record={props.record}
             onClose={props.onClose}

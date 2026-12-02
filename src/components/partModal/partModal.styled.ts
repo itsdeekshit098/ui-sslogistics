@@ -62,16 +62,24 @@ export const Row3 = styled(Button)`
 export const Row4 = styled(Box)`
   display: flex;
   gap: 0.5rem;
+
+  /* The number and its unit share the row evenly. */
+  & > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
 `;
 
 export const StyledSelectTrigger = styled(SelectTrigger)`
-  flex: 1;
-  min-width: 120px;
+  flex: 1 1 0;
+  min-width: 7rem;
 `;
 
+/** A figure the form works out: readable, but plainly not something to type into. */
 export const StyledInput = styled(Input)`
-  opacity: 0.7;
   cursor: default;
+  background-color: var(--muted);
+  border-color: var(--border);
 `;
 
 export const StyledTextarea = styled(Textarea)`

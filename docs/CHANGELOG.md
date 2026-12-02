@@ -4,6 +4,20 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/mobile-web-parity`, not yet pushed)
 
+- **Complete trip (web and app):** the cost fields no longer show a double ₹; money shows paise only when there are any; profit shows "—" until Diesel and Driver are entered; names and places are capitalised when you leave the field; the booking's customer, route and dates fold into a one-line summary with "Edit details"; Save is disabled until the required fields are filled (here and on New Trip Booking). Trip cards show "Balance due" with quoted and advance underneath, and phone cards have a "Complete trip" button.
+- **Warranty part form (web):** Save is disabled until the required fields are filled; the Expiry Date (auto) box looks like a worked-out figure, not an editable field; the warranty number and its unit share the row evenly; placeholders match the other forms. On phones, date pickers and text areas now use the same card colour as the other fields.
+- **Swap button (web):** same corners as the inputs, right-aligned between From and To.
+- **Phone fields (web and app):** accept digits only, at most 10.
+- **Tables (web):** clicking a Drivers or Repairs row no longer opens the edit form; use the edit button or the ⋯ menu.
+- **Dropdowns (web):** the Select is the same height, padding, hover, focus ring and disabled look as an Input, its arrow turns when open, and its list matches the Combobox list.
+- **Search (drivers, vendors, technicians, part options, warranty):** a search with a dot, comma, bracket, `%` or `_` is now searched as typed, so "K. Ram" finds "K. Ramesh" instead of being turned into "K Ram". A search made only of such characters now looks for them instead of showing an empty list.
+- **Salaries (web and app):** the note under the totals now says "no pay worked out yet (no salary set, or no trips entered)", since a per-trip driver whose trips are not entered yet does have a rate.
+- **Diesel and repairs:** a payment method other than Cash, Card, UPI or Fleet is refused with a message instead of a server error; a repair without a technician, or a part without a vendor, says what is missing; the diesel list also accepts `page_size`.
+- **Money display (web and app):** amounts with paise now show them (₹5,000.50, ₹1,56,999.50) instead of rounding to the rupee, so figures on one screen add up; whole-rupee amounts still show no ".00".
+- **Loans:** the EMI calendar's "Today" badge and its starting month now use the India date, so they no longer lag a day before 05:30 IST.
+- **Drivers (Flutter app):** adding a driver whose name is close to an existing one now shows who they are and an "Add anyway" button, as the web does, instead of a dead-end error; the photo link field checks for `http://`/`https://` before saving.
+- **Vehicle documents:** uploads are stored under the vehicle's id (`<id>/<type>.<ext>`) and deleting removes the file the vehicle actually has, so a request or a reused vehicle number can no longer overwrite or delete another vehicle's document. Replacing a document removes the old file. Existing files keep working and move only when replaced.
+- **Backup:** the nightly backup now downloads both storage buckets (`vehicle-documents` and `attachments`, each under `storage/<bucket>/` in the zip) and refuses to upload if any listing or download failed.
 - **Trips list (web):** clicking a row or phone card no longer opens the form (use the edit button or the ⋯ menu), the ">" is gone and the Actions column is only as wide as its buttons.
 - **Page width (web):** pages now fill the space beside the sidebar instead of leaving wide empty bands on both sides.
 - **Trip and booking forms:** a clearer, larger button for swapping From and To.

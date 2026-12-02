@@ -1,6 +1,7 @@
 "use client";
 
 import { lendersList } from "@/store/lists";
+import { phoneDigits } from "@/lib/phone";
 import { useAppDispatch } from "@/store/hooks";
 import { useOptionalToast } from "@ui/components/toast";
 import { FormField } from "@ui/components/formField";
@@ -141,10 +142,11 @@ const LenderForm: React.FC<{
             {(control) => (
               <Input {...control}
                 inputMode="numeric"
+                maxLength={10}
                 disabled={loading}
                 value={phone}
                 onChange={(e) => {
-                  setPhone(e.target.value);
+                  setPhone(phoneDigits(e.target.value));
                   setFieldErrors((prev) => ({ ...prev, phone: "" }));
                 }}
               />

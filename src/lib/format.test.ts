@@ -12,6 +12,26 @@ describe("formatCurrency", () => {
     expect(formatCurrency(100000)).toBe("₹1,00,000");
   });
 
+  it("shows paise only when there are any", () => {
+    expect(formatCurrency(5000.5)).toBe("₹5,000.50");
+    expect(formatCurrency(156999.5)).toBe("₹1,56,999.50");
+    expect(formatCurrency(6333.33)).toBe("₹6,333.33");
+    expect(formatCurrency(-12000.5)).toBe("₹-12,000.50");
+    expect(formatCurrency(5000)).toBe("₹5,000");
+    expect(formatCurrency(5000.0)).toBe("₹5,000");
+    expect(formatCurrency(0)).toBe("₹0");
+  });
+
+  it("shows no stray .00 on a very large whole amount", () => {
+    expect(formatCurrency(1e20 + 670000)).not.toContain(".");
+    expect(formatCurrency(5000.004)).toBe("₹5,000");
+    expect(formatCurrency(5000.005)).toBe("₹5,000.01");
+  });
+
+  it("keeps a sum of shown figures adding up", () => {
+    expect(formatCurrency(162000 - 5000.5)).toBe("₹1,56,999.50");
+  });
+
   it("returns an em dash for null/undefined/NaN", () => {
     expect(formatCurrency(null)).toBe("—");
     expect(formatCurrency(undefined)).toBe("—");

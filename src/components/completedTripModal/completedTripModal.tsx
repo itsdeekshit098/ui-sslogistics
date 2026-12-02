@@ -1,6 +1,7 @@
 "use client";
 
 import { driversList as storedDrivers } from "@/store/lists";
+import { phoneDigits } from "@/lib/phone";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
 import { useOptionalToast } from "@ui/components/toast";
@@ -8,7 +9,7 @@ import { FormField } from "@ui/components/formField";
 import React, { useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { XIcon, Building2Icon, UserIcon, ArrowUpDownIcon, PlusIcon, SaveIcon, UserPlusIcon } from "@ui/icons";
-import type { ExternalTripsModalProps, ExternalTripPrefill } from "./externalTripsModal.types";
+import type { CompletedTripModalProps, ExternalTripPrefill } from "./completedTripModal.types";
 import {
   getDefaultExternalTripFormData,
   PRESET_COST_LABELS,
@@ -31,15 +32,16 @@ import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { todayInIndia } from "@/lib/dateOnly";
+import { formatCurrency, formatDate } from "@/lib/format";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
-import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon, StyledError } from "./externalTripsModal.styled";
+import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon, StyledError, StyledHint, Summary, SummaryText } from "./completedTripModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 // ─── Inner Form ───
 
-const ExternalTripsForm: React.FC<{
+const CompletedTripForm: React.FC<{
   mode: "create" | "edit";
   record?: ExternalTripWithDetails | TripBookingWithDetails;
   /** The record is a completed booking rather than a legacy external trip. */
@@ -171,7 +173,8 @@ const ExternalTripsForm: React.FC<{
   }, 0);
 
   // ─── Submit ───
-  const handleSubmit = async () => {
+  /** Everything wrong with the form as it stands; empty means it can be saved. */
+  const collectErrors = (): Record<string, string> => {
     const errors: Record<string, string> = {};
 
     if (!formData.vehicleId) {
@@ -234,6 +237,9 @@ const ExternalTripsForm: React.FC<{
       }
     });
 
+    if (!editsBooking && formData.tripType === "external_user" && !formData.customerName.trim()) {
+      errors.customerName = "Customer name is required";
+    }
     if (editsBooking) {
       if (!formData.customerName.trim()) errors.customerName = "Customer name is required";
       if (!formData.fromLocation.trim()) errors.fromLocation = "From location is required";
@@ -241,6 +247,22 @@ const ExternalTripsForm: React.FC<{
       if (!formData.startDate) errors.startDate = "Start date is required";
     }
 
+    return errors;
+  };
+  const currentErrors = collectErrors();
+  const canSave = Object.keys(currentErrors).length === 0;
+  // Shown the moment the dates disagree, not only after Save is pressed.
+  const endBeforeStart = Boolean(formData.startDate && formData.endDate && formData.endDate < formData.startDate);
+  const endDateError = endBeforeStart ? "End date can't be before the start date" : fieldErrors.endDate;
+  // A completed booking's details start folded away; a problem in them opens them.
+  const collapsible = Boolean(bookingId) && !isEdit;
+  const [showDetails, setShowDetails] = useState(false);
+  const detailFields = ["customerName", "customerPhone", "fromLocation", "toLocation", "startDate", "endDate", "notes"];
+  const detailsOpen =
+    !collapsible || showDetails || detailFields.some((f) => currentErrors[f] || fieldErrors[f]);
+
+  const handleSubmit = async () => {
+    const errors = collectErrors();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -335,6 +357,13 @@ const ExternalTripsForm: React.FC<{
     }
   };
 
+  /** Capitalise each word of a typed name or place when the field is left ("dharmavaram" → "Dharmavaram"). */
+  const tidy = (field: "customerName" | "fromLocation" | "toLocation") =>
+    setFormData((prev) => {
+      const next = prev[field].replace(/\s+/g, " ").trim().replace(/(^|[\s.-])([a-z])/g, (_m, sep: string, ch: string) => sep + ch.toUpperCase());
+      return next === prev[field] ? prev : { ...prev, [field]: next };
+    });
+
   // ─── Selected vehicle info ───
   const selectedVehicle = vehicles.find(
     (v) => v.id.toString() === formData.vehicleId,
@@ -346,6 +375,10 @@ const ExternalTripsForm: React.FC<{
     0,
   );
   const profit = totalReceived - totalCost;
+  // Profit is only meaningful once every required (preset) cost has an amount.
+  const costsComplete = formData.costItems
+    .filter((item) => item.isPreset)
+    .every((item) => String(item.amount ?? "").trim() !== "");
 
   return (
     <>
@@ -410,7 +443,7 @@ const ExternalTripsForm: React.FC<{
             {/* ── Trip Type ── */}
             <Stack2>
               <StyledLabel>
-                Trip Type
+                Trip Type{" "}
                 <StyledText>*</StyledText>
               </StyledLabel>
               {isEdit && !editsBooking ? (
@@ -455,9 +488,27 @@ const ExternalTripsForm: React.FC<{
               )}
             </Stack2>
 
+            {/* A booking being completed already has its customer, route and dates:
+                show them as a summary and open the fields only on request. */}
+            {collapsible && !detailsOpen && (
+              <Summary>
+                <SummaryText>
+                  <Text as="strong">{formData.customerName || "Customer"}</Text>
+                  {" · "}
+                  {formData.fromLocation || "—"} → {formData.toLocation || "—"}
+                  {formData.startDate ? ` · ${formatDate(formData.startDate)}` : ""}
+                  {formData.endDate ? ` – ${formatDate(formData.endDate)}` : ""}
+                </SummaryText>
+                <StyledButton type="button" variant="ghost" size="sm" onClick={() => setShowDetails(true)}>
+                  Edit details
+                </StyledButton>
+              </Summary>
+            )}
+            {detailsOpen && (
+              <>
             {/* ── Customer ── */}
             <Grid2>
-              <FormField label="Customer Name" htmlFor="customerName" required={editsBooking} error={fieldErrors.customerName}>
+              <FormField label="Customer Name" htmlFor="customerName" required={editsBooking || formData.tripType === "external_user"} error={fieldErrors.customerName}>
                 {(control) => (
                   <Input {...control} disabled={loading}
                     placeholder="Company or person name"
@@ -468,6 +519,7 @@ const ExternalTripsForm: React.FC<{
                         customerName: e.target.value,
                       }))
                     }
+                    onBlur={() => tidy("customerName")}
                   />
                 )}
               </FormField>
@@ -475,11 +527,13 @@ const ExternalTripsForm: React.FC<{
                 {(control) => (
                   <StyledInput {...control} disabled={loading}
                     placeholder="10-digit mobile"
+                    inputMode="numeric"
+                    maxLength={10}
                     value={formData.customerPhone}
                     onChange={(e) => {
                       setFormData((prev) => ({
                         ...prev,
-                        customerPhone: e.target.value,
+                        customerPhone: phoneDigits(e.target.value),
                       }));
                       setFieldErrors((prev) => ({
                         ...prev,
@@ -505,6 +559,7 @@ const ExternalTripsForm: React.FC<{
                         fromLocation: e.target.value,
                       }))
                     }
+                    onBlur={() => tidy("fromLocation")}
                   />
                 )}
               </FormField>
@@ -532,6 +587,7 @@ const ExternalTripsForm: React.FC<{
                         toLocation: e.target.value,
                       }))
                     }
+                    onBlur={() => tidy("toLocation")}
                   />
                 )}
               </FormField>
@@ -552,11 +608,12 @@ const ExternalTripsForm: React.FC<{
                   />
                 )}
               </FormField>
-              <FormField label="End Date" htmlFor="endDate" error={fieldErrors.endDate}>
+              <FormField label="End Date" htmlFor="endDate" error={endDateError}>
                 {(control) => (
                   <DatePicker {...control}
                   disabled={loading}
                   today={todayInIndia()}
+                  min={formData.startDate || undefined}
                   value={formData.endDate || null}
                   onValueChange={(value) => {
                     setFormData((prev) => ({
@@ -565,11 +622,14 @@ const ExternalTripsForm: React.FC<{
                     }));
                     setFieldErrors((prev) => ({ ...prev, endDate: "" }));
                   }}
-                  invalid={!!fieldErrors.endDate}
+                  invalid={!!endDateError}
                   />
                 )}
               </FormField>
             </Grid2>
+
+              </>
+            )}
 
             {/* ── Driver ── */}
             <FormField label="Driver" htmlFor="driverId">
@@ -615,7 +675,8 @@ const ExternalTripsForm: React.FC<{
               />
             </FormField>
 
-            {/* ── Notes ── */}
+            {detailsOpen && (
+              <>
             <FormField label="Notes" htmlFor="notes" error={fieldErrors.notes}>
               <>
                 <StyledTextarea aria-invalid={Boolean(fieldErrors.notes) || undefined} disabled={loading}
@@ -643,13 +704,16 @@ const ExternalTripsForm: React.FC<{
                 </Row5>
               </>
             </FormField>
+              </>
+            )}
 
             {bookingId && (
               <Stack2>
                 <StyledLabel>Advance Received (₹)</StyledLabel>
                 <Row>
-                  ₹{advanceReceived.toLocaleString("en-IN")}
+                  {formatCurrency(advanceReceived)}
                 </Row>
+                <StyledHint>Already collected when the booking was made.</StyledHint>
               </Stack2>
             )}
 
@@ -677,14 +741,18 @@ const ExternalTripsForm: React.FC<{
             {bookingId && (
               <Grid3>
                 <Box>
-                  <Text>Total Received for Trip</Text>
-                  <Text as="strong">₹{totalReceived.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</Text>
+                  <Text>Total received for trip</Text>
+                  <Text as="strong">{formatCurrency(totalReceived)}</Text>
                 </Box>
                 <Box>
                   <Text>Profit</Text>
-                  <StyledText5 forwardedAs="strong" $profit={Boolean(profit >= 0)}>
-                    {profit >= 0 ? "+" : "-"}₹{Math.abs(profit).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                  </StyledText5>
+                  {costsComplete ? (
+                    <StyledText5 forwardedAs="strong" $profit={Boolean(profit >= 0)}>
+                      {profit >= 0 ? "+" : "-"} {formatCurrency(Math.abs(profit))}
+                    </StyledText5>
+                  ) : (
+                    <Text as="strong" title="Enter the diesel and driver costs to see the profit">—</Text>
+                  )}
                 </Box>
               </Grid3>
             )}
@@ -713,7 +781,7 @@ const ExternalTripsForm: React.FC<{
                   )}
                   <MoneyInput
  disabled={loading}
- placeholder="₹ Amount"
+ placeholder="Amount"
 aria-label={`${item.label || "Cost"} amount`}
  value={item.amount === "" || item.amount === undefined ? null : Number(item.amount)}
  onValueChange={(n) => updateCostItem(index, "amount", (n === null ? "" : String(n)))}
@@ -751,7 +819,7 @@ aria-label={`${item.label || "Cost"} amount`}
 
               <Row7>
                 <Text>Total</Text>
-                <Text>₹{runningTotal.toLocaleString("en-IN")}</Text>
+                <Text>{formatCurrency(runningTotal)}</Text>
               </Row7>
             </StyledBox>
         </Stack>
@@ -767,7 +835,7 @@ aria-label={`${item.label || "Cost"} amount`}
       {/* ── Footer ── */}
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: isEdit ? "Update Trip" : unifiedTrip ? "Record Completed Trip" : "Save Trip", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: isEdit ? "Update Trip" : unifiedTrip ? "Record Completed Trip" : "Save Trip", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !canSave }}
       />
 
       {/* ── Stacked Add Driver Modal ── */}
@@ -781,14 +849,14 @@ aria-label={`${item.label || "Cost"} amount`}
   );
 };
 
-export const ExternalTripsModal: React.FC<ExternalTripsModalProps> = (
+export const CompletedTripModal: React.FC<CompletedTripModalProps> = (
   props,
 ) => {
   return (
     <Modal open={props.isOpen} onOpenChange={(open) => !open && props.onClose()}>
       <StyledModalContent>
         {props.isOpen && (
-          <ExternalTripsForm
+          <CompletedTripForm
             mode={props.mode}
             record={props.record}
             editsBooking={props.saveTo === "booking"}

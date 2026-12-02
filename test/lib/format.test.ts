@@ -13,8 +13,13 @@ describe("formatCurrency", () => {
     expect(formatCurrency(1234567)).toBe("₹12,34,567");
   });
 
-  it("rounds off fractional paise", () => {
-    expect(formatCurrency(100.6)).toBe("₹101");
+  it("keeps paise instead of rounding them off", () => {
+    expect(formatCurrency(100.6)).toBe("₹100.60");
+    expect(formatCurrency(5000.5)).toBe("₹5,000.50");
+  });
+
+  it("shows no paise for a whole-rupee amount", () => {
+    expect(formatCurrency(100)).toBe("₹100");
   });
 
   it("returns an em dash for null/undefined/NaN", () => {

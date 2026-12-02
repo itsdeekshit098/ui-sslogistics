@@ -1,7 +1,7 @@
 import type { TripBookingWithDetails } from "@/components/tripBookingsPage/tripBookingsPage.types";
 import type { VehicleSummary } from "@/store/vehiclesSlice";
 
-export type TripBookingsModalProps =
+export type TripBookingModalProps =
   | {
       mode: "create";
       isOpen: boolean;

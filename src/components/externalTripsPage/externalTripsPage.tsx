@@ -43,8 +43,8 @@ import { todayInIndia } from "@/lib/dateOnly";
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
-const ExternalTripsModal = dynamic(
-  () => import("../externalTripsModal").then((m) => m.ExternalTripsModal),
+const CompletedTripModal = dynamic(
+  () => import("../completedTripModal").then((m) => m.CompletedTripModal),
   { ssr: false },
 );
 const ConfirmModal = dynamic(
@@ -544,7 +544,7 @@ export function ExternalTripsPage() {
 
       {/* ── Modals ── */}
       {showModal && !editRecord && (
-        <ExternalTripsModal
+        <CompletedTripModal
           mode="create"
           isOpen={showModal}
           onClose={() => setShowModal(false)}
@@ -553,7 +553,7 @@ export function ExternalTripsPage() {
         />
       )}
       {showModal && editRecord && (
-        <ExternalTripsModal
+        <CompletedTripModal
           mode="edit"
           record={editRecord}
           isOpen={showModal}

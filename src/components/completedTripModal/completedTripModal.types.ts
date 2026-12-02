@@ -17,7 +17,7 @@ export interface ExternalTripPrefill {
   advanceAmount?: number;
 }
 
-export type ExternalTripsModalProps =
+export type CompletedTripModalProps =
   | {
       mode: "create";
       isOpen: boolean;

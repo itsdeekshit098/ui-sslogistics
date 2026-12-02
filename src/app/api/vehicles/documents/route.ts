@@ -3,6 +3,8 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
+import { parseId } from "@/app/api/loans/loans.utils";
+import { documentStoragePath, extensionForMime, isSafeStoragePath } from "./documents.utils";
 
 const BUCKET_NAME = "vehicle-documents";
 
@@ -18,20 +20,6 @@ const VALID_DOCUMENT_TYPES = [
 
 /** Max upload size: 10 MB */
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
-
-/** Allowed MIME types for document uploads */
-const ALLOWED_MIME_TYPES = [
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/webp",
-  // iPhone's default camera format for a photographed RC/insurance page.
-  "image/heic",
-  "image/heif",
-  "application/pdf",
-  "application/vnd.ms-excel",
-  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-] as const;
 
 function isValidDocumentType(
   value: string,
@@ -51,8 +39,17 @@ const DOCUMENT_DATE_COLUMNS: Partial<
   fc_url: ["fc_start_date", "fc_end_date"],
 };
 
-function isAllowedMimeType(mime: string): boolean {
-  return (ALLOWED_MIME_TYPES as readonly string[]).includes(mime);
+/**
+ * The vehicle a request names, with the path currently stored for this document type.
+ * The path comes from here, never from the client.
+ */
+async function findVehicle(vehicleId: number, documentType: string) {
+  const { data, error } = await supabaseAdmin
+    .from("vehicles")
+    .select(`id, vehicle_number, ${documentType}`)
+    .eq("id", vehicleId)
+    .maybeSingle();
+  return { vehicle: data as unknown as Record<string, unknown> | null, error };
 }
 
 /**
@@ -64,16 +61,13 @@ export async function POST(req: Request) {
     // A body that is not a form upload is the caller's mistake, not a server error.
     const formData = await req.formData().catch(() => null);
     if (!formData) return apiError("Invalid upload", 400);
-    const file = formData.get("file") as File;
-    const vehicleId = formData.get("vehicleId") as string;
-    const vehicleNumber = formData.get("vehicleNumber") as string;
-    const documentType = formData.get("documentType") as string;
+    const file = formData.get("file");
+    const vehicleId = parseId(formData.get("vehicleId"));
+    const documentType = formData.get("documentType");
 
-    if (!file || !vehicleId || !vehicleNumber || !documentType) {
-      return apiError(
-        "Missing required fields (file, vehicleId, vehicleNumber, documentType)",
-        400,
-      );
+    // vehicleNumber is still sent by older clients; it is ignored, the vehicle is looked up.
+    if (!(file instanceof File) || vehicleId === null || typeof documentType !== "string" || !documentType) {
+      return apiError("Missing required fields (file, vehicleId, documentType)", 400);
     }
 
     // Validate documentType against allowlist
@@ -86,19 +80,23 @@ export async function POST(req: Request) {
       return apiError("File exceeds maximum size of 10 MB", 400);
     }
 
-    // Validate file MIME type
-    if (!isAllowedMimeType(file.type)) {
+    // Validate file MIME type; the extension comes from it, not from the file name.
+    const fileExtension = extensionForMime(file.type);
+    if (!fileExtension) {
       return apiError(
         "Invalid file type. Allowed: JPEG, PNG, GIF, WebP, HEIC, PDF, Excel",
         400,
       );
     }
 
-    const buffer = await file.arrayBuffer();
-    const fileExtension = file.name.split(".").pop();
-    const fileName = `${documentType}.${fileExtension}`;
-    const filePath = `${vehicleNumber}/${fileName}`;
+    const { vehicle, error: lookupError } = await findVehicle(vehicleId, documentType);
+    if (lookupError) return serverError(lookupError);
+    if (!vehicle) return apiError("Vehicle not found", 404);
 
+    const previousPath = isSafeStoragePath(vehicle[documentType]) ? (vehicle[documentType] as string) : null;
+    const filePath = documentStoragePath(vehicleId, documentType, fileExtension);
+
+    const buffer = await file.arrayBuffer();
     const { error: uploadError } = await supabaseAdmin.storage
       .from(BUCKET_NAME)
       .upload(filePath, buffer, {
@@ -119,7 +117,18 @@ export async function POST(req: Request) {
       .eq("id", vehicleId);
 
     if (dbError) {
+      // Do not leave a file nothing points at (unless it replaced the one that is still referenced).
+      if (filePath !== previousPath) {
+        await supabaseAdmin.storage.from(BUCKET_NAME).remove([filePath]);
+      }
       return serverError(dbError);
+    }
+
+    // A replacement with another type (PDF -> JPG) or an older number-based path leaves the
+    // previous file behind; remove it now that nothing points at it. Best effort.
+    if (previousPath && previousPath !== filePath) {
+      const { error: cleanupError } = await supabaseAdmin.storage.from(BUCKET_NAME).remove([previousPath]);
+      if (cleanupError) console.error("Could not remove the replaced document", cleanupError.message);
     }
 
     after(() =>
@@ -129,9 +138,9 @@ export async function POST(req: Request) {
         userEmail: authUser.email,
         userDisplayName: authUser.displayName,
         tableName: "vehicles",
-        recordId: Number(vehicleId),
+        recordId: vehicleId,
         details: {
-          vehicle_number: vehicleNumber,
+          vehicle_number: vehicle.vehicle_number,
           document_type: documentType,
           file_name: file.name,
           file_size_bytes: file.size,
@@ -153,10 +162,12 @@ export async function DELETE(req: Request) {
     const authUser = await requireAdminAuth();
     const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
     if (!body) return apiError("Invalid request body", 400);
-    const { vehicleId, documentType, filePath } = body;
+    const vehicleId = parseId(body.vehicleId);
+    const documentType = body.documentType;
 
-    if (!vehicleId || !documentType || !filePath) {
-      return apiError("Missing vehicleId, documentType, or filePath", 400);
+    // body.filePath is ignored: the file removed is the one stored for this vehicle.
+    if (vehicleId === null || typeof documentType !== "string" || !documentType) {
+      return apiError("Missing vehicleId or documentType", 400);
     }
 
     // Validate documentType against allowlist
@@ -164,11 +175,19 @@ export async function DELETE(req: Request) {
       return apiError("Invalid document type", 400);
     }
 
-    const { error: deleteError } = await supabaseAdmin.storage
-      .from(BUCKET_NAME)
-      .remove([filePath]);
-    if (deleteError) {
-      return serverError(deleteError);
+    const { vehicle, error: lookupError } = await findVehicle(vehicleId, documentType);
+    if (lookupError) return serverError(lookupError);
+    if (!vehicle) return apiError("Vehicle not found", 404);
+
+    const filePath = vehicle[documentType];
+    if (filePath !== null && filePath !== undefined && filePath !== "") {
+      if (!isSafeStoragePath(filePath)) return apiError("Stored document path is invalid", 400);
+      const { error: deleteError } = await supabaseAdmin.storage
+        .from(BUCKET_NAME)
+        .remove([filePath]);
+      if (deleteError) {
+        return serverError(deleteError);
+      }
     }
 
     const updatePayload: Record<string, unknown> = { [documentType]: null };
@@ -196,7 +215,7 @@ export async function DELETE(req: Request) {
         userEmail: authUser.email,
         userDisplayName: authUser.displayName,
         tableName: "vehicles",
-        recordId: Number(vehicleId),
+        recordId: vehicleId,
         details: {
           document_type: documentType,
           file_path: filePath,
