@@ -9,7 +9,7 @@ import { FormField } from "@ui/components/formField";
 import React, { useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { XIcon, Building2Icon, UserIcon, ArrowUpDownIcon, PlusIcon, SaveIcon, UserPlusIcon } from "@ui/icons";
-import type { ExternalTripsModalProps, ExternalTripPrefill } from "./externalTripsModal.types";
+import type { CompletedTripModalProps, ExternalTripPrefill } from "./completedTripModal.types";
 import {
   getDefaultExternalTripFormData,
   PRESET_COST_LABELS,
@@ -35,13 +35,13 @@ import { todayInIndia } from "@/lib/dateOnly";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
-import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon, StyledError, StyledHint, Summary, SummaryText } from "./externalTripsModal.styled";
+import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon, StyledError, StyledHint, Summary, SummaryText } from "./completedTripModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
 // ─── Inner Form ───
 
-const ExternalTripsForm: React.FC<{
+const CompletedTripForm: React.FC<{
   mode: "create" | "edit";
   record?: ExternalTripWithDetails | TripBookingWithDetails;
   /** The record is a completed booking rather than a legacy external trip. */
@@ -251,6 +251,9 @@ const ExternalTripsForm: React.FC<{
   };
   const currentErrors = collectErrors();
   const canSave = Object.keys(currentErrors).length === 0;
+  // Shown the moment the dates disagree, not only after Save is pressed.
+  const endBeforeStart = Boolean(formData.startDate && formData.endDate && formData.endDate < formData.startDate);
+  const endDateError = endBeforeStart ? "End date can't be before the start date" : fieldErrors.endDate;
   // A completed booking's details start folded away; a problem in them opens them.
   const collapsible = Boolean(bookingId) && !isEdit;
   const [showDetails, setShowDetails] = useState(false);
@@ -605,11 +608,12 @@ const ExternalTripsForm: React.FC<{
                   />
                 )}
               </FormField>
-              <FormField label="End Date" htmlFor="endDate" error={fieldErrors.endDate}>
+              <FormField label="End Date" htmlFor="endDate" error={endDateError}>
                 {(control) => (
                   <DatePicker {...control}
                   disabled={loading}
                   today={todayInIndia()}
+                  min={formData.startDate || undefined}
                   value={formData.endDate || null}
                   onValueChange={(value) => {
                     setFormData((prev) => ({
@@ -618,7 +622,7 @@ const ExternalTripsForm: React.FC<{
                     }));
                     setFieldErrors((prev) => ({ ...prev, endDate: "" }));
                   }}
-                  invalid={!!fieldErrors.endDate}
+                  invalid={!!endDateError}
                   />
                 )}
               </FormField>
@@ -845,14 +849,14 @@ aria-label={`${item.label || "Cost"} amount`}
   );
 };
 
-export const ExternalTripsModal: React.FC<ExternalTripsModalProps> = (
+export const CompletedTripModal: React.FC<CompletedTripModalProps> = (
   props,
 ) => {
   return (
     <Modal open={props.isOpen} onOpenChange={(open) => !open && props.onClose()}>
       <StyledModalContent>
         {props.isOpen && (
-          <ExternalTripsForm
+          <CompletedTripForm
             mode={props.mode}
             record={props.record}
             editsBooking={props.saveTo === "booking"}

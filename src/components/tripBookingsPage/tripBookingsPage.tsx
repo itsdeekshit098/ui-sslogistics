@@ -42,12 +42,12 @@ import { formatDate } from "@/lib/format";
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
-const TripBookingsModal = dynamic(
-  () => import("../tripBookingsModal").then((m) => m.TripBookingsModal),
+const TripBookingModal = dynamic(
+  () => import("../tripBookingModal").then((m) => m.TripBookingModal),
   { ssr: false },
 );
-const ExternalTripsModal = dynamic(
-  () => import("../externalTripsModal").then((m) => m.ExternalTripsModal),
+const CompletedTripModal = dynamic(
+  () => import("../completedTripModal").then((m) => m.CompletedTripModal),
   { ssr: false },
 );
 const ConfirmModal = dynamic(
@@ -663,7 +663,7 @@ export function TripBookingsPage() {
 
       {/* ── Modals ── */}
       {showModal && !editRecord && (
-        <TripBookingsModal
+        <TripBookingModal
           mode="create"
           isOpen={showModal}
           onClose={() => setShowModal(false)}
@@ -672,7 +672,7 @@ export function TripBookingsPage() {
         />
       )}
       {showModal && editRecord && (
-        <TripBookingsModal
+        <TripBookingModal
           mode="edit"
           record={editRecord}
           isOpen={showModal}
@@ -686,7 +686,7 @@ export function TripBookingsPage() {
       )}
 
       {completeTarget && (
-        <ExternalTripsModal
+        <CompletedTripModal
           mode="create"
           isOpen={!!completeTarget}
           onClose={() => setCompleteTarget(null)}
@@ -709,7 +709,7 @@ export function TripBookingsPage() {
       )}
 
       {completedEdit && (
-        <ExternalTripsModal
+        <CompletedTripModal
           mode="edit"
           saveTo="booking"
           record={completedEdit}
@@ -721,7 +721,7 @@ export function TripBookingsPage() {
       )}
 
       {showDirectComplete && (
-        <ExternalTripsModal
+        <CompletedTripModal
           mode="create"
           isOpen={showDirectComplete}
           onClose={() => setShowDirectComplete(false)}
