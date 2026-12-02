@@ -1,14 +1,11 @@
 # Dev reset
 
-Empties a **development** Supabase project's business data and leaves everything else, so
-fresh test data can be loaded. Never run against the project the live app uses.
+Loads realistic test data into a **development** Supabase project. Never run it against the
+project the live app uses.
 
-1. `01-preview.sql`: read-only list of tables, row counts and what would be wiped.
-2. `02-wipe.sql`: wipes. Refuses to run until its `confirmation` line is edited.
-3. Empty the two storage buckets in the Dashboard.
-
-Kept: the `auth` schema (users, roles), the schema, `system_settings`, `lookup_options`.
-These are not numbered `sql/` migrations on purpose; they change data, not the schema.
+To start from empty, clear the business tables in the dev project's SQL editor yourself and
+empty the two storage buckets in the Dashboard. Keep the `auth` schema (users and roles),
+`system_settings` and `lookup_options`. There is deliberately no wipe script in the repo.
 
 ## Loading fresh data
 
