@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import { color, control, space } from "../../tokens/tokens";
-import { onDesktop, text } from "../../styles/mixins";
+import { onDesktop, onPhone, text } from "../../styles/mixins";
 import { fieldStyles } from "../input/input.styles";
 import { CalendarIcon } from "../../icons";
 
@@ -39,6 +39,13 @@ export const Trigger = styled.button<{ $empty: boolean; $invalid: boolean }>`
       cursor: not-allowed;
     }
   }
+
+  /* Phones fill the field with the card colour, like Input. */
+  ${onPhone(css`
+    &:not(:disabled) {
+      background-color: ${color.card};
+    }
+  `)}
 
   ${onDesktop(css`
     height: ${control.height};
