@@ -360,9 +360,7 @@ export const StyledSpinner = styled(Spinner)`
   margin-right: 0.5rem;
 `;
 
-export const StyledSelectTrigger = styled(SelectTrigger)`
-  background-color: var(--background);
-`;
+export const StyledSelectTrigger = styled(SelectTrigger)``;
 
 export const Row7 = styled(Box)`
   display: flex;

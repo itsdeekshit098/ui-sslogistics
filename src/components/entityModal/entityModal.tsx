@@ -1,6 +1,7 @@
 "use client";
 
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
+import { phoneDigits } from "@/lib/phone";
 import { bankAccountsList, entitiesList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
 import { invalidateVehicleOwnersCache } from "@/hooks/useVehicleOwners";
@@ -248,10 +249,11 @@ const EntityForm: React.FC<{
             {(control) => (
               <Input {...control}
                 inputMode="numeric"
+                maxLength={10}
                 disabled={loading}
                 value={form.phone}
                 placeholder="10-digit mobile"
-                onChange={(e) => setField("phone", e.target.value)}
+                onChange={(e) => setField("phone", phoneDigits(e.target.value))}
               />
             )}
           </FormField>

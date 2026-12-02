@@ -1,6 +1,7 @@
 import { tripInputProblem, validateCostItems } from "@/app/api/external-trips/trip.utils";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
+import { parsePageParams } from "@/lib/pagination";
 import { todayInIndia } from "@/lib/dateOnly";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
@@ -38,11 +39,10 @@ export async function GET(req: Request) {
     const toDate = searchParams.get("to_date");
     const search = searchParams.get("search")?.trim();
     const upcoming = searchParams.get("upcoming") === "true";
-    const page = Math.max(1, Number(searchParams.get("page") || "1"));
-    const pageSize = Math.min(
-      200,
-      Math.max(1, Number(searchParams.get("page_size") || "10")),
-    );
+    const { from: offset, to: rangeEnd, pageSize } = parsePageParams(searchParams, {
+      defaultPageSize: 10,
+      maxPageSize: 200,
+    });
 
     const includeSummary = searchParams.get("include_summary") === "true";
 
@@ -100,7 +100,6 @@ export async function GET(req: Request) {
       };
     }
 
-    const offset = (page - 1) * pageSize;
 
     let dataQuery = supabaseAdmin
       .from("trip_bookings")
@@ -112,7 +111,7 @@ export async function GET(req: Request) {
       `,
         { count: "exact" },
       )
-      .range(offset, offset + pageSize - 1);
+      .range(offset, rangeEnd);
 
     // Completed/cancelled are history views — most recent first. Everything
     // else (confirmed, including overdue/upcoming) is soonest-first so the

@@ -132,9 +132,9 @@ export const Stack3 = styled(Box)`
 
 export const Row3 = styled(Box)`
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  margin: -0.25rem 0;
+  margin: 0;
 `;
 
 export const Row4 = styled(ButtonBase)`
@@ -142,13 +142,14 @@ export const Row4 = styled(ButtonBase)`
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  height: 2.25rem;
-  padding: 0 0.875rem;
+  height: 2rem;
+  padding: 0 0.75rem;
   font-size: 0.8125rem;
   font-weight: 500;
   flex-shrink: 0;
   line-height: 1;
-  border-radius: 999px;
+  /* Same corners as the inputs and buttons around it. */
+  border-radius: var(--input-radius, 0.5rem);
   border: 1px solid var(--border);
   background-color: var(--card);
   color: var(--foreground);
@@ -172,6 +173,14 @@ export const Grid3 = styled(Box)`
   border-radius: var(--input-radius, 0.5rem);
   background-color: var(--background);
   font-size: 0.875rem;
+
+  /* Label on the left, figure on the right, never touching. */
+  & > * {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
 `;
 
 export const StyledBox = styled(Box)`
@@ -199,9 +208,7 @@ export const Grid4 = styled(Box)`
 export const Row6 = styled(Box)`
   font-size: 0.875rem;
   font-weight: 500;
-  padding: 0.5rem 0.75rem;
-  border-radius: var(--input-radius, 0.5rem);
-  background-color: var(--muted);
+  padding: 0.5rem 0;
   color: var(--foreground);
   display: flex;
   align-items: center;
@@ -234,6 +241,17 @@ export const Row7 = styled(Box)`
 export const StyledModalContent = styled(ModalContent)`
   max-width: 48rem;
   padding: 0;
+
+  /* The header stays put while the form scrolls, so give it an edge. */
+  & > div:has(> [data-ui="modal-title"]) {
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--border);
+  }
+`;
+
+export const StyledHint = styled(Text)`
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
 `;
 
 export const StyledText4 = styled(Text)<{ $notesNOTESMAXLENGTH?: boolean }>`
@@ -285,4 +303,22 @@ export const TripTypeIcon = styled.svg`
 
 export const StyledError = styled(Alert)`
   margin-top: 1rem;
+`;
+
+export const Summary = styled(Box)`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--input-radius, 0.5rem);
+  background-color: var(--muted);
+  font-size: 0.875rem;
+`;
+
+export const SummaryText = styled(Text)`
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--foreground);
 `;

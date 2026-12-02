@@ -214,9 +214,7 @@ export const Box6 = styled(Box)`
   margin-top: 1rem;
 `;
 
-export const StyledSelectTrigger = styled(SelectTrigger)`
-  background-color: var(--background);
-`;
+export const StyledSelectTrigger = styled(SelectTrigger)``;
 
 export const StyledDatePicker = styled(DatePicker)`
   background-color: var(--background);

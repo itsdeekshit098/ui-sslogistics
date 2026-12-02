@@ -55,4 +55,10 @@ describe("parsePageParams", () => {
     });
     expect(result.pageSize).toBe(50);
   });
+
+  it("falls back to the defaults for text, decimals and Infinity", () => {
+    for (const q of ["page=abc&page_size=xyz", "page=1.5&page_size=2.5", "page=Infinity&page_size=1e999", "page=&page_size="]) {
+      expect(parsePageParams(new URLSearchParams(q), OPTS)).toEqual({ page: 1, pageSize: 20, from: 0, to: 19 });
+    }
+  });
 });

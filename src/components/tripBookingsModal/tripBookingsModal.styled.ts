@@ -12,9 +12,7 @@ import { ModalContent } from "@ui/components/modal";
 import { Input } from "@ui/components/input";
 import { Textarea } from "@ui/components/textarea";
 
-export const StyledSelectTrigger = styled(SelectTrigger)`
-  background-color: var(--background);
-`;
+export const StyledSelectTrigger = styled(SelectTrigger)``;
 
 export const StyledButton = styled(Button)`
   margin-top: 0.25rem;
@@ -66,9 +64,9 @@ export const Stack3 = styled(Box)`
 
 export const Row = styled(Box)`
   display: flex;
-  justify-content: center;
+  justify-content: flex-end;
   align-items: center;
-  margin: -0.25rem 0;
+  margin: 0;
 `;
 
 export const Row2 = styled(ButtonBase)`
@@ -76,13 +74,14 @@ export const Row2 = styled(ButtonBase)`
   align-items: center;
   justify-content: center;
   gap: 0.375rem;
-  height: 2.25rem;
-  padding: 0 0.875rem;
+  height: 2rem;
+  padding: 0 0.75rem;
   font-size: 0.8125rem;
   font-weight: 500;
   flex-shrink: 0;
   line-height: 1;
-  border-radius: 999px;
+  /* Same corners as the inputs and buttons around it. */
+  border-radius: var(--input-radius, 0.5rem);
   border: 1px solid var(--border);
   background-color: var(--card);
   color: var(--foreground);
@@ -141,12 +140,7 @@ export const StyledInput4 = styled(Input)`
   }
 `;
 
-export const StyledSelectTrigger2 = styled(StyledSelectTrigger)`
-  /* An error turns the border red (aria-invalid, set by FormField). */
-  &:not([aria-invalid="true"]) {
-    border-color: var(--border);
-  }
-`;
+export const StyledSelectTrigger2 = styled(StyledSelectTrigger)``;
 
 export const StyledTextarea = styled(Textarea)`
   /* An error turns the border red (aria-invalid, set by FormField). */

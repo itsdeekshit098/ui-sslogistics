@@ -24,3 +24,12 @@ describe("repair and part limits", () => {
     (o) => expect(repair(o)).not.toBeNull(),
   );
 });
+
+describe("repair id messages", () => {
+  it("says what is missing, not that an id is invalid", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync("src/app/api/repair-records/route.ts", "utf8");
+    expect(source).toContain("Technician is required");
+    expect(source).toContain("vendor is required");
+  });
+});

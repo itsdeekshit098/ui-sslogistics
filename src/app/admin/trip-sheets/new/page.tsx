@@ -4,6 +4,8 @@ import { FormField } from "@ui/components/formField";
 import Link from "next/link";
 import { Card, CardHeader, CardTitle, CardDescription } from "@ui/components/card";
 import { Input } from "@ui/components/input";
+import { DatePicker } from "@ui/components/datePicker";
+import { todayInIndia } from "@/lib/dateOnly";
 import { Textarea } from "@ui/components/textarea";
 import { ChevronLeftIcon } from "@ui/icons";
 import { useState } from "react";
@@ -19,6 +21,7 @@ import { AppAdminTripSheetsNewButton1, AppAdminTripSheetsNewButton2, Box2, Grid,
 
 export default function NewTripSheetPage() {
   const [formData, setFormData] = useState({
+    date: todayInIndia(),
     vehicle: "",
     driver: "",
     client: "",
@@ -58,7 +61,11 @@ export default function NewTripSheetPage() {
             <Grid2>
               <FormField label="Date" htmlFor="date">
                 {(control) => (
-                  <Input {...control} data-testid="app-admin-trip-sheets-new-input-1" type="date" />
+                  <DatePicker {...control} data-testid="app-admin-trip-sheets-new-input-1"
+                    today={todayInIndia()}
+                    value={formData.date || null}
+                    onValueChange={(value) => handleValueChange("date", value ?? "")}
+                  />
                 )}
               </FormField>
               <FormField label="Time" htmlFor="time">

@@ -2,6 +2,7 @@ import { textFieldsProblem } from "@/lib/textFields";
 import { after } from "next/server";
 import { requireAdminAuth, requireUserAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { likeOrPattern } from "@/lib/escapeLike";
 import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
 
@@ -33,9 +34,9 @@ export async function GET(req: Request) {
       .order("name", { ascending: true });
 
     if (search) {
-      const safe = search.replace(/[,.*()%_]/g, "");
+      const pattern = likeOrPattern(search);
       query = query.or(
-        `name.ilike.%${safe}%,phone.ilike.%${safe}%,location.ilike.%${safe}%`,
+        `name.ilike.${pattern},phone.ilike.${pattern},location.ilike.${pattern}`,
       );
     }
 

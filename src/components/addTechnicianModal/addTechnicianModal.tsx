@@ -1,6 +1,7 @@
 "use client";
 
 import { specializationsList } from "@/store/lists";
+import { phoneDigits } from "@/lib/phone";
 import { techniciansList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
 import { useOptionalToast } from "@ui/components/toast";
@@ -94,7 +95,8 @@ const AddTechnicianForm: React.FC<{
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { id, value } = e.target;
+    const { id } = e.target;
+    const value = id === "phone" ? phoneDigits(e.target.value) : e.target.value;
     setFormData((prev) => ({ ...prev, [id]: value }));
     setFieldErrors((prev) => ({ ...prev, [id]: "" }));
     setSubmitError(null);
@@ -172,6 +174,8 @@ const AddTechnicianForm: React.FC<{
           {(control) => (
             <Input {...control} disabled={loading}
               type="tel"
+              inputMode="numeric"
+              maxLength={10}
               autoComplete="tel"
               placeholder="10-digit mobile number"
               value={formData.phone}

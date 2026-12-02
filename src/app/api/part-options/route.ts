@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { requireAdminAuth, requireUserAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { escapeLike } from "@/lib/escapeLike";
 import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
 
@@ -24,8 +25,7 @@ export async function GET(req: Request) {
       .limit(limit);
 
     if (search) {
-      const safe = search.replace(/[,.*()%_]/g, "");
-      query = query.ilike("name", `%${safe}%`);
+      query = query.ilike("name", `%${escapeLike(search)}%`);
     }
 
     const { data, error } = await query;

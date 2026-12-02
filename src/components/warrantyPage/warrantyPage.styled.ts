@@ -41,9 +41,7 @@ export const StyledButton = styled(Button)`
   }
 `;
 
-export const StyledSelectTrigger = styled(SelectTrigger)`
-  background-color: var(--background);
-`;
+export const StyledSelectTrigger = styled(SelectTrigger)``;
 
 export const Row = styled(Text)<{ $statusActive?: boolean; $statusExpiringSoon?: boolean }>`
   display: inline-flex;

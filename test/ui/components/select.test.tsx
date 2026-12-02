@@ -47,21 +47,22 @@ describe("Select", () => {
     expect(trigger.getAttribute("style")).toBeNull();
   });
 
-  it("is a 40px bordered field with the input tokens", () => {
+  it("is a bordered field sized like Input: tall on phones, 40px on desktop", () => {
     render(ui());
     const css = styleOf(screen.getByRole("combobox"));
-    expect(css.height).toBe("var(--input-height)");
+    expect(css.height).toBe("var(--input-height-lg)");
+    expect(styleOf(screen.getByRole("combobox"), { media: "(min-width: 768px)" }).height).toBe("var(--input-height)");
     expect(css["border-color"]).toBe("var(--input)");
     expect(css["border-radius"]).toBe("var(--input-radius)");
     expect(css["background-color"]).toBe("var(--background)");
   });
 
-  it("drops to 14px type on desktop, dims when disabled and shows the open state", () => {
+  it("drops to 14px type on desktop, looks like a disabled Input and shows the open state", () => {
     render(ui());
     const trigger = screen.getByRole("combobox");
     expect(styleOf(trigger, { media: "(min-width: 768px)" })["font-size"]).toBe("0.875rem");
-    expect(styleOf(trigger, { state: ":disabled" }).opacity).toBe("50%");
-    expect(styleOf(trigger, { state: '[data-state="open"]' })["border-color"]).toBe("var(--border)");
+    expect(styleOf(trigger, { state: ":disabled" })["background-color"]).toBe("var(--muted)");
+    expect(styleOf(trigger, { state: '[data-state="open"]' })["border-color"]).toBe("var(--muted-foreground)");
   });
 
   it("styles a placeholder in the placeholder colour", () => {

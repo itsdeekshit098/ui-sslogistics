@@ -1,6 +1,7 @@
 "use client";
 
 import { driversList as storedDrivers } from "@/store/lists";
+import { phoneDigits } from "@/lib/phone";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
 import { useOptionalToast } from "@ui/components/toast";
@@ -104,7 +105,8 @@ const TripBookingsForm: React.FC<{
     ? vehicles.filter((v) => v.vehicle_type === formData.vehicleType)
     : vehicles;
 
-  const handleSubmit = async () => {
+  /** Everything wrong with the form as it stands; empty means it can be saved. */
+  const collectErrors = (): Record<string, string> => {
     const errors: Record<string, string> = {};
 
     if (!formData.customerName.trim()) {
@@ -161,6 +163,12 @@ const TripBookingsForm: React.FC<{
       errors.notes = `Notes must be ${NOTES_MAX_LENGTH} characters or fewer`;
     }
 
+    return errors;
+  };
+  const canSave = Object.keys(collectErrors()).length === 0;
+
+  const handleSubmit = async () => {
+    const errors = collectErrors();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
       return;
@@ -266,9 +274,11 @@ const TripBookingsForm: React.FC<{
                 <StyledInput2 {...control}
                   disabled={loading}
                   placeholder="10-digit mobile"
+                  inputMode="numeric"
+                  maxLength={10}
                   value={formData.customerPhone}
                   onChange={(e) => {
-                    setFormData((prev) => ({ ...prev, customerPhone: e.target.value }));
+                    setFormData((prev) => ({ ...prev, customerPhone: phoneDigits(e.target.value) }));
                     setFieldErrors((prev) => ({ ...prev, customerPhone: "" }));
                   }}
                 />
@@ -533,7 +543,7 @@ const TripBookingsForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: isEdit ? "Update Booking" : "Save Booking", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: isEdit ? "Update Booking" : "Save Booking", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !canSave }}
       />
 
       <AddDriverModal

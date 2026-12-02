@@ -50,6 +50,18 @@ describe("useVehicleForm", () => {
     expect("id" in result.current.formData).toBe(false);
   });
 
+  it("turns a null company and model from the API into empty strings", () => {
+    const vehicle = baseVehicle({
+      company: null as unknown as string,
+      model: null as unknown as string,
+    });
+    const { result } = renderHook(() =>
+      useVehicleForm({ initialVehicle: vehicle, onSubmit: vi.fn(), onSuccess: vi.fn() }),
+    );
+    expect(result.current.formData.company).toBe("");
+    expect(result.current.formData.model).toBe("");
+  });
+
   it("handleChange updates a field and clears its error", () => {
     const { result } = renderHook(() =>
       useVehicleForm({ onSubmit: vi.fn(), onSuccess: vi.fn() }),

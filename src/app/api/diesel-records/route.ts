@@ -30,7 +30,8 @@ export async function GET(req: Request) {
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
     const pageSize = Math.min(
       200,
-      Math.max(1, Number(searchParams.get("pageSize")) || 10),
+      // `pageSize` is what the screens send; `page_size` is what every other list route takes.
+      Math.max(1, Number(searchParams.get("pageSize") ?? searchParams.get("page_size")) || 10),
     );
 
     const from = (page - 1) * pageSize;

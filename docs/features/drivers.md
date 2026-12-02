@@ -67,7 +67,7 @@ Fields: Full Name (required), Phone (10 digits, must start 6–9), City or area,
 | SQL | `sql/49_drivers_normalized_name_unique.sql` (DB-level exact-normalized-name and licence uniqueness, a hard backstop behind the API's own checks) |
 | Rule file | `.claude/rules/record-deletion.md` ("Deleting a driver") |
 | Tests | `test/app/api/drivers/route.test.ts`, `test/app/api/drivers/duplicates.test.ts` |
-| Flutter | `../mobile_sslogistics/lib/features/drivers/` (`screens/drivers_screen.dart`, `data/driver_repository.dart`, `driver_models.dart`) — does **not** yet handle the similar-name confirm flow; see §8 |
+| Flutter | `../mobile_sslogistics/lib/features/drivers/` (`screens/drivers_screen.dart`, `data/driver_repository.dart`, `driver_models.dart`) — handles the similar-name confirm flow ("Add anyway") and checks the photo link scheme |
 
 ## 7. Why it works this way
 
@@ -85,6 +85,6 @@ This drivers live-test pass (2026-10-31) found and fixed several bugs rather tha
 
 ## 8. Not built / open questions
 
-- **The Flutter app has no handling for the similar-name confirmation flow.** A mobile user trying to add a driver with a name close to an existing one gets a generic error with no way to confirm and proceed — they'd need the web app. See [0008](../decisions/0008-driver-visibility-and-mobile-similar-name.md).
+- **The Flutter app now handles the similar-name confirmation** (Nov–Dec 2026): the add sheet lists the matches and the button becomes "Add anyway", which resends with `confirm_similar`. Changing the name clears the prompt. See [0008](../decisions/0008-driver-visibility-and-mobile-similar-name.md).
 - **Role checks (staff, driver) were tested for this page's visibility and add-only permission**, but the full staff/driver sweep (every control disabled, every write 403'd from a hand-made request) was deferred to a later pass — see the coverage table in `.claude/rules/live-testing.md`.
 - **The phone layout, duplicate-name/licence checks, search, delete gate and effects on attendance/salaries/diesel pickers were all driven live** and passed without changes needed.

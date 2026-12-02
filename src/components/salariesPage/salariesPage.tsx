@@ -462,8 +462,8 @@ export function SalariesPage() {
         <LoadingOverlay busy={fetching}>
           {!query && withoutSalary > 0 && (
             <Paragraph3>
-              {withoutSalary} {withoutSalary === 1 ? "driver has" : "drivers have"} no salary set
-              yet and {withoutSalary === 1 ? "is" : "are"} not in these totals.
+              {withoutSalary} {withoutSalary === 1 ? "driver has" : "drivers have"} no pay worked out
+              yet (no salary set, or no trips entered) and {withoutSalary === 1 ? "is" : "are"} not in these totals.
             </Paragraph3>
           )}
           {!query && setSalariesButton}
@@ -601,8 +601,8 @@ export function SalariesPage() {
           {totals.drivers_without_salary > 0 && (
             <Paragraph5>
               {totals.drivers_without_salary}{" "}
-              {totals.drivers_without_salary === 1 ? "driver has" : "drivers have"} no salary set and{" "}
-              {totals.drivers_without_salary === 1 ? "is" : "are"} left out of the totals. Open a
+              {totals.drivers_without_salary === 1 ? "driver has" : "drivers have"} no pay worked out (no salary set, or
+              no trips entered) and {totals.drivers_without_salary === 1 ? "is" : "are"} left out of the totals. Open a
               driver to set one, or set several together.
             </Paragraph5>
           )}

@@ -11,7 +11,7 @@ import {
   space,
   zIndex,
 } from "../../tokens/tokens";
-import { onDesktop, playOnce, text } from "../../styles/mixins";
+import { colorTransition, focusRing, onDesktop, onHover, onPhone, playOnce, text } from "../../styles/mixins";
 import { ChevronDownIcon } from "../../icons";
 import type { FieldSize } from "../input";
 
@@ -20,57 +20,85 @@ import type { FieldSize } from "../input";
 export const Trigger = styled(SelectPrimitive.Trigger)<{ $fieldSize?: FieldSize }>`
   @layer ui {
     display: flex;
-    height: ${control.height};
+    /* Same height, padding and type as Input, so a Select sits flush beside one. */
+    height: ${control.heightLg};
     width: 100%;
     align-items: center;
     justify-content: space-between;
+    gap: ${space[2]};
     border-radius: ${radius.input};
     border-width: 1px;
     border-style: solid;
     border-color: ${color.input};
     background-color: ${color.background};
-    padding-inline: ${space[4]};
+    padding-inline: ${space[3]};
     padding-block: ${space[2]};
     ${text("base")}
     color: ${color.foreground};
-    box-shadow: ${shadow.sm};
-    transition-property: border-color, box-shadow;
-    transition-timing-function: ${motion.easing};
-    transition-duration: ${motion.duration};
+    text-align: left;
+    cursor: pointer;
+    ${colorTransition}
 
     &[data-placeholder] {
       color: ${color.placeholderForeground};
     }
 
-    &:focus {
-      outline-style: none;
-      border-color: ${color.border};
+    ${onHover(css`
+      &:not(:disabled):not(:focus-visible):not([data-state="open"]) {
+        border-color: ${color.mutedForeground};
+      }
+    `)}
+
+    &:focus-visible {
+      ${focusRing}
     }
 
     &[data-state="open"] {
-      border-color: ${color.border};
+      border-color: ${color.mutedForeground};
     }
 
+    /* The arrow turns over while the list is open. */
+    &[data-state="open"] > svg {
+      rotate: 180deg;
+    }
+
+    /* Looks like a disabled Input. */
     &:disabled {
       cursor: not-allowed;
-      opacity: 50%;
+      background-color: ${color.muted};
+      border-color: ${color.border};
+      color: ${color.mutedForeground};
     }
 
     /* A FormField marks a control with an error aria-invalid. */
     &[aria-invalid="true"] {
       border-color: ${color.destructive};
+
+      &:focus-visible {
+        box-shadow:
+          0 0 0 2px ${color.background},
+          0 0 0 4px ${color.destructive};
+      }
     }
 
     /* The selected value is one line, ellipsised. */
     & > span {
+      min-width: 0;
       overflow: hidden;
       display: -webkit-box;
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 1;
+      text-align: left;
     }
   }
 
+  /* Phones fill the field with the card colour, like Input and the Flutter app. */
+  ${onPhone(css`
+    background-color: ${color.card};
+  `)}
+
   ${onDesktop(css`
+    height: ${control.height};
     ${text("sm")}
   `)}
 
@@ -98,7 +126,9 @@ export const TriggerIcon = styled.i`
 
 export const TriggerChevron = styled(ChevronDownIcon)`
   @layer ui {
-    opacity: 0.5;
+    flex-shrink: 0;
+    color: ${color.mutedForeground};
+    transition: rotate ${motion.duration} ${motion.easing};
   }
 `;
 
@@ -147,10 +177,11 @@ export const Content = styled(SelectPrimitive.Content)<{
     max-height: ${(p) => (p.$maxHeight ? `${p.$maxHeight}px` : "24rem")};
     min-width: 8rem;
     overflow: hidden;
-    border-radius: ${radius.input};
+    /* The same list surface as Combobox. */
+    border-radius: ${radius.base};
     border-width: 1px;
     border-style: solid;
-    border-color: ${color.border};
+    border-color: ${color.popupBorder};
     background-color: ${color.background};
     color: ${color.foreground};
     box-shadow: ${shadow.md};
@@ -170,24 +201,6 @@ export const Content = styled(SelectPrimitive.Content)<{
     &[data-state="closed"] {
       ${playOnce(exit)}
     }
-
-    ${(p) =>
-      p.$position === "popper" &&
-      css`
-        /* A small gap between the trigger and the popover. */
-        &[data-side="bottom"] {
-          translate: 0 0.375rem;
-        }
-        &[data-side="left"] {
-          translate: -0.375rem 0;
-        }
-        &[data-side="right"] {
-          translate: 0.375rem 0;
-        }
-        &[data-side="top"] {
-          translate: 0 -0.375rem;
-        }
-      `}
 
     ${(p) =>
       p.$matchTriggerWidth &&

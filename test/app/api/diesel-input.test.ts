@@ -10,6 +10,14 @@ describe("dieselInputProblem", () => {
     expect(problem({})).toBeNull();
   });
 
+  it.each([["Cash"], ["Card"], ["UPI"], ["Fleet"], [null], [""], [undefined]])("accepts payment method %s", (payment_method) => {
+    expect(problem({ payment_method })).toBeNull();
+  });
+
+  it.each([["cash"], ["Cheque"], [{ a: 1 }], [5]])("refuses payment method %j with a 400, not a database error", (payment_method) => {
+    expect(problem({ payment_method })?.status).toBe(400);
+  });
+
   it.each([
     [{ fill_date: "2999-01-01T10:00:00Z" }],
     [{ fill_date: "nonsense" }],

@@ -2,6 +2,7 @@ import { textFieldsProblem } from "@/lib/textFields";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { supabaseAdmin } from "@/lib/supabase";
+import { likeOrPattern } from "@/lib/escapeLike";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { after } from "next/server";
@@ -42,9 +43,9 @@ export async function GET(req: Request) {
 
     if (search) {
       // Escape characters that have special meaning in PostgREST filter syntax
-      const safe = search.replace(/[,.*()%_]/g, "");
+      const pattern = likeOrPattern(search);
       query = query.or(
-        `name.ilike.%${safe}%,phone.ilike.%${safe}%,location.ilike.%${safe}%`,
+        `name.ilike.${pattern},phone.ilike.${pattern},location.ilike.${pattern}`,
       );
     }
 

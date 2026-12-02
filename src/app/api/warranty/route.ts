@@ -3,6 +3,7 @@ import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { escapeLike } from "@/lib/escapeLike";
 import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { computeWarrantyExpiry } from "@/utils/warrantyExpiry";
 import { getStatusDates, type ExpiryStatus } from "@/utils/expiryStatus";
@@ -56,8 +57,7 @@ export async function GET(req: Request) {
       query = query.lte("warranty_expiry", toDate);
     }
     if (search) {
-      const safe = search.replace(/[,.*()%_]/g, "");
-      query = query.ilike("part_name", `%${safe}%`);
+      query = query.ilike("part_name", `%${escapeLike(search)}%`);
     }
     if (status === "expired") {
       query = query.lt("warranty_expiry", today);

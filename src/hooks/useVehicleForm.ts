@@ -29,7 +29,13 @@ const buildInitialFormData = (vehicle?: Vehicle | null): VehicleFormData => {
   if (!vehicle) return getDefaultVehicleFormData();
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const { id: _id, ...rest } = vehicle;
-  return { ...getDefaultVehicleFormData(), ...rest };
+  // The database returns null for blank text columns (company, model, …).
+  // Spreading those over the "" defaults would hand `null` to a text input,
+  // which React rejects. Skip them so the default (or its own null) stays.
+  const present = Object.fromEntries(
+    Object.entries(rest).filter(([, value]) => value !== null && value !== undefined),
+  );
+  return { ...getDefaultVehicleFormData(), ...present };
 };
 
 /**

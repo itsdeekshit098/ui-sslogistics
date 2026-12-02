@@ -1,6 +1,6 @@
 # 0008 — Driver-role visibility on `/api/drivers`, and Flutter's missing similar-name flow
 
-- **Status:** Accepted (driver-role visibility) / Open (Flutter similar-name flow)
+- **Status:** Accepted (driver-role visibility) / Done 2 Dec 2026 (Flutter similar-name flow)
 - **Date:** 2026-10-31
 - **Area:** drivers (`src/app/api/drivers/route.ts`, `../mobile_sslogistics/lib/features/drivers/`, `lib/features/diesel/`)
 
@@ -37,3 +37,7 @@ A live test of the Drivers module (admin role) found two gaps:
 - `../mobile_sslogistics/lib/features/drivers/data/driver_repository.dart` (`createDriver`) — still needs the confirm-similar flow
 - `docs/features/drivers.md` — §7 and §8
 - `docs/known-issues.md`
+
+## Update, 2 Dec 2026
+
+The Flutter flow was built: `DriverRepository.createDriver` throws a `SimilarDriverException` (carrying the matches) on a 409 `SIMILAR_DRIVER_EXISTS`; the add sheet lists them and the button becomes "Add anyway", which resends with `confirm_similar: true`. Editing the name clears the prompt. The photo-link field also checks for `http://`/`https://` before the request is sent.

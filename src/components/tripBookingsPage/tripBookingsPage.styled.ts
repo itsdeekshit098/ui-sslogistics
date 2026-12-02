@@ -68,6 +68,14 @@ export const Box5 = styled(Box)`
   color: var(--foreground);
 `;
 
+/** A smaller grey line under a figure, always on its own line. */
+export const Sub = styled(Text)`
+  display: block;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+`;
+
 export const Box6 = styled(Box)<{ $bTotalCost?: boolean }>`
   font-size: 0.75rem;
   line-height: var(--tw-leading, calc(1 / 0.75));
@@ -216,9 +224,7 @@ export const Box11 = styled(Box)`
   margin-top: 1rem;
 `;
 
-export const StyledSelectTrigger = styled(SelectTrigger)`
-  background-color: var(--background);
-`;
+export const StyledSelectTrigger = styled(SelectTrigger)``;
 
 export const StyledDatePicker = styled(DatePicker)`
   background-color: var(--background);

@@ -35,7 +35,7 @@ import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Input } from "@ui/components/input";
-import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledDatePicker, StyledSelectTrigger, Text2, Text3, Text4, Text5, Text7, Row4, Row5, Stack2, Stack3, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
+import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledDatePicker, StyledSelectTrigger, Text2, Text3, Text4, Sub, Text7, Row4, Row5, Stack2, Stack3, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
 import { todayInIndia } from "@/lib/dateOnly";
 import { formatDate } from "@/lib/format";
 
@@ -346,7 +346,7 @@ export function TripBookingsPage() {
       : []),
     {
       key: "amounts",
-      header: "Payment / Result",
+      header: "Payment",
       align: "right",
       cell: (b) =>
         b.status === "completed" &&
@@ -359,10 +359,13 @@ export function TripBookingsPage() {
             </Box6>
           </Box4>
         ) : (
-          <Text5>
-            {b.quoted_amount != null ? fmtCurrency(b.quoted_amount) : "—"} /{" "}
-            {fmtCurrency(b.advance_amount || 0)}
-          </Text5>
+          <Box4>
+            {b.quoted_amount != null && (
+              <Box5>Balance due {fmtCurrency(Math.max(b.quoted_amount - (b.advance_amount || 0), 0))}</Box5>
+            )}
+            <Sub>Quoted {b.quoted_amount != null ? fmtCurrency(b.quoted_amount) : "—"}</Sub>
+            <Sub>Advance {fmtCurrency(b.advance_amount || 0)}</Sub>
+          </Box4>
         ),
     },
     {
@@ -373,6 +376,30 @@ export function TripBookingsPage() {
         <Row7 $statusConfirmed={Boolean((b.status) === "confirmed")} $statusCompleted={Boolean(!((b.status) === "confirmed") && ((b.status) === "completed"))}>{TRIP_BOOKING_STATUS_LABELS[b.status]}</Row7>
       ),
     },
+    // Phone only: completing a trip is the most common action, so it gets its own
+    // button on the card instead of living behind "⋯" (desktop has the row icon).
+    ...(isMobile && canEdit
+      ? [
+          {
+            key: "complete",
+            header: "Complete",
+            mobile: "footer" as const,
+            cell: (b: TripBookingWithDetails) =>
+              b.status === "confirmed" ? (
+                <StyledButton
+                  data-testid={`trip-bookings-card-complete-${b.id}`}
+                  onClick={(e: React.MouseEvent) => {
+                    e.stopPropagation();
+                    setCompleteTarget(b);
+                  }}
+                  icon={<CheckCircleIcon size={16} />}
+                >
+                  Complete trip
+                </StyledButton>
+              ) : null,
+          },
+        ]
+      : []),
   ];
 
   const rowActions: RowAction<TripBookingWithDetails>[] = [
