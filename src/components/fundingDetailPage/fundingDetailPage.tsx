@@ -4,7 +4,7 @@ import { css } from "styled-components";
 import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { HandCoinsIcon, ReceiptIcon, CheckCircleIcon, PencilIcon, PlusIcon, UndoIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
@@ -37,10 +37,7 @@ import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
 import { Text } from "@ui/components/text";
 import { Box2, Box3, Box4, Box5, Grid, Paragraph2, Row, Row2, Stack, Text2, Text3, Text4, Text5, Text6 } from "./fundingDetailPage.styled";
 
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 const TABS = [
   { key: "interest", label: "Interest" },

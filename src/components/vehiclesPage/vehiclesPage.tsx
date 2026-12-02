@@ -8,7 +8,7 @@ import { VehicleTypeIcon } from "@/components/vehicleTypeIcon";
 import { Card } from "@ui/components/card";
 import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon, XIcon } from "@ui/icons";
 import { useRouter, useSearchParams } from "next/navigation";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { callApi } from "@/lib/callApi";
 import { useAuth } from "@/context/AuthContext";
@@ -41,23 +41,11 @@ import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
-const DocumentModal = dynamic(
-  () => import("@/components/documentModal").then((m) => m.DocumentModal),
-  { ssr: false },
-);
-const VehicleImagesModal = dynamic(
-  () => import("@/components/vehicleImagesModal").then((m) => m.VehicleImagesModal),
-  { ssr: false },
-);
-const CreateVehicleModal = dynamic(
-  () =>
-    import("@/components/createVehicleModal").then((m) => m.CreateVehicleModal),
-  { ssr: false },
-);
-const EditVehicleModal = dynamic(
-  () => import("@/components/editVehicleModal").then((m) => m.EditVehicleModal),
-  { ssr: false },
-);
+const DocumentModal = lazyModal(() => import("@/components/documentModal").then((m) => m.DocumentModal));
+const VehicleImagesModal = lazyModal(() => import("@/components/vehicleImagesModal").then((m) => m.VehicleImagesModal));
+const CreateVehicleModal = lazyModal(() =>
+    import("@/components/createVehicleModal").then((m) => m.CreateVehicleModal));
+const EditVehicleModal = lazyModal(() => import("@/components/editVehicleModal").then((m) => m.EditVehicleModal));
 import { ErrorState } from "@ui/patterns/errorState";
 import { deleteVehicle } from "@/services/vehiclesService";
 import { EmptyState } from "@ui/patterns/emptyState";

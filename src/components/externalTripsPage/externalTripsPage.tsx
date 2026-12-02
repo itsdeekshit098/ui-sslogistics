@@ -25,7 +25,7 @@ import type {
   ExternalTripSummary,
 } from "./externalTripsPage.types";
 import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Combobox } from "@ui/components/combobox";
@@ -43,14 +43,8 @@ import { todayInIndia } from "@/lib/dateOnly";
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
-const CompletedTripModal = dynamic(
-  () => import("../completedTripModal").then((m) => m.CompletedTripModal),
-  { ssr: false },
-);
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const CompletedTripModal = lazyModal(() => import("../completedTripModal").then((m) => m.CompletedTripModal));
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 export function ExternalTripsPage() {
   const vehicleEmptyMessage = useVehicleEmptyMessage();

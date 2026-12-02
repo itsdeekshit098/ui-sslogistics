@@ -59,7 +59,10 @@ describe("DriversPage data loading", () => {
     await screen.findByText("Ravi Kumar");
 
     fireEvent.click(screen.getByTestId("drivers-delete-btn-7"));
-    fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Delete" }));
+    // The dialog's code is loaded on demand, so wait for the confirm button itself.
+    await waitFor(() =>
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" })),
+    );
 
     expect(await screen.findByText("Driver has records")).toBeInTheDocument();
     expect(screen.getAllByText("Ravi Kumar").length).toBeGreaterThan(0);

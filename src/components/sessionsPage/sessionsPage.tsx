@@ -5,7 +5,7 @@ import React, { useState, useEffect } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
 import { ShieldOffIcon, ShieldCheckIcon, ChevronDownIcon, ChevronRightIcon, LogOutIcon, KeyRoundIcon } from "@ui/icons";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { useAuth } from "@/context/AuthContext";
 import { isSuperAdmin } from "@/lib/routePermissions";
 import { SessionCardsSkeleton, SessionRowsSkeleton } from "./sessionsPageSkeleton";
@@ -22,7 +22,7 @@ import { Box3, Row, Row2, Row3, Row4, Row5, Row6, Stack, Stack2, Stack3, Stack4,
 // Lazy-loaded: only needed once a user opens it, so it shouldn't bloat the
 // initial page chunk that has to load before anything (including the
 // skeleton) can paint.
-const ConfirmModal = dynamic(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal), { ssr: false });
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 /** Format a date string to a short, readable form. */
 function formatDate(dateStr: string | null): string {

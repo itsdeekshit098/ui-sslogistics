@@ -11,7 +11,7 @@ import { actionArea, actionLabel, actionTone, dayHeading, detailRows, entrySubje
 import { todayInIndia } from "@/lib/dateOnly";
 import { callApi } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { Input } from "@ui/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui/components/select";
 import { ActivityIcon, Building2Icon, CalendarIcon, FileTextIcon, FuelIcon, HandCoinsIcon, LandmarkIcon, PackageIcon, RouteIcon, SettingsIcon, ShieldIcon, SlidersIcon, Trash2Icon, TruckIcon, UserCogIcon, UserIcon, UsersIcon, WalletIcon, WrenchIcon } from "@ui/icons";
@@ -38,10 +38,7 @@ import { AppAdminActivityLogButton2, AppAdminActivityLogButton3, AppAdminActivit
 
 // Lazy-loaded: superadmin-only, and opened rarely even by them — it has no
 // business in the chunk that has to land before the feed can paint.
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 const AREA_ICONS: Record<ActionArea, React.ElementType> = {
   vehicle: TruckIcon,

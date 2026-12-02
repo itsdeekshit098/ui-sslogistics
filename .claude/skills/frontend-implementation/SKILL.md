@@ -37,7 +37,7 @@ KEEP IN SYNC: every component, helper and path named below must exist. Update th
 - `src/app/admin/<route>/page.tsx` stays a thin wrapper: `export default function Page() { return <XPage />; }`.
 - Feature code goes in `src/components/<camelCase>/`: `<name>.tsx`, `<name>.types.ts`, `index.ts` (`export *`), plus `<name>.utils.ts` for pure logic (it gets unit-tested) and `<name>.constants.ts` if needed. Files and folders are camelCase; component exports are PascalCase.
 - `"use client"` only where hooks or handlers are needed.
-- Load modals and other heavy children that open on demand with `next/dynamic` and `{ ssr: false }`, as `DriversPage` does.
+- Load modals and other heavy children that open on demand with `lazyModal` (`src/lib/lazyModal.tsx`), as `DriversPage` does; never bare `next/dynamic`, which shows nothing while it downloads.
 - A new page also needs `PAGE_ROLE_MAP` in `src/lib/routePermissions.ts` and an entry in `src/components/layout/navConfig.ts`, with an `accent` colour, because `FloatingActionButton` and the phone drawer read it.
 
 ## 2. Use the primitives, don't hand-roll

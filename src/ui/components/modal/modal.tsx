@@ -87,6 +87,8 @@ const SIZE_WIDTH: Record<ModalSize, string> = {
   xl: "960px",
   full: "100%",
 };
+/** A backdrop click this soon after opening is the tail of a double click on the button that opened it. */
+const OPENING_CLICK_MS = 400;
 const toCss = (v: number | string) => (typeof v === "number" ? `${v}px` : v);
 
 const TONE_ICON = {
@@ -191,6 +193,11 @@ export const Modal: FC<ModalProps> = ({
 
   // A stray click or Escape must not throw away what was typed: it asks first.
   // Cancel and × are deliberate, so they close straight away.
+  const openedAt = useRef(0);
+  useEffect(() => {
+    if (open) openedAt.current = Date.now();
+  }, [open]);
+
   const editedRef = useRef(false);
   const [askDiscard, setAskDiscard] = useState(false);
   const markEdited = () => {
@@ -213,9 +220,11 @@ export const Modal: FC<ModalProps> = ({
   if (!open) return null;
 
   const handleOverlayClick = () => {
+    const pressed = takePressStartedInside();
+    if (Date.now() - openedAt.current < OPENING_CLICK_MS) return;
     // A drag that starts inside the dialog (selecting text in a field) and ends
     // on the backdrop is not a click on the backdrop.
-    if (takePressStartedInside()) return;
+    if (pressed) return;
     if (!disableBackdropClose) dismiss();
   };
 

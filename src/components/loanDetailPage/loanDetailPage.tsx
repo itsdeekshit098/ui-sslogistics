@@ -5,7 +5,7 @@ import { css } from "styled-components";
 import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { CheckCircleIcon, ReceiptIcon, HandCoinsIcon, AlertTriangleIcon, BadgeCheckIcon, UndoIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
@@ -48,10 +48,7 @@ import { Text } from "@ui/components/text";
 import { Box } from "@ui/components/box";
 import { Box2, Box3, Box5, Box6, Box7, Box8, Grid, Grid2, Grid3, Paragraph2, Row, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledBox4 } from "./loanDetailPage.styled";
 
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 const TABS = [
   { key: "schedule", label: "Schedule" },

@@ -10,7 +10,7 @@ import { useLatestOnly } from "@/hooks/useLatestOnly";
 import { callApi, downloadFile } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { Trash2Icon, PencilIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon } from "@ui/icons";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Card } from "@ui/components/card";
@@ -42,14 +42,8 @@ import { formatDate } from "@/lib/format";
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
-const RepairModal = dynamic(
-  () => import("@/components/repairModal").then((m) => m.RepairModal),
-  { ssr: false },
-);
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
+const RepairModal = lazyModal(() => import("@/components/repairModal").then((m) => m.RepairModal));
 
 const DEFAULT_PAGE_SIZE = 10;
 

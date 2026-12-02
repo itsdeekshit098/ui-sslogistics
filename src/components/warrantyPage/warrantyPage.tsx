@@ -11,7 +11,7 @@ import { FilterButton } from "@ui/patterns/filterButton";
 import React, { useState, useEffect, useRef } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { Button } from "@ui/components/button";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { PackageIcon, SlidersHorizontalIcon, PencilIcon, Trash2Icon, SearchIcon, PlusIcon } from "@ui/icons";
@@ -31,14 +31,8 @@ import { formatDate } from "@/lib/format";
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
-const PartModal = dynamic(
-  () => import("@/components/partModal").then((m) => m.PartModal),
-  { ssr: false },
-);
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const PartModal = lazyModal(() => import("@/components/partModal").then((m) => m.PartModal));
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 const STATUS_OPTIONS: { value: WarrantyStatusFilter; label: string }[] = [
   { value: "all", label: "All" },

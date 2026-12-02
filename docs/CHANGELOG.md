@@ -4,6 +4,8 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/mobile-web-parity`, not yet pushed)
 
+- **Dialogs (web):** dialog code now downloads in the background after a page loads; opening one early shows a spinner, and a failed or stuck download says so and offers a reload. A double click on the button no longer closes the dialog it just opened.
+- **Speed (operator):** API functions run in Singapore (`vercel.json`, `sin1`), beside the production database, instead of Virginia.
 - **Complete trip (web and app):** the cost fields no longer show a double ₹; money shows paise only when there are any; profit shows "—" until Diesel and Driver are entered; names and places are capitalised when you leave the field; the booking's customer, route and dates fold into a one-line summary with "Edit details"; Save is disabled until the required fields are filled (here and on New Trip Booking). Trip cards show "Balance due" with quoted and advance underneath, and phone cards have a "Complete trip" button.
 - **Warranty part form (web):** Save is disabled until the required fields are filled; the Expiry Date (auto) box looks like a worked-out figure, not an editable field; the warranty number and its unit share the row evenly; placeholders match the other forms. On phones, date pickers and text areas now use the same card colour as the other fields.
 - **Swap button (web):** same corners as the inputs, right-aligned between From and To.

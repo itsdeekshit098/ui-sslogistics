@@ -10,7 +10,7 @@ import { useChangeData } from "@/hooks/useChangeData";
 import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import type { Driver } from "./driversPage.types";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Badge } from "@ui/components/badge";
@@ -24,14 +24,8 @@ import { Box2, Box3, Box4, Box5, Box6, Box7, DriversSearchInput, StyledCheckCirc
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
-const AddDriverModal = dynamic(
-  () => import("@/components/addDriverModal").then((m) => m.AddDriverModal),
-  { ssr: false },
-);
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const AddDriverModal = lazyModal(() => import("@/components/addDriverModal").then((m) => m.AddDriverModal));
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 const DEFAULT_PAGE_SIZE = 10;
 

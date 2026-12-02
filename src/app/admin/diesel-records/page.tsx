@@ -10,7 +10,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useSearchParams, useRouter } from "next/navigation";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { Tooltip } from "@ui/components/tooltip";
 import { Spinner } from "@ui/components/spinner";
 import { CardListSkeleton } from "@ui/patterns/cardListSkeleton";
@@ -32,18 +32,12 @@ import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Di
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
-const CreateDieselModal = dynamic(
-  () => import("@/components/createDieselModal").then((m) => m.CreateDieselModal),
-  { ssr: false },
-);
-const EditDieselModal = dynamic(
+const CreateDieselModal = lazyModal(() => import("@/components/createDieselModal").then((m) => m.CreateDieselModal));
+const EditDieselModal = lazyModal(
   () => import("@/components/editDieselModal").then((m) => m.EditDieselModal),
-  { ssr: false },
+  ({ record }) => record != null,
 );
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 export default function DieselRecordsPage() {
   const vehicleEmptyMessage = useVehicleEmptyMessage();
