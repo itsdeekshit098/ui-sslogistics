@@ -12,7 +12,7 @@ import { useChangeData } from "@/hooks/useChangeData";
 import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import type { Technician } from "./techniciansPage.types";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Badge } from "@ui/components/badge";
@@ -27,14 +27,8 @@ import { Box2, Box3, Box4, Box5, Box6, Box7, Row, Row2, StyledCheckCircleIcon, S
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
-const AddTechnicianModal = dynamic(
-  () => import("@/components/addTechnicianModal").then((m) => m.AddTechnicianModal),
-  { ssr: false },
-);
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const AddTechnicianModal = lazyModal(() => import("@/components/addTechnicianModal").then((m) => m.AddTechnicianModal));
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 const DEFAULT_PAGE_SIZE = 10;
 

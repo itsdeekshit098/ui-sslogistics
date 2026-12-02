@@ -7,7 +7,7 @@ import { useOptionalToast } from "@ui/components/toast";
 import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
@@ -25,14 +25,8 @@ import {
 } from "./bankAccountsPage.types";
 import { BankAccountsSearchInput, Box2, Box3, Box4, Box5, Box6, Stack, Text2, Text3, Text4, Text5 } from "./bankAccountsPage.styled";
 
-const BankAccountModal = dynamic(
-  () => import("@/components/bankAccountModal").then((m) => m.BankAccountModal),
-  { ssr: false },
-);
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const BankAccountModal = lazyModal(() => import("@/components/bankAccountModal").then((m) => m.BankAccountModal));
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 export function BankAccountsPage() {
   const { toast } = useOptionalToast();

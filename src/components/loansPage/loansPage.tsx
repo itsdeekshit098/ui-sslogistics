@@ -9,7 +9,7 @@ import { PeriodStepper } from "@ui/patterns/periodStepper";
 import React, { useEffect, useRef, useState } from "react";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useLoadData } from "@/hooks/useLoadData";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { useRouter } from "next/navigation";
 import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, FileTextIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
@@ -67,22 +67,10 @@ import {
 import { Text } from "@ui/components/text";
 import { Box10, Box13, Box14, Box15, Box16, Box17, Box18, Box2, Box5, Box6, Box7, Box8, Box9, Grid, LoansSearchInput, Paragraph2, Row, Row2, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledList, StyledLookupSelect, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, FilterCombobox, StyledBox3, SkeletonInstallment, ToolbarActions, DrawerSelectTrigger } from "./loansPage.styled";
 
-const LoanModal = dynamic(
-  () => import("@/components/loanModal").then((m) => m.LoanModal),
-  { ssr: false },
-);
-const FundingModal = dynamic(
-  () => import("@/components/fundingModal").then((m) => m.FundingModal),
-  { ssr: false },
-);
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
-const LoanAttachmentsModal = dynamic(
-  () => import("@/components/loanAttachmentsModal").then((m) => m.LoanAttachmentsModal),
-  { ssr: false },
-);
+const LoanModal = lazyModal(() => import("@/components/loanModal").then((m) => m.LoanModal));
+const FundingModal = lazyModal(() => import("@/components/fundingModal").then((m) => m.FundingModal));
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
+const LoanAttachmentsModal = lazyModal(() => import("@/components/loanAttachmentsModal").then((m) => m.LoanAttachmentsModal));
 
 type TabKey = "loans" | "fundings" | "lent" | "calendar";
 

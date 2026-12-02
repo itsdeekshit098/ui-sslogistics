@@ -12,7 +12,7 @@ import { useOptionalToast } from "@ui/components/toast";
 import React, { useEffect, useRef, useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { useRouter } from "next/navigation";
 import { PencilIcon, Trash2Icon, Building2Icon, AlertTriangleIcon, HandCoinsIcon, CheckCircleIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
@@ -32,14 +32,8 @@ import type { Client, ClientSummary } from "./clientsPage.types";
 import { getVehicleTypeLabel } from "./clientsPage.utils";
 import { Box2, Box3, Box4, Box5, ClientsSearchInput, Grid, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledUserIcon, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger } from "./clientsPage.styled";
 
-const ClientModal = dynamic(
-  () => import("@/components/clientModal").then((m) => m.ClientModal),
-  { ssr: false },
-);
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const ClientModal = lazyModal(() => import("@/components/clientModal").then((m) => m.ClientModal));
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 export function ClientsPage() {
   const { toast } = useOptionalToast();

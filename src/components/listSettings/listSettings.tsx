@@ -6,7 +6,7 @@ import { useAppDispatch } from "@/store/hooks";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { Trash2Icon, SlidersIcon, PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
@@ -16,10 +16,7 @@ import { Card, CardDescription, CardHeader } from "@ui/components/card";
 import type { LookupOption } from "@/components/lookupSelect";
 import { Box2, Box3, Box4, Row, Row2, Row3, Row4, Row5, StyledButton, StyledCardContent, StyledList, Text2, LoadingRows } from "./listSettings.styled";
 
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 // The lists exposed for management here. A category only needs adding to this
 // array to become editable — the table and the API are generic

@@ -13,7 +13,7 @@ import React, { useState, useEffect, useCallback, useRef } from "react";
 import { useLatestOnly } from "@/hooks/useLatestOnly";
 import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
@@ -34,14 +34,8 @@ import { Box2, Box3, Box4, Box5, Box6, EntitiesSearchInput, Stack, Text2, Text3,
 
 // Lazy-loaded: only needed once a user opens one of these, so they shouldn't
 // bloat the initial page chunk that has to load before anything can paint.
-const EntityModal = dynamic(
-  () => import("@/components/entityModal").then((m) => m.EntityModal),
-  { ssr: false },
-);
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const EntityModal = lazyModal(() => import("@/components/entityModal").then((m) => m.EntityModal));
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 const FILTER_TABS = [
   { key: "all", label: "All" },

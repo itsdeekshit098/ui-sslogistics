@@ -20,7 +20,7 @@ import type {
   TripBookingSummary,
 } from "./tripBookingsPage.types";
 import { useVehicles } from "@/hooks/useVehicles";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
@@ -42,18 +42,9 @@ import { formatDate } from "@/lib/format";
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
-const TripBookingModal = dynamic(
-  () => import("../tripBookingModal").then((m) => m.TripBookingModal),
-  { ssr: false },
-);
-const CompletedTripModal = dynamic(
-  () => import("../completedTripModal").then((m) => m.CompletedTripModal),
-  { ssr: false },
-);
-const ConfirmModal = dynamic(
-  () => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal),
-  { ssr: false },
-);
+const TripBookingModal = lazyModal(() => import("../tripBookingModal").then((m) => m.TripBookingModal));
+const CompletedTripModal = lazyModal(() => import("../completedTripModal").then((m) => m.CompletedTripModal));
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 function todayStr(): string {
   return todayInIndia();

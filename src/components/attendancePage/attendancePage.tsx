@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callApi, downloadFile } from "@/lib/callApi";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { CalendarIcon, CheckIcon, SearchIcon, UndoIcon, UsersIcon, DownloadIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
@@ -43,14 +43,12 @@ import { Calendar } from "@ui/components/datePicker";
 import { Popover } from "@ui/components/popover";
 import { DateLabel, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledStepper } from "./attendancePage.styled";
 
-const ConfirmModal = dynamic(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal), {
-  ssr: false,
-});
+const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 // Only opened from a row, and only for admins.
-const ShiftCountModal = dynamic(
+const ShiftCountModal = lazyModal(
   () => import("./shiftCountModal").then((m) => m.ShiftCountModal),
-  { ssr: false },
+  ({ driver }) => driver != null,
 );
 
 type View = "day" | "month";

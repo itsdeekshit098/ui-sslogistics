@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callApi, downloadFile } from "@/lib/callApi";
-import dynamic from "next/dynamic";
+import { lazyModal } from "@/lib/lazyModal";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { AlertTriangleIcon, ChevronLeftIcon, ChevronRightIcon, DownloadIcon, HandCoinsIcon, SearchIcon, WalletIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
@@ -28,22 +28,16 @@ import { Popover } from "@ui/components/popover";
 import { Box10, Box2, Box3, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row3, Row4, Row5, Row6, Row7, Row8, Row9, MonthLabel, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, Text7, StyledStepper } from "./salariesPage.styled";
 
 // Lazy-loaded: only needed once a driver is opened.
-const SalaryDriverModal = dynamic(
+const SalaryDriverModal = lazyModal(
   () => import("./salaryDriverModal").then((m) => m.SalaryDriverModal),
-  { ssr: false },
+  ({ driverId }) => driverId != null,
 );
 
 // Lazy-loaded: only needed when several salaries are being set.
-const SetSalariesModal = dynamic(
-  () => import("./setSalariesModal").then((m) => m.SetSalariesModal),
-  { ssr: false },
-);
+const SetSalariesModal = lazyModal(() => import("./setSalariesModal").then((m) => m.SetSalariesModal));
 
 // Lazy-loaded: only needed once an advance is being recorded.
-const AddAdvanceModal = dynamic(
-  () => import("./addAdvanceModal").then((m) => m.AddAdvanceModal),
-  { ssr: false },
-);
+const AddAdvanceModal = lazyModal(() => import("./addAdvanceModal").then((m) => m.AddAdvanceModal));
 
 const DESCRIPTION =
   "Each driver's monthly pay, worked out from attendance, advances and deductions.";

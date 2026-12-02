@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { styleOf, hasLockedRule } from "@test/uiStyles";
 import {
@@ -11,7 +11,17 @@ import {
   ModalFooter,
 } from "@ui/components/modal";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+});
+
+// Each reading of the clock is a second later, so a backdrop click is never
+// taken for the tail of the click that opened the dialog.
+beforeEach(() => {
+  let now = 1_000_000;
+  vi.spyOn(Date, "now").mockImplementation(() => (now += 1_000));
+});
 
 describe("Modal", () => {
   it("renders nothing when closed", () => {
@@ -162,6 +172,20 @@ describe("Modal", () => {
     expect(edit).toHaveAccessibleName("Edit");
     expect(confirm).toHaveAccessibleName("Confirm");
     expect(document.querySelectorAll("#modal-title")).toHaveLength(0);
+  });
+
+  it("ignores a backdrop click that is the tail of the double click that opened it", () => {
+    vi.spyOn(Date, "now").mockReturnValue(1_000_000);
+    const onOpenChange = vi.fn();
+    render(
+      <Modal open onOpenChange={onOpenChange}>
+        <ModalContent>
+          <ModalTitle>T</ModalTitle>
+        </ModalContent>
+      </Modal>,
+    );
+    fireEvent.click(document.querySelector('[data-ui="modal-overlay"]')!);
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 
   it("a drag that starts inside the dialog and ends on the backdrop does not close it", () => {
