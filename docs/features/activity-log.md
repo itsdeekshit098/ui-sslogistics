@@ -21,7 +21,7 @@ Desktop: title, entry count, **Refresh**, **Clear Old Logs**, then the entries (
 
 Each entry is one row: an icon for the part of the system (truck, fuel, wallet…) coloured by what was done (green added, blue changed, amber undone or reversed, red removed), what was done in words ("Reversed loan payment"), what it was done to (a vehicle number or name, else the record it belongs to such as "Driver #107"), who did it and the time. Opening a row shows every recorded field in full, including long text.
 
-Phone (390px): the same rows; the buttons are icons and more entries load as you scroll.
+Phone (390px): the same rows under a "Search person" box, a Filters button and a "⋯" menu (Refresh, and for a super admin Clear old logs); more entries load as you scroll.
 
 Mobile app: the same labels, colours and day headings, as cards that open in place.
 

@@ -6,11 +6,10 @@ export interface MobileDashboardModule {
   description: string;
   href: string;
   icon: typeof LayoutDashboardIcon;
-  /** The icon's colour, as CSS (light and dark) */
+  /** The desktop card's icon colour; not used on phones. */
   color: RuleSet<object>;
-  /** The icon tile's background, as CSS (light and dark) */
+  /** The desktop card's icon background; not used on phones. */
   bgColor: RuleSet<object>;
-  /** Hex module colour for the tile's accent strip and shadow */
   accent: string;
   enabled: boolean;
 }
@@ -18,7 +17,9 @@ export interface MobileDashboardModule {
 export interface MobileDashboardProps {
   name: string | null;
   role: string | null;
-  /** Auth still resolving — module grid shows placeholders */
+  /** Auth still resolving — the tiles show placeholders */
   loading: boolean;
   modules: MobileDashboardModule[];
+  /** Red counts by page href ("/admin/trip-bookings": 1). Zero or missing shows none. */
+  counts?: Record<string, number>;
 }

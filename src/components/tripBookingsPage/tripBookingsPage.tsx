@@ -37,6 +37,8 @@ import { Box } from "@ui/components/box";
 import { Input } from "@ui/components/input";
 import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledDatePicker, StyledSelectTrigger, Text2, Text3, Text4, Sub, Text7, Row4, Row5, Stack2, Stack3, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
 import { todayInIndia } from "@/lib/dateOnly";
+import { TripBookingsPhone } from "./tripBookingsPhone";
+import { previousDay, type TripTab } from "./tripBookingsPhone.utils";
 import { formatDate } from "@/lib/format";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
@@ -56,6 +58,24 @@ function isOverdue(booking: TripBookingWithDetails): boolean {
 
 function isToday(booking: TripBookingWithDetails): boolean {
   return booking.status === "confirmed" && booking.start_date === todayStr();
+}
+
+/** The list a phone tab shows, keeping the search. */
+function filtersForTab(tab: TripTab, base: TripBookingFilters): TripBookingFilters {
+  const reset = { ...base, onDate: "", fromDate: "", toDate: "", upcoming: false, page: 1 };
+  if (tab === "upcoming") return { ...reset, status: "confirmed", upcoming: true };
+  // Confirmed trips that started before today: the server's "overdue".
+  if (tab === "to_close") return { ...reset, status: "confirmed", toDate: previousDay(todayStr()) };
+  return { ...reset, status: "completed" };
+}
+
+/** Which phone tab a loaded list belongs to; null for anything Filters chose (Cancelled, a date). */
+function tabOf(f: TripBookingFilters): TripTab | null {
+  if (f.onDate || f.fromDate) return null;
+  if (f.status === "confirmed" && f.upcoming && !f.toDate) return "upcoming";
+  if (f.status === "confirmed" && !f.upcoming && f.toDate === previousDay(todayStr())) return "to_close";
+  if (f.status === "completed" && !f.toDate) return "completed";
+  return null;
 }
 
 export function TripBookingsPage() {
@@ -97,6 +117,9 @@ export function TripBookingsPage() {
   // older answer that arrives late is dropped.
   const requested = useRef<TripBookingFilters>(getDefaultTripBookingFilters());
   const requestNumber = useRef(0);
+  // The phone tab last asked for: it is selected the moment it is tapped,
+  // while its list loads, rather than when the answer arrives.
+  const [wantedTab, setWantedTab] = useState<TripTab | null>(null);
   const [showModal, setShowModal] = useState(false);
   const [editRecord, setEditRecord] = useState<TripBookingWithDetails | null>(null);
   const [completedEdit, setCompletedEdit] = useState<TripBookingWithDetails | null>(null);
@@ -115,6 +138,7 @@ export function TripBookingsPage() {
         if (f.fromDate) p.set("from_date", f.fromDate);
         if (f.toDate) p.set("to_date", f.toDate);
       }
+      if (f.upcoming) p.set("upcoming", "true");
       if (f.search.trim()) p.set("search", f.search.trim());
       p.set("page", String(f.page));
       p.set("page_size", String(f.pageSize));
@@ -158,21 +182,26 @@ export function TripBookingsPage() {
     (f: TripBookingFilters, opts?: { includeSummary?: boolean }) => {
       setFetching(true);
       setError(null);
+      setWantedTab(tabOf(f));
       return loadBookings(f, opts);
     },
     [loadBookings],
   );
 
+  // Phones open on Upcoming; desktop on every confirmed trip. Runs again if
+  // the width check settles after sign-in, so the right list is loaded.
   useEffect(() => {
     if (!authLoading) {
       const bookingIdParam = searchParams.get("booking_id");
       const initial = bookingIdParam
         ? { ...getDefaultTripBookingFilters(), status: "all" as const }
-        : getDefaultTripBookingFilters();
+        : isMobile
+          ? filtersForTab("upcoming", getDefaultTripBookingFilters())
+          : getDefaultTripBookingFilters();
       void loadBookings(initial);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading]);
+  }, [authLoading, isMobile]);
 
   const openDrawer = () => {
     setDrawerFilters({ ...filters });
@@ -181,7 +210,14 @@ export function TripBookingsPage() {
 
   const applyDrawerFilters = () => {
     stopSearchTimer();
-    const next: TripBookingFilters = { ...drawerFilters, search: searchText, page: 1 };
+    // Upcoming (a phone tab) only narrows confirmed trips; another status
+    // picked in Filters replaces it.
+    const next: TripBookingFilters = {
+      ...drawerFilters,
+      upcoming: drawerFilters.upcoming && drawerFilters.status === "confirmed",
+      search: searchText,
+      page: 1,
+    };
     fetchBookings(next);
     setDrawerOpen(false);
   };
@@ -194,7 +230,9 @@ export function TripBookingsPage() {
   const clearAllFilters = () => {
     stopSearchTimer();
     setSearchText("");
-    const defaults = getDefaultTripBookingFilters();
+    const defaults = isMobile
+      ? filtersForTab("upcoming", getDefaultTripBookingFilters())
+      : getDefaultTripBookingFilters();
     setDrawerFilters(defaults);
     fetchBookings(defaults);
     setDrawerOpen(false);
@@ -267,7 +305,16 @@ export function TripBookingsPage() {
     filters.search,
   ].filter(Boolean).length;
 
-  const hasActiveFilters = activeFilterCount > 0;
+  // On phones the tab sets the status and dates, so only what Filters added counts.
+  const phoneTab = tabOf(filters);
+  // While another tab's list loads (or if it failed), show that tab with
+  // placeholders in it, not the old tab's trips under a progress bar.
+  const shownTab = wantedTab !== null && (fetching || error) ? wantedTab : phoneTab;
+  const switchingTab = fetching && shownTab !== phoneTab;
+  const phoneFilterCount = phoneTab
+    ? [filters.search].filter(Boolean).length
+    : activeFilterCount;
+  const hasActiveFilters = (isMobile ? phoneFilterCount : activeFilterCount) > 0;
 
   const fmtCurrency = (v: number) => `₹${Number(v).toLocaleString("en-IN")}`;
 
@@ -430,163 +477,10 @@ export function TripBookingsPage() {
   const total = (value: string | number) =>
     fetching ? <Skeleton width="4rem" height="1.25rem" /> : summaryLoaded ? value : "—";
 
-  if (authLoading) return <PageSkeleton variant="admin" />;
-  if (error && bookings.length === 0)
+  // The filter drawer, forms and confirm dialog, shared by the phone and desktop layouts.
+  function renderOverlays() {
     return (
-      <ErrorState
-        title="Error"
-        description={error}
-        onRetry={() => fetchBookings(requested.current)}
-      />
-    );
-
-  return (
-    <Box7>
-      <PageHeader
-        title="Trips"
-        description="Plan trips, complete them, and review final costs and profit in one place."
-        actions={
-          canEdit ? (
-            <>
-              <StyledButton variant="outline" onClick={() => setShowDirectComplete(true)} icon={<CheckCircleIcon size={16} />}>
-                Record Completed Trip
-              </StyledButton>
-            </>
-          ) : undefined
-        }
-        primaryAction={
-          canEdit
-            ? { label: "New Booking", testId: "trip-bookings-add-btn", onClick: handleAddNew }
-            : undefined
-        }
-      />
-
-      <Stack className="ss-panel">
-        {/* ── Summary Strip ── */}
-        <Box8>
-          <Grid
-            className="ss-stat-strip"
-            data-testid="trip-bookings-summary"
-          >
-            <Stack2>
-              <StyledText>Upcoming</StyledText>
-              <StyledText2>{total(summary.upcomingCount)}</StyledText2>
-            </Stack2>
-            <Stack2>
-              <StyledText>Overdue</StyledText>
-              <StyledText3>
-                {total(summary.overdueCount)}
-              </StyledText3>
-            </Stack2>
-            <Stack2>
-              <StyledText>Completed</StyledText>
-              <StyledText2>{total(summary.completedCount)}</StyledText2>
-            </Stack2>
-            <Stack2>
-              <StyledText>Cancelled</StyledText>
-              <StyledText2>{total(summary.cancelledCount)}</StyledText2>
-            </Stack2>
-            <Stack2>
-              <StyledText>Completed Revenue</StyledText>
-              <StyledText2>{total(fmtCurrency(summary.totalReceived))}</StyledText2>
-            </Stack2>
-            <Stack2>
-              <StyledText>Completed Profit</StyledText>
-              <StyledText4 $summaryTotalProfit={Boolean(summary.totalProfit >= 0)}>
-                {total(fmtCurrency(summary.totalProfit))}
-              </StyledText4>
-            </Stack2>
-          </Grid>
-        </Box8>
-
-        {/* ── Content ── */}
-        <Box9>
-          <Row2>
-            <Box10>
-              <Input
-                data-testid="trip-bookings-search-input"
-                placeholder="Search customer name or phone..."
-                value={searchText}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                clearable
-                clearLabel="Clear search"
-                onClear={() => runSearch("")}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") runSearch((e.target as HTMLInputElement).value);
-                }}
-                icon={<SearchIcon size={16} />}
-              />
-            </Box10>
-            <Row3>
-              {hasActiveFilters && (
-                <StyledButton2 variant="ghost" size="sm" onClick={clearAllFilters}>
-                  Clear all
-                </StyledButton2>
-              )}
-              <StyledButton3
-                onClick={openDrawer}
-                showLabel="desktop"
-                count={activeFilterCount}
-              />
-            </Row3>
-          </Row2>
-
-          {error ? (
-            <ErrorState
-              title="Couldn't load trip bookings"
-              description={error}
-              onRetry={() => fetchBookings(filters)}
-            />
-          ) : !fetching && displayData.length === 0 ? (
-            <EmptyState
-              title="No trip bookings found"
-              description={
-                hasActiveFilters
-                  ? "Try adjusting your filters."
-                  : "Record a customer's advance booking so it's not forgotten."
-              }
-              actionLabel={hasActiveFilters ? "Clear Filters" : "New Booking"}
-              onAction={hasActiveFilters ? clearAllFilters : handleAddNew}
-              icon={ClockIcon}
-            />
-          ) : (
-            <>
-              {/* Table — ListTable renders it as cards below md */}
-              <ListTable caption="Trip bookings"
-                columns={columns}
-                data={displayData}
-                rowKey={(b) => String(b.id)}
-                loading={fetching}
-                showActions={canEdit}
-                rowActions={shownActions}
-                rowCss={(b) =>
-                  isOverdue(b)
-                    ? css`background-color: rgba(220, 38, 38, 0.04);`
-                    : isToday(b)
-                      ? css`background-color: rgba(217, 119, 6, 0.05);`
-                      : undefined
-                }
-              />
-            
-
-            </>
-          )}
-
-          {totalRecords > 0 && (
-            <Box11>
-              <Pagination
-                page={filters.page}
-                totalCount={totalRecords}
-                pageSize={filters.pageSize}
-                loading={fetching}
-                onPageChange={handlePageChange}
-                onPageSizeChange={handlePageSizeChange}
-              />
-            </Box11>
-          )}
-        </Box9>
-      </Stack>
-
+      <>
       {/* ── Filter Drawer ── */}
       <FilterDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} onApply={applyDrawerFilters}>
         <Stack3>
@@ -735,6 +629,216 @@ export function TripBookingsPage() {
         isLoading={cancel.loading}
         error={cancel.error}
       />
+      </>
+    );
+  }
+
+  if (authLoading) return <PageSkeleton variant="admin" />;
+  if (error && bookings.length === 0)
+    return (
+      <ErrorState
+        title="Error"
+        description={error}
+        onRetry={() => fetchBookings(requested.current)}
+      />
+    );
+
+  if (isMobile) {
+    return (
+      <Box7>
+        <PageHeader
+          title="Trips"
+          primaryAction={
+            canEdit ? { label: "New booking", testId: "trip-bookings-add-btn", onClick: handleAddNew } : undefined
+          }
+        />
+        <TripBookingsPhone
+          bookings={displayData}
+          fetching={fetching}
+          error={error}
+          summary={summary}
+          summaryLoaded={summaryLoaded}
+          today={todayStr()}
+          tab={shownTab}
+          switchingTab={switchingTab}
+          onTabChange={(tab) => {
+            stopSearchTimer();
+            fetchBookings(filtersForTab(tab, { ...requested.current, search: searchText }));
+          }}
+          searchText={searchText}
+          onSearchChange={handleSearchChange}
+          onSearchClear={() => runSearch("")}
+          onOpenFilters={openDrawer}
+          activeFilterCount={phoneFilterCount}
+          hasActiveFilters={hasActiveFilters}
+          onClearFilters={clearAllFilters}
+          onRetry={() => fetchBookings(requested.current)}
+          page={filters.page}
+          pageSize={filters.pageSize}
+          totalRecords={totalRecords}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+          canEdit={canEdit}
+          canManage={canManage}
+          onAddNew={handleAddNew}
+          onRecordUnbooked={() => setShowDirectComplete(true)}
+          onCloseTrip={(b) => setCompleteTarget(b)}
+          onEdit={handleEdit}
+          onCancelBooking={(b) => setCancelTarget(b)}
+        />
+        {renderOverlays()}
+      </Box7>
+    );
+  }
+
+  return (
+    <Box7>
+      <PageHeader
+        title="Trips"
+        description="Plan trips, complete them, and review final costs and profit in one place."
+        actions={
+          canEdit ? (
+            <>
+              <StyledButton variant="outline" onClick={() => setShowDirectComplete(true)} icon={<CheckCircleIcon size={16} />}>
+                Record Completed Trip
+              </StyledButton>
+            </>
+          ) : undefined
+        }
+        primaryAction={
+          canEdit
+            ? { label: "New Booking", testId: "trip-bookings-add-btn", onClick: handleAddNew }
+            : undefined
+        }
+      />
+
+      <Stack className="ss-panel">
+        {/* ── Summary Strip ── */}
+        <Box8>
+          <Grid
+            className="ss-stat-strip"
+            data-testid="trip-bookings-summary"
+          >
+            <Stack2>
+              <StyledText>Upcoming</StyledText>
+              <StyledText2>{total(summary.upcomingCount)}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Overdue</StyledText>
+              <StyledText3>
+                {total(summary.overdueCount)}
+              </StyledText3>
+            </Stack2>
+            <Stack2>
+              <StyledText>Completed</StyledText>
+              <StyledText2>{total(summary.completedCount)}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Cancelled</StyledText>
+              <StyledText2>{total(summary.cancelledCount)}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Completed Revenue</StyledText>
+              <StyledText2>{total(fmtCurrency(summary.totalReceived))}</StyledText2>
+            </Stack2>
+            <Stack2>
+              <StyledText>Completed Profit</StyledText>
+              <StyledText4 $summaryTotalProfit={Boolean(summary.totalProfit >= 0)}>
+                {total(fmtCurrency(summary.totalProfit))}
+              </StyledText4>
+            </Stack2>
+          </Grid>
+        </Box8>
+
+        {/* ── Content ── */}
+        <Box9>
+          <Row2>
+            <Box10>
+              <Input
+                data-testid="trip-bookings-search-input"
+                placeholder="Search customer name or phone..."
+                value={searchText}
+                onChange={(e) => handleSearchChange(e.target.value)}
+                clearable
+                clearLabel="Clear search"
+                onClear={() => runSearch("")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") runSearch((e.target as HTMLInputElement).value);
+                }}
+                icon={<SearchIcon size={16} />}
+              />
+            </Box10>
+            <Row3>
+              {hasActiveFilters && (
+                <StyledButton2 variant="ghost" size="sm" onClick={clearAllFilters}>
+                  Clear all
+                </StyledButton2>
+              )}
+              <StyledButton3
+                onClick={openDrawer}
+                showLabel="desktop"
+                count={activeFilterCount}
+              />
+            </Row3>
+          </Row2>
+
+          {error ? (
+            <ErrorState
+              title="Couldn't load trip bookings"
+              description={error}
+              onRetry={() => fetchBookings(filters)}
+            />
+          ) : !fetching && displayData.length === 0 ? (
+            <EmptyState
+              title="No trip bookings found"
+              description={
+                hasActiveFilters
+                  ? "Try adjusting your filters."
+                  : "Record a customer's advance booking so it's not forgotten."
+              }
+              actionLabel={hasActiveFilters ? "Clear Filters" : "New Booking"}
+              onAction={hasActiveFilters ? clearAllFilters : handleAddNew}
+              icon={ClockIcon}
+            />
+          ) : (
+            <>
+              {/* Table — ListTable renders it as cards below md */}
+              <ListTable caption="Trip bookings"
+                columns={columns}
+                data={displayData}
+                rowKey={(b) => String(b.id)}
+                loading={fetching}
+                showActions={canEdit}
+                rowActions={shownActions}
+                rowCss={(b) =>
+                  isOverdue(b)
+                    ? css`background-color: rgba(220, 38, 38, 0.04);`
+                    : isToday(b)
+                      ? css`background-color: rgba(217, 119, 6, 0.05);`
+                      : undefined
+                }
+              />
+            
+
+            </>
+          )}
+
+          {totalRecords > 0 && (
+            <Box11>
+              <Pagination
+                page={filters.page}
+                totalCount={totalRecords}
+                pageSize={filters.pageSize}
+                loading={fetching}
+                onPageChange={handlePageChange}
+                onPageSizeChange={handlePageSizeChange}
+              />
+            </Box11>
+          )}
+        </Box9>
+      </Stack>
+
+      {renderOverlays()}
     </Box7>
   );
 }

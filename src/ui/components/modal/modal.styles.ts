@@ -100,6 +100,9 @@ export const Content = styled.div.attrs<{ $maxWidth?: string; $height?: string; 
     }
 
     ${media.narrow} {
+      /* Edge to edge: a caller's own width (some forms set 95vw for desktop)
+         would otherwise leave a gap either side of the sheet. */
+      width: 100% !important;
       max-width: 100% !important;
       max-height: 92dvh !important;
       border-radius: ${radius.phoneSheet} ${radius.phoneSheet} 0 0 !important;
@@ -229,6 +232,11 @@ export const Body = styled.div`
     /* Required for a flex child to shrink below its content size. */
     min-height: 0;
     padding: ${space[2]} ${space[6]} ${space[6]};
+
+    /* The same 20px edge as the sheet's title and buttons. */
+    ${media.narrow} {
+      padding-inline: 1.25rem !important;
+    }
   `)}
 `;
 
@@ -247,9 +255,12 @@ export const Footer = styled.div`
     border-top: 1px solid ${color.border};
 
     /* Full-width, thumb-sized footer buttons */
+    /* One surface with the sheet (a grey shelf made Cancel a dark block in
+       dark mode), and the same 20px edge as the fields above. */
     ${media.narrow} {
-      padding: 0.75rem 1rem !important;
+      padding: 0.75rem 1.25rem !important;
       border-top: 1px solid ${color.border};
+      background-color: ${color.card};
 
       & > button,
       & > a {

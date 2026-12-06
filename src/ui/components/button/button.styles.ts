@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import { color, control, fontWeight, mix, radius, space } from "../../tokens/tokens";
-import { colorTransition, focusRing, onHover, text } from "../../styles/mixins";
+import { colorTransition, focusRing, onHover, onPhone, text } from "../../styles/mixins";
 import { Slot } from "../slot";
 import type { ButtonJustify, ButtonSize, ButtonVariant } from "./button.types";
 
@@ -164,6 +164,17 @@ const buttonStyles = css<StyleProps>`
         justify-content: ${justifyContent[p.$justify]};
       `}
   }
+
+  /* Phones: an outline button takes the colour of what it sits on. The page
+     colour made it a dark block on a sheet or card in dark mode (and grey on
+     white in light). Outside the block above: a nested layer would lose to it. */
+  ${(p) =>
+    p.$variant === "outline" &&
+    onPhone(css`
+      &:not(:hover) {
+        background-color: transparent;
+      }
+    `)}
 `;
 
 export const StyledButton = styled.button<StyleProps>`

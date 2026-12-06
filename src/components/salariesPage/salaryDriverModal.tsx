@@ -11,6 +11,7 @@ import { Label } from "@ui/components/label";
 import { Money } from "@ui/components/money";
 import { Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle } from "@ui/components/modal";
 import { Spinner } from "@ui/components/spinner";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
 import { MonthPicker } from "@ui/components/monthPicker";
@@ -110,6 +111,7 @@ const SalaryDriverBody: React.FC<
   }, [load]);
 
   const { toast } = useOptionalToast();
+  const isMobile = useIsMobile();
   // Every section calls this once the server has accepted its change.
   const afterChange = async () => {
     toast({ title: "Saved", tone: "success" });
@@ -141,6 +143,30 @@ const SalaryDriverBody: React.FC<
   }
 
   const { row } = detail;
+  const payRate =
+    row.pay_type === "PER_TRIP"
+      ? row.rate_per_trip != null && `${formatCurrency(row.rate_per_trip)} a trip`
+      : row.monthly_salary != null && `${formatCurrency(row.monthly_salary)} a month`;
+  const settlementSection = (
+    <SettlementSection
+      detail={detail}
+      driverId={driverId}
+      month={month}
+      onSaved={afterChange}
+      busy={busy}
+      onBusyChange={onBusyChange}
+    />
+  );
+  const entriesSection = (
+    <EntriesSection
+      detail={detail}
+      driverId={driverId}
+      month={month}
+      onSaved={afterChange}
+      busy={busy}
+      onBusyChange={onBusyChange}
+    />
+  );
 
   return (
     <>
@@ -159,22 +185,18 @@ const SalaryDriverBody: React.FC<
       )}
       <ModalHeader>
         <ModalTitle>{row.name}</ModalTitle>
-        <ModalDescription>{formatMonth(month)}</ModalDescription>
+        <ModalDescription>{isMobile ? [formatMonth(month), payRate].filter(Boolean).join(" · ") : formatMonth(month)}</ModalDescription>
       </ModalHeader>
 
       <PayHero detail={detail} />
 
       <ModalBody>
+        {/* On a phone the figures and entries come first and the settle
+            button closes the sheet, where a thumb reaches it. */}
         <Stack2>
-          <SettlementSection
-            detail={detail}
-            driverId={driverId}
-            month={month}
-            onSaved={afterChange}
-            busy={busy}
-            onBusyChange={onBusyChange}
-          />
+          {!isMobile && settlementSection}
           <PayBreakdown detail={detail} />
+          {isMobile && entriesSection}
           <PaySetupSection
             detail={detail}
             driverId={driverId}
@@ -193,14 +215,8 @@ const SalaryDriverBody: React.FC<
               onBusyChange={onBusyChange}
             />
           )}
-          <EntriesSection
-            detail={detail}
-            driverId={driverId}
-            month={month}
-            onSaved={afterChange}
-            busy={busy}
-            onBusyChange={onBusyChange}
-          />
+          {!isMobile && entriesSection}
+          {isMobile && settlementSection}
         </Stack2>
       </ModalBody>
     </>
@@ -390,6 +406,7 @@ function SettlementSection({
   const [error, setError] = useState<string | null>(null);
   const [confirmUndo, setConfirmUndo] = useState(false);
   const [undoError, setUndoError] = useState<string | null>(null);
+  const isMobile = useIsMobile();
 
   const startSettling = () => {
     setAmount(Math.max(netPay, 0));
@@ -611,7 +628,9 @@ function SettlementSection({
             disabled={busy || row.net_pay == null || detail.is_provisional}
             onClick={startSettling}
           >
-            Mark paid
+            {isMobile && row.net_pay != null && !detail.is_provisional
+              ? `Mark ${formatMonth(month).split(" ")[0]} paid · ${formatCurrency(Math.max(row.net_pay, 0))}`
+              : "Mark paid"}
           </StyledButton3>
           <Paragraph11>
             {detail.is_provisional

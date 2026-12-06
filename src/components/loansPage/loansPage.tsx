@@ -9,6 +9,7 @@ import { PeriodStepper } from "@ui/patterns/periodStepper";
 import React, { useEffect, useRef, useState } from "react";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useLoadData } from "@/hooks/useLoadData";
+import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { lazyModal } from "@/lib/lazyModal";
 import { useRouter } from "next/navigation";
 import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, FileTextIcon, SearchIcon } from "@ui/icons";
@@ -17,6 +18,7 @@ import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Badge } from "@ui/components/badge";
 import { MonthPicker } from "@ui/components/monthPicker";
 import { todayInIndia } from "@/lib/dateOnly";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
@@ -35,6 +37,8 @@ import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { LoanMobileCard } from "./loanMobileCard";
+import { FundingMobileCard } from "./fundingMobileCard";
+import { EmiCalendarPhone } from "./emiCalendarPhone";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import {
   getLoanStatusLabel,
@@ -79,6 +83,14 @@ const TABS = [
   { key: "fundings", label: "Private Fundings" },
   { key: "lent", label: "Lent Out" },
   { key: "calendar", label: "EMI Calendar" },
+];
+
+/** The same tabs in words short enough to sit side by side at 390px. */
+const PHONE_TABS = [
+  { key: "loans", label: "Loans" },
+  { key: "fundings", label: "Fundings" },
+  { key: "lent", label: "Lent out" },
+  { key: "calendar", label: "EMI calendar" },
 ];
 
 interface LoanFilterDraft {
@@ -133,6 +145,7 @@ export function LoansPage() {
   // For the Borrower/Lender filter typeaheads — loaded once, not scoped to
   // the currently-open create/edit modal (which fetches its own copies).
   // Choices for the borrower and lender filters.
+  const isMobile = useIsMobile();
   const entityChoices = useStoredList(entitiesList);
   const lenderChoices = useStoredList(lendersList, { filter: (l) => l.lender_kind === "INSTITUTION" });
   const filterEntities = entityChoices.list;
@@ -217,6 +230,16 @@ export function LoansPage() {
   const total = loanList.data?.total ?? 0;
   const summary = loanList.data?.summary ?? null;
   const fetching = authLoading || loanList.loading;
+  // The open tab's records, fetched ahead so a tap opens them without a wait.
+  usePrefetchRoutes(
+    activeTab === "loans"
+      ? loans.map((l) => `/admin/loans/${l.id}`)
+      : activeTab === "fundings"
+        ? fundings.map((f) => `/admin/fundings/${f.id}`)
+        : activeTab === "lent"
+          ? lentFundings.map((f) => `/admin/fundings/${f.id}`)
+          : [],
+  );
   const { error, reload: reloadLoans } = loanList;
 
   // Debounce search — matches the pattern in clientsPage.tsx.
@@ -603,32 +626,42 @@ export function LoansPage() {
         }
       />
 
-      {(summary || fetching) && (
+      {/* On a phone the calendar has its own month total; the loan tiles stay on the other tabs. */}
+      {(summary || fetching) && !(isMobile && activeTab === "calendar") && (
         <Grid data-testid="loans-summary">
           <StatCard
-            title="Total Outstanding"
+            title={isMobile ? "Outstanding" : "Total Outstanding"}
             loading={fetching}
             value={<Money value={summary?.totalOutstanding ?? 0} />}
             icon={<LandmarkIcon size={18} />}
           />
           <StatCard
-            title="Monthly EMI Outgo"
+            title={isMobile ? "EMIs this month" : "Monthly EMI Outgo"}
             loading={fetching}
             value={<Money value={summary?.totalMonthlyEmi ?? 0} />}
             icon={<CalendarIcon size={18} />}
           />
-          <StatCard
-            title="Due This Month"
-            loading={fetching}
-            value={summary?.dueThisMonth}
-            icon={<CalendarIcon size={18} />}
-          />
+          {/* Four tiles on a phone: the count due this month is in the EMI calendar. */}
+          {!isMobile && (
+            <StatCard
+              title="Due This Month"
+              loading={fetching}
+              value={summary?.dueThisMonth}
+              icon={<CalendarIcon size={18} />}
+            />
+          )}
           <StatCard
             title="Overdue"
             loading={fetching}
-            value={summary && summary.overdueCount > 0 ? summary.overdueCount : "None"}
-            subtext={
+            value={
               summary && summary.overdueCount > 0 ? (
+                isMobile ? <Money value={summary.overdueAmount} /> : summary.overdueCount
+              ) : (
+                "None"
+              )
+            }
+            subtext={
+              summary && summary.overdueCount > 0 && !isMobile ? (
                 <Money value={summary.overdueAmount} />
               ) : undefined
             }
@@ -645,7 +678,7 @@ export function LoansPage() {
             }
           />
           <StatCard
-            title="Active Loans"
+            title={isMobile ? "Active loans" : "Active Loans"}
             loading={fetching}
             value={summary?.activeLoans}
             icon={<LandmarkIcon size={18} />}
@@ -658,7 +691,7 @@ export function LoansPage() {
           <Tabs
             idPrefix="loans"
             divider={false}
-            items={TABS}
+            items={isMobile ? PHONE_TABS : TABS}
             value={activeTab}
             onValueChange={(tab) => setActiveTab(tab as TabKey)}
           />
@@ -765,7 +798,7 @@ export function LoansPage() {
                 <Box10>
                   <LoansSearchInput
                     data-testid="loans-search-input"
-                    placeholder="Search by loan number or collateral..."
+                    placeholder={isMobile ? "Search loans" : "Search by loan number or collateral..."}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     icon={<SearchIcon size={16} />}
@@ -824,7 +857,7 @@ export function LoansPage() {
                     onRowClick={(loan) => router.push(`/admin/loans/${loan.id}`)}
                     showActions={canManage}
                     rowActions={loanActions}
-                    mobileCard={(loan) => <LoanMobileCard loan={loan} />}
+                    mobileCard={(loan) => <LoanMobileCard loan={loan} today={todayInIndia()} />}
                   />
                   <Pagination
                     page={page}
@@ -842,11 +875,13 @@ export function LoansPage() {
             </Box9>
           ) : activeTab === "fundings" ? (
             <Box9>
-              <Paragraph2>
-                Money borrowed from private funders. Interest is simple and never
-                compounds — it accrues day by day on whatever principal is still
-                outstanding.
-              </Paragraph2>
+              {!isMobile && (
+                <Paragraph2>
+                  Money borrowed from private funders. Interest is simple and never
+                  compounds — it accrues day by day on whatever principal is still
+                  outstanding.
+                </Paragraph2>
+              )}
 
               {renderFundingToolbar()}
 
@@ -872,6 +907,7 @@ export function LoansPage() {
                   columns={buildFundingColumns("BORROWED")}
                   data={fundings}
                   rowKey={(funding) => String(funding.id)}
+                  mobileCard={(funding) => <FundingMobileCard funding={funding} />}
                   loading={fundingsLoading}
                   rowClickable
                   onRowClick={(funding) => router.push(`/admin/fundings/${funding.id}`)}
@@ -880,11 +916,13 @@ export function LoansPage() {
             </Box9>
           ) : activeTab === "lent" ? (
             <Box9>
-              <Paragraph2>
-                Money lent to individuals at an agreed rate. Interest is simple and
-                never compounds — it accrues day by day on whatever principal is
-                still out.
-              </Paragraph2>
+              {!isMobile && (
+                <Paragraph2>
+                  Money lent to individuals at an agreed rate. Interest is simple and
+                  never compounds — it accrues day by day on whatever principal is
+                  still out.
+                </Paragraph2>
+              )}
 
               {renderFundingToolbar()}
 
@@ -910,12 +948,26 @@ export function LoansPage() {
                   columns={buildFundingColumns("LENT")}
                   data={lentFundings}
                   rowKey={(funding) => String(funding.id)}
+                  mobileCard={(funding) => <FundingMobileCard funding={funding} />}
                   loading={lentLoading}
                   rowClickable
                   onRowClick={(funding) => router.push(`/admin/fundings/${funding.id}`)}
                 />
               )}
             </Box9>
+          ) : isMobile ? (
+            <EmiCalendarPhone
+              month={calendarMonth}
+              monthName={formatMonth(calendarMonth)}
+              days={calendarDays}
+              totalDue={calendar.data?.total_due ?? null}
+              loading={calendarLoading}
+              error={calendar.error}
+              today={todayInIndia()}
+              onRetry={calendar.reload}
+              onShift={changeMonth}
+              onOpenLoan={(id) => router.push(`/admin/loans/${id}`)}
+            />
           ) : (
             <Box9>
               <Row5>

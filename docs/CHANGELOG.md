@@ -2,6 +2,25 @@
 
 What changed for a user or an operator, newest first. One line each — the *how* is in the commit, the *why* is in [decisions/](decisions/README.md), the *current behaviour* is in [features/](features/README.md). `/ship` adds a line here for each change.
 
+## Unreleased (branch `feat/phone-redesign`, not yet pushed)
+
+- **Moving between pages on a phone (web):** tapping Diesel, a Menu item or a Home tile switches at once to the new page's name, its lit tab and a loading skeleton, instead of leaving the old page on screen until the new one has loaded.
+- **Phone size (web):** every phone screen draws at 80% of its old size: smaller text, icons, buttons and spacing, so more fits on screen ([0027](decisions/0027-phone-scale-80-percent.md)). On an iPhone, text typed in a field stays at 16px so Safari does not zoom in. Desktop is unchanged.
+- **Phone layout (web):** every admin screen at phone width follows the new phone design ([0026](decisions/0026-phone-redesign.md)): a bottom bar (Home, Trips, Attendance, Diesel, Menu) and a Menu screen in place of the drawer; Home tiles and bottom-bar tabs show red counts of what is waiting; lists are one card of rows that open their actions when tapped, with a call button where there is a phone number; record pages (loan, funding, client, vehicle) have a head, two-column tiles and tabs. Desktop is unchanged.
+- **Lists on a phone (web):** Drivers show today's attendance and a call button; Repairs, Warranty, Clients and Firms & Owners have All / … filters with counts; Technicians and Bank accounts show trades and account numbers in a line; Sessions show who is signed in now and banned, with Reset password, Sign out everywhere, Ban and Unban on a tap; Activity log has a person search, Filters and a "⋯" menu.
+- **Salaries on a phone (web):** a month card, a net-pay card with its breakdown, All / Unsettled / Paid, one line per thing that changed a driver's pay, and "Mark June paid · ₹X" at the end of the driver's sheet.
+- **Trips on a phone (web):** New booking is grouped into Customer, Route, Dates (Today / Tomorrow), Vehicle (type as chips) and Money; Close trip puts costs before the money and ends on the profit, and its button reads "Close trip · profit ₹X".
+- **Vehicle page on a phone (web):** FC, insurance, last mileage and repair spend as tiles, the papers with their dates, then Diesel, Repairs, Trips and Loans tabs; Edit in the top bar.
+- **Notifications on a phone (web):** grouped Today / Earlier with an icon for each kind and the time; a reply without its list no longer breaks the page.
+- **Vehicles on a phone (web):** the list no longer repeats "Vehicle List" under the "Vehicles" title, and its search reads "Search vehicle number" without trailing dots.
+- **Phone pages (web):** the end of a long list (its "Load more") no longer sits under the bottom bar, and form sheets (Add and Edit vehicle, Diesel, Documents) run edge to edge instead of leaving a gap either side.
+- **Tabs on a phone (web):** a tapped tab on Trips is selected at once and shows loading cards while its trips load, instead of staying on the old tab under a moving bar; switching All / Open / … on Repairs, Warranty and Clients shows loading rows instead of the previous tab's rows.
+- **Opening a record (web):** a tapped loan, funding, client or vehicle opens on its loading skeleton straight away, and the records on screen are fetched ahead in the background, so the page no longer waits on the server before it moves.
+- **Activity log on a phone (web):** one card of entries, without a second card around it.
+- **Attendance on a phone (web):** Save is a bar docked above the bottom bar ("2 unsaved changes · Sat, 5 Dec", Discard, Save) instead of buttons floating over the drivers; a failed save shows its reason in the bar with Try again; names wrap instead of ending in "…"; the row menu scrolls into view near the bottom.
+- **Forms on a phone (web and app):** Save is never greyed out with no reason: pressing it marks what is missing and scrolls to it (New booking, Close trip, Part; the app's booking form too). Sheets line up on one edge and Cancel no longer shows as a dark block in dark mode. New booking: Swap is on the Route heading (on the To line in Close trip), chips are one 36px size and turn blue only when picked, "Assign vehicle" / "Assign driver" in place of "(optional)" labels, and no placeholder is cut off (also Other collateral on New loan and Nickname on Bank account).
+- **Repairs:** a repair with no issue picked shows its category with a capital ("Electrical").
+
 ## Unreleased (branch `feat/mobile-web-parity`, not yet pushed)
 
 - **Dialogs (web):** dialog code now downloads in the background after a page loads; opening one early shows a spinner, and a failed or stuck download says so and offers a reload. A double click on the button no longer closes the dialog it just opened.

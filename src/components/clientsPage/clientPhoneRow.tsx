@@ -1,0 +1,26 @@
+"use client";
+
+import { Building2Icon, UserIcon } from "@ui/icons";
+import { Money } from "@ui/components/money";
+import { PhoneListRow } from "@/components/phoneList";
+import type { Client } from "./clientsPage.types";
+import { clientPaidLine } from "./clientsPage.utils";
+
+/** One client in the phone list: where they are, when they last paid, and what they owe (or "Settled"). */
+export function ClientPhoneRow({ client, today }: { client: Client; today: string }) {
+  const { outstanding, advance_amount: advance } = client.balance;
+  const owes = outstanding > 0.004;
+  const held = advance > 0.004;
+  return (
+    <PhoneListRow
+      testId={`client-row-${client.id}`}
+      icon={client.party_kind === "INDIVIDUAL" ? <UserIcon size={20} /> : <Building2Icon size={20} />}
+      tone="done"
+      title={client.name}
+      lines={[clientPaidLine(client, today)]}
+      amount={owes ? <Money value={outstanding} /> : held ? <><Money value={advance} /> advance</> : "Settled"}
+      amountTone={owes ? undefined : "ok"}
+      badge={client.is_active ? null : { label: "Inactive", variant: "secondary" }}
+    />
+  );
+}

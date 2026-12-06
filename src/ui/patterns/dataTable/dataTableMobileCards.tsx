@@ -45,6 +45,8 @@ import { SkeletonCards } from "./dataTableSkeleton";
 import { renderSlot, slotOf, type Slot } from "./dataTable.utils";
 import type { ColumnDef, RowAction } from "./dataTable.types";
 
+const INNER_CONTROLS = 'a, button, input, select, textarea, label, [role="button"], [role="switch"], [role="checkbox"]';
+
 /**
  * Phone-width rendering of the same columns: one card per row instead of a
  * table that has to be scrolled sideways. Built from the column definitions,
@@ -180,11 +182,22 @@ export function MobileCards<TData>({
           const trailing = renderSlot(trailingCols, row, index);
           const fields = renderSlot(fieldCols, row, index);
           const footer = renderSlot(footerCols, row, index);
+          const showMenu = () => setMenu({ row, title: titles[0]?.node ?? null });
           const openMenu = (e: React.MouseEvent) => {
             e.stopPropagation();
-            setMenu({ row, title: titles[0]?.node ?? null });
+            showMenu();
           };
-          const menuButton = actions.length > 0 && (
+          // A row with no page of its own opens its actions when tapped, so
+          // the whole row is the target rather than only the small "⋯".
+          const opensMenu = !clickable && actions.length > 0;
+          const tappable = clickable || opensMenu;
+          const activate = () => {
+            if (clickable) onRowClick?.(row);
+            else if (opensMenu) showMenu();
+          };
+          // A row of its own phone layout that opens its actions when tapped
+          // needs no "⋯" as well: the right edge is left for its own buttons.
+          const menuButton = actions.length > 0 && !(mobileCard && opensMenu) && (
             <MenuButton
               type="button"
               aria-label="Actions"
@@ -249,21 +262,27 @@ export function MobileCards<TData>({
             $css: rowCss?.(row),
           };
           const interactive = {
-            onClick: () => clickable && onRowClick?.(row),
+            onClick: (e: React.MouseEvent<HTMLDivElement>) => {
+              // A link or button inside the row (a phone number, a status
+              // switch) does its own thing without also opening the sheet.
+              const control = (e.target as HTMLElement).closest(INNER_CONTROLS);
+              if (opensMenu && control && control !== e.currentTarget && e.currentTarget.contains(control)) return;
+              activate();
+            },
             onKeyDown: (e: KeyboardEvent<HTMLDivElement>) => {
-              if (clickable && (e.key === "Enter" || e.key === " ")) {
+              if (tappable && e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
                 e.preventDefault();
-                onRowClick?.(row);
+                activate();
               }
             },
-            tabIndex: clickable ? 0 : undefined,
+            tabIndex: tappable ? 0 : undefined,
           };
 
           if (timeline) {
             return (
               <TimelineItem key={rowKey(row)} role="listitem">
                 <TimelineDot aria-hidden="true" />
-                <TimelineRow $clickable={clickable} {...callerProps} {...interactive}>
+                <TimelineRow $clickable={tappable} {...callerProps} {...interactive}>
                   {header}
                   {fields.length > 0 && (
                     <TimelineFields>
@@ -285,7 +304,7 @@ export function MobileCards<TData>({
             <Card
               key={rowKey(row)}
               role="listitem"
-              $clickable={clickable}
+              $clickable={tappable}
               {...callerProps}
               {...interactive}
             >

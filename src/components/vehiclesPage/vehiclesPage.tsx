@@ -8,6 +8,7 @@ import { VehicleTypeIcon } from "@/components/vehicleTypeIcon";
 import { Card } from "@ui/components/card";
 import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon, XIcon } from "@ui/icons";
 import { useRouter, useSearchParams } from "next/navigation";
+import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { lazyModal } from "@/lib/lazyModal";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { callApi } from "@/lib/callApi";
@@ -53,6 +54,7 @@ import { Pagination } from "@ui/components/pagination";
 import { ListTable } from "@ui/patterns/enterpriseTable";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { Badge } from "@ui/components/badge";
+import { VehiclePhoneRow } from "./vehiclePhoneRow";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { Box } from "@ui/components/box";
 import { Input } from "@ui/components/input";
@@ -110,6 +112,8 @@ export function VehiclesPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+  // Fetched ahead so a tap on a vehicle opens it without a wait.
+  usePrefetchRoutes(vehicles.map((v) => `/admin/vehicles/${v.id}`));
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
   const { userRole, loading: authLoading } = useAuth();
@@ -518,19 +522,23 @@ export function VehiclesPage() {
       <Card className="ss-panel">
         <StyledCardHeader>
           <Stack>
-            <StyledCardTitle>
-              Vehicle List
-              {!loading && hasActiveFilters && (
-                <Text4>
-                  ({total} of {stats.total})
-                </Text4>
-              )}
-            </StyledCardTitle>
+            {/* The phone top bar already says "Vehicles", so the panel
+                heading would only repeat it. */}
+            {!isMobile && (
+              <StyledCardTitle>
+                Vehicle List
+                {!loading && hasActiveFilters && (
+                  <Text4>
+                    ({total} of {stats.total})
+                  </Text4>
+                )}
+              </StyledCardTitle>
+            )}
             <Row2>
               <Box3>
                 <Input
                   data-testid="vehicles-search-input"
-                  placeholder="Search vehicle number..."
+                  placeholder={isMobile ? "Search vehicle number" : "Search vehicle number..."}
                   value={searchQuery}
                   onChange={(e) => {
                     setSearchQuery(e.target.value);
@@ -592,6 +600,7 @@ export function VehiclesPage() {
           <ListTable<Vehicle> caption="Vehicles"
             rowClickable
             onRowClick={(row) => router.push(`/admin/vehicles/${row.id}`)}
+            mobileCard={(row) => <VehiclePhoneRow vehicle={row} query={debouncedQuery} />}
             columns={isMobile ? [
               {
                 key: "vehicle_number",

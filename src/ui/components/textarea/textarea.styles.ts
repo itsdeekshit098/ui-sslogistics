@@ -6,7 +6,7 @@ import { fieldStyles } from "../input/input.styles";
 export const StyledTextarea = styled.textarea`
   @layer ui {
     ${fieldStyles}
-    min-height: 80px;
+    min-height: 5rem;
   }
 
   /* Phones fill the field with the card colour, like Input. */

@@ -23,10 +23,12 @@ export const Viewport = styled.div<{ $position: ToastPosition }>`
     padding-bottom: calc(${space[4]} + env(safe-area-inset-bottom));
   }
 
-  /* A phone screen with the floating "+" button: sit above it rather than on it. */
+  /* On phones, sit above the app's bottom bar (when it has one) and the
+     floating "+" button rather than on them. */
   ${onPhone(css`
+    padding-bottom: calc(var(--m-bottom-nav, 0px) + var(--m-action-bar, 0px) + ${space[3]} + env(safe-area-inset-bottom));
     body:has([data-ui="floating-action-button"]) & {
-      padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+      padding-bottom: calc(var(--m-bottom-nav, 0px) + var(--m-action-bar, 0px) + 5.5rem + env(safe-area-inset-bottom));
     }
   `)}
 

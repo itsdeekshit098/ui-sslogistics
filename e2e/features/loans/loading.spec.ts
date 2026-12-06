@@ -82,3 +82,27 @@ test("a failed calendar says so and can be retried, without covering the other t
   await page.getByRole("tab", { name: "EMI Calendar" }).click();
   await expect(page.getByText("Nothing due")).toBeVisible();
 });
+
+test("on a phone the calendar is a month grid; tapping a date narrows the list to it", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.clock.setFixedTime(new Date("2026-12-04T06:30:00Z"));
+  const held = await holdCalendar(page);
+  await page.goto("/admin/loans");
+  await page.getByRole("tab", { name: "EMI calendar" }).click();
+  await expect(page.getByTestId("loans-calendar-loading")).toBeVisible();
+
+  await expect.poll(() => held.size).toBe(1);
+  const [route] = held.values();
+  await ok(route, { days: [day("2026-12-10", 12000), day("2026-12-15", 13500)], total_due: 25500 });
+
+  const list = page.getByTestId("loans-calendar-list");
+  await expect(list.getByText("₹25,500")).toBeVisible();
+  await expect(list.getByText("₹12,000")).toBeVisible();
+  await expect(list.getByText("₹13,500")).toBeVisible();
+
+  await page.getByRole("button", { name: "15 Dec, 1 EMI" }).click();
+  await expect(list.getByText("Due on 15 Dec")).toBeVisible();
+  await expect(list.getByText("₹12,000")).toHaveCount(0);
+  await list.getByRole("button", { name: "Show all" }).click();
+  await expect(list.getByText("₹12,000")).toBeVisible();
+});

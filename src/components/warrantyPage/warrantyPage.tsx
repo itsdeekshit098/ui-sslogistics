@@ -27,6 +27,11 @@ import type { WarrantyItem, WarrantyStatusFilter } from "./warrantyPage.types";
 import { useVehicles } from "@/hooks/useVehicles";
 import { StyledButton, StyledSelectTrigger, Text2, Row, SearchRowActions, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledInput, StyledLabel, StyledText2 } from "./warrantyPage.styled";
 import { formatDate } from "@/lib/format";
+import { PhoneVehicle } from "@/components/phoneVehicle";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { todayInIndia } from "@/lib/dateOnly";
+import { WarrantyPhoneRow } from "./warrantyPhoneRow";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -67,7 +72,11 @@ const columns: ColumnDef<WarrantyItem>[] = [
       const label = makeModel
         ? `${row.vehicles.vehicle_number} — ${makeModel}`
         : row.vehicles.vehicle_number;
-      return <TruncatedText text={label} maxWidth="16rem" />;
+      return (
+        <PhoneVehicle number={row.vehicles.vehicle_number} makeModel={makeModel}>
+          <TruncatedText text={label} maxWidth="16rem" />
+        </PhoneVehicle>
+      );
     },
   },
   {
@@ -152,6 +161,7 @@ export function WarrantyPage() {
   }>({ status: "all" });
 
   const [pageSize, setPageSize] = useState(20);
+  const isMobile = useIsMobile();
 
   // Debounce search
   useEffect(() => {
@@ -171,6 +181,8 @@ export function WarrantyPage() {
   if (statusFilter !== "all") params.set("status", statusFilter);
   const list = useLoadData<{ data: WarrantyItem[]; total: number }>(`/api/warranty?${params}`, {
     fallbackError: "Failed to load warranty records.",
+    // All / Ending soon / Expired: another one shows loading rows, not the old ones.
+    group: statusFilter,
   });
   const items = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -236,21 +248,39 @@ export function WarrantyPage() {
 
   return (
     <Stack>
-      <PageHeader title="Warranty Tracking" />
+      <PageHeader title={isMobile ? "Warranty" : "Warranty Tracking"} />
       <FloatingActionButton
-        label="Add Part"
+        label={isMobile ? "Add part" : "Add Part"}
         testId="warranty-add-btn-fab"
         onClick={() => setShowAddPart(true)}
         disabled={refDataLoading || !!refDataError}
         disabledReason={refDataError ?? undefined}
       />
 
+      {isMobile && (
+        <SegmentedControl
+          aria-label="Show"
+          idPrefix="warranty-status"
+          fullWidth
+          value={statusFilter === "active" ? "all" : statusFilter}
+          onValueChange={(key) => {
+            setStatusFilter(key as WarrantyStatusFilter);
+            setPage(1);
+          }}
+          items={[
+            { key: "all", label: "All" },
+            { key: "expiring_soon", label: "Ending soon" },
+            { key: "expired", label: "Expired" },
+          ]}
+        />
+      )}
+
       {/* Search bar */}
       <Row3>
         <StyledBox4>
           <StyledInput
             data-testid="warranty-search-input"
-            placeholder="Search by part name..."
+            placeholder={isMobile ? "Search part" : "Search by part name..."}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             icon={<SearchIcon size={16} />}
@@ -260,7 +290,7 @@ export function WarrantyPage() {
         </StyledBox4>
         {/* Phones: an icon-only Filters button; the labelled actions after it
             are desktop only, and adding is the floating button. */}
-        <StyledButton
+        {!isMobile && <StyledButton
           variant="outline"
           onClick={openDrawer}
           aria-label="Filters"
@@ -269,7 +299,7 @@ export function WarrantyPage() {
           {activeFilterCount > 0 && (
             <Row4>{activeFilterCount}</Row4>
           )}
-        </StyledButton>
+        </StyledButton>}
         <SearchRowActions>
           <FilterButton onClick={openDrawer} count={activeFilterCount} />
           {activeFilterCount > 0 && (
@@ -313,6 +343,7 @@ export function WarrantyPage() {
             data={items}
             rowKey={(r) => r.id}
             loading={loading}
+            mobileCard={(r) => <WarrantyPhoneRow item={r} today={todayInIndia()} />}
             emptyMessage="No warranty records found"
             emptyNode={
               fetchError ? (

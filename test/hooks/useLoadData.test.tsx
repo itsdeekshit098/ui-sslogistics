@@ -52,6 +52,36 @@ describe("useLoadData", () => {
     expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
     expect(result.current.data).toBe("second");
   });
+
+  it("hides the old tab's rows while another group loads, but keeps them for a new page", async () => {
+    let answerOwes: (res: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(ok("all, page 1"))
+        .mockResolvedValueOnce(ok("all, page 2"))
+        .mockImplementationOnce(() => new Promise<Response>((resolve) => (answerOwes = resolve))),
+    );
+    const { result, rerender } = renderHook(({ url, group }) => useLoadData<string>(url, { group }), {
+      initialProps: { url: "/api/x?page=1", group: "all" },
+    });
+    await waitFor(() => expect(result.current.data).toBe("all, page 1"));
+
+    // Same group, next page: the old rows stay while it loads.
+    rerender({ url: "/api/x?page=2", group: "all" });
+    expect(result.current.loading).toBe(true);
+    expect(result.current.data).toBe("all, page 1");
+    await waitFor(() => expect(result.current.data).toBe("all, page 2"));
+
+    // Another group: no rows until its answer, but lastData still has the old one.
+    rerender({ url: "/api/x?owes=1", group: "owes" });
+    expect(result.current.loading).toBe(true);
+    expect(result.current.data).toBeUndefined();
+    expect(result.current.lastData).toBe("all, page 2");
+    await act(async () => answerOwes(ok("owes")));
+    expect(result.current.data).toBe("owes");
+  });
 });
 
 describe("useChangeData", () => {

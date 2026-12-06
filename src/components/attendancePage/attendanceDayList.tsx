@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useState } from "react";
 import { Badge } from "@ui/components/badge";
 import { CheckIcon, MoreHorizontalIcon, SettingsIcon, XIcon } from "@ui/icons";
 import {
@@ -223,6 +223,10 @@ function PhoneList({
 }: AttendanceDayListProps) {
   // Only one row's Absent / Leave / Holiday / Clear menu is open at a time.
   const [menuFor, setMenuFor] = useState<number | null>(null);
+  // A menu opened on a row near the bottom would open behind the bottom bar.
+  const revealMenu = useCallback((menu: HTMLDivElement | null) => {
+    menu?.scrollIntoView({ block: "nearest" });
+  }, []);
 
   return (
     // One card per driver, as in the Flutter app; an unmarked driver's card
@@ -337,7 +341,7 @@ function PhoneList({
             </Row15>
 
             {menuOpen && (
-              <Row16>
+              <Row16 ref={revealMenu}>
                 {OFF_STATUSES.map((status) => (
                   <Pressable2
                     key={status}

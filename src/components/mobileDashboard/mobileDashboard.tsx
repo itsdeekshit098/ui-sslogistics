@@ -1,10 +1,39 @@
 "use client";
-import { ArrowRightIcon, MenuIcon } from "@ui/icons";
+
 import { NotificationBell } from "@/components/notificationBell";
-import { useOpenMobileDrawer } from "@/components/layout/mobileDrawer";
+import { navSections, phoneName } from "@/components/layout/navConfig";
+import { BOTTOM_NAV_ITEMS } from "@/components/layout/mobileBottomNav";
+import { Skeleton } from "@ui/components/skeleton";
 import type { MobileDashboardModule, MobileDashboardProps } from "./mobileDashboard.types";
-import { Box } from "@ui/components/box";
-import { AdminMobileAvatarBtn, Grid, Heading2, MobileDashboard2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, StyledLockIcon, Text13, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, IconTile, TileIcon, ArrowTile, StyledBox3, StyledBox2, StyledLink2 } from "./mobileDashboard.styled";
+import {
+  Brand,
+  BrandMark,
+  BrandName,
+  Count,
+  Greeting,
+  Header,
+  HeaderTop,
+  Root,
+  Section,
+  SectionTitle,
+  Sections,
+  SubLine,
+  TileGrid,
+  TileIcon,
+  TileIconBox,
+  TileLabel,
+  TileLink,
+} from "./mobileDashboard.styled";
+
+const ROLE_LABEL: Record<string, string> = {
+  superadmin: "Super admin",
+  admin: "Admin",
+  staff: "Staff",
+  driver: "Driver",
+};
+
+/** The everyday screens first: the bottom bar's three, then Vehicles. */
+const EVERY_DAY = [...BOTTOM_NAV_ITEMS.map((i) => i.href).filter((h) => h !== "/admin"), "/admin/vehicles"];
 
 function greeting(hour: number): string {
   if (hour < 12) return "Good morning";
@@ -12,142 +41,107 @@ function greeting(hour: number): string {
   return "Good evening";
 }
 
-function SectionTitle({ id, children }: { id: string; children: React.ReactNode }) {
-  return (
-    <Row level={3} id={id}>
-      <Text2 aria-hidden="true" />
-      {children}
-    </Row>
-  );
+/** "Friday, 4 December" in India's time zone. */
+function todayLabel(): string {
+  return new Intl.DateTimeFormat("en-IN", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date());
 }
 
-function ModuleTile({ item, index }: { item: MobileDashboardModule; index: number }) {
-  const disabled = !item.enabled;
-  const testId = `mobile-dashboard-module-${item.title.toLowerCase().replace(/\s+/g, "-")}`;
+function nameFor(href: string, fallback: string): string {
+  const item = navSections.flatMap((s) => s.items).find((i) => i.href === href);
+  return item ? phoneName(item) : fallback;
+}
 
-  const body = (
-    <>
-      <Text3 aria-hidden="true" $accent={item.accent} $disabled={Boolean(disabled)} />
-      <Row2>
-        <IconTile $disabled={Boolean(disabled)} $tone={item.bgColor}>
-          <TileIcon as={item.icon} size={22} $disabled={Boolean(disabled)} $tone={item.color} />
-        </IconTile>
-        {disabled ? (
-          <Row3>
-            <StyledLockIcon size={9} />
-            <Text4>Coming Soon</Text4>
-          </Row3>
-        ) : (
-          <ArrowTile $tone={item.bgColor}>
-            <TileIcon as={ArrowRightIcon} size={13} $tone={item.color} />
-          </ArrowTile>
-        )}
-      </Row2>
-      <Text5
-        $disabled={Boolean(disabled)}
-      >
-        {item.title}
-      </Text5>
-      <Text6>
-        {item.description}
-      </Text6>
-    </>
-  );
-
-  if (disabled) {
-    return (
-      <StyledBox2
-        aria-disabled="true"
-        data-testid={testId}
-        $animationDuration={`${380 + Math.min(index * 45, 400)}ms`}
-      >
-        {body}
-      </StyledBox2>
-    );
+/** The modules in sections: Every day, then the sidebar's own groups. */
+function groupModules(modules: MobileDashboardModule[]) {
+  const byHref = new Map(modules.filter((m) => m.enabled).map((m) => [m.href, m]));
+  const everyDay = EVERY_DAY.map((h) => byHref.get(h)).filter((m): m is MobileDashboardModule => !!m);
+  const used = new Set(everyDay.map((m) => m.href));
+  const groups = [{ label: "Every day", items: everyDay }];
+  for (const section of navSections) {
+    const items = section.items
+      .map((i) => byHref.get(i.href))
+      .filter((m): m is MobileDashboardModule => !!m && !used.has(m.href));
+    groups.push({ label: section.label, items });
   }
-
-  return (
-    <StyledLink2
-      href={item.href}
-      data-testid={testId}
-      $animationDuration={`${380 + Math.min(index * 45, 400)}ms`}
-      $boxShadow={`0 6px 16px color-mix(in srgb, ${item.accent} 10%, transparent), 0 1px 4px rgba(15, 23, 42, 0.04)`}
-    >
-      {body}
-    </StyledLink2>
-  );
+  return groups.filter((g) => g.items.length > 0);
 }
 
 /**
- * Phone-width home screen, matching the Flutter app's dashboard: a navy
- * gradient header (menu, notifications, avatar, greeting, role), then the
- * modules as "Quick Access" tiles.
+ * Phone home screen: a navy header (name, notifications, greeting, date and
+ * role), then every module the role can open as a tile, in sections, with the
+ * everyday ones first. A red count on a tile says how many need attention.
  */
-export function MobileDashboard({
-  name,
-  role,
-  loading,
-  modules,
-}: MobileDashboardProps) {
-  const openDrawer = useOpenMobileDrawer();
+export function MobileDashboard({ name, role, loading, modules, counts }: MobileDashboardProps) {
   const displayName = name?.trim();
-  const initial = displayName?.charAt(0).toUpperCase() || "U";
+  const groups = groupModules(modules);
+  const roleLabel = role ? ROLE_LABEL[role] ?? role : null;
 
   return (
-    <MobileDashboard2 data-testid="mobile-dashboard">
-      <StyledBox3 forwardedAs="header"
-      >
-        <Text7
-          aria-hidden="true"
-        />
-        <Text8
-          aria-hidden="true"
-        />
-
-        <Row4>
-          <AdminMobileAvatarBtn
-            type="button"
-            onClick={openDrawer}
-            aria-label="Open menu"
-            aria-haspopup="dialog"
-            data-testid="admin-mobile-avatar-btn"
-          >
-            <MenuIcon size={19} />
-          </AdminMobileAvatarBtn>
-          <Row5>
-            <NotificationBell variant="glass" />
-            <Row6
-              aria-hidden="true"
-            >
-              {initial}
-            </Row6>
-          </Row5>
-        </Row4>
-
-        <Paragraph2>
+    <Root data-testid="mobile-dashboard">
+      <Header forwardedAs="header">
+        <HeaderTop>
+          <Brand>
+            <BrandMark aria-hidden="true">S</BrandMark>
+            <BrandName>SS Logistics</BrandName>
+          </Brand>
+          <NotificationBell variant="glass" />
+        </HeaderTop>
+        <Greeting level={1}>
           {greeting(new Date().getHours())}
-        </Paragraph2>
-        <Heading2 level={2}>{displayName || " "}</Heading2>
-        {role && (
-          <Text9
-          >
-            {role}
-          </Text9>
-        )}
-      </StyledBox3>
+          {displayName ? `, ${displayName}` : ""}
+        </Greeting>
+        <SubLine>
+          {todayLabel()}
+          {roleLabel ? ` · ${roleLabel}` : ""}
+        </SubLine>
+      </Header>
 
-      <Box as="section" aria-labelledby="mobile-dashboard-modules">
-        <SectionTitle id="mobile-dashboard-modules">Quick Access</SectionTitle>
-        <Grid>
-          {loading
-            ? Array.from({ length: 6 }).map((_, i) => (
-                <Text13
-                  key={i}
-                />
-              ))
-            : modules.map((item, i) => <ModuleTile key={item.href} item={item} index={i} />)}
-        </Grid>
-      </Box>
-    </MobileDashboard2>
+      <Sections>
+        {loading ? (
+          <Section aria-busy="true" aria-label="Loading modules">
+            <TileGrid>
+              {Array.from({ length: 8 }).map((_, i) => (
+                <Skeleton key={i} width="3rem" height="3rem" borderRadius="0.375rem" center />
+              ))}
+            </TileGrid>
+          </Section>
+        ) : (
+          groups.map((group) => {
+            const id = `home-${group.label.toLowerCase().replace(/\s+/g, "-")}`;
+            return (
+              <Section key={group.label} forwardedAs="section" aria-labelledby={id}>
+                <SectionTitle level={2} id={id}>
+                  {group.label}
+                </SectionTitle>
+                <TileGrid>
+                  {group.items.map((item) => {
+                    const count = counts?.[item.href] ?? 0;
+                    const label = nameFor(item.href, item.title);
+                    return (
+                      <TileLink
+                        key={item.href}
+                        href={item.href}
+                        data-testid={`mobile-dashboard-module-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
+                      >
+                        <TileIconBox>
+                          <TileIcon as={item.icon} size={22} />
+                          {count > 0 && <Count aria-label={`${count} need attention`}>{count}</Count>}
+                        </TileIconBox>
+                        <TileLabel>{label}</TileLabel>
+                      </TileLink>
+                    );
+                  })}
+                </TileGrid>
+              </Section>
+            );
+          })
+        )}
+      </Sections>
+    </Root>
   );
 }

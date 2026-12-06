@@ -1,11 +1,10 @@
 import { css } from "styled-components";
-import { color, fontWeight, palette, radius, shadow, space } from "../tokens/tokens";
+import { color, fontWeight, radius, shadow, space } from "../tokens/tokens";
 import { colorTransition, onHover, onPhone, text } from "./mixins";
 
 /*
  * The look of SegmentedControl: a grey track with a raised card for the active
- * segment. On phones the track disappears and each
- * segment becomes a selectable chip (the Flutter app's filter chips).
+ * segment. Phones keep this look, with taller segments.
  */
 
 export const segmentTrack = css`
@@ -18,12 +17,6 @@ export const segmentTrack = css`
     padding: ${space[1]};
   }
 
-  ${onPhone(css`
-    gap: ${space[2]};
-    border-radius: 0;
-    background-color: transparent;
-    padding: 0;
-  `)}
 `;
 
 export const segment = css<{ $active: boolean }>`
@@ -57,26 +50,9 @@ export const segment = css<{ $active: boolean }>`
           `}
   }
 
-  ${onPhone(css<{ $active: boolean }>`
-    border-radius: 10px;
-    border-width: 1px;
-    border-style: solid;
-    padding-inline: 0.875rem;
-    padding-block: 9px;
-
-    ${(p) =>
-      p.$active
-        ? css`
-            border-color: ${color.primary};
-            background-color: ${color.primary};
-            font-weight: ${fontWeight.semibold};
-            color: ${palette.white};
-            box-shadow: none;
-          `
-        : css`
-            border-color: ${color.border};
-            font-weight: ${fontWeight.semibold};
-          `}
+  /* Phones keep the same track look as the web, sized for a thumb. */
+  ${onPhone(css`
+    padding-block: 0.625rem;
   `)}
 `;
 
@@ -103,6 +79,10 @@ export const segmentSize = css<{ $size?: SegmentSize; $fullWidth?: boolean }>`
     css`
       flex: 1;
       justify-content: center;
+      /* A shared row is narrow on a phone: labels stay on one line. */
+      min-width: 0;
+      white-space: nowrap;
+      padding-inline: ${space[2]};
     `}
 `;
 

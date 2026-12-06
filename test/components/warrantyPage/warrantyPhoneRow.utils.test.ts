@@ -1,0 +1,20 @@
+import { describe, expect, it } from "vitest";
+import { coverLine, warrantyBadge } from "@/components/warrantyPage/warrantyPhoneRow.utils";
+
+const TODAY = "2026-12-04";
+
+describe("warranty on a phone", () => {
+  it("says until when a part is covered, or when it ended", () => {
+    expect(coverLine({ warranty_expiry: "2026-12-13", warranty_status: "expiring_soon" }, TODAY)).toBe("covered until 13 Dec");
+    expect(coverLine({ warranty_expiry: "2026-10-30", warranty_status: "expired" }, TODAY)).toBe("ended 30 Oct");
+    expect(coverLine({ warranty_expiry: "2027-03-01", warranty_status: "active" }, TODAY)).toMatch(/2027/);
+  });
+
+  it("counts the days left on one ending soon", () => {
+    expect(warrantyBadge({ warranty_expiry: "2026-12-13", warranty_status: "expiring_soon" }, TODAY)).toEqual({ label: "9 days left", variant: "warning-subtle" });
+    expect(warrantyBadge({ warranty_expiry: "2026-12-05", warranty_status: "expiring_soon" }, TODAY).label).toBe("1 day left");
+    expect(warrantyBadge({ warranty_expiry: "2026-12-04", warranty_status: "expiring_soon" }, TODAY).label).toBe("Ends today");
+    expect(warrantyBadge({ warranty_expiry: "2026-10-30", warranty_status: "expired" }, TODAY).label).toBe("Expired");
+    expect(warrantyBadge({ warranty_expiry: "2027-03-01", warranty_status: "active" }, TODAY).label).toBe("Active");
+  });
+});

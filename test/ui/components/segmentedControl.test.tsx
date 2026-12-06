@@ -76,19 +76,20 @@ describe("SegmentedControl styles", () => {
     { key: "open", label: "Open" },
   ];
 
-  it("shares the tab strip's look: a grey track on desktop, chips on phones", () => {
+  it("is a grey track on desktop and on phones, with taller segments on phones", () => {
     render(<SegmentedControl items={items} value="all" onValueChange={() => {}} />);
     const group = screen.getByRole("radiogroup");
     expect(isInUiLayer(group)).toBe(true);
     expect(styleOf(group)["background-color"]).toBe("var(--muted)");
-    expect(styleOf(group, { media: phone })["background-color"]).toBe("transparent");
+    expect(styleOf(group, { media: phone })["background-color"]).toBeUndefined();
+    expect(styleOf(screen.getByRole("radio", { name: "Open" }), { media: phone })["padding-block"]).toBe("0.625rem");
   });
 
   it("marks the selected segment", () => {
     render(<SegmentedControl items={items} value="all" onValueChange={() => {}} />);
     const selected = screen.getByRole("radio", { name: /all/i });
     expect(styleOf(selected)["background-color"]).toBe("var(--card)");
-    expect(styleOf(selected, { media: phone })["background-color"]).toBe("var(--primary)");
+    expect(styleOf(selected, { media: phone })["background-color"]).toBeUndefined();
     expect(styleOf(screen.getByRole("radio", { name: "Open" })).color).toBe("var(--muted-foreground)");
   });
 

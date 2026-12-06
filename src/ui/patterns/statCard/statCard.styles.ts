@@ -20,8 +20,6 @@ interface Tone {
   chipColor: string;
   border: string;
   value: string;
-  /** The headline value on phones, where the summary strip colours it. */
-  phoneValue?: string;
 }
 
 const NEUTRAL: Tone = {
@@ -29,7 +27,6 @@ const NEUTRAL: Tone = {
   chipColor: color.mutedForeground,
   border: color.border,
   value: color.foreground,
-  phoneValue: color.primary,
 };
 
 const TONES: Record<StatCardTone, Tone> = {
@@ -39,14 +36,12 @@ const TONES: Record<StatCardTone, Tone> = {
     chipColor: color.successSubtleForeground,
     border: color.border,
     value: color.foreground,
-    phoneValue: color.success,
   },
   warning: {
     chipBackground: color.warningSubtle,
     chipColor: color.warningSubtleForeground,
     border: mix(color.warning, 40),
     value: color.foreground,
-    phoneValue: color.warningSubtleForeground,
   },
   // The only tone that colours the headline value itself — restraint means
   // colour is spent on the one thing that's actually urgent.
@@ -124,16 +119,13 @@ export const Root = styled.div<RootProps>`
       `}
   `)}
 
-  /* Phones: the Flutter app's summary-strip tile — value over a small label,
-     no icon (globals.css lays the cards out in one row). */
+  /* Phones: a compact summary tile, icon and label over the figure
+     (globals.css lays the cards out two to a row). */
   ${onPhone(css`
-    --stat-shadow: ${shadow.xs};
-    align-items: center;
-    gap: ${space[0.5]};
-    border-radius: ${radius.phoneControl};
-    padding-inline: ${space[2]};
-    padding-block: ${space[2.5]};
-    text-align: center;
+    --stat-shadow: none;
+    gap: ${space[2]};
+    border-radius: ${radius.phoneCard};
+    padding: ${space[3]};
   `)}
 `;
 
@@ -150,7 +142,7 @@ export const Heading = styled.div`
   `)}
 
   ${onPhone(css`
-    order: 2;
+    align-items: flex-start;
     max-width: 100%;
   `)}
 `;
@@ -180,9 +172,14 @@ export const Chip = styled.span<{ $tone: Tone; $background?: string; $color?: st
     width: ${space[8]};
   `)}
 
-  /* No icon on the phone tile. */
   ${onPhone(css`
-    display: none;
+    height: 1.625rem;
+    width: 1.625rem;
+    border-radius: ${radius.phoneControl};
+    & svg {
+      height: 1rem;
+      width: 1rem;
+    }
   `)}
 `;
 
@@ -203,9 +200,13 @@ export const Title = styled.span`
     color: ${color.mutedForeground};
   }
 
+  /* Wraps in full on a phone: a label is never cut. */
   ${onPhone(css`
-    ${clamp2}
-    font-size: ${fontSize.xs};
+    overflow: visible;
+    display: block;
+    -webkit-line-clamp: unset;
+    padding-top: 0.25rem;
+    font-size: ${fontSize.caption};
     ${setLeading(leading.tight)}
     font-weight: ${fontWeight.normal};
     text-transform: none;
@@ -228,14 +229,13 @@ export const Value = styled.span<{ $tone: Tone }>`
     font-size: ${fontSize["2xl"]};
   `)}
 
-  ${onPhone(css<{ $tone: Tone }>`
-    order: 1;
+  ${onPhone(css`
     /* An outsized figure wraps inside its tile rather than over the next one. */
     max-width: 100%;
     overflow-wrap: anywhere;
-    ${text("sm")}
+    font-size: 1.25rem;
     font-weight: ${fontWeight.semibold};
-    ${(p) => (p.$tone.phoneValue ? `color: ${p.$tone.phoneValue};` : "")}
+    letter-spacing: -0.0125rem;
   `)}
 `;
 
@@ -246,7 +246,7 @@ export const Subtext = styled.span`
   }
 
   ${onPhone(css`
-    order: 3;
+    margin-top: calc(${space[1]} * -1);
     font-size: ${fontSize.xs};
     ${setLeading(leading.tight)}
   `)}

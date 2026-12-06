@@ -127,6 +127,9 @@ export const Box3 = styled(Box)`
 export const Row3 = styled(Box)`
   display: flex;
   flex-wrap: wrap;
+  @media (width < 48rem) {
+    flex-wrap: nowrap;
+  }
   align-items: center;
   gap: 0.75rem;
   border-bottom-style: var(--tw-border-style);
@@ -148,6 +151,13 @@ export const Box4 = styled(Box)`
   position: relative;
   width: 100%;
   max-width: 24rem;
+  /* Phones: the search box and the filter button share one row. */
+  @media (width < 48rem) {
+    width: auto;
+    max-width: none;
+    min-width: 0;
+    flex: 1;
+  }
   [data-ui="card-cell"] & {
     max-width: none !important;
     overflow: visible !important;

@@ -5,6 +5,7 @@ import { useAppDispatch } from "@/store/hooks";
 import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
 import { useOptionalToast } from "@ui/components/toast";
 import { FormField } from "@ui/components/formField";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { PlusIcon, SaveIcon } from "@ui/icons";
@@ -120,6 +121,7 @@ const PartForm: React.FC<{
 
     return errors;
   };
+  const isMobile = useIsMobile();
   const canSave = Object.keys(collectErrors()).length === 0;
 
   const handleSubmit = async () => {
@@ -484,7 +486,7 @@ const PartForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : mode === "edit" ? "Update Part" : "Add Part", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !canSave }}
+        primaryAction={{ label: loading ? "Saving..." : mode === "edit" ? "Update Part" : "Add Part", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
       />
 
       <AddVendorModal

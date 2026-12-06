@@ -94,15 +94,35 @@ export function AttendanceRollCall({
             )}
           </Paragraph2>
         )}
+        {/* On a phone the bar is a 6px picture, too thin to tap; the chips
+            below it are the filters there. */}
         <Row2
-          role="group"
-          aria-label="Roll call"
+          role={compact ? "img" : "group"}
+          aria-label={
+            compact
+              ? SEGMENTS.filter((s) => counts[s.key] > 0)
+                  .map((s) => `${s.label} ${counts[s.key]}`)
+                  .join(", ")
+              : "Roll call"
+          }
           $compact={Boolean(compact)}
         >
           {loading && <Skeleton width="100%" height="100%" />}
           {!loading && SEGMENTS.map((segment) => {
             const value = counts[segment.key];
             if (value === 0) return null;
+            if (compact) {
+              return (
+                <StyledPressable
+                  key={segment.key}
+                  as="span"
+                  aria-hidden="true"
+                  $flexGrow={value}
+                  $tone={segment.tone}
+                  $segmentFilter={Boolean(filter !== "all" && filter !== segment.filter)}
+                />
+              );
+            }
             return (
               <StyledPressable
                 key={segment.key}

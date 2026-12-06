@@ -68,6 +68,7 @@ export {
   MenuIcon,
   LogOutIcon,
   MonitorIcon,
+  SmartphoneIcon,
 
   // Theme / Misc
   MoonIcon,

@@ -1,6 +1,7 @@
 "use client";
 
 import { formatAmount } from "@/lib/format";
+import { PhoneVehicle } from "@/components/phoneVehicle";
 import { specializationsList, techniciansList } from "@/store/lists";
 import { useStoredList } from "@/hooks/useStoredList";
 import { TruncatedText } from "@ui/components/truncatedText";
@@ -27,6 +28,12 @@ import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { StatCard } from "@ui/patterns/statCard";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { PhoneBarButton } from "@ui/components/floatingActionButton";
+import { Money } from "@ui/components/money";
+import { WrenchIcon } from "@ui/icons";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { RepairPhoneRow } from "./repairPhoneRow";
 import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
 import type {
   RepairRecordWithVehicle,
@@ -343,6 +350,15 @@ export function RepairRecordsPage() {
   };
 
   const filteredRecords = records;
+  const isMobile = useIsMobile();
+  // On a phone Open/Closed is a row of segments above the list, not a drawer field.
+  const showStatus = (next: RepairStatus | "") => {
+    // Another tab shows loading rows while it loads, not the old tab's rows.
+    setRecords([]);
+    setStatus(next);
+    setPage(1);
+    fetchRecords({ overridePage: 1, overrideStatus: next });
+  };
 
   const selectedVehicle = vehicles.find(
     (v) => v.id.toString() === selectedVehicleId,
@@ -360,7 +376,7 @@ export function RepairRecordsPage() {
         primaryAction={
           canEdit
             ? {
-                label: vehiclesLoading ? "Loading Vehicles..." : "Add Repair Record",
+                label: vehiclesLoading ? "Loading Vehicles..." : isMobile ? "Add repair" : "Add Repair Record",
                 testId: "repair-records-add-btn",
                 onClick: openCreate,
                 disabled: vehiclesLoading || !!error,
@@ -384,8 +400,37 @@ export function RepairRecordsPage() {
         </Box4>
       )}
 
+      {isMobile && (
+        <PhoneBarButton
+          label="Download repairs"
+          icon={<DownloadIcon size={20} />}
+          onClick={handleDownload}
+          disabled={isDownloading || recordsLoading}
+          testId="repair-records-export-phone"
+        />
+      )}
+
+      {/* On a phone: what is still open and what the list has cost, two tiles. */}
+      {isMobile && (recordsLoading || summary.totalCount > 0) && (
+        <Grid aria-busy={recordsLoading} data-testid="repair-records-summary">
+          <StatCard
+            title="Open repairs"
+            loading={recordsLoading}
+            value={summary.openCount}
+            icon={<WrenchIcon size={18} />}
+            tone={summary.openCount > 0 ? "warning" : "neutral"}
+          />
+          <StatCard
+            title="Spent"
+            loading={recordsLoading}
+            value={<Money value={summary.totalCost} />}
+            icon={<StyledText>₹</StyledText>}
+          />
+        </Grid>
+      )}
+
       {/* Summary KPI Cards Grid */}
-      {(recordsLoading || summary.totalCount > 0) && (
+      {!isMobile && (recordsLoading || summary.totalCount > 0) && (
         <Grid
           aria-busy={recordsLoading}
           data-testid="repair-records-summary"
@@ -463,13 +508,27 @@ export function RepairRecordsPage() {
         <Card className="ss-panel">
           <StyledCardHeader>
             <Stack>
-              <StyledCardTitle>
+              {isMobile && (
+                <SegmentedControl
+                  aria-label="Show"
+                  idPrefix="repairs-status"
+                  fullWidth
+                  value={status || "all"}
+                  onValueChange={(key) => showStatus(key === "all" ? "" : (key as RepairStatus))}
+                  items={[
+                    { key: "all", label: "All" },
+                    { key: "Open", label: "Open", count: !status && !recordsLoading ? summary.openCount : undefined },
+                    { key: "Closed", label: "Closed" },
+                  ]}
+                />
+              )}
+              {!isMobile && <StyledCardTitle>
                 Repair History for {selectedVehicle ? (
                   <StyledText2>{selectedVehicle.vehicle_number}</StyledText2>
                 ) : (
                   "All Vehicles"
                 )}
-              </StyledCardTitle>
+              </StyledCardTitle>}
               <Row>
                 <Box5>
                   <Combobox
@@ -483,7 +542,7 @@ export function RepairRecordsPage() {
                     }
                     getOptionKeywords={vehicleKeywords}
                     placeholder={
-                      vehiclesLoading ? "Loading vehicles..." : "Search vehicle..."
+                      vehiclesLoading ? "Loading vehicles..." : isMobile ? "Search vehicle" : "Search vehicle..."
                     }
                     emptyMessage={vehicleEmptyMessage}
                     disabled={vehiclesLoading}
@@ -494,7 +553,7 @@ export function RepairRecordsPage() {
                 showLabel="desktop"
                 count={activeFilterCount}
               />
-                <RepairRecordsExportBtn
+                {!isMobile && <RepairRecordsExportBtn
                   data-testid="repair-records-export-btn"
                   aria-label="Export"
                   variant="outline"
@@ -504,7 +563,7 @@ export function RepairRecordsPage() {
                   icon={<DownloadIcon size={16} />}
                 >
                   <Text3>Export</Text3>
-                </RepairRecordsExportBtn>
+                </RepairRecordsExportBtn>}
                 {hasActiveFilters && (
                   <StyledButton2
                     variant="ghost"
@@ -535,11 +594,17 @@ export function RepairRecordsPage() {
                         key: "vehicle" as const,
                         header: "Vehicle",
                         mobile: "subtitle" as const,
-                        cell: (row: RepairRecordWithVehicle) => (
-                          <Text4>
-                            {row.vehicles?.vehicle_number || "—"}
-                          </Text4>
-                        ),
+                        cell: (row: RepairRecordWithVehicle) =>
+                          row.vehicles?.vehicle_number ? (
+                            <PhoneVehicle
+                              number={row.vehicles.vehicle_number}
+                              makeModel={[row.vehicles.company, row.vehicles.model].filter(Boolean).join(" ")}
+                            >
+                              <Text4>{row.vehicles.vehicle_number}</Text4>
+                            </PhoneVehicle>
+                          ) : (
+                            <Text4>—</Text4>
+                          ),
                       },
                     ]
                   : []),
@@ -608,6 +673,7 @@ export function RepairRecordsPage() {
               data={filteredRecords}
               rowKey={(row) => row.id.toString()}
               loading={recordsLoading}
+              mobileCard={(row) => <RepairPhoneRow repair={row} showVehicle={!selectedVehicleId} />}
               emptyNode={
                 error ? (
                   <ErrorState title="Couldn't load records" description={error} onRetry={() => void fetchRecords()} />

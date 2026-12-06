@@ -1,0 +1,87 @@
+import { test, expect, type Page } from "@playwright/test";
+import { installSmokeMocks } from "../../fixtures/smoke.fixtures";
+
+/**
+ * Attendance on a phone: the Save bar is docked above the bottom bar and never
+ * covers a row, says what it will do in words, keeps a failure on screen with
+ * a retry, and names wrap instead of ending in "…". Fully mocked.
+ */
+const drivers = [
+  { driver_id: 1, name: "Balaraju Mallikarjun Venkata", shifts: [], status: "HOLIDAY", shift_count: 2 },
+  { driver_id: 2, name: "Mohammed Abdul Rahman", shifts: ["A", "B", "C"], status: null, shift_count: 3 },
+  { driver_id: 3, name: "Narsimha Rao Gundu", shifts: [], status: "ABSENT", shift_count: 3 },
+  { driver_id: 4, name: "Pavan Kalyan Reddy", shifts: [], status: "PRESENT", shift_count: 3, pay_type: "PER_TRIP" },
+  { driver_id: 5, name: "Ravi Teja Yadav", shifts: ["A", "B", "C"], status: null, shift_count: 3 },
+  { driver_id: 6, name: "Srinivas Goud", shifts: ["A", "B", "C"], status: null, shift_count: 3 },
+  { driver_id: 7, name: "Venkatesh P", shifts: [], status: null, shift_count: 3 },
+].map((d) => ({ is_active: true, pay_type: "MONTHLY", place: null, previous: null, ...d }));
+
+async function mockDay(page: Page, save: { fail: boolean }) {
+  await installSmokeMocks(page);
+  await page.route("**/api/driver-attendance**", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.pathname !== "/api/driver-attendance" || url.searchParams.has("month")) return route.fallback();
+    if (route.request().method() === "PUT" && save.fail) {
+      return route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ success: false, error: "Couldn't save attendance" }),
+      });
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        success: true,
+        data: { date: "2026-12-05", today: "2026-12-05", editable: true, drivers },
+      }),
+    });
+  });
+}
+
+test.describe("attendance on a phone", () => {
+  test.use({ viewport: { width: 360, height: 740 } });
+
+  test("the Save bar is docked, never over the last row, and retries after a failure", async ({ page }) => {
+    const save = { fail: true };
+    await mockDay(page, save);
+    await page.goto("/admin/attendance");
+    await page.getByTestId("attendance-row-7").waitFor();
+
+    // Mark the last driver: the bar appears, and that row is still in view above it.
+    await page.getByRole("button", { name: "Full day, Venkatesh P" }).click();
+    const bar = page.getByTestId("attendance-save-bar");
+    await expect(bar).toContainText("1 unsaved change");
+    await expect(bar.getByRole("button", { name: "Discard" })).toBeVisible();
+
+    await page.getByTestId("admin-main").evaluate((main) => (main.scrollTop = main.scrollHeight));
+    // Measure where it settles, not mid slide-in.
+    await bar.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+    const barBox = await bar.boundingBox();
+    const navBox = await page.getByTestId("admin-bottom-nav").boundingBox();
+    const lastRow = await page.getByTestId("attendance-row-7").boundingBox();
+    expect(barBox && navBox && lastRow).toBeTruthy();
+    // Docked: full width, touching the bottom bar.
+    expect(barBox!.x).toBe(0);
+    expect(barBox!.width).toBe(360);
+    expect(Math.abs(barBox!.y + barBox!.height - navBox!.y)).toBeLessThanOrEqual(1);
+    expect(lastRow!.y + lastRow!.height).toBeLessThanOrEqual(barBox!.y);
+
+    await page.getByTestId("attendance-save-btn").click();
+    await expect(bar.getByRole("alert")).toHaveText("Couldn't save attendance");
+    await expect(page.getByTestId("attendance-save-btn")).toHaveText("Try again");
+
+    save.fail = false;
+    await page.getByTestId("attendance-save-btn").click();
+    await expect(bar.getByRole("status")).toHaveText("Saved for Sat, 5 Dec");
+  });
+
+  test("names wrap instead of being cut off", async ({ page }) => {
+    await mockDay(page, { fail: false });
+    await page.goto("/admin/attendance");
+    const name = page.getByTestId("attendance-row-1").getByText("Balaraju Mallikarjun Venkata");
+    await expect(name).toBeVisible();
+    const cut = await name.evaluate((el) => el.scrollWidth > el.clientWidth || getComputedStyle(el).textOverflow === "ellipsis");
+    expect(cut).toBe(false);
+  });
+});

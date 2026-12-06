@@ -130,17 +130,21 @@
      bottom padding — only has to clear the device's home-indicator inset. */
   --mobile-bottom-clearance: env(safe-area-inset-bottom, 0px);
 
-  /* ─── Phone design (mirrors the Flutter app's shapes) ───
-     Only read by phone-width components; desktop keeps the single 8px
-     --radius. */
-  --m-radius-card: 1rem;
-  --m-radius-tile: 1.125rem;
-  --m-radius-sheet: 1.25rem;
-  --m-radius-control: 0.75rem;
-  --m-card-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  /* ─── Phone design ───
+     The web's own corners at phone width (decision 0012): 8px surfaces and
+     sheets, 6px controls and tiles, no card shadows. Only read by
+     phone-width components. */
+  --m-radius-card: 0.5rem;
+  --m-radius-tile: 0.375rem;
+  --m-radius-sheet: 0.5rem;
+  --m-radius-control: 0.375rem;
+  --m-card-shadow: none;
+  /* Height of the app's phone bottom bar above the home indicator; zero
+     until the bar is on screen (globals.css), so pages without it don't pad. */
+  --m-bottom-nav: 0px;
   --m-navy: #12203d;
   --m-navy-mid: #16305c;
-  --m-hero-gradient: linear-gradient(135deg, #12203d 0%, #16305c 50%, #2563eb 100%);
+  --m-hero-gradient: #12203d;
   --m-drawer-gradient: linear-gradient(180deg, #12203d 0%, #16305c 50%, #12203d 100%);
   --m-drawer-text: #cbd5e1;
   --m-drawer-text-muted: #64748b;

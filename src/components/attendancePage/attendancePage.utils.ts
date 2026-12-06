@@ -70,10 +70,11 @@ export function markLabel(
   if (mark.status === "ABSENT") return "Absent";
   if (mark.status === "LEAVE") return "On leave";
   if (mark.status === "HOLIDAY") return "Holiday";
-  if (mark.status === "PRESENT") return "Present";
-  if (isFullDay(mark, count)) return "Full day";
+  // Shifts first: a day with shifts is described by them, whatever the status says.
+  if (mark.shifts.length > 0 && isFullDay(mark, count)) return "Full day";
   if (mark.shifts.length > 1) return `Shifts ${mark.shifts.join(" + ")}`;
   if (mark.shifts.length === 1) return `Shift ${mark.shifts[0]}`;
+  if (mark.status === "PRESENT") return "Present";
   return "Not marked";
 }
 

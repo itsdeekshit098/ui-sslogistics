@@ -38,7 +38,7 @@ test.beforeEach(async ({ page }) => {
   });
 });
 
-for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 900 }]) {
   test(`opens on every vehicle's latest fills, and a vehicle number narrows it at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await page.goto("/admin/diesel-records");
@@ -54,3 +54,19 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     expect(requests.at(-1)).toContain("vehicle_id=2");
   });
 }
+
+test("on a phone, fills are grouped by day and a fill's plate narrows the list to that vehicle", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/diesel-records");
+
+  await expect(page.getByTestId("diesel-row-3")).toBeVisible();
+  await expect(page.getByTestId("diesel-row-2")).toContainText("3.9 km/L · low");
+  expect(requests[0]).not.toContain("vehicle_id");
+
+  await page.getByTestId("diesel-row-2").click();
+  await page.getByRole("button", { name: "Show only KA01AB1234" }).click();
+
+  await expect(page).toHaveURL(/vehicle_id=2/);
+  expect(requests.at(-1)).toContain("vehicle_id=2");
+  await expect(page.getByTestId("diesel-row-3")).toHaveCount(0);
+});

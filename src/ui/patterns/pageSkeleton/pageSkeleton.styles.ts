@@ -1,11 +1,69 @@
 import styled, { css } from "styled-components";
 import { color, radius, shadow, space } from "../../tokens/tokens";
-import { onDesktop, stack } from "../../styles/mixins";
+import { onDesktop, onPhone, stack } from "../../styles/mixins";
 
 export const AdminPage = styled.div`
   @layer ui {
     flex: 1;
     ${stack(space[6])}
+  }
+
+  /* Phones draw PhonePage instead (the admin loading screen holds both). */
+  ${onPhone(css`
+    display: none;
+  `)}
+`;
+
+/**
+ * The phone page shape every list screen shares: the search field and its
+ * filter button, the filter bar, then one card of rows.
+ */
+export const PhonePage = styled.div<{ $phoneOnly?: boolean }>`
+  @layer ui {
+    ${stack(space[3])}
+  }
+
+  ${({ $phoneOnly }) =>
+    $phoneOnly &&
+    onDesktop(css`
+      display: none;
+    `)}
+`;
+
+export const PhoneSearchRow = styled.div`
+  @layer ui {
+    display: flex;
+    gap: ${space[2]};
+  }
+`;
+
+export const PhoneCard = styled.div`
+  @layer ui {
+    border: 1px solid ${color.border};
+    border-radius: ${radius.card};
+    background-color: ${color.card};
+    overflow: hidden;
+  }
+`;
+
+export const PhoneRow = styled.div`
+  @layer ui {
+    display: flex;
+    align-items: center;
+    gap: ${space[3]};
+    padding: ${space[3]};
+
+    & + & {
+      border-top: 1px solid ${color.border};
+    }
+  }
+`;
+
+export const PhoneLines = styled.div`
+  @layer ui {
+    flex: 1;
+    min-width: 0;
+    ${stack(space[2])}
   }
 `;
 

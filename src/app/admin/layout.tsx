@@ -2,9 +2,12 @@
 import { ToastProvider } from "@ui/components/toast";
 import { SignOutButton } from "@/components/signOutButton";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
+import { usePendingNavigation } from "@/hooks/usePendingNavigation";
+import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { RouteAccent } from "@/components/layout/routeAccent";
 import { MobileDrawer, MobileDrawerContext } from "@/components/layout/mobileDrawer";
+import { MobileBottomNav } from "@/components/layout/mobileBottomNav";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { usePathname, useRouter } from "next/navigation";
@@ -13,7 +16,7 @@ import { ThemeToggle } from "@/components/themeToggle";
 import { NotificationBell } from "@/components/notificationBell";
 import { StoreProvider } from "@/components/storeProvider";
 import { Spinner } from "@ui/components/spinner";
-import { AdminBoot, AdminLayout2, AdminMain, Box2, Box3, Box4, Box5, Box6, Box7, Row, Row2, Stack, Stack2, StyledMobileTopBar, StyledSidebar, Text2, Text3 } from "./layout.styled";
+import { AdminBoot, AdminLayout2, AdminMain, PendingPage, Box2, Box3, Box4, Box5, Box6, Box7, Row, Row2, Stack, Stack2, StyledMobileTopBar, StyledSidebar, Text2, Text3 } from "./layout.styled";
 
 /** 15 minutes idle → silent auto-logout */
 const IDLE_MS = 15 * 60 * 1000;
@@ -32,6 +35,11 @@ export default function AdminLayout({
   // Phone chrome is mounted only on phones (not just CSS-hidden), so desktop
   // has no hidden duplicate title, nav links or menu in the DOM.
   const isMobile = useIsMobile();
+  // Phones: the page a tapped link is going to, until it arrives. The top
+  // bar names it and the main area shows a skeleton at once, instead of the
+  // old page staying put while the new one is fetched.
+  const pendingPath = usePendingNavigation(isMobile);
+  const shownPath = pendingPath ?? pathname;
   const idleTimeoutTriggeredRef = useRef(false);
 
   // If the session disappears while inside the admin area (revoked by a
@@ -122,10 +130,10 @@ export default function AdminLayout({
         <AdminLayout2
           data-testid="admin-layout"
         >
-          {/* Mobile app bar — replaces the desktop header below md. The
-              dashboard draws its own header with the menu button in it. */}
-          {isMobile && pathname !== "/admin" && (
-            <StyledMobileTopBar onOpenMenu={openMobileMenu} />
+          {/* Phone top bar — replaces the desktop header below md. Home
+              draws its own header. */}
+          {isMobile && shownPath !== "/admin" && (
+            <StyledMobileTopBar path={shownPath} pending={pendingPath !== null} />
           )}
 
           {/* Desktop Header */}
@@ -175,7 +183,13 @@ export default function AdminLayout({
             // last row can scroll clear of the floating "+".
             className="scrollbar-custom"
             data-testid="admin-main"
+            $pending={pendingPath !== null}
           >
+            {pendingPath !== null && (
+              <PendingPage data-pending-page="">
+                <PageSkeleton variant="phone" />
+              </PendingPage>
+            )}
             <MobileDrawerContext.Provider value={openMobileMenu}>
               <RouteAccent>{children}</RouteAccent>
             </MobileDrawerContext.Provider>
@@ -183,6 +197,9 @@ export default function AdminLayout({
         </AdminLayout2>
 
         {isMobile && <MobileDrawer open={isMobileMenuOpen} onClose={closeMobileMenu} />}
+        {isMobile && (
+          <MobileBottomNav path={shownPath} menuOpen={isMobileMenuOpen} onOpenMenu={openMobileMenu} onCloseMenu={closeMobileMenu} />
+        )}
     </Stack>
     </ToastProvider>
     </StoreProvider>

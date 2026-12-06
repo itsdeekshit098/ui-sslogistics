@@ -33,9 +33,12 @@ Money here is admin-only on every method, GET included. The Flutter app hides it
 - Below `lg` (tablet widths) the table becomes the same slim list as on a phone, because seven columns don't fit beside the sidebar.
 
 **Phone (390px)**
-- One top row: previous / next month arrows, the month (tap it to choose from a grid of months), a search icon and a download icon. Search replaces the row until Cancel.
-- One summary card: big **Net payable** (and "so far this month"), then three small figures — Salaries, Absence cuts, Advances & other. Hidden while a search is active.
-- A slim list: name, place / "Inactive" / "N not marked" / "No trips entered", a second line only when something was taken off ("2 unpaid days − ₹2,000", "Advance ₹5,000"; per-trip shows "22 trips × ₹800"). On the right a hand-coin button for Add advance, then net pay ("of ₹30,000" when it differs from the salary, or a green "Paid"), or a blue "Set salary" / "Set rate" / "Enter trips".
+- Top bar: **Set salaries** (only while an active monthly driver has none) and a download icon.
+- A month card: previous / next arrows either side of the month ("June 2026"); tap the month to choose from a grid.
+- One summary card: **Net pay for June** (with "so far" while the month runs), then Salaries and trip pay, Absence cuts, Advances and deductions.
+- **All / Unsettled / Paid** with counts, then a search box ("Search driver or place").
+- One list: name, then a line per thing that changed the pay ("2 absent days, 1 leave day − ₹2,700", "18 trips × ₹900", "Advance − ₹3,000", "2 days not marked", "No trips entered"); on the right net pay and an amber **Unsettled** or green **Paid** badge, or a blue "Set salary" / "Set rate" / "Enter trips". Tapping a row opens the driver window; Add advance is inside it.
+- In the driver window on a phone: the month and rate under the name ("June 2026 · ₹30,000 a month"), the breakdown and Advances and deductions first, and the settle button last, labelled with the month and amount ("Mark June paid · ₹28,000").
 
 **Driver window (opens from a row, same on every width)**
 Top to bottom:

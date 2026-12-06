@@ -29,6 +29,12 @@ import { AttachmentsPanel } from "@/components/attachmentsPanel";
 import { LedgerEntryModal } from "./ledgerEntryModal";
 import { ContactModal } from "./contactModal";
 import { DeploymentModal } from "./deploymentModal";
+import { ClientDetailPhoneHead, ClientDetailPhoneSkeleton, ClientEntryPhoneRow } from "./clientDetailPhone";
+import { entryTitle } from "./clientDetailPhone.utils";
+import { Hint } from "@/components/phoneDetail";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { todayInIndia } from "@/lib/dateOnly";
+import type { RowAction } from "@ui/patterns/dataTable";
 import type {
   Client,
   ClientBalance,
@@ -37,6 +43,7 @@ import type {
   LedgerEntry,
 } from "@/components/clientsPage/clientsPage.types";
 import { describeDeployment, describeFleetMix } from "@/components/clientsPage/clientsPage.utils";
+import { ClientContactsPhone, ClientVehiclesPhone } from "./clientTabsPhone";
 import { formatBankAccountLabel } from "@/components/bankAccountsPage/bankAccountsPage.types";
 import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
 import { Text } from "@ui/components/text";
@@ -52,9 +59,30 @@ const ALL_TABS = [
 
 type ClientProfile = Omit<Client, "balance" | "deployment_mix">;
 
+/**
+ * The client page's shapes while it loads: drawn by the page itself and by the
+ * route's loading screen, so a tap on a client shows them at once.
+ */
+export function ClientDetailSkeleton() {
+  const isMobile = useIsMobile();
+  if (isMobile) return <ClientDetailPhoneSkeleton />;
+  return (
+    <Box2 aria-busy="true">
+      <Skeleton block width="14rem" height="2.25rem" />
+      <Grid>
+        <StatCard title="Outstanding" loading value="" icon={<HandCoinsIcon size={18} />} />
+        <StatCard title="Total Billed" loading value="" icon={<ReceiptIcon size={18} />} />
+        <StatCard title="Total Received" loading value="" icon={<CheckCircleIcon size={18} />} />
+      </Grid>
+      <RowsSkeleton />
+    </Box2>
+  );
+}
+
 export function ClientDetailPage({ clientId }: { clientId: number }) {
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
+  const isMobile = useIsMobile();
 
   const clientData = useLoadData<{
     client: ClientProfile;
@@ -131,19 +159,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
     refreshAll();
   };
 
-  if (authLoading || (fetching && !client)) {
-    return (
-      <Box2 aria-busy="true">
-        <Skeleton block width="14rem" height="2.25rem" />
-        <Grid>
-          <StatCard title="Outstanding" loading value="" icon={<HandCoinsIcon size={18} />} />
-          <StatCard title="Total Billed" loading value="" icon={<ReceiptIcon size={18} />} />
-          <StatCard title="Total Received" loading value="" icon={<CheckCircleIcon size={18} />} />
-        </Grid>
-        <RowsSkeleton />
-      </Box2>
-    );
-  }
+  if (authLoading || (fetching && !client)) return <ClientDetailSkeleton />;
 
   if (error && !client) {
     return (
@@ -302,67 +318,101 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
     badge: counts[tab.key],
   }));
   const effectiveTab = isIndividual && activeTab === "contacts" ? "statement" : activeTab;
+  const details = [
+    client.location,
+    client.gst_number && `GST ${client.gst_number}`,
+    fleetSummary,
+    client.bank_accounts
+      ? `Pays into ${formatBankAccountLabel(client.bank_accounts, client.bank_accounts.entities?.name)}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const today = todayInIndia();
+  // On a phone a statement line is tapped for what can be done to it.
+  const entryActions: RowAction<LedgerEntry>[] = [
+    {
+      key: "proof",
+      label: (entry) => (entry.attachment_count > 0 ? `Payment proof (${entry.attachment_count})` : "Add payment proof"),
+      icon: <ReceiptIcon size={18} />,
+      onClick: (entry) => setAttachmentsEntry(entry),
+    },
+    ...(canManage
+      ? [
+          {
+            key: "reverse",
+            label: "Reverse",
+            icon: <UndoIcon size={18} />,
+            variant: "danger" as const,
+            hidden: (entry: LedgerEntry) => entry.is_reversed || entry.is_reversal,
+            onClick: (entry: LedgerEntry) => setConfirm({ kind: "reverse", entry }),
+          },
+        ]
+      : []),
+  ];
 
   return (
     <Box2>
-      <PageHeader
-        backHref="/admin/clients"
-        backLabel="Back to clients"
-        title={client.name}
-        badge={
-          <>
-            <Badge variant="outline">{labelFromCode(client.client_type)}</Badge>
-            {!client.is_active && <Badge variant="secondary">Inactive</Badge>}
-          </>
-        }
-        description={
-          [
-            client.location,
-            client.gst_number && `GST ${client.gst_number}`,
-            fleetSummary,
-            client.bank_accounts
-              ? `Pays into ${formatBankAccountLabel(client.bank_accounts, client.bank_accounts.entities?.name)}`
-              : null,
-          ]
-            .filter(Boolean)
-            .join(" · ") || "No details recorded yet."
-        }
-        actions={
-          canManage ? (
-            <>
-              <Button disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("BILL")} icon={<PlusIcon size={16} />}>
-                Add Bill
-              </Button>
-              <Button variant="outline" disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("PAYMENT")} icon={<ReceiptIcon size={16} />}>
-                Record Payment
-              </Button>
-            </>
-          ) : undefined
-        }
-      />
+      {isMobile ? (
+        <ClientDetailPhoneHead
+          client={client}
+          balance={balance}
+          sub={details}
+          canManage={canManage}
+          refreshing={refreshing}
+          onAdd={setLedgerModal}
+        />
+      ) : (
+        <>
+          <PageHeader
+            backHref="/admin/clients"
+            backLabel="Back to clients"
+            title={client.name}
+            badge={
+              <>
+                <Badge variant="outline">{labelFromCode(client.client_type)}</Badge>
+                {!client.is_active && <Badge variant="secondary">Inactive</Badge>}
+              </>
+            }
+            description={details || "No details recorded yet."}
+            actions={
+              canManage ? (
+                <>
+                  <Button disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("BILL")} icon={<PlusIcon size={16} />}>
+                    Add Bill
+                  </Button>
+                  <Button variant="outline" disabled={!client.is_active} title={client.is_active ? undefined : "This client is inactive. Mark it active to add entries."} onClick={() => setLedgerModal("PAYMENT")} icon={<ReceiptIcon size={16} />}>
+                    Record Payment
+                  </Button>
+                </>
+              ) : undefined
+            }
+          />
 
-      <Grid>
-        <StatCard
-          loading={refreshing}
-          title={advance > 0 ? "Advance Held" : "Outstanding"}
-          value={<Money value={advance > 0 ? advance : outstanding} />}
-          icon={advance > 0 ? <CheckCircleIcon size={18} /> : <HandCoinsIcon size={18} />}
-          tone={advance > 0 ? "positive" : outstanding > 0 ? "critical" : "neutral"}
-        />
-        <StatCard
-          loading={refreshing}
-          title="Total Billed"
-          value={<Money value={balance?.total_billed ?? 0} />}
-          icon={<ReceiptIcon size={18} />}
-        />
-        <StatCard
-          loading={refreshing}
-          title="Total Received"
-          value={<Money value={balance?.total_paid ?? 0} />}
-          icon={<CheckCircleIcon size={18} />}
-          tone="positive"
-        />
-      </Grid>
+          <Grid>
+            <StatCard
+              loading={refreshing}
+              title={advance > 0 ? "Advance Held" : "Outstanding"}
+              value={<Money value={advance > 0 ? advance : outstanding} />}
+              icon={advance > 0 ? <CheckCircleIcon size={18} /> : <HandCoinsIcon size={18} />}
+              tone={advance > 0 ? "positive" : outstanding > 0 ? "critical" : "neutral"}
+            />
+            <StatCard
+              loading={refreshing}
+              title="Total Billed"
+              value={<Money value={balance?.total_billed ?? 0} />}
+              icon={<ReceiptIcon size={18} />}
+            />
+            <StatCard
+              loading={refreshing}
+              title="Total Received"
+              value={<Money value={balance?.total_paid ?? 0} />}
+              icon={<CheckCircleIcon size={18} />}
+              tone="positive"
+            />
+          </Grid>
+        </>
+      )}
 
       <Box3 className="ss-panel">
         <Box4>
@@ -399,11 +449,13 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
             ) : (
               <>
                 <DataTable
-                  columns={entryColumns}
+                  columns={isMobile ? [{ key: "entry", header: "Entry", mobile: "title", cell: (entry) => entryTitle(entry) }] : entryColumns}
                   data={entries}
                   loading={entriesFetching && !entryList.data}
                   rowKey={(entry) => entry.id}
-                  showActions={false}
+                  showActions={isMobile}
+                  rowActions={isMobile ? entryActions : undefined}
+                  mobileCard={(entry) => <ClientEntryPhoneRow entry={entry} today={today} />}
                   rowCss={(entry) =>
                     entry.is_reversed
                       ? css`
@@ -412,8 +464,11 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                         `
                       : undefined
                   }
-                  mobileLayout="timeline"
+                  mobileLayout={isMobile ? "cards" : "timeline"}
                 />
+                {isMobile && canManage && (
+                  <Hint>Entries can&rsquo;t be edited or deleted. Tap one to reverse it.</Hint>
+                )}
 
                 <Pagination
                   page={entriesPage}
@@ -438,7 +493,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                   onClick={() => setContactModal({ contact: null })}
                   icon={<PlusIcon size={16} />}
                 >
-                  Add Contact
+                  {isMobile ? "Add contact" : "Add Contact"}
                 </Button>
               )}
 
@@ -450,6 +505,14 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                   icon={PhoneIcon}
                 />
               ) : (
+                isMobile ? (
+                  <ClientContactsPhone
+                    rows={contacts}
+                    canManage={canManage}
+                    onEdit={(contact) => setContactModal({ contact })}
+                    onRemove={(contact) => setConfirm({ kind: "contact", contact })}
+                  />
+                ) : (
                 <Grid2>
                   {contacts.map((contact) => (
                     <Box8 key={contact.id}>
@@ -513,13 +576,15 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                     </Box8>
                   ))}
                 </Grid2>
+                )
               )}
               </LoadingOverlay>
             </Box7>
           ) : (
             <Box7>
               <Row6>
-                {fleetSummary ? (
+                {/* On a phone the header already lists what runs here. */}
+                {fleetSummary && !isMobile ? (
                   <Paragraph2>
                     <Text3>Running here: </Text3>
                     <Text5>{fleetSummary}</Text5>
@@ -534,7 +599,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                     onClick={() => setDeploymentModal({ deployment: null })}
                     icon={<PlusIcon size={16} />}
                   >
-                    Add Vehicle
+                    {isMobile ? "Add vehicle" : "Add Vehicle"}
                   </Button>
                 )}
               </Row6>
@@ -547,6 +612,14 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                   icon={TruckIcon}
                 />
               ) : (
+                isMobile ? (
+                  <ClientVehiclesPhone
+                    rows={deployments}
+                    canManage={canManage}
+                    onEdit={(deployment) => setDeploymentModal({ deployment })}
+                    onRemove={(deployment) => setConfirm({ kind: "deployment", deployment })}
+                  />
+                ) : (
                 <Grid2>
                   {deployments.map((deployment) => (
                     <Box11
@@ -609,6 +682,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                     </Box11>
                   ))}
                 </Grid2>
+                )
               )}
               </LoadingOverlay>
             </Box7>

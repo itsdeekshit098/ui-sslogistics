@@ -39,7 +39,7 @@ Clicking a row opens the loan. Row actions (Documents for everyone who can see t
 
 Empty states: "No loans yet" with a "New Loan" button when nothing exists; "No loans match" with a "Clear filters" button when filters or search hide everything.
 
-**Phone (390px):** the same drawer opens as a bottom sheet; each loan becomes a card (lender name and status, borrower, type · number · vehicle, Outstanding on the left, "Next EMI" or a red "Overdue" on the right, a thin progress bar and "3/36 - 33 rem · Last EMI …"). A fully paid loan says "Fully paid" where the next date would be.
+**Phone (390px):** the filters open as a bottom sheet; loans are one list of rows (lender, vehicle plate or loan type, outstanding, and "Overdue 3 days" in red, "Due in 2 days" in amber or the next date). The EMI calendar is a month grid with a dot under each EMI date and that month's EMIs listed below, overdue first. The loan page has a head, tiles and tabs; **Record payment** in the top bar opens "Record EMI payment" with the amount on the button ("Record ₹20,000").
 
 ### Detail — `/admin/loans/[id]`
 

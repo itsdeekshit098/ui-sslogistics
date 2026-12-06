@@ -1,6 +1,6 @@
 "use client";
 
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Sidebar } from "@/components/layout/sidebar";
 import { MobileTopBar } from "@/components/layout/mobileTopBar";
@@ -186,7 +186,7 @@ export const Box6 = styled(Box)`
 export const Text2 = styled(Text)`
   margin-bottom: 0.125rem;
   display: block;
-  font-size: 11px;
+  font-size: 0.6875rem;
   --tw-font-weight: 500;
   font-weight: 500;
   --tw-tracking: 0.05em;
@@ -213,11 +213,12 @@ export const Box7 = styled(Box)`
   background-color: var(--border);
 `;
 
-export const AdminMain = styled(Box)`
+export const AdminMain = styled(Box)<{ $pending?: boolean }>`
   flex: 1;
   overflow-y: auto;
   background-color: var(--background);
-  padding: 1rem;
+  /* Phones: the design's 12px page gutter. */
+  padding: 0.75rem;
   transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
   transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
   transition-duration: var(--tw-duration, 150ms);
@@ -226,4 +227,17 @@ export const AdminMain = styled(Box)`
   @media (width >= 48rem) {
     padding: 1.5rem;
   }
+
+  /* Phones, while a tapped page is on its way: the old page is hidden (kept
+     mounted, in case the tap comes to nothing) and only the skeleton shows. */
+  ${({ $pending }) =>
+    $pending &&
+    css`
+      & > :not([data-pending-page]) {
+        display: none;
+      }
+    `}
 `;
+
+/** Holds the skeleton shown while a tapped page is on its way (phones). */
+export const PendingPage = styled.div``;

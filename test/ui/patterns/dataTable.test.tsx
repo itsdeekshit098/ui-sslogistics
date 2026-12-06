@@ -278,6 +278,39 @@ describe("DataTable — mobile cards", () => {
     expect(onClick).toHaveBeenCalledWith(rows[0]);
   });
 
+  it("opens the action sheet when a row with no page of its own is tapped", () => {
+    const actions: RowAction<Row>[] = [{ key: "edit", label: "Edit", icon: <span>E</span>, onClick: vi.fn() }];
+    render(<DataTable columns={columns()} data={rows} rowKey={(r) => r.id} rowActions={actions} />);
+    fireEvent.click(screen.getAllByRole("listitem")[0]);
+    expect(screen.getByRole("menuitem", { name: /edit/i })).toBeTruthy();
+  });
+
+  it("lets a link inside a row work without opening the action sheet", () => {
+    const actions: RowAction<Row>[] = [{ key: "edit", label: "Edit", icon: <span>E</span>, onClick: vi.fn() }];
+    const linked: ColumnDef<Row>[] = [
+      ...columns(),
+      { key: "call", header: "Call", cell: () => <a href="tel:1">Call</a>, mobile: "subtitle" },
+    ];
+    render(<DataTable columns={linked} data={rows} rowKey={(r) => r.id} rowActions={actions} />);
+    fireEvent.click(screen.getAllByText("Call")[0]);
+    expect(screen.queryByRole("menuitem")).toBeNull();
+  });
+
+  it("drops a phone field that only shows a dash, however the cell wraps it", () => {
+    const Truncated = ({ text }: { text: string }) => <span>{text}</span>;
+    const Money = ({ value }: { value: number }) => <span>₹{value}</span>;
+    const cols: ColumnDef<Row>[] = [
+      { key: "name", header: "Name", cell: (r) => r.name },
+      { key: "dl", header: "DL Number", cell: () => <Truncated text="—" /> },
+      { key: "place", header: "Place", cell: () => <span>—</span> },
+      { key: "paid", header: "Paid", cell: () => <Money value={0} /> },
+    ];
+    render(<DataTable columns={cols} data={rows.slice(0, 1)} rowKey={(r) => r.id} />);
+    expect(screen.queryByText("DL Number")).toBeNull();
+    expect(screen.queryByText("Place")).toBeNull();
+    expect(screen.getByText("Paid")).toBeTruthy();
+  });
+
   it("row click fires onRowClick when the card is clickable", () => {
     const onRowClick = vi.fn();
     render(
@@ -399,20 +432,21 @@ describe("DataTable styles (phone cards)", () => {
 
   beforeEach(() => isMobileMock.mockReturnValue(true));
 
-  it("draws each row as a rounded card with the phone shadow, marking its cells for the stylesheet", () => {
-    render(<DataTable columns={cols()} data={rows} rowKey={(r) => r.id} />);
-    const card = screen.getByRole("listitem");
-    expect(styleOf(card)["border-radius"]).toBe("var(--m-radius-card)");
-    expect(styleOf(card)["box-shadow"]).toBe("var(--m-card-shadow)");
+  it("draws the rows inside one card, split by lines, marking cells for the stylesheet", () => {
+    const { container } = render(<DataTable columns={cols()} data={rows} rowKey={(r) => r.id} />);
+    const list = container.querySelector('[data-ui="data-table-cards"]') as HTMLElement;
+    expect(styleOf(list)["border-radius"]).toBe("var(--m-radius-card)");
+    expect(styleOf(list).overflow).toBe("hidden");
+    expect(styleOf(screen.getByRole("listitem"))["border-radius"]).toBeUndefined();
     expect(screen.getByText("Ravi")).toHaveAttribute("data-ui", "card-cell");
     expect(screen.getByText("₹100")).toHaveAttribute("data-ui", "card-cell");
   });
 
-  it("shrinks a tapped clickable card slightly", () => {
+  it("tints a tapped clickable row", () => {
     render(<DataTable columns={cols()} data={rows} rowKey={(r) => r.id} onRowClick={() => {}} />);
     const card = screen.getByRole("listitem");
     expect(styleOf(card).cursor).toBe("pointer");
-    expect(styleOf(card, { state: ":active" }).scale).toBe("0.99");
+    expect(styleOf(card, { state: ":active" })["background-color"]).toBeDefined();
   });
 
   it("dims the list while a refetch is in flight", () => {

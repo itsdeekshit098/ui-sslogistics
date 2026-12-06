@@ -10,7 +10,7 @@ Everything here is checked in and shared, except `settings.local.json` (personal
 │   ├── database-and-money.md  sql/ conventions, loans, fundings, clients, entities, …
 │   ├── attendance-and-salaries.md
 │   ├── record-deletion.md     vehicle/driver delete gates
-│   ├── phone-layout.md        max-md: phone layout that mirrors Flutter
+│   ├── phone-layout.md        max-md: phone design (bottom bar, lists, record pages)
 │   └── platform-ops.md        activity log, scheduled scripts, maintenance, push, Sentry
 ├── agents/                  subagents with one job each
 │   ├── live-tester.md         drives the real app in Chrome; reports, never edits

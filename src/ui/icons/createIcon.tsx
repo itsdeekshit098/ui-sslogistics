@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { IconSvg } from "./icon.styles";
 import type { ComponentIcon, IconProps } from "./icons.types";
 
 interface IconDefaults {
@@ -12,6 +13,8 @@ interface IconDefaults {
  * the stroke width lives on the `<svg>` itself so a parent can restyle it from
  * CSS (e.g. to draw an active state heavier). Icons are decorative
  * (`aria-hidden`); a caller that needs a labelled icon passes its own `aria-*`.
+ * On a phone the size is restated in rem so icons shrink with the text
+ * (`icon.styles.ts`).
  */
 export function createIcon(
   displayName: string,
@@ -20,7 +23,8 @@ export function createIcon(
 ): ComponentIcon {
   function Icon({ size = defaultSize, ...svgProps }: IconProps) {
     return (
-      <svg
+      <IconSvg
+        $size={size}
         width={size}
         height={size}
         viewBox="0 0 24 24"
@@ -33,7 +37,7 @@ export function createIcon(
         {...svgProps}
       >
         {drawing}
-      </svg>
+      </IconSvg>
     );
   }
   Icon.displayName = displayName;

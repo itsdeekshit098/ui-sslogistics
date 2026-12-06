@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  telHref,
   formatCurrency,
   formatCurrencyPrecise,
   formatDate,
@@ -98,5 +99,17 @@ describe("todayString", () => {
 
   it("matches the YYYY-MM-DD shape", () => {
     expect(todayString()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe("telHref", () => {
+  it("dials the digits of a phone number", () => {
+    expect(telHref("90030 33445")).toBe("tel:9003033445");
+    expect(telHref("+91 98400-12345")).toBe("tel:+919840012345");
+  });
+
+  it("gives nothing for a missing or too-short number", () => {
+    expect(telHref(null)).toBeNull();
+    expect(telHref("12")).toBeNull();
   });
 });

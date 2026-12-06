@@ -105,6 +105,16 @@ export async function installSmokeMocks(page: Page): Promise<void> {
       });
     }
 
+    // The owners route answers a plain array unless a page is asked for
+    // (the vehicle form and list read it whole).
+    if (path === "/api/vehicle-owners" && method === "GET" && !url.searchParams.has("page")) {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(successfulJson([])),
+      });
+    }
+
     if (PAGED_LIST_PATHS.has(path) && method === "GET") {
       return route.fulfill({
         status: 200,

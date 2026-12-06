@@ -8,6 +8,11 @@ import {
   LoginForm,
   LoginHeading,
   LoginPage,
+  PhoneCard,
+  PhoneLines,
+  PhonePage,
+  PhoneRow,
+  PhoneSearchRow,
 } from "./pageSkeleton.styles";
 import { Skeleton } from "../../components/skeleton";
 import { radius } from "../../tokens/tokens";
@@ -18,8 +23,37 @@ import type { PageSkeletonProps } from "./pageSkeleton.types";
 // nearly the same tone as --muted in dark mode, so a --muted fill would be
 // invisible there.
 
+const PHONE_ROWS = 6;
+
+/** A phone list page loading: search, filters, one card of rows. */
+function PhoneSkeleton({ phoneOnly = false }: { phoneOnly?: boolean }) {
+  return (
+    <PhonePage $phoneOnly={phoneOnly} data-testid="phone-page-skeleton">
+      <PhoneSearchRow>
+        <Skeleton block width="100%" height="2.875rem" borderRadius={radius.base} />
+        <Skeleton block width="2.875rem" height="2.875rem" borderRadius={radius.base} />
+      </PhoneSearchRow>
+      <Skeleton block width="100%" height="2.25rem" borderRadius={radius.base} />
+      <PhoneCard>
+        {Array.from({ length: PHONE_ROWS }).map((_, i) => (
+          <PhoneRow key={i}>
+            <Skeleton tone="muted" block width="2.5rem" height="2.5rem" borderRadius={radius.base} />
+            <PhoneLines>
+              <Skeleton tone="muted" block width={i % 2 ? "55%" : "70%"} height="0.875rem" borderRadius="0.25rem" />
+              <Skeleton tone="muted" block width={i % 2 ? "40%" : "50%"} height="0.75rem" borderRadius="0.25rem" />
+            </PhoneLines>
+            <Skeleton tone="muted" block width="3.5rem" height="0.875rem" borderRadius="0.25rem" />
+          </PhoneRow>
+        ))}
+      </PhoneCard>
+    </PhonePage>
+  );
+}
+
 function AdminSkeleton() {
   return (
+    <>
+    <PhoneSkeleton phoneOnly />
     <AdminPage>
       <Skeleton block width="12rem" height="2.25rem" borderRadius={radius.base} />
       <AdminStatGrid>
@@ -29,6 +63,7 @@ function AdminSkeleton() {
       </AdminStatGrid>
       <Skeleton block width="100%" height="16rem" borderRadius={radius.base} />
     </AdminPage>
+    </>
   );
 }
 
@@ -61,6 +96,7 @@ function LoginSkeleton() {
 const skeletonMap = {
   admin: AdminSkeleton,
   login: LoginSkeleton,
+  phone: PhoneSkeleton,
 } as const;
 
 export function PageSkeleton({ variant }: PageSkeletonProps) {

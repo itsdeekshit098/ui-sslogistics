@@ -10,6 +10,9 @@ import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { PartIcon, PhoneListRow } from "@/components/phoneList";
+import { specialtiesLine } from "./techniciansPage.utils";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { lazyModal } from "@/lib/lazyModal";
@@ -39,6 +42,7 @@ export function TechniciansPage() {
   const canEdit = canEditRole(userRole);
   // Edit/delete/status-toggle are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
+  const isMobile = useIsMobile();
 
   const specializationList = useStoredList(authLoading ? null : specializationsList);
   const specializations = specializationList.list;
@@ -242,7 +246,7 @@ export function TechniciansPage() {
         description="Manage your workshop technicians and their specializations"
         primaryAction={
           canEdit
-            ? { label: "Add Technician", testId: "technicians-add-btn", onClick: handleAddNew }
+            ? { label: isMobile ? "Add" : "Add Technician", testId: "technicians-add-btn", onClick: handleAddNew }
             : undefined
         }
       />
@@ -253,7 +257,7 @@ export function TechniciansPage() {
           <Box5>
             <TechniciansSearchInput
               data-testid="technicians-search-input"
-              placeholder="Search by name, phone or location..."
+              placeholder={isMobile ? "Search name, skill or place" : "Search by name, phone or location..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               icon={<SearchIcon size={16} />}
@@ -309,10 +313,19 @@ export function TechniciansPage() {
                       `
                     : undefined
                 }
+                mobileCard={(t) => (
+                  <PhoneListRow
+                    testId={`technician-row-${t.id}`}
+                    icon={<PartIcon text={t.specializations[0]} />}
+                    tone={t.is_active ? "neutral" : "done"}
+                    title={t.name}
+                    lines={[specialtiesLine(t.specializations), t.location]}
+                    badge={t.is_active ? null : { label: "Inactive", variant: "secondary" }}
+                    phone={t.phone}
+                    callName={t.name}
+                  />
+                )}
               />
-
-
-              {/* Mobile Cards */}
             </>
           )}
 

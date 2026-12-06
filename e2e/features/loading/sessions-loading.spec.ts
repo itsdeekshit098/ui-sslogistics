@@ -20,7 +20,9 @@ for (const [screen, viewport] of [
       }
       await expect(page.getByTestId("sessions-row-skeleton")).toHaveCount(6);
     } else {
-      await expect(page.getByText("Last sign in").filter({ visible: true })).toHaveCount(3);
+      // A phone shows its two tiles with placeholders for the figures.
+      await expect(page.getByText("Signed in now").filter({ visible: true })).toBeVisible();
+      await expect(page.getByText("Banned").filter({ visible: true })).toBeVisible();
     }
   });
 }

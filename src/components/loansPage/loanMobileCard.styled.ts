@@ -1,130 +1,83 @@
 "use client";
 
-import styled, { css } from "styled-components";
+import styled from "styled-components";
 import { Box } from "@ui/components/box";
-import { Text } from "@ui/components/text";
+import { Paragraph, Text } from "@ui/components/text";
+export { Lead } from "@/components/phoneDetail";
 
 export const Row = styled(Box)`
-  margin-top: 0.125rem;
   display: flex;
-  align-items: center;
-  gap: 0.375rem;
-  font-size: 12.5px;
-  color: var(--muted-foreground);
-`;
-
-export const Text2 = styled(Text)`
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
-
-export const Row2 = styled(Box)`
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-`;
-
-export const Text3 = styled(Text)`
-  min-width: 0rem;
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
-  --tw-font-weight: 600;
-  font-weight: 600;
-  color: var(--foreground);
-`;
-
-export const Row3 = styled(Box)`
-  margin-top: 0.5rem;
-  display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 0.75rem;
 `;
 
-export const Box2 = styled(Box)`
-  min-width: 0rem;
+export const Main = styled(Box)`
+  display: flex;
+  min-width: 0;
   flex: 1;
+  flex-direction: column;
+  gap: 0.1875rem;
 `;
 
-export const Box3 = styled(Box)`
-  font-size: 10.5px;
+export const Title = styled(Paragraph)`
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+`;
+
+export const Line = styled(Paragraph)`
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+  overflow-wrap: anywhere;
+`;
+
+export const Progress = styled(Box)`
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin-top: 0.1875rem;
+`;
+
+export const Track = styled(Box)`
+  flex: 1 1 auto;
+  min-width: 3.75rem;
+  height: 0.25rem;
+  overflow: hidden;
+  border-radius: 0.125rem;
+  background-color: var(--muted);
+`;
+
+export const Fill = styled(Box).attrs<{ $width: string }>((p) => ({ style: { "--width": p.$width } }))<{ $width: string }>`
+  width: var(--width);
+  height: 100%;
+  border-radius: 0.125rem;
+  background-color: var(--primary);
+`;
+
+export const Count = styled(Text)`
+  flex: none;
+  font-size: 0.75rem;
   color: var(--muted-foreground);
 `;
 
-export const Box4 = styled(Box)<{ $overdue?: boolean }>`
-  font-size: 15px;
-  --tw-font-weight: 600;
-  font-weight: 600;
-  ${(p) => (p.$overdue) && css`
-    color: var(--destructive);
-  `}
-  ${(p) => (!p.$overdue) && css`
-    color: var(--foreground);
-  `}
-`;
-
-export const Box5 = styled(Box)`
+/** The outstanding amount over its due badge. */
+export const Side = styled(Box)`
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.3125rem;
   text-align: right;
 `;
 
-export const Box6 = styled(Box)<{ $overdue?: boolean }>`
-  font-size: 10.5px;
-  ${(p) => (p.$overdue) && css`
-    color: var(--destructive);
-  `}
-  ${(p) => (!p.$overdue) && css`
-    color: var(--muted-foreground);
-  `}
-`;
-
-export const Box7 = styled(Box)<{ $overdue?: boolean }>`
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  --tw-font-weight: 600;
+export const Amount = styled(Text)`
+  font-size: 0.9375rem;
   font-weight: 600;
-  ${(p) => (p.$overdue) && css`
-    color: var(--destructive);
-  `}
-  ${(p) => (!p.$overdue) && css`
-    color: var(--muted-foreground);
-  `}
-`;
-
-export const Box8 = styled(Box)`
-  margin-top: 0.5rem;
-  height: 5px;
-  overflow: hidden;
-  border-radius: 0.25rem;
-  background-color: var(--border);
-`;
-
-export const Box9 = styled(Box)<{ $overdue?: boolean }>`
-  height: 100%;
-  border-radius: 0.25rem;
-  ${(p) => (p.$overdue) && css`
-    background-color: var(--destructive);
-  `}
-  ${(p) => (!p.$overdue) && css`
-    background-color: var(--primary);
-  `}
-`;
-
-export const Row4 = styled(Box)`
-  margin-top: 3px;
-  display: flex;
-  justify-content: space-between;
-  gap: 0.5rem;
-  font-size: 10.5px;
-  color: var(--muted-foreground);
-`;
-
-export const InfoIcon = styled.svg`
-  flex-shrink: 0;
-`;
-
-export const StyledBox9 = styled(Box9).attrs<{ $width: string | number }>((p) => ({ style: { "--width": p.$width } }))<{ $width: string | number }>`
-  width: var(--width);
+  line-height: 1.3;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: var(--foreground);
 `;

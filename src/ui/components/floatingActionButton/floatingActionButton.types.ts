@@ -1,8 +1,10 @@
+import type React from "react";
 import type { ReactNode } from "react";
 
 export interface FloatingActionButtonProps {
   label: string;
   onClick: () => void;
+  /** Defaults to "+". `null` draws the top-bar button as a word alone ("Record payment"). */
   icon?: ReactNode;
   disabled?: boolean;
   /**
@@ -16,4 +18,14 @@ export interface FloatingActionButtonProps {
    * nearest AccentProvider (or the default primary colour).
    */
   accent?: string;
+}
+
+export interface PhoneBarButtonProps
+  extends Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, "children" | "type"> {
+  /** The accessible name, also shown as a tooltip. */
+  label: string;
+  icon: ReactNode;
+  testId?: string;
+  /** Lets it be a `<Menu>` trigger, which positions and focuses from it. */
+  ref?: React.Ref<HTMLElement>;
 }

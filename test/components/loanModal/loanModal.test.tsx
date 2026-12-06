@@ -49,6 +49,11 @@ beforeEach(() => {
         : { success: true, data: url === "/api/vehicles/all" ? [] : { data: [] } },
   }));
   vi.stubGlobal("fetch", fetchMock);
+  // jsdom has no matchMedia; the form asks whether it is on a phone (shorter placeholder)
+  vi.stubGlobal(
+    "matchMedia",
+    vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() }),
+  );
 });
 
 afterEach(() => {

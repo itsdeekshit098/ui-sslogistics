@@ -135,6 +135,14 @@ export const Row3 = styled(Box)`
   justify-content: flex-end;
   align-items: center;
   margin: 0;
+  /* Phones: Swap sits at the end of the "To Location" label line rather than
+     on a row of its own between the two fields. */
+  @media (width < 48rem) {
+    position: relative;
+    z-index: 1;
+    height: 0;
+    align-items: flex-start;
+  }
 `;
 
 export const Row4 = styled(ButtonBase)`
@@ -155,6 +163,9 @@ export const Row4 = styled(ButtonBase)`
   color: var(--foreground);
   cursor: pointer;
   transition: color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
+  @media (width < 48rem) {
+    height: 1.75rem;
+  }
 `;
 
 export const Row5 = styled(Box)`
@@ -183,11 +194,18 @@ export const Grid3 = styled(Box)`
   }
 `;
 
-export const StyledBox = styled(Box)`
+export const StyledBox = styled(Box)<{ $plain?: boolean }>`
   border: 1px solid var(--border);
   border-radius: var(--card-radius, 0.625rem);
   padding: 1rem;
   background-color: var(--background);
+  ${(p) =>
+    p.$plain &&
+    css`
+      border: 0;
+      padding: 0;
+      background-color: transparent;
+    `}
 `;
 
 export const StyledBox2 = styled(Box)`
@@ -321,4 +339,58 @@ export const SummaryText = styled(Text)`
   min-width: 0;
   overflow-wrap: anywhere;
   color: var(--foreground);
+`;
+
+/** On a phone: a heading over each part of the form, with a rule above it. */
+export const PhoneSection = styled(Text)`
+  display: block;
+  margin-top: 0.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--foreground);
+`;
+
+/** A figure already known (the advance), as a label and amount on one line. */
+export const PhoneLine = styled(Box)`
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--muted-foreground);
+`;
+
+export const PhoneTotals = styled(Box)`
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.875rem 1rem;
+  border-radius: var(--m-radius-control);
+  background-color: var(--muted);
+  font-size: 0.875rem;
+`;
+
+export const PhoneTotalRow = styled(Box)<{ $strong?: boolean }>`
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+  ${(p) =>
+    p.$strong &&
+    css`
+      margin-top: 0.25rem;
+      padding-top: 0.625rem;
+      border-top: 1px solid var(--border);
+      font-weight: 600;
+      color: var(--foreground);
+    `}
+`;
+
+export const PhoneProfit = styled(Text)<{ $loss?: boolean }>`
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: ${(p) => (p.$loss ? "var(--destructive)" : "var(--success)")};
 `;

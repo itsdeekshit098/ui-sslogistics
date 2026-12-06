@@ -14,7 +14,10 @@ import { useLatestOnly } from "@/hooks/useLatestOnly";
 import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
-import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
+import { SearchIcon, PencilIcon, Trash2Icon, Building2Icon, UserIcon } from "@ui/icons";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { PhoneListRow } from "@/components/phoneList";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { invalidateVehicleOwnersCache } from "@/hooks/useVehicleOwners";
@@ -30,6 +33,7 @@ import {
   getRelationshipLabel,
   type Entity,
 } from "./entitiesPage.types";
+import { entityLine } from "./entitiesPage.utils";
 import { Box2, Box3, Box4, Box5, Box6, EntitiesSearchInput, Stack, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger } from "./entitiesPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these, so they shouldn't
@@ -52,6 +56,10 @@ export function EntitiesPage() {
   // Edit/delete are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
 
+  const isMobile = useIsMobile();
+  // On a phone the whole list is loaded once and split here, so the
+  // segments can show their counts.
+  const [phoneShow, setPhoneShow] = useState<"all" | "INTERNAL" | "EXTERNAL">("all");
   const [entities, setEntities] = useState<Entity[]>([]);
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -228,6 +236,10 @@ export function EntitiesPage() {
 
   if (authLoading) return <PageSkeleton variant="admin" />;
 
+  const ours = entities.filter((e) => e.relationship === "INTERNAL").length;
+  const shownEntities =
+    isMobile && phoneShow !== "all" ? entities.filter((e) => e.relationship === phoneShow) : entities;
+
   if (error && entities.length === 0) {
     return <ErrorState title="Error" description={error} onRetry={() => fetchEntities()} />;
   }
@@ -244,7 +256,7 @@ export function EntitiesPage() {
         description="Our proprietorships and the people behind them, plus external parties whose vehicles we run. Loans are recorded against these names."
         primaryAction={
           canEdit
-            ? { label: "Add Firm or Person", testId: "entities-add-btn", onClick: handleAddNew }
+            ? { label: isMobile ? "Add" : "Add Firm or Person", testId: "entities-add-btn", onClick: handleAddNew }
             : undefined
         }
       />
@@ -274,11 +286,25 @@ export function EntitiesPage() {
       </FilterDrawer>
 
       <Box3 className="ss-panel">
+        {isMobile && activeTab === "all" && (
+          <SegmentedControl
+            aria-label="Show"
+            idPrefix="entities-show"
+            fullWidth
+            value={phoneShow}
+            onValueChange={(key) => setPhoneShow(key as typeof phoneShow)}
+            items={[
+              { key: "all", label: "All", count: fetching ? undefined : entities.length },
+              { key: "INTERNAL", label: "Ours", count: fetching ? undefined : ours },
+              { key: "EXTERNAL", label: "External", count: fetching ? undefined : entities.length - ours },
+            ]}
+          />
+        )}
         <Box4>
           <Box5>
             <EntitiesSearchInput
               data-testid="entities-search-input"
-              placeholder="Search by name or phone..."
+              placeholder={isMobile ? "Search name or phone" : "Search by name or phone..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               icon={<SearchIcon size={16} />}
@@ -288,14 +314,14 @@ export function EntitiesPage() {
             />
           </Box5>
 
-          <ToolbarActions>
+          {!isMobile && <ToolbarActions>
             {activeTab !== "all" && (
               <Button variant="ghost" size="sm" onClick={() => handleTabChange("all")}>
                 Clear all
               </Button>
             )}
             <FilterButton onClick={openFilters} showLabel="desktop" count={activeTab === "all" ? 0 : 1} />
-          </ToolbarActions>
+          </ToolbarActions>}
         </Box4>
 
         <Box6>
@@ -305,7 +331,7 @@ export function EntitiesPage() {
               description={error}
               onRetry={() => fetchEntities()}
             />
-          ) : !fetching && entities.length === 0 ? (
+          ) : !fetching && shownEntities.length === 0 ? (
             <EmptyState
               title="Nothing here yet"
               description={
@@ -322,15 +348,24 @@ export function EntitiesPage() {
               {/* Table — ListTable renders it as cards below md */}
               <ListTable caption="Firms and owners"
                 columns={columns}
-                data={entities}
+                data={shownEntities}
                 rowKey={(e) => String(e.id)}
                 loading={fetching}
                 showActions={canManage}
                 rowActions={rowActions}
+                mobileCard={(e) => (
+                  <PhoneListRow
+                    testId={`entity-row-${e.id}`}
+                    icon={e.entity_kind === "FIRM" ? <Building2Icon size={20} /> : <UserIcon size={20} />}
+                    tone={e.relationship === "INTERNAL" ? "neutral" : "done"}
+                    title={e.name}
+                    lines={[entityLine(e), e.proprietor_name ? `Proprietor: ${e.proprietor_name}` : null]}
+                    badge={{ label: getRelationshipLabel(e.relationship), variant: e.relationship === "INTERNAL" ? "info-subtle" : "secondary" }}
+                    phone={e.phone}
+                    callName={e.name}
+                  />
+                )}
               />
-            
-
-              {/* Mobile Cards */}
             </>
           )}
         </Box6>

@@ -69,15 +69,15 @@ describe("StatCard", () => {
     expect(styleOf(chip())["background-color"]).toBe("var(--destructive-subtle)");
   });
 
-  it("becomes a compact summary-strip tile on phones, with the icon hidden and the value coloured", () => {
+  it("becomes a compact tile on phones: icon and label over a plain figure", () => {
     const { container } = render(<StatCard title="t" value="7" icon={icon} tone="positive" />);
     const phone = "(max-width: 767.98px)";
     const root = container.firstElementChild!;
-    expect(styleOf(root, { media: phone })["align-items"]).toBe("center");
-    expect(styleOf(root, { media: phone })["border-radius"]).toBe("var(--m-radius-control)");
-    expect(styleOf(screen.getByTestId("stat-icon").parentElement!, { media: phone }).display).toBe("none");
-    expect(styleOf(screen.getByText("7"), { media: phone }).color).toBe("var(--success)");
-    expect(styleOf(screen.getByText("7"), { media: phone }).order).toBe("1");
+    expect(styleOf(root, { media: phone })["border-radius"]).toBe("var(--m-radius-card)");
+    expect(styleOf(screen.getByTestId("stat-icon").parentElement!, { media: phone }).display).toBeUndefined();
+    expect(styleOf(screen.getByText("7"), { media: phone })["font-size"]).toBe("1.25rem");
+    // Only the critical tone colours the figure; a good figure stays in the text colour.
+    expect(styleOf(screen.getByText("7"), { media: phone }).color).toBeUndefined();
   });
 
   it("carries data-ui so the stylesheet can lay a row of them out as a strip", () => {

@@ -71,3 +71,25 @@ export function balanceTone(outstanding: number, advance: number): {
   if (outstanding > 0) return { label: "Outstanding", tone: "owed" };
   return { label: "Settled", tone: "clear" };
 }
+
+/** Under a client on a phone: their town, then when they last paid ("last paid 20 Nov", "no payment yet"). */
+export function clientPaidLine(
+  client: { location: string | null; balance: { last_payment_date: string | null; outstanding: number } },
+  today: string,
+): string {
+  const paid = client.balance.last_payment_date;
+  let when: string;
+  if (!paid) when = "no payment yet";
+  else {
+    const date = new Date(`${paid.slice(0, 10)}T00:00:00Z`);
+    const sameYear = paid.slice(0, 4) === today.slice(0, 4);
+    const day = date.toLocaleDateString("en-IN", {
+      day: "numeric",
+      month: "short",
+      ...(sameYear ? {} : { year: "numeric" }),
+      timeZone: "UTC",
+    });
+    when = `${client.balance.outstanding > 0.004 ? "last paid" : "paid"} ${day}`;
+  }
+  return [client.location?.trim(), when].filter(Boolean).join(" · ");
+}

@@ -1,3 +1,3 @@
-export { FloatingActionButton } from "./floatingActionButton";
+export { FloatingActionButton, PhoneBarButton, PHONE_BAR_ACTIONS_ID } from "./floatingActionButton";
 export { AccentProvider, useAccent } from "./accentContext";
-export type { FloatingActionButtonProps } from "./floatingActionButton.types";
+export type { FloatingActionButtonProps, PhoneBarButtonProps } from "./floatingActionButton.types";

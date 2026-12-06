@@ -4,7 +4,7 @@ export interface SignOutButtonProps {
    * - desktop: Styled to fit in a top-right header configuration.
    * - mobile: Full-width sticky styling optimized for a sidebar.
    * - icon: Icon-only, for collapsed sidebar.
-   * - drawer: Light text on the navy phone drawer.
+   * - drawer: The phone Menu screen's full-width outlined button.
    */
   variant?: "desktop" | "mobile" | "icon" | "drawer";
 }

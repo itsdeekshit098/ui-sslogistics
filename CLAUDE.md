@@ -56,7 +56,7 @@ The detailed rules live in `.claude/rules/`. A rule with `paths:` loads by itsel
 | `database-and-money.md` | `sql/` conventions, loans, fundings, clients, entities, lookups, bank accounts, attachments | Derived money is never stored; ledgers are append-only with reversals; every money method is `requireStrictAdminAuth()`, GET included. SQL files are applied by hand; the latest number is recorded only in this rule file. |
 | `attendance-and-salaries.md` | Attendance, shifts per driver, pay type, salaries, settling | Server computes every figure; "today" is IST; a settled month is locked; marking is admin-only. |
 | `record-deletion.md` | Deleting vehicles and drivers | A new `references drivers(id)` / `vehicles(id)` table is added to the delete check in the same change. |
-| `phone-layout.md` | The phone (`max-md:`) layout that mirrors Flutter | Phone changes stay phone-scoped; desktop pixels never change. |
+| `phone-layout.md` | The phone (`max-md:`) design: bottom bar, Menu screen, one-card lists, record pages | Phone changes stay phone-scoped; desktop pixels never change. |
 | `platform-ops.md` | Activity log purge, GitHub Actions scripts (EMI auto-settle), maintenance mode, push tokens, Sentry | Auto-settle is a deliberate product decision; Sentry carries id + role, never email. |
 | `live-testing.md` | What has been tested live, what hasn't, and how to test | A module isn't tested until it has been driven live. |
 

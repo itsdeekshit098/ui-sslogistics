@@ -24,6 +24,8 @@ export type NavItem = {
   href: string;
   icon: typeof LayoutDashboardIcon;
   enabled: boolean;
+  /** Shorter name for the phone top bar and Menu, where space is tight. */
+  short?: string;
   /** Phone "+" button colour — the Flutter app's module colour. */
   accent?: string;
   /** Other route roots that belong to this item (e.g. funding detail pages
@@ -45,8 +47,8 @@ export const navSections: NavSection[] = [
     items: [
       { name: "Dashboard", href: "/admin", icon: LayoutDashboardIcon, enabled: true },
       { name: "Vehicles", href: "/admin/vehicles", accent: "#2563eb", icon: TruckIcon, enabled: true },
-      { name: "Diesel Records", href: "/admin/diesel-records", accent: "#ea580c", icon: FuelIcon, enabled: true },
-      { name: "Repair Records", href: "/admin/repair-records", accent: "#dc2626", icon: WrenchIcon, enabled: true },
+      { name: "Diesel Records", short: "Diesel", href: "/admin/diesel-records", accent: "#ea580c", icon: FuelIcon, enabled: true },
+      { name: "Repair Records", short: "Repairs", href: "/admin/repair-records", accent: "#dc2626", icon: WrenchIcon, enabled: true },
       { name: "Warranty", href: "/admin/warranty", accent: "#e11d48", icon: PackageIcon, enabled: true },
       { name: "Technicians", href: "/admin/technicians", accent: "#059669", icon: UserCogIcon, enabled: true },
       { name: "Drivers", href: "/admin/drivers", accent: "#16a34a", icon: UsersIcon, enabled: true },
@@ -93,6 +95,11 @@ export function filterNavSections(role: UserRole | null): NavSection[] {
         .sort((a, b) => Number(b.enabled) - Number(a.enabled)),
     }))
     .filter((section) => section.items.length > 0);
+}
+
+/** The name a phone screen shows for a page. */
+export function phoneName(item: NavItem): string {
+  return item.short ?? item.name;
 }
 
 const allItems = navSections.flatMap((s) => s.items);

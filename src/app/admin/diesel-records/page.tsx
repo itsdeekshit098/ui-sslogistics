@@ -26,8 +26,12 @@ import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box } from "@ui/components/box";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { RefreshRail } from "@ui/components/refreshRail";
+import { DieselPhoneList, DieselPhoneSkeleton } from "@/components/dieselPhoneList";
+import { todayInIndia } from "@/lib/dateOnly";
 import { Paragraph } from "@ui/components/text";
-import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, DieselRecordsVehicleTypeahead, Grid, VehicleLink, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, StyledAlertTriangleIcon, StyledAlertTriangleIcon2, StyledAlertTriangleIcon3, StyledBadge, StyledBadge2, StyledBadge3, StyledBadge4, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./page.styled";
+import { Box10, Box11, Box12, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, DieselRecordsVehicleTypeahead, Grid, PhoneList, VehicleLink, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, StyledAlertTriangleIcon, StyledAlertTriangleIcon2, StyledAlertTriangleIcon3, StyledBadge, StyledBadge2, StyledBadge3, StyledBadge4, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./page.styled";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
@@ -60,6 +64,7 @@ export default function DieselRecordsPage() {
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
+  const isMobile = useIsMobile();
   const [deleteTarget, setDeleteTarget] =
     useState<DieselRecordWithVehicle | null>(null);
   const remove = useChangeData();
@@ -200,7 +205,7 @@ export default function DieselRecordsPage() {
           title="Diesel Records"
           description="Track fuel consumption, cycles, and efficiency for all vehicles."
           primaryAction={{
-            label: vehiclesLoading ? "Loading Vehicles..." : "Add Diesel Entry",
+            label: vehiclesLoading ? "Loading Vehicles..." : isMobile ? "Add fill" : "Add Diesel Entry",
             testId: "admin-diesel-add-btn",
             onClick: () => setIsCreateOpen(true),
             disabled: vehiclesLoading || !!vehiclesError,
@@ -247,7 +252,56 @@ export default function DieselRecordsPage() {
             )}
 
 
-            {!vehiclesError && (
+            {!vehiclesError && isMobile && (
+              <PhoneList>
+                <RefreshRail active={loading && records.length > 0} />
+                {loading && records.length === 0 ? (
+                  <DieselPhoneSkeleton />
+                ) : recordsError ? (
+                  <ErrorState
+                    title="Couldn’t load records"
+                    description={recordsError}
+                    onRetry={fetchRecords}
+                  />
+                ) : records.length === 0 ? (
+                  <EmptyState
+                    icon={FuelIcon}
+                    title="No diesel fills"
+                    description={
+                      allVehicles
+                        ? "No fills have been recorded yet."
+                        : "No fills recorded for this vehicle yet."
+                    }
+                    actionLabel="Add fill"
+                    onAction={() => setIsCreateOpen(true)}
+                  />
+                ) : (
+                  <DieselPhoneList
+                    records={records}
+                    today={todayInIndia()}
+                    allVehicles={allVehicles}
+                    canManage={canManage}
+                    getWarnings={getRecordWarnings}
+                    onEdit={setEditTarget}
+                    onDelete={handleDeleteClick}
+                    onPickVehicle={(id) => handleVehicleChange(String(id))}
+                  />
+                )}
+                {totalRecords > pageSize && (
+                  <Pagination
+                    page={page}
+                    totalCount={totalRecords}
+                    pageSize={pageSize}
+                    loading={loading}
+                    pageSizeOptions={[10, 20, 50, 100]}
+                    onPageChange={handlePageChange}
+                    onPageSizeChange={handlePageSizeChange}
+                  />
+                )}
+              </PhoneList>
+            )}
+
+            {!vehiclesError && !isMobile && (
                 <Card className="ss-panel">
                   <StyledCardHeader>
                     <Stack>

@@ -1,6 +1,6 @@
 ---
 name: frontend-implementation
-description: Build or change a screen in ui-sslogistics (page, list, modal, form, sheet, component) the way this codebase expects. Covers the shared primitives, Tailwind/CVA and theme tokens, the max-md phone layout that mirrors Flutter, roles, the API envelope, money and IST dates, test ids, tests, visual checks and docs. Use whenever a .tsx under src/components or src/app is created or meaningfully changed.
+description: Build or change a screen in ui-sslogistics (page, list, modal, form, sheet, component) the way this codebase expects. Covers the shared primitives, Tailwind/CVA and theme tokens, the max-md phone design (bottom bar, one-card lists, record pages), roles, the API envelope, money and IST dates, test ids, tests, visual checks and docs. Use whenever a .tsx under src/components or src/app is created or meaningfully changed.
 argument-hint: <module or component> <what to build or change>
 ---
 
@@ -21,13 +21,14 @@ KEEP IN SYNC: every component, helper and path named below must exist. Update th
 1. The area's rule: `.claude/rules/phone-layout.md` always, plus the module's own rule (`attendance-and-salaries.md`, `database-and-money.md`, `record-deletion.md`).
 2. `docs/features/<module>.md` (what each role sees today), `docs/known-issues.md` and any `Open` decision in `docs/decisions/`. Ask about an Open decision; don't settle it yourself.
 3. The API route the screen calls (`src/app/api/<module>/route.ts`): its auth level, its query params, and the exact response shape. Read it; don't guess field names.
-4. For phone work, the matching Flutter screen in `../mobile_sslogistics/lib/features/<module>/`.
+4. For phone work, the approved phone design for that screen (decision 0026) and the matching Flutter screen in `../mobile_sslogistics/lib/features/<module>/`, which gets the same design.
 5. A model to copy. Match its shape before inventing one:
 
 | Building | Copy |
 |---|---|
 | List page: search, pagination, row actions, delete confirm | `src/components/driversPage/driversPage.tsx` |
-| List with its own phone card | `src/components/loansPage/` (`DataTable` `mobileCard`) |
+| List with its own phone row | `src/components/repairRecordsPage/` (`DataTable` `mobileCard` + `PhoneListRow` from `src/components/phoneList/`) |
+| Record page on a phone | `src/components/vehicleDetailPage/vehicleDetailPhone.tsx` (`src/components/phoneDetail/` styles, tiles, tabs) |
 | Form modal: field errors, linked pickers, create vs edit | `src/components/clientModal/clientModal.tsx` |
 | Detail page with a ledger and entry modals | `src/components/clientDetailPage/`, `src/components/loanDetailPage/` |
 | Different phone and desktop trees | `src/components/attendancePage/` (`useIsMobile`) |
@@ -38,11 +39,11 @@ KEEP IN SYNC: every component, helper and path named below must exist. Update th
 - Feature code goes in `src/components/<camelCase>/`: `<name>.tsx`, `<name>.types.ts`, `index.ts` (`export *`), plus `<name>.utils.ts` for pure logic (it gets unit-tested) and `<name>.constants.ts` if needed. Files and folders are camelCase; component exports are PascalCase.
 - `"use client"` only where hooks or handlers are needed.
 - Load modals and other heavy children that open on demand with `lazyModal` (`src/lib/lazyModal.tsx`), as `DriversPage` does; never bare `next/dynamic`, which shows nothing while it downloads.
-- A new page also needs `PAGE_ROLE_MAP` in `src/lib/routePermissions.ts` and an entry in `src/components/layout/navConfig.ts`, with an `accent` colour, because `FloatingActionButton` and the phone drawer read it.
+- A new page also needs `PAGE_ROLE_MAP` in `src/lib/routePermissions.ts` and an entry in `src/components/layout/navConfig.ts`, with an `accent` colour, because `FloatingActionButton` and the phone Menu screen read it.
 
 ## 2. Use the primitives, don't hand-roll
 
-Everything below lives in `src/ui/` (the in-house component library: `@ui/components/<name>`, `@ui/patterns/<name>`, `@ui/icons`; never import a file inside a component's folder). Each carries its own phone look, so using it gets the Flutter layout for free. The catalogue and the rules for how it is styled are in `docs/ui/README.md`.
+Everything below lives in `src/ui/` (the in-house component library: `@ui/components/<name>`, `@ui/patterns/<name>`, `@ui/icons`; never import a file inside a component's folder). Each carries its own phone look, so using it gets the phone design for free. The catalogue and the rules for how it is styled are in `docs/ui/README.md`.
 
 | Need | Use |
 |---|---|
@@ -53,9 +54,9 @@ Everything below lives in `src/ui/` (the in-house component library: `@ui/compon
 | Dialog / phone sheet | `Modal` + `ModalContent/Header/Title/Description/Body/Footer`; `BottomSheet` for phone-only sheets; `FilterDrawer` for filters |
 | Destructive confirm | `ConfirmModal` from `@ui/patterns/confirmModal` |
 | Choice chips / tabs | `SegmentedControl`, `Tabs` |
-| Summary strip | `StatCard` (on phones the parent becomes a scrolling strip) |
+| Summary tiles | `StatCard`; on a phone put them in `Tiles` from `@/components/phoneDetail` (two to a row) |
 | Status | `Badge` |
-| Phone "create" button | `FloatingActionButton` (takes the module accent from `navConfig` through `RouteAccent` in the admin layout) |
+| Phone top-bar actions | `FloatingActionButton` portals into the top bar as the main action (`icon={null}` for a word-only button); `PhoneBarButton` is a second icon button or a `Menu` trigger |
 | Pickers | `Combobox` (searchable), `Select`, `@/components/lookupSelect` |
 | Dates and months | `DatePicker`, `MonthPicker`: value is a `YYYY-MM-DD` / `YYYY-MM` string; pass `today={todayInIndia()}`. Not a native `type="date"` |
 | Numbers and rupees in a form | `NumberInput`, `MoneyInput` (whole numbers or ≤ 2 decimals, no `1e20`, capped at ₹100 crore by default; reports `null` when empty) |
@@ -76,7 +77,7 @@ If a primitive is almost right, extend it with a prop. Don't fork it inside a fe
 - **Feature code** (`src/components`, `src/app`) has no Tailwind, no `cn()` and no `style=`. Build a screen from library components; where it needs its own look, write a styled-component in `componentName.styled.ts` next to the `.tsx` (`styled(Box)`, `styled(Button)`, …, imported from `@ui/components/…`). Conditional looks are transient props (`$active`) read in the template; a continuously changing value is a `$prop` turned into a CSS variable with `.attrs`. **The UI library** (`src/ui`) is styled-components only, in `*.styles.ts`, inside `@layer ui`, with no app imports. A new shared component needs its folder, a test in `test/ui/` and a gallery story.
 - Use theme tokens only (`var(--card)`, `var(--muted-foreground)`, `var(--border)`, `var(--destructive)`, `var(--success-subtle-foreground)`, `--m-*` for phone shapes). Raw hex is allowed only for the module `accent` from `navConfig`. Every screen must read well in **dark mode**: the `.dark` class is set from `globals.css`; a dark-only rule is `&:is(.dark *) { … }`.
 - **Phone is `@media (width < 48rem)` and desktop pixels never change.** In a `.styled.ts` put phone rules in that media query (or `onPhone(css…)` from `@ui/styles/mixins`); inside `src/ui` use `onPhone`. Use `useIsMobile()` only when the two layouts are genuinely different trees, and hide the wrong one with CSS so nothing flashes before hydration. The server render assumes desktop.
-- Phone targets the Flutter look: 16px cards, 20px sheets, 12px controls, chips instead of tabs, and no bottom nav. When the Flutter screen and the web phone screen differ, follow Flutter.
+- Phone follows the approved design (`.claude/rules/phone-layout.md`): a bottom bar, one card of rows per list (tap a row for its actions), full-width `SegmentedControl` filters with counts, record pages with tiles and tabs, no "…" truncation except free text clamped to two lines. When the Flutter screen and the web phone screen differ, follow the design and change both.
 - Anything shown only on hover (row actions, Mark Paid, Reverse) must also be reachable by touch, either in the card's "⋯" sheet (`mobileOnly`) or always visible on phones.
 
 ## 4. Data and the API

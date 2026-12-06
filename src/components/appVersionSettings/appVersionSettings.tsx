@@ -10,6 +10,9 @@ import { Textarea } from "@ui/components/textarea";
 import { CardDescription, CardHeader } from "@ui/components/card";
 import { SettingsCardSkeleton } from "@/components/settingsCardSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { SmartphoneIcon } from "@ui/icons";
+import { PhoneListRow } from "@/components/phoneList";
 import { AppVersionSettingsCard, AppVersionStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./appVersionSettings.styled";
 
 interface AppVersionConfig {
@@ -29,6 +32,7 @@ export function AppVersionSettings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const isMobile = useIsMobile();
 
   // Loading is split in two, so the effect below only sets state in a
   // callback, once the answer has arrived.
@@ -84,6 +88,21 @@ export function AppVersionSettings() {
 
   return (
     <AppVersionSettingsCard data-testid="app-version-settings-card">
+      {isMobile ? (
+        <CardHeader>
+          <PhoneListRow
+            testId="app-version-status-banner"
+            icon={<SmartphoneIcon size={20} />}
+            tone={isOn ? "warn" : "neutral"}
+            title="Required app version"
+            lines={[
+              isOn
+                ? `Enforced. Builds below ${config?.minAndroidVersionCode} must update before they can be used.`
+                : "Not enforced. Phones on an older build are not asked to update.",
+            ]}
+          />
+        </CardHeader>
+      ) : (
       <CardHeader>
         <Row>
           <UploadCloudIcon size={20} />
@@ -94,17 +113,18 @@ export function AppVersionSettings() {
           than the minimum version code below. Leave blank to disable enforcement.
         </CardDescription>
       </CardHeader>
+      )}
       <StyledCardContent>
-        <AppVersionStatusBanner
+        {!isMobile && <AppVersionStatusBanner
           $isOn={Boolean(isOn)}
           data-testid="app-version-status-banner"
         >
           {isOn
             ? `Force update is ON — builds below versionCode ${config?.minAndroidVersionCode} are blocked.`
             : "Force update is OFF — no minimum version enforced."}
-        </AppVersionStatusBanner>
+        </AppVersionStatusBanner>}
 
-        <FormField label="Minimum Android versionCode" htmlFor="min-version-code" error={!isValidVersionCode ? "Must be a positive whole number, or blank." : undefined}>
+        <FormField label={isMobile ? "Minimum version code" : "Minimum Android versionCode"} htmlFor="min-version-code" error={!isValidVersionCode ? "Must be a positive whole number, or blank." : undefined}>
           {(control) => (
             <Input {...control}
               type="number"
@@ -147,7 +167,7 @@ export function AppVersionSettings() {
             disabled={saving}
             data-testid="app-version-clear"
           >
-            Clear (disable enforcement)
+            {isMobile ? "Stop enforcing" : "Clear (disable enforcement)"}
           </Button>
         )}
       </StyledCardFooter>

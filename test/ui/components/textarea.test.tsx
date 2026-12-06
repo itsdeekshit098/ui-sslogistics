@@ -12,12 +12,12 @@ describe("Textarea", () => {
     expect((screen.getByLabelText("notes") as HTMLTextAreaElement).value).toBe("hi");
   });
 
-  it("shares the input's field look and is at least 80px tall", () => {
+  it("shares the input's field look and is at least 5rem (80px on desktop) tall", () => {
     render(<Textarea aria-label="notes" />);
     const el = screen.getByLabelText("notes");
     expect(isInUiLayer(el)).toBe(true);
     const css = styleOf(el);
-    expect(css["min-height"]).toBe("80px");
+    expect(css["min-height"]).toBe("5rem");
     expect(css["border-color"]).toBe("var(--input)");
     expect(css["font-size"]).toBe("1rem");
   });

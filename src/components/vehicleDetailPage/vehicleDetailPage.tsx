@@ -1,6 +1,9 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { lazyModal } from "@/lib/lazyModal";
+import { VehicleDetailPhone } from "./vehicleDetailPhone";
 import { useAuth } from "@/context/AuthContext";
 import { useLoadData } from "@/hooks/useLoadData";
 import { isAdmin } from "@/lib/routePermissions";
@@ -8,6 +11,7 @@ import { formatAmount, formatDate, labelFromCode } from "@/lib/format";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { StatCard } from "@ui/patterns/statCard";
 import { ErrorState } from "@ui/patterns/errorState";
+import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { Badge } from "@ui/components/badge";
 import Link from "next/link";
 import { AlertTriangleIcon, CheckCircleIcon, FuelIcon, WrenchIcon } from "@ui/icons";
@@ -21,6 +25,8 @@ import type { TripBookingWithDetails } from "@/components/tripBookingsPage/tripB
 import { Cards, Empty, Item, Main, Page, Section, SectionHead, SectionTitle, Side, Sections, Sub } from "./vehicleDetailPage.styled";
 
 const RECENT = 5;
+
+const EditVehicleModal = lazyModal(() => import("@/components/editVehicleModal").then((m) => m.EditVehicleModal));
 
 type Listed<T> = { data: T[]; total: number };
 
@@ -78,6 +84,29 @@ const expiry = (status: DocExpiryStatus | null | undefined, end: string | null |
   tone: status === "expired" ? ("critical" as const) : status === "expiring_soon" ? ("warning" as const) : ("neutral" as const),
 });
 
+const LOADING_LIST = { loading: true, error: null } as const;
+
+/**
+ * The vehicle page's shapes while the route loads, so a tap on a vehicle
+ * shows them at once. On a phone it is the page itself with nothing loaded.
+ */
+export function VehicleDetailSkeleton() {
+  const { userRole } = useAuth();
+  const isMobile = useIsMobile();
+  if (!isMobile) return <PageSkeleton variant="admin" />;
+  return (
+    <VehicleDetailPhone
+      vehicle={undefined}
+      loading
+      diesel={LOADING_LIST}
+      repairs={LOADING_LIST}
+      trips={LOADING_LIST}
+      loans={LOADING_LIST}
+      seesMoney={isAdmin(userRole)}
+    />
+  );
+}
+
 /**
  * Everything about one vehicle on one screen: its documents' expiry, then the
  * latest diesel, repairs, trips and (for admins) loans. Each section reads the
@@ -99,6 +128,8 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
 
   const vehicle = found.data?.data?.[0];
   const loadingVehicle = authLoading || found.loading;
+  const isMobile = useIsMobile();
+  const [editing, setEditing] = useState(false);
 
   if (!loadingVehicle && !vehicle) {
     return (
@@ -107,6 +138,29 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
         description={found.error ?? "It may have been deleted."}
         onRetry={found.reload}
       />
+    );
+  }
+
+  if (isMobile) {
+    return (
+      <>
+        <VehicleDetailPhone
+          vehicle={vehicle}
+          loading={loadingVehicle}
+          diesel={diesel}
+          repairs={repairs}
+          trips={trips}
+          loans={loans}
+          seesMoney={seesMoney}
+          onEdit={seesMoney ? () => setEditing(true) : undefined}
+        />
+        <EditVehicleModal
+          isOpen={editing}
+          vehicle={editing ? (vehicle ?? null) : null}
+          onClose={() => setEditing(false)}
+          onSuccess={() => found.reload()}
+        />
+      </>
     );
   }
 
@@ -140,7 +194,7 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
         <StatCard
           title="Last mileage"
           loading={authLoading || diesel.loading}
-          value={diesel.data?.data.find((r) => r.kml != null)?.kml ?? "—"}
+          value={diesel.data?.data?.find((r) => r.kml != null)?.kml ?? "—"}
           subtext={vehicle?.expected_kml ? `Expected ${vehicle.expected_kml} km/L` : "km per litre"}
           icon={<FuelIcon size={18} />}
         />
