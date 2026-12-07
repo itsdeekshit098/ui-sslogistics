@@ -27,6 +27,11 @@ export const Row = styled(Box)`
   @media (width >= 40rem) {
     padding-right: 3.5rem;
   }
+  /* As a sheet: the standard sheet header (title 1.25rem from the edge, centred
+     on the ×), with room on the right for Download and the ×. */
+  @media (width < 40rem) {
+    padding: 0.5rem 6.5rem 0.75rem 1.25rem;
+  }
 `;
 
 export const Heading2 = styled(Heading)`
@@ -43,10 +48,21 @@ export const Heading2 = styled(Heading)`
     font-size: 1rem;
     line-height: var(--tw-leading, calc(1.5 / 1));
   }
+  /* The sheet title size used by every other phone sheet. */
+  @media (width < 40rem) {
+    font-size: 1.0625rem;
+    line-height: 1.3;
+  }
 `;
 
 export const Box2 = styled(Box)`
   flex-shrink: 0;
+  /* As a sheet: beside the ×, in the same band (the × is at 0.75rem, 2.5rem tall). */
+  @media (width < 40rem) {
+    position: absolute;
+    top: 0.75rem;
+    right: 3rem;
+  }
 `;
 
 export const Row2 = styled(Anchor)`
@@ -85,6 +101,15 @@ export const Row2 = styled(Anchor)`
     --tw-outline-style: none;
     outline-style: none;
   }
+  /* As a sheet: a plain 2.5rem icon button, the same as the × beside it. */
+  @media (width < 40rem) {
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border-width: 0;
+    background-color: transparent;
+    opacity: 0.7;
+  }
 `;
 
 export const Text2 = styled(Text)`
@@ -102,11 +127,17 @@ export const Stack = styled(ModalContent)`
   height: 85vh;
   max-height: 85vh;
   overflow: hidden;
+  /* On a phone the modal is a sheet that takes its height from
+     --modal-height (else it shrinks to fit, and a document showed in a
+     288px strip). A document needs the room: the sheet's full height. */
+  @media (width < 48rem) {
+    --modal-height: 92dvh;
+  }
 `;
 
 export const Row3 = styled(Box)`
   flex: 1;
-  min-height: 288px;
+  min-height: 18rem;
   display: flex;
   align-items: center;
   justify-content: center;

@@ -430,6 +430,11 @@ export const Row11 = styled(Box)`
   border-color: var(--border);
   padding: 0.75rem;
   padding-right: 3.5rem;
+  /* As a sheet: the standard sheet header (title 1.25rem from the edge, centred
+     on the ×), with room on the right for Download and the ×. */
+  @media (width < 40rem) {
+    padding: 0.5rem 6.5rem 0.75rem 1.25rem;
+  }
 `;
 
 export const Text4 = styled(Text)`
@@ -442,14 +447,36 @@ export const Text4 = styled(Text)`
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   --tw-font-weight: 500;
   font-weight: 500;
+  /* The sheet title used by every other phone sheet. */
+  @media (width < 40rem) {
+    font-size: 1.0625rem;
+    line-height: 1.3;
+    font-weight: 600;
+  }
 `;
 
 export const StyledAnchor = styled(Anchor)`
   flex-shrink: 0;
+  /* As a sheet: beside the ×, in the same band (the × is at 0.75rem, 2.5rem tall). */
+  @media (width < 40rem) {
+    position: absolute;
+    top: 0.75rem;
+    right: 3rem;
+  }
 `;
 
 export const StyledButton = styled(Button)`
   height: 2rem;
+  /* As a sheet: a plain 2.5rem icon button, the same as the × beside it. */
+  @media (width < 40rem) {
+    width: 2.5rem;
+    height: 2.5rem;
+    padding: 0;
+    border-width: 0;
+    background-color: transparent;
+    box-shadow: none;
+    opacity: 0.7;
+  }
 `;
 
 export const Text5 = styled(Text)`
@@ -472,6 +499,13 @@ export const Row12 = styled(Box)`
     background-color: color-mix(in oklab, var(--muted) 60%, transparent);
   }
   padding: 1rem;
+  /* On a phone the preview fills the sheet (see StyledModalContent). */
+  @media (width < 48rem) {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    padding: 0;
+  }
 `;
 
 export const Row13 = styled(Box)`
@@ -513,6 +547,11 @@ export const StyledFrame = styled(Frame)`
 export const StyledModalContent = styled(ModalContent)`
   max-width: 48rem;
   padding: 0;
+  /* On a phone the modal is a sheet sized by --modal-height; a file needs
+     the sheet's full height, not 70% of the screen under a header. */
+  @media (width < 48rem) {
+    --modal-height: 92dvh;
+  }
 `;
 
 export const StyledImage22 = styled(StyledImage2)<{ $previewLoadingInline?: boolean }>`

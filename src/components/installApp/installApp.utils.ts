@@ -8,7 +8,10 @@
  * so on an iPhone the Menu explains those two taps instead.
  */
 
+import { isIos } from "@/lib/saveFile";
 import type { InstallMode, InstallPromptEvent } from "./installApp.types";
+
+export { isIos };
 
 interface PlatformInfo {
   userAgent: string;
@@ -16,11 +19,6 @@ interface PlatformInfo {
   maxTouchPoints: number;
   /** Already opened from the home screen (display-mode standalone, or Safari's navigator.standalone). */
   standalone: boolean;
-}
-
-export function isIos({ userAgent, platform, maxTouchPoints }: Omit<PlatformInfo, "standalone">) {
-  // iPadOS reports itself as a Mac; only a touch screen gives it away.
-  return /iPhone|iPad|iPod/.test(userAgent) || (platform === "MacIntel" && maxTouchPoints > 1);
 }
 
 /** What to offer: nothing once it runs from the home screen, else Chrome's prompt, else the iPhone steps. */
