@@ -8,6 +8,7 @@ import { MoonIcon } from "@ui/icons";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { SignOutButton } from "@/components/signOutButton";
 import { InstallAppCard } from "@/components/installApp";
+import { AppVersion } from "@/components/appVersion";
 import { useAuth } from "@/context/AuthContext";
 import type { UserRole } from "@/lib/routePermissions";
 import { filterNavSections, matchNavItem, phoneName } from "../navConfig";
@@ -148,6 +149,8 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
         </ThemeRow>
 
         <SignOutButton variant="drawer" />
+
+        <AppVersion />
       </MenuBody>
     </Panel>,
     document.body,
