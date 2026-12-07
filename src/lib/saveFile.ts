@@ -7,6 +7,11 @@
  * person is stuck. So on an iPhone home-screen app the file goes to the
  * share sheet instead, where it can be saved to Files, sent on WhatsApp or
  * opened, and closing the sheet comes back to the page (decision 0028).
+ *
+ * iOS only opens the share sheet straight after a tap, and fetching the file
+ * first can use that tap up. When it does, the app never falls back to a
+ * plain download: it asks with a "File ready" dialog instead, whose button
+ * is a fresh tap that the share sheet accepts (`SaveFilePrompt`).
  */
 
 interface PlatformInfo {
@@ -49,23 +54,70 @@ function downloadBlob(blob: Blob, fileName: string) {
   window.URL.revokeObjectURL(link.href);
 }
 
+/* ---- The "File ready" dialog, for when iOS refuses the share sheet without a fresh tap. ---- */
+
+export interface SavePrompt {
+  file: File;
+  /** False when this phone cannot share files at all: the dialog then says to use Safari. */
+  canShare: boolean;
+}
+
+let prompt: SavePrompt | null = null;
+const promptListeners = new Set<() => void>();
+
+function setPrompt(next: SavePrompt | null) {
+  prompt = next;
+  promptListeners.forEach((listener) => listener());
+}
+
+export function subscribeSavePrompt(listener: () => void) {
+  promptListeners.add(listener);
+  return () => {
+    promptListeners.delete(listener);
+  };
+}
+
+export function currentSavePrompt() {
+  return prompt;
+}
+
+export function closeSavePrompt() {
+  setPrompt(null);
+}
+
+function shareable(file: File) {
+  return typeof navigator.share === "function" && navigator.canShare?.({ files: [file] }) !== false;
+}
+
+/**
+ * Opens the share sheet for a file. Resolves `true` when the person is done
+ * with it (shared, saved, or closed the sheet), `false` when iOS refused.
+ */
+export async function shareFile(file: File): Promise<boolean> {
+  try {
+    await navigator.share({ files: [file] });
+    return true;
+  } catch (err) {
+    // Closing the sheet without picking anything is an answer, not a failure.
+    return (err as { name?: string })?.name === "AbortError";
+  }
+}
+
 /** Hands a file to the person: the share sheet in the iPhone home-screen app, a download elsewhere. */
 export async function saveBlob(blob: Blob, fileName: string) {
-  if (isIosHomeScreenApp() && typeof navigator.share === "function") {
-    const file = new File([blob], fileName, { type: blob.type || "application/octet-stream" });
-    if (navigator.canShare?.({ files: [file] }) !== false) {
-      try {
-        await navigator.share({ files: [file] });
-        return;
-      } catch (err) {
-        // Closing the sheet without picking anything is an answer, not a failure.
-        if ((err as { name?: string })?.name === "AbortError") return;
-        // Otherwise (e.g. the tap's permission ran out on a slow file) fall
-        // back to the download, which at least shows the file.
-      }
-    }
+  if (!isIosHomeScreenApp()) {
+    downloadBlob(blob, fileName);
+    return;
   }
-  downloadBlob(blob, fileName);
+  // Never a plain download here: it would open the file over the app with no way back.
+  const file = new File([blob], fileName, { type: blob.type || "application/octet-stream" });
+  if (!shareable(file)) {
+    setPrompt({ file, canShare: false });
+    return;
+  }
+  if (await shareFile(file)) return;
+  // Usually the tap's permission ran out while the file was fetched; ask for a fresh one.
+  setPrompt({ file, canShare: true });
 }
 
 /** The name a server gave a file (`Content-Disposition: attachment; filename="…"`), if any. */

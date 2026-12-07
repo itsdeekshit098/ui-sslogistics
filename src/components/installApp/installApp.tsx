@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { Button } from "@ui/components/button";
 import { SmartphoneIcon } from "@ui/icons";
 import { listenForDownloadLinks } from "@/lib/saveFile";
+import { SaveFilePrompt } from "@/components/saveFilePrompt";
 import { currentInstallMode, listenForInstallPrompt, promptInstall, subscribeInstall } from "./installApp.utils";
 import { Card, Help, Text, Title } from "./installApp.styled";
 
@@ -14,9 +15,13 @@ listenForInstallPrompt();
 // way back; this sends every one to the share sheet instead.
 listenForDownloadLinks();
 
-/** Mounted once in the root layout so this module (and its listener) loads on every page. */
+/**
+ * Mounted once in the root layout so this module (and its listener) loads on
+ * every page. Also holds the "File ready" dialog that downloads in the iPhone
+ * home-screen app fall back to.
+ */
 export function InstallAppListener() {
-  return null;
+  return <SaveFilePrompt />;
 }
 
 /**
