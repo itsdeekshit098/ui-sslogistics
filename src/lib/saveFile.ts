@@ -146,23 +146,30 @@ export function listenForDownloadLinks() {
   if (w.__ssDownloadLinks) return;
   w.__ssDownloadLinks = true;
 
-  document.addEventListener("click", (event) => {
-    if (event.defaultPrevented || event.button !== 0) return;
-    const link = (event.target as Element | null)?.closest?.("a[download]") as HTMLAnchorElement | null;
-    if (!link || !link.href || !isIosHomeScreenApp()) return;
-    event.preventDefault();
-    void (async () => {
-      try {
-        const res = await fetch(link.href);
-        if (!res.ok) throw new Error(String(res.status));
-        const name =
-          link.getAttribute("download") ||
-          fileNameFrom(res.headers.get("Content-Disposition")) ||
-          decodeURIComponent(new URL(link.href).pathname.split("/").pop() || "download");
-        await saveBlob(await res.blob(), name);
-      } catch {
-        window.alert("Couldn't download the file. Try again.");
-      }
-    })();
-  });
+  // Capture phase, on the window: a dialog stops clicks inside it from
+  // bubbling (so they don't close it), and a bubbling listener would then never
+  // hear the Download in a document preview, leaving iOS to strand the person.
+  window.addEventListener(
+    "click",
+    (event) => {
+      if (event.defaultPrevented || event.button !== 0) return;
+      const link = (event.target as Element | null)?.closest?.("a[download]") as HTMLAnchorElement | null;
+      if (!link || !link.href || !isIosHomeScreenApp()) return;
+      event.preventDefault();
+      void (async () => {
+        try {
+          const res = await fetch(link.href);
+          if (!res.ok) throw new Error(String(res.status));
+          const name =
+            link.getAttribute("download") ||
+            fileNameFrom(res.headers.get("Content-Disposition")) ||
+            decodeURIComponent(new URL(link.href).pathname.split("/").pop() || "download");
+          await saveBlob(await res.blob(), name);
+        } catch {
+          window.alert("Couldn't download the file. Try again.");
+        }
+      })();
+    },
+    true,
+  );
 }
