@@ -46,6 +46,8 @@ import { SegmentedControl } from "@ui/components/segmentedControl";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Skeleton } from "@ui/components/skeleton";
 import { Spinner, type SpinnerSize } from "@ui/components/spinner";
+import { NumberPlate } from "@ui/components/numberPlate";
+import { RefreshRail } from "@ui/components/refreshRail";
 import { Switch } from "@ui/components/switch";
 import { Text } from "@ui/components/text";
 import { Tabs } from "@ui/components/tabs";
@@ -905,6 +907,37 @@ const spinner: Story = {
     </Row>
   ),
   code: (args) => jsx("Spinner", args, spinnerControls),
+};
+
+const numberPlate: Story = {
+  id: "number-plate",
+  name: "Number plate",
+  group: "Data display",
+  description: "A vehicle number drawn as its yellow plate, so a vehicle is recognised at a glance in a list. It never wraps or shortens.",
+  controls: {
+    children: { type: "text", default: "TN 09 AB 1234" },
+    size: { type: "select", options: ["sm", "lg"], default: "sm" },
+  },
+  Preview: ({ args }) => <NumberPlate size={args.size as "sm" | "lg"}>{String(args.children)}</NumberPlate>,
+  Examples: () => (
+    <Row>
+      <NumberPlate>TN 09 AB 1234</NumberPlate>
+      <NumberPlate size="lg">KA 05 MN 4421</NumberPlate>
+    </Row>
+  ),
+  code: (args) => `<NumberPlate${args.size !== "sm" ? ` size="${args.size}"` : ""}>${args.children}</NumberPlate>`,
+};
+
+const refreshRail: Story = {
+  id: "refresh-rail",
+  name: "Refresh rail",
+  group: "Feedback",
+  description: "A 2px line under a list's tabs while it reloads with rows already on screen. The rows stay put; first loads use skeletons instead.",
+  controls: {
+    active: { type: "boolean", default: true },
+  },
+  Preview: ({ args }) => <RefreshRail active={Boolean(args.active)} />,
+  code: (args) => `<RefreshRail active={${args.active}} />`,
 };
 
 const skeleton: Story = {
@@ -2201,6 +2234,8 @@ export const STORIES: Story[] = [
   chip,
   avatar,
   spinner,
+  refreshRail,
+  numberPlate,
   statusDot,
   highlight,
   truncatedText,

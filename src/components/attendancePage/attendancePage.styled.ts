@@ -30,6 +30,10 @@ export const DateLabel = styled(ButtonBase)`
   --tw-font-weight: 600;
   font-weight: 600;
   color: var(--foreground);
+  @media (width < 48rem) {
+    /* As tall as the arrows beside it, so it is as easy to tap. */
+    min-height: 2.25rem;
+  }
   @media (width >= 48rem) {
     min-width: 9.5rem;
   }
@@ -155,10 +159,11 @@ export const Box6 = styled(Box)`
 
 export const Box7 = styled(Box)`
   position: sticky;
-  top: -1rem;
+  /* The scrolling page has a 0.75rem gutter; reach over it so nothing shows above. */
+  top: -0.75rem;
   z-index: 10;
-  margin-inline: -1rem;
-  margin-top: -1rem;
+  margin-inline: -0.75rem;
+  margin-top: -0.75rem;
   :where(& > :not(:last-child)) {
     --tw-space-y-reverse: 0;
     margin-block-start: calc(0.5rem * var(--tw-space-y-reverse));
@@ -167,8 +172,8 @@ export const Box7 = styled(Box)`
   border-bottom-style: var(--tw-border-style);
   border-bottom-width: 1px;
   border-color: var(--border);
-  background-color: var(--background);
-  padding-inline: 1rem;
+  background-color: var(--card);
+  padding-inline: 0.75rem;
   padding-top: 0.5rem;
   padding-bottom: 0.625rem;
 `;
@@ -263,7 +268,7 @@ export const Row7 = styled(SegmentedControl)`
     padding-block: 0.25rem;
   }
   &>button {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   &>button {
     white-space: nowrap;
@@ -281,7 +286,7 @@ export const Row7 = styled(SegmentedControl)`
   }
   @media (width < 360px) {
     &>button {
-      font-size: 11.5px;
+      font-size: 0.71875rem;
     }
   }
 `;
@@ -307,7 +312,7 @@ export const Row8 = styled(Box)`
   background-color: var(--warning-subtle);
   padding-inline: 0.75rem;
   padding-block: 0.5rem;
-  font-size: 13px;
+  font-size: 0.8125rem;
   --tw-font-weight: 600;
   font-weight: 600;
   color: var(--warning-subtle-foreground);
@@ -446,90 +451,6 @@ export const Box11 = styled(Box)`
   }
 `;
 
-export const AttendanceSaveBar = styled(Box)`
-  pointer-events: none;
-  position: sticky;
-  bottom: calc(var(--mobile-bottom-clearance,0px) + 1rem);
-  z-index: 10;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 0.5rem;
-`;
-
-export const Text9 = styled(Text)`
-  pointer-events: auto;
-  max-width: 100%;
-  border-radius: var(--radius);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--destructive);
-  @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in oklab, var(--destructive) 30%, transparent);
-  }
-  background-color: var(--card);
-  padding-inline: 0.75rem;
-  padding-block: 0.5rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  color: var(--destructive);
-  --tw-shadow: var(--shadow-lg);
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-`;
-
-export const Row14 = styled(Box)`
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-`;
-
-export const Row15 = styled(ButtonBase)`
-  display: flex;
-  height: 2.75rem;
-  width: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--border);
-  background-color: var(--card);
-  color: var(--muted-foreground);
-  --tw-shadow: var(--shadow-lg);
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  transition-property: transform, translate, scale, rotate;
-  transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
-  transition-duration: var(--tw-duration, 150ms);
-  &:active {
-    --tw-scale-x: 95%;
-    --tw-scale-y: 95%;
-    --tw-scale-z: 95%;
-    scale: var(--tw-scale-x) var(--tw-scale-y);
-  }
-  &:disabled {
-    opacity: 50%;
-  }
-`;
-
-export const AttendanceSaveBtn = styled(Button)`
-  height: 2.75rem;
-  gap: 0.5rem;
-  border-radius: var(--radius);
-  padding-inline: 1rem;
-  --tw-shadow: var(--shadow-lg);
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  transition-property: transform, translate, scale, rotate;
-  transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
-  transition-duration: var(--tw-duration, 150ms);
-  &:active {
-    --tw-scale-x: 95%;
-    --tw-scale-y: 95%;
-    --tw-scale-z: 95%;
-    scale: var(--tw-scale-x) var(--tw-scale-y);
-  }
-`;
-
 export const AttendanceSaveBar2 = styled(Box)`
   position: sticky;
   bottom: 1rem;
@@ -558,43 +479,6 @@ export const Text10 = styled(Text)`
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   color: var(--destructive);
-`;
-
-export const Row16 = styled(Box)`
-  pointer-events: none;
-  position: sticky;
-  bottom: calc(var(--mobile-bottom-clearance,0px) + 1rem);
-  z-index: 10;
-  display: flex;
-  justify-content: flex-end;
-`;
-
-export const Row17 = styled(Paragraph)`
-  display: flex;
-  height: 2.75rem;
-  align-items: center;
-  gap: 0.5rem;
-  border-radius: var(--radius);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--success);
-  @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in oklab, var(--success) 30%, transparent);
-  }
-  background-color: var(--success-subtle);
-  padding-inline: 1rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  --tw-font-weight: 500;
-  font-weight: 500;
-  color: var(--success-subtle-foreground);
-  --tw-shadow: var(--shadow-lg);
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  animation-name: ss-enter;
-  animation-duration: 150ms;
-  animation-fill-mode: both;
-  --tw-enter-opacity: 0;
-  --tw-enter-translate-y: 0.5rem;
 `;
 
 export const Paragraph5 = styled(Paragraph)`

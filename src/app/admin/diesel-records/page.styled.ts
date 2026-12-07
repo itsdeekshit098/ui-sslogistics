@@ -192,7 +192,7 @@ export const StyledBadge2 = styled(Badge)`
   line-height: var(--tw-leading, calc(1 / 0.75));
   color: var(--muted-foreground);
   @media (width < 48rem) {
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
 `;
 
@@ -200,7 +200,7 @@ export const StyledBadge3 = styled(Badge)`
   font-size: 0.75rem;
   line-height: var(--tw-leading, calc(1 / 0.75));
   @media (width < 48rem) {
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
 `;
 
@@ -379,7 +379,7 @@ export const StyledBadge4 = styled(Badge)`
   line-height: var(--tw-leading, calc(1 / 0.75));
   white-space: nowrap;
   @media (width < 48rem) {
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
 `;
 
@@ -486,4 +486,11 @@ export const VehicleLink = styled(ButtonBase)`
     outline-offset: 2px;
     border-radius: 0.25rem;
   }
+`;
+
+/** Phone: the day groups of fills, straight on the page (no panel around them). */
+export const PhoneList = styled(Box)`
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 `;

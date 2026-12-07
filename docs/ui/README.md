@@ -66,7 +66,7 @@ A page in the app (admin and superadmin) that shows each component live: the lis
 ## How a component is styled
 
 - Styles live **only** in `name.styles.ts`, as styled-components wrapped in `@layer ui { … }`. Colours, radii and spacing come from `tokens.ts` (`color.primary` is `var(--primary)`), so light/dark and the phone overrides work with no JavaScript theme. Raw hex values and magic pixel numbers are a review comment.
-- **Phone rules** use `onPhone(css\`…\`)` (below 768px), `onSm`, `onDesktop`. Desktop pixels never change for a phone-only edit.
+- **Phone rules** use `onPhone(css\`…\`)` (below 768px), `onSm`, `onDesktop`. Desktop pixels never change for a phone-only edit. Phone sizes are written in rem: below 768px the root font size is 80% (decision 0027), and px sizes would not follow it.
 - **No inline styles.** A value that changes continuously (a tooltip's position, a progress width) is set as CSS custom properties with `.attrs` in the styles file; nothing else.
 - **`locked(css…)`** is for a rule a caller's class must not change (the old inline styles). Use it sparingly; it is for keeping an existing behaviour, not for new components.
 - **`data-ui="name"`** on a component's root is its stable hook for global rules and tests. Existing `data-testid`s never change.

@@ -44,10 +44,11 @@ describe("Badge styles", () => {
     expect(styleOf(screen.getByText("x"), { media: "(max-width: 767.98px)" })["line-height"]).toBeUndefined();
   });
 
-  it("is fully rounded with tighter padding on phones", () => {
+  it("keeps the desktop corners with tighter padding on phones", () => {
     render(<Badge>x</Badge>);
     const phone = styleOf(screen.getByText("x"), { media: "(max-width: 767.98px)" });
-    expect(phone["border-radius"]).toBe("9999px");
+    expect(phone["border-radius"]).toBeUndefined();
+    expect(phone["padding-inline"]).toBe("0.4375rem");
     expect(phone["font-size"]).toBe("0.75rem");
   });
 

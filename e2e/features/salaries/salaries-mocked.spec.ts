@@ -61,7 +61,7 @@ test.describe("Salaries page with fully mocked API responses", () => {
 
     await pickMonth(page, page.getByTestId("salaries-month-input"), "2026-03");
 
-    await expect(page.getByTestId("salaries-month-input")).toContainText("Mar 2026");
+    await expect(page.getByTestId("salaries-month-input")).toContainText("March 2026");
     expect(mocks.payloads.map(({ url }) => url)).toContain("/api/driver-salaries?month=2026-03");
     assertApiCallsAreMocked(mocks);
   });
@@ -97,14 +97,13 @@ test.describe("Salaries page with fully mocked API responses", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     const mocks = await openSalaryPage(page);
     await expect(page.getByTestId(`salary-row-${DRIVER_ID}`)).toBeVisible();
-    await expect(page.getByText("Net payable", { exact: true })).toBeVisible();
+    await expect(page.getByText("Net pay for June", { exact: true })).toBeVisible();
 
     await page.getByRole("button", { name: "Previous month" }).click();
     await expect(page.getByText("May 2026", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "Next month" }).click();
-    await expect(page.getByText("Jun 2026", { exact: true })).toBeVisible();
+    await expect(page.getByText("June 2026", { exact: true })).toBeVisible();
 
-    await page.getByRole("button", { name: "Search drivers" }).click();
     await page.getByTestId("salaries-search-input").fill("coimbatore");
     await expect(visibleDriverName(page, "Meena Iyer")).toBeVisible();
     await expect(visibleDriverName(page, "Ravi Kumar")).toHaveCount(0);

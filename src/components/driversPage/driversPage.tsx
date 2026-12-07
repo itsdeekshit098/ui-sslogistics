@@ -12,6 +12,9 @@ import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { lazyModal } from "@/lib/lazyModal";
 import type { Driver } from "./driversPage.types";
+import type { AttendanceDay } from "@/components/attendancePage/attendancePage.types";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { DriverPhoneRow } from "./driverPhoneRow";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Badge } from "@ui/components/badge";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
@@ -57,6 +60,12 @@ export function DriversPage() {
   const total = list.data?.total ?? 0;
   const fetching = authLoading || list.loading;
   const { error, reload } = list;
+
+  // On a phone each row shows today's shifts, from the same roll call the
+  // Attendance page reads (its "today" is the server's, in IST).
+  const isMobile = useIsMobile();
+  const day = useLoadData<AttendanceDay>(authLoading || !isMobile ? null : "/api/driver-attendance");
+  const marks = new Map((day.data?.drivers ?? []).map((d) => [d.driver_id, d]));
 
   const [showModal, setShowModal] = useState(false);
   const [driverToEdit, setDriverToEdit] = useState<Driver | null>(null);
@@ -130,7 +139,7 @@ export function DriversPage() {
         description="Manage your fleet drivers and their details"
         primaryAction={
           canEdit
-            ? { label: "Add Driver", testId: "drivers-add-btn", onClick: handleAddNew }
+            ? { label: isMobile ? "Add driver" : "Add Driver", testId: "drivers-add-btn", onClick: handleAddNew }
             : undefined
         }
       />
@@ -141,7 +150,7 @@ export function DriversPage() {
           <Box5>
             <DriversSearchInput
               data-testid="drivers-search-input"
-              placeholder="Search by name, phone, place or DL..."
+              placeholder={isMobile ? "Search name, phone or DL" : "Search by name, phone, place or DL..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               icon={<SearchIcon size={16} />}
@@ -272,10 +281,8 @@ export function DriversPage() {
                     testId: (row) => `drivers-delete-btn-${row.id}`,
                   },
                 ]}
+                mobileCard={(row) => <DriverPhoneRow driver={row} mark={marks.get(row.id)} />}
               />
-
-
-              {/* Mobile Cards */}
             </>
           )}
 

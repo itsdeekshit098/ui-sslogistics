@@ -6,6 +6,7 @@ import { AuthProvider } from "@/context/AuthContext";
 import { MaintenanceProvider } from "@/context/MaintenanceContext";
 import { MaintenanceGate } from "@/components/maintenanceGate";
 import { StyledComponentsRegistry } from "@ui/styles/registry";
+import { InstallAppListener } from "@/components/installApp";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -19,6 +20,15 @@ export const metadata: Metadata = {
     "Premium transport and operations management by Sri Srinivasa Secure Logistics (SSL). Reliable and secure enterprise logistics solutions.",
   icons: {
     icon: "/favicon.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
+  // Opened from the iPhone home screen, the portal runs full screen (see
+  // app/manifest.ts for Android). "default" keeps a solid status bar, so the
+  // top bar is not drawn under the clock.
+  appleWebApp: {
+    capable: true,
+    title: "SS Logistics",
+    statusBarStyle: "default",
   },
   keywords: [
     "srisrinivasasecurelogistics",
@@ -75,6 +85,7 @@ export default function RootLayout({
             <AuthProvider>
               <MaintenanceProvider>
                 <MaintenanceGate>{children}</MaintenanceGate>
+                <InstallAppListener />
               </MaintenanceProvider>
             </AuthProvider>
           </ThemeProvider>

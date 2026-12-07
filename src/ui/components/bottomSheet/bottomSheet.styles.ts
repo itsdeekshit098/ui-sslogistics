@@ -120,3 +120,17 @@ export const Body = styled.div`
   }
 `;
 
+
+/** Buttons pinned under the sheet's scrolling body. */
+export const Footer = styled.div`
+  @layer ui {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: ${space[2.5]};
+    border-top-width: 1px;
+    border-top-style: solid;
+    border-top-color: ${color.border};
+    padding: ${space[3]} ${space[4]};
+  }
+`;

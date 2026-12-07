@@ -4,6 +4,7 @@ import {
   describeDeployment,
   describeFleetMix,
   balanceTone,
+  clientPaidLine,
 } from "@/components/clientsPage/clientsPage.utils";
 import type { ClientDeployment } from "@/components/clientsPage/clientsPage.types";
 
@@ -106,5 +107,20 @@ describe("balanceTone", () => {
 
   it("labels zero/zero as Settled rather than a confusing minus sign", () => {
     expect(balanceTone(0, 0)).toEqual({ label: "Settled", tone: "clear" });
+  });
+});
+
+describe("clientPaidLine", () => {
+  const TODAY = "2026-12-04";
+  const c = (location: string | null, last: string | null, outstanding: number) => ({ location, balance: { last_payment_date: last, outstanding } });
+
+  it("says when the client last paid, and whether more is owed", () => {
+    expect(clientPaidLine(c("Chennai", "2026-11-20", 5000), TODAY)).toBe("Chennai · last paid 20 Nov");
+    expect(clientPaidLine(c("Chennai", "2026-12-02", 0), TODAY)).toBe("Chennai · paid 2 Dec");
+  });
+
+  it("adds the year for an older payment and copes with no place", () => {
+    expect(clientPaidLine(c(null, "2025-11-20", 5000), TODAY)).toBe("last paid 20 Nov 2025");
+    expect(clientPaidLine(c(" ", null, 100), TODAY)).toBe("no payment yet");
   });
 });

@@ -89,111 +89,13 @@ export const StyledBadge2 = styled(Badge)`
   align-self: flex-end;
 `;
 
-export const Box2 = styled(Box)`
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(0.75rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));
-  }
-  @media (width >= 48rem) {
-    display: none;
-  }
-`;
 
-export const Row = styled(Box)`
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
-`;
 
-export const Box3 = styled(Box)`
-  position: relative;
-  min-width: 0rem;
-  flex: 1;
-`;
 
-export const SalariesSearchInput = styled(Input)`
-  height: 2.25rem;
-  border-color: transparent;
-  background-color: var(--muted);
-  &:has(input:focus-visible) {
-    --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(1px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
-    box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  }
-  &:has(input:focus-visible) {
-    --tw-ring-offset-width: 0px;
-    --tw-ring-offset-shadow: var(--tw-ring-inset,) 0 0 0 var(--tw-ring-offset-width) var(--tw-ring-offset-color);
-  }
-  @media (width < 48rem) {
-    background-color: var(--card);
-  }
-  @media (width >= 48rem) {
-    height: 2.5rem;
-  }
-`;
 
-export const Pressable = styled(ButtonBase)`
-  height: 2.25rem;
-  flex-shrink: 0;
-  padding-inline: 0.25rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  --tw-font-weight: 500;
-  font-weight: 500;
-  color: var(--primary);
-`;
 
-export const Row3 = styled(Box)`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem;
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
-`;
 
-export const Row4 = styled(Box)`
-  display: flex;
-  min-width: 0rem;
-  align-items: center;
-  gap: 0.25rem;
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
-`;
 
-export const Row5 = styled(ButtonBase)`
-  display: flex;
-  height: 2.25rem;
-  width: 2.25rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius);
-  color: var(--muted-foreground);
-  &:disabled {
-    opacity: 40%;
-  }
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
-`;
 
 /** The shown month, which opens the month grid. */
 export const MonthLabel = styled(ButtonBase)`
@@ -212,18 +114,6 @@ export const Text7 = styled(Text)`
   white-space: nowrap;
 `;
 
-export const Row6 = styled(Box)`
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.25rem;
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
-`;
 
 export const Paragraph2 = styled(Paragraph)`
   font-size: 0.875rem;
@@ -231,12 +121,6 @@ export const Paragraph2 = styled(Paragraph)`
   color: var(--destructive);
 `;
 
-export const Paragraph3 = styled(Paragraph)`
-  padding-inline: 0.25rem;
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  color: var(--muted-foreground);
-`;
 
 export const Box5 = styled(Box)`
   width: 100%;

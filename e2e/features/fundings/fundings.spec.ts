@@ -81,4 +81,33 @@ test.describe("Funding detail — entries, reversal, rate change", () => {
     await page.getByRole("tab", { name: "Rate History" }).click();
     await expect(page.getByText("2.5%").first()).toBeVisible();
   });
+
+  test("on a phone: Pay interest in the top bar, a tap on the entry reverses it, the rate from the ⋯ menu", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installFundingsMocks(page, { seedFunding: true });
+    await page.goto(`/admin/fundings/${FUNDING_ID}`);
+    await expect(page.getByTestId("funding-interest-due")).toBeVisible();
+
+    await page.getByTestId("funding-pay-interest").click();
+    await expect(page.getByRole("heading", { name: "Pay Interest" })).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Record" }).click();
+    await expect(page.getByRole("heading", { name: "Pay Interest" })).toBeHidden();
+
+    await page.getByRole("tab", { name: /Entries/ }).click();
+    await page.locator("[data-testid^='entry-']", { hasText: "Paid interest" }).click();
+    await page.getByRole("menuitem", { name: "Reverse" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Reverse", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Reverse Entry" })).toBeHidden();
+
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Change rate" }).click();
+    await expect(page.getByRole("heading", { name: "Change Rate" })).toBeVisible();
+    await humanFill(page.getByLabel("New Rate (%)"), "2.5");
+    await pickDate(page, page.getByLabel("Effective From"), "2026-08-01");
+    await page.getByRole("dialog").getByRole("button", { name: "Save Rate" }).click();
+    await expect(page.getByRole("heading", { name: "Change Rate" })).toBeHidden();
+
+    await page.getByRole("tab", { name: /Rates/ }).click();
+    await expect(page.getByRole("tabpanel").getByText("2.5% a month")).toBeVisible();
+  });
 });

@@ -30,6 +30,7 @@ import {
   type BankAccount,
 } from "@/components/bankAccountsPage/bankAccountsPage.types";
 import type { BankAccountModalProps } from "./bankAccountModal.types";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Grid, StyledModalContent, FieldStack, StyledError } from "./bankAccountModal.styled";
 
 interface FormState {
@@ -67,6 +68,7 @@ const BankAccountForm: React.FC<{
 
   const [form, setForm] = useState<FormState>(() => initialState(accountToEdit));
   const { list: entities, loading: entitiesLoading, error: entitiesFailed } = useStoredList(entitiesList);
+  const isMobile = useIsMobile();
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -234,7 +236,7 @@ const BankAccountForm: React.FC<{
             {(control) => (
               <Input {...control}
                 disabled={loading}
-                placeholder="e.g. Salary account — overrides the derived label when set"
+                placeholder={isMobile ? "e.g. Salary account" : "e.g. Salary account — overrides the derived label when set"}
                 value={form.nickname}
                 onChange={(e) => setField("nickname", e.target.value)}
               />

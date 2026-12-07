@@ -7,6 +7,8 @@ import { callApi } from "@/lib/callApi";
 interface LastAnswer<T> {
   /** Which request it answers (see `wanted` below). `null` before the first answer. */
   answers: string | null;
+  /** The `group` the request was made under. */
+  group: string | undefined;
   data: T | undefined;
   error: string | null;
 }
@@ -21,9 +23,15 @@ interface LastAnswer<T> {
  *
  * @param url The route to read, or `null` to wait (for example until we know
  *            who is signed in).
+ * @param group Optional: which tab or filter the list is for (e.g. "open").
+ *            While a request for a different group loads, `data` is
+ *            `undefined`, so the list shows its loading rows instead of the
+ *            old tab's rows. A new search or page in the same group keeps them.
  * @returns
  * - `data`: what the server sent; `undefined` before the first answer. The old
- *   data stays while loading and after a failure.
+ *   data stays while loading (unless the group changed) and after a failure.
+ * - `lastData`: the last answer whatever its group, for figures that should
+ *   not blink while a tab loads (counts on the tabs themselves).
  * - `loading`: `true` while waiting for the current URL.
  * - `error`: a message if the last load failed, otherwise `null`.
  * - `reload()`: load the same URL again, e.g. after adding a row.
@@ -34,10 +42,13 @@ interface LastAnswer<T> {
  * @example
  * const { data, loading, error, reload } = useLoadData<Driver[]>("/api/drivers");
  */
-export function useLoadData<T>(url: string | null, { fallbackError }: { fallbackError?: string } = {}) {
+export function useLoadData<T>(
+  url: string | null,
+  { fallbackError, group }: { fallbackError?: string; group?: string } = {},
+) {
   // Goes up by one on every reload(), so the same URL counts as a new request.
   const [reloadCount, setReloadCount] = useState(0);
-  const [last, setLast] = useState<LastAnswer<T>>({ answers: null, data: undefined, error: null });
+  const [last, setLast] = useState<LastAnswer<T>>({ answers: null, group: undefined, data: undefined, error: null });
 
   // A label for the request we want right now.
   const wanted = url === null ? null : `${reloadCount} ${url}`;
@@ -52,14 +63,14 @@ export function useLoadData<T>(url: string | null, { fallbackError }: { fallback
       if (controller.signal.aborted) return;
       setLast((previous) =>
         result.ok
-          ? { answers: wanted, data: result.data, error: null }
-          : { answers: wanted, data: previous.data, error: result.error },
+          ? { answers: wanted, group, data: result.data, error: null }
+          : { answers: wanted, group, data: previous.data, error: result.error },
       );
     });
 
     // Cleanup: cancel this request before the next one, or when leaving.
     return () => controller.abort();
-  }, [url, wanted, fallbackError]);
+  }, [url, wanted, fallbackError, group]);
 
   const reload = useCallback(() => setReloadCount((count) => count + 1), []);
 
@@ -71,5 +82,14 @@ export function useLoadData<T>(url: string | null, { fallbackError }: { fallback
   // not for the request we want.
   const loading = wanted !== null && last.answers !== wanted;
 
-  return { data: last.data, loading, error: loading ? null : last.error, reload, updateData };
+  const otherGroup = loading && last.answers !== null && last.group !== group;
+
+  return {
+    data: otherGroup ? undefined : last.data,
+    lastData: last.data,
+    loading,
+    error: loading ? null : last.error,
+    reload,
+    updateData,
+  };
 }

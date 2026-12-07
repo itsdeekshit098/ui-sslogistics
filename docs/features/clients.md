@@ -22,7 +22,7 @@ A client is who our vehicles run for, and what they owe. Each has a **statement*
 
 **Detail** (`/admin/clients/<id>`): name and type, "Add Bill" and "Record Payment", tiles for outstanding, total billed and total received, then tabs **Statement** (every entry with a running balance, newest first; a reversed entry is struck through), **Contacts** (not shown for an individual) and **Vehicles** (deployments).
 
-**Phone (390px):** tiles scroll sideways, forms are bottom sheets, and the statement is a vertical timeline.
+**Phone (390px):** the list has two tiles (To collect, Clients who owe "3 of 4"), **All / Owes money / Inactive** with counts, and one row per client: name, "Chennai · last paid 20 Nov", and what is owed (or "₹X advance" / "Settled" in green). The detail page has the outstanding card with Add bill and Record payment, then tabs: Statement rows, Contacts (person, role, email, Primary badge, call button) and Vehicles (plate or "2 × Bus", what it is, "₹85,000 a month · from 1 Nov", Ended / Not in fleet). Tapping a contact or vehicle offers Edit and Remove. Forms are bottom sheets.
 
 ## Flows
 

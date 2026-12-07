@@ -42,8 +42,9 @@ export function useNotifications() {
     () =>
       callApi<NotificationsResponse["data"]>("/api/notifications?pageSize=20").then((result) => {
         if (result.ok && result.data) {
-          setNotifications(result.data.data);
-          setUnreadCount(result.data.unreadCount);
+          // A reply without its list must not take the whole page down with it.
+          setNotifications(Array.isArray(result.data.data) ? result.data.data : []);
+          setUnreadCount(typeof result.data.unreadCount === "number" ? result.data.unreadCount : 0);
           setStatus("ready");
         } else {
           // A list that already loaded stays; only a first load can "fail".

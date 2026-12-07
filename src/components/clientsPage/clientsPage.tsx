@@ -11,6 +11,7 @@ import { TruncatedText } from "@ui/components/truncatedText";
 import { useOptionalToast } from "@ui/components/toast";
 import React, { useEffect, useRef, useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
+import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
 import { useRouter } from "next/navigation";
@@ -30,6 +31,10 @@ import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { formatDate } from "@/lib/format";
 import type { Client, ClientSummary } from "./clientsPage.types";
 import { getVehicleTypeLabel } from "./clientsPage.utils";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { todayInIndia } from "@/lib/dateOnly";
+import { ClientPhoneRow } from "./clientPhoneRow";
 import { Box2, Box3, Box4, Box5, ClientsSearchInput, Grid, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledUserIcon, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger } from "./clientsPage.styled";
 
 const ClientModal = lazyModal(() => import("@/components/clientModal").then((m) => m.ClientModal));
@@ -46,6 +51,9 @@ export function ClientsPage() {
   const [pageSize, setPageSize] = useState(10);
   const [hasDues, setHasDues] = useState(false);
   const [partyKind, setPartyKind] = useState("");
+  // Phone only: the "Inactive" segment.
+  const [inactiveOnly, setInactiveOnly] = useState(false);
+  const isMobile = useIsMobile();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -67,16 +75,21 @@ export function ClientsPage() {
   if (debouncedSearch) params.set("search", debouncedSearch);
   if (hasDues) params.set("has_dues", "true");
   if (partyKind) params.set("party_kind", partyKind);
+  if (inactiveOnly) params.set("is_active", "false");
 
   const list = useLoadData<{ data: Client[]; total: number; summary?: ClientSummary }>(
     authLoading ? null : `/api/clients?${params}`,
-    { fallbackError: "Failed to load clients" },
+    // All / Owes money / Inactive: another one shows loading rows, not the old ones.
+    { fallbackError: "Failed to load clients", group: inactiveOnly ? "inactive" : hasDues ? "owes" : "all" },
   );
-  // The last answer stays on screen while the next one loads.
+  // The last answer stays on screen while a new search or page loads.
   const clients = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
-  const summary = list.data?.summary ?? null;
+  // The counts on the tabs don't blink while another tab loads.
+  const summary = list.lastData?.summary ?? null;
   const fetching = authLoading || list.loading;
+  // Fetched ahead so a tap on a client opens it without a wait.
+  usePrefetchRoutes(clients.map((c) => `/admin/clients/${c.id}`));
   const { error, reload } = list;
 
   // Debounce search
@@ -245,7 +258,7 @@ export function ClientsPage() {
         primaryAction={
           canManage
             ? {
-                label: "Add Client",
+                label: isMobile ? "Add client" : "Add Client",
                 testId: "clients-add-btn",
                 onClick: () => {
                   setClientToEdit(null);
@@ -256,7 +269,25 @@ export function ClientsPage() {
         }
       />
 
-      {(summary || fetching) && (
+      {isMobile && (summary || fetching) && (
+        <Grid data-testid="clients-summary">
+          <StatCard
+            title="To collect"
+            loading={fetching}
+            value={<Money value={summary?.totalOutstanding ?? 0} />}
+            icon={<HandCoinsIcon size={18} />}
+            tone={summary && summary.totalOutstanding > 0 ? "critical" : "neutral"}
+          />
+          <StatCard
+            title="Clients who owe"
+            loading={fetching}
+            value={summary ? `${summary.clientsWithDues} of ${summary.totalClients}` : undefined}
+            icon={<Building2Icon size={18} />}
+          />
+        </Grid>
+      )}
+
+      {!isMobile && (summary || fetching) && (
         <Grid data-testid="clients-summary">
           <StatCard
             title="Total Clients"
@@ -320,11 +351,29 @@ export function ClientsPage() {
       </FilterDrawer>
 
       <Box3 className="ss-panel">
+        {isMobile && (
+          <SegmentedControl
+            aria-label="Show"
+            idPrefix="clients-show"
+            fullWidth
+            value={inactiveOnly ? "inactive" : hasDues ? "owes" : "all"}
+            onValueChange={(key) => {
+              setHasDues(key === "owes");
+              setInactiveOnly(key === "inactive");
+              setPage(1);
+            }}
+            items={[
+              { key: "all", label: "All", count: summary?.totalClients },
+              { key: "owes", label: "Owes money", count: summary?.clientsWithDues },
+              { key: "inactive", label: "Inactive" },
+            ]}
+          />
+        )}
         <Row3>
           <Box4>
             <ClientsSearchInput
               data-testid="clients-search-input"
-              placeholder="Search by name, location or GST..."
+              placeholder={isMobile ? "Search clients" : "Search by name, location or GST..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               icon={<SearchIcon size={16} />}
@@ -334,14 +383,14 @@ export function ClientsPage() {
             />
           </Box4>
 
-          <ToolbarActions>
+          {!isMobile && <ToolbarActions>
             {activeFilterCount > 0 && (
               <Button variant="ghost" size="sm" onClick={() => applyFilters({ partyKind: "", hasDues: false })}>
                 Clear all
               </Button>
             )}
             <FilterButton onClick={openFilters} showLabel="desktop" count={activeFilterCount} />
-          </ToolbarActions>
+          </ToolbarActions>}
         </Row3>
 
         <Box5>
@@ -349,7 +398,7 @@ export function ClientsPage() {
             <EmptyState
               title="No clients found"
               description={
-                debouncedSearch || hasDues
+                debouncedSearch || hasDues || inactiveOnly
                   ? "Try adjusting your search or filter."
                   : "Add the companies your vehicles run for to start tracking what they owe."
               }
@@ -386,6 +435,7 @@ export function ClientsPage() {
                 onRowClick={(client) => router.push(`/admin/clients/${client.id}`)}
                 showActions={canManage}
                 rowActions={rowActions}
+                mobileCard={(client) => <ClientPhoneRow client={client} today={todayInIndia()} />}
               />
               <Pagination
                 page={page}

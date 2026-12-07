@@ -10,6 +10,7 @@ import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { Textarea } from "@ui/components/textarea";
 import { LookupSelect } from "@/components/lookupSelect";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type {
   LoanInstallment,
@@ -78,6 +79,10 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
   const [error, setError] = useState<string | null>(null);
 
   const copy = TITLES[paymentType];
+  const isMobile = useIsMobile();
+  // A phone names the action in plain words and puts the amount on the button.
+  const phoneTitle = paymentType === "EMI" ? "Record EMI payment" : copy.title.replace(/ (\w)/, (m) => m.toLowerCase());
+  const phoneLabel = amount != null && amount > 0 ? `Record ${formatCurrency(amount)}` : "Record";
 
   const handleSubmit = async () => {
     if (amount == null || amount <= 0) {
@@ -114,7 +119,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{copy.title}</ModalTitle>
+        <ModalTitle>{isMobile ? phoneTitle : copy.title}</ModalTitle>
         <ModalDescription>{copy.description}</ModalDescription>
       </ModalHeader>
 
@@ -216,7 +221,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : "Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: loading ? "Saving..." : isMobile ? phoneLabel : "Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
     </>
   );

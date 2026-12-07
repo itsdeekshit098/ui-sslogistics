@@ -13,6 +13,8 @@ import { PageHeader } from "@ui/patterns/pageHeader";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import type { SessionUser } from "./sessionsPage.types";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { SessionsPhone } from "./sessionsPhone";
 import { Button } from "@ui/components/button";
 import { Badge, type BadgeVariant } from "@ui/components/badge";
 import { StatusDot } from "@ui/components/statusDot";
@@ -57,6 +59,7 @@ type ActionType = "ban" | "unban" | "revoke" | "resetPassword";
 export function SessionsPage() {
   const { userRole, loading: authLoading } = useAuth();
   const isAdmin = isSuperAdmin(userRole);
+  const isMobile = useIsMobile();
 
   // Pagination state
   const [page, setPage] = useState(1);
@@ -208,6 +211,30 @@ export function SessionsPage() {
   }
 
   const modalConfig = getModalConfig();
+  const pagination = total > perPage && (
+            <Row6>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={busy || page === 1}
+              >
+                Previous
+              </Button>
+              <Text9>
+                Page {page} of {Math.ceil(total / perPage)}
+              </Text9>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPage((p) => p + 1)}
+                disabled={busy || page >= Math.ceil(total / perPage)}
+              >
+                Next
+              </Button>
+            </Row6>
+          );
+
 
   const renderSessions = (user: SessionUser, full?: boolean) => (
     <Stack $full={Boolean(full)}>
@@ -265,7 +292,12 @@ export function SessionsPage() {
         description="View all registered users, their active sessions, and manage access."
       />
 
-      {users.length === 0 && !busy ? (
+      {isMobile ? (
+        <>
+          <SessionsPhone users={users} loading={busy} onAction={openAction} />
+          {pagination}
+        </>
+      ) : users.length === 0 && !busy ? (
         <EmptyState title="No users found" />
       ) : (
         <>
@@ -384,30 +416,7 @@ export function SessionsPage() {
             })}
           </Stack4>
 
-          {/* ── Pagination ── */}
-          {total > perPage && (
-            <Row6>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={busy || page === 1}
-              >
-                Previous
-              </Button>
-              <Text9>
-                Page {page} of {Math.ceil(total / perPage)}
-              </Text9>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setPage((p) => p + 1)}
-                disabled={busy || page >= Math.ceil(total / perPage)}
-              >
-                Next
-              </Button>
-            </Row6>
-          )}
+          {pagination}
         </>
       )}
 

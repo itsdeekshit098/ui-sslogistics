@@ -11,8 +11,13 @@ export async function openSalaryPage(page: Page, options?: MockOptions): Promise
   return mocks;
 }
 
+/** A driver's row: a button on a desktop, a tappable row of the list on a phone. */
 export function visibleDriverName(page: Page, name: string) {
-  return page.getByRole("button", { name: new RegExp(name) }).first();
+  return page
+    .getByRole("button", { name: new RegExp(name) })
+    .or(page.getByRole("listitem").filter({ hasText: name }))
+    .filter({ visible: true })
+    .first();
 }
 
 export async function openDriver(page: Page, name = "Ravi Kumar"): Promise<void> {

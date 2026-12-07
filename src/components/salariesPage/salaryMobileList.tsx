@@ -1,61 +1,10 @@
 "use client";
 
-import { Skeleton } from "@ui/components/skeleton";
 import React from "react";
 import { HandCoinsIcon } from "@ui/icons";
 import { formatCurrency } from "@/lib/format";
-import type { SalaryRow, SalarySheet } from "./salariesPage.types";
-import { Box2, Box3, Box4, Box5, Box6, Grid, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, StyledChevronRightIcon, StyledDescriptionDetails, StyledDescriptionTerm, StyledList, StyledMoney, StyledMoney2, Text2, Text3, Text4, Text5, Text6 } from "./salaryMobileList.styled";
-
-/**
- * The month's totals as one card on a phone: the figure that matters on top,
- * and the three things it is made of underneath. Four separate stat cards
- * took a whole screen before the first driver appeared.
- */
-/** Without a sheet, or while one is being fetched, the figures are placeholders. */
-export function SalaryMobileSummary({ sheet, loading }: { sheet?: SalarySheet; loading?: boolean }) {
-  const totals = loading ? undefined : sheet?.totals;
-  const parts = [
-    { label: "Salaries", value: totals?.monthly_salary, minus: false },
-    { label: "Absence cuts", value: totals?.attendance_cut, minus: true },
-    { label: "Advances & other", value: totals && totals.advances + totals.deductions, minus: true },
-  ];
-
-  return (
-    <Box2 data-testid="salaries-summary" aria-busy={!totals}>
-      <Box3>
-        <Paragraph2>
-          Net payable
-          {totals && sheet?.is_provisional && (
-            <Text2> · so far this month</Text2>
-          )}
-        </Paragraph2>
-        {totals ? (
-          <StyledMoney value={totals.net_pay} tone={totals.net_pay < 0 ? "negative" : "neutral"} />
-        ) : (
-          <Skeleton block width="9rem" height="2.1875rem" />
-        )}
-      </Box3>
-      <Grid>
-        {parts.map((part) => (
-          <Box4 key={part.label}>
-            <StyledDescriptionTerm>{part.label}</StyledDescriptionTerm>
-            <StyledDescriptionDetails>
-              {part.value === undefined ? (
-                <Skeleton width="3.5rem" height="1rem" />
-              ) : (
-                <>
-                  {part.minus && part.value > 0 ? "− " : ""}
-                  {formatCurrency(part.value)}
-                </>
-              )}
-            </StyledDescriptionDetails>
-          </Box4>
-        ))}
-      </Grid>
-    </Box2>
-  );
-}
+import type { SalaryRow } from "./salariesPage.types";
+import { Box5, Box6, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, StyledChevronRightIcon, StyledList, StyledMoney2, Text3, Text4, Text5, Text6 } from "./salaryMobileList.styled";
 
 /** What was taken off this driver's pay, as one short line. */
 function cutsLine(row: SalaryRow): string[] {

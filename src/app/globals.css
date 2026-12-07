@@ -24,6 +24,31 @@
   --page-max-width: 120rem;
 }
 
+/* Phone scale. Below 768px the root font size is 80% of the browser's, so
+   everything sized in rem (text, spacing, bars, tiles) and every icon
+   (`src/ui/icons/icon.styles.ts`) draws at 80%: 16px text becomes 12.8px. The
+   user chose this look over the full size (decision 0027). Desktop keeps the
+   browser's root size, so its pixels do not change. Sizes on phone screens
+   are written in rem, never px, so they follow this. */
+@media (max-width: 767px) {
+  html {
+    font-size: 80%;
+  }
+}
+
+/* iPhone Safari zooms the whole page into any field whose text is under 16px
+   and leaves it zoomed. At the phone scale fields would be 12.8px, so on iOS
+   (the only browser with -webkit-touch-callout) they keep 16px text. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-width: 767px) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+  }
+}
+
 /*
   ─── Enter/Exit motion ───
   The keyframes behind the `animate-in` / `animate-out` look (fade, zoom and
@@ -93,7 +118,7 @@
     text-align: center;
   }
   .ss-stat-strip > div > span:first-child {
-    font-size: 10.5px !important;
+    font-size: 0.65625rem !important;
     font-weight: 400 !important;
     letter-spacing: 0 !important;
     text-transform: none !important;
@@ -116,21 +141,12 @@
     border-radius: var(--m-radius-control) !important;
     background: var(--card) !important;
   }
-  /* Any row of StatCards becomes the Flutter app's summary strip: one
-     line of compact tiles, scrolling sideways when they don't all fit. */
+  /* Any row of StatCards becomes two columns of summary tiles (icon and
+     label over the figure), wrapping to a second row instead of scrolling. */
   *:has(> [data-ui="stat-card"]) {
-    display: flex !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 0.5rem !important;
-    overflow-x: auto;
-    scrollbar-width: none;
-    margin-inline: -1rem;
-    padding-inline: 1rem;
-  }
-  *:has(> [data-ui="stat-card"])::-webkit-scrollbar {
-    display: none;
-  }
-  *:has(> [data-ui="stat-card"]) > * {
-    flex: 1 0 6.5rem;
   }
   /* Panel headings ("Vehicle List", "Repair History…") drop to the phone
      section-title size — the top bar already carries the page title. */
@@ -162,15 +178,25 @@ body:has([data-ui="empty-state-action"]) [data-ui="floating-action-button"] {
   display: none;
 }
 
-/* Phone pages end 16px above the bottom edge. Pages with the floating "+"
+/* Phone pages end 16px above the bottom bar. Pages with the floating "+"
    (56px, 16px up) get room for that too, so the last card is never stuck
    behind it. */
+body:has([data-testid="admin-bottom-nav"]) {
+  --m-bottom-nav: 4rem;
+}
 @media (max-width: 767px) {
-  [data-testid="admin-main"] {
-    padding-bottom: calc(var(--mobile-bottom-clearance, 0px) + 1rem);
+  /* "body" lifts this above the layout's own padding (a styled-components
+     class of equal weight that loads later and would otherwise win, leaving
+     the last card under the bottom bar). */
+  /* --m-action-bar is the height of a docked phone action bar (Save /
+     Discard), set by PhoneActionBar while it is shown; 0 otherwise. The
+     scroll padding keeps a focused or scrolled-to row clear of both bars. */
+  body [data-testid="admin-main"] {
+    padding-bottom: calc(var(--mobile-bottom-clearance, 0px) + var(--m-bottom-nav) + var(--m-action-bar, 0px) + 1rem);
+    scroll-padding-bottom: calc(var(--mobile-bottom-clearance, 0px) + var(--m-bottom-nav) + var(--m-action-bar, 0px) + 0.5rem);
   }
   body:has([data-ui="floating-action-button"]) [data-testid="admin-main"] {
-    padding-bottom: calc(var(--mobile-bottom-clearance, 0px) + 5.5rem);
+    padding-bottom: calc(var(--mobile-bottom-clearance, 0px) + var(--m-bottom-nav) + var(--m-action-bar, 0px) + 5.5rem);
   }
 }
 

@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, mix, palette, space } from "../../tokens/tokens";
-import { onPhone, text } from "../../styles/mixins";
+import { color, mix, space } from "../../tokens/tokens";
+import { text } from "../../styles/mixins";
 import { fullWidthTrack, segment, segmentSize, segmentTrack, type SegmentSize } from "../../styles/segment";
 
 export const Track = styled.div<{ $fullWidth?: boolean }>`
@@ -42,9 +42,4 @@ export const Count = styled.span<{ $active: boolean }>`
     color: ${(p) => (p.$active ? color.mutedForeground : mix(color.mutedForeground, 70))};
   }
 
-  ${(p) =>
-    p.$active &&
-    onPhone(css`
-      color: ${mix(palette.white, 80)};
-    `)}
 `;

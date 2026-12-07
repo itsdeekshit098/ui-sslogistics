@@ -8,6 +8,8 @@ export interface BottomSheetProps {
   /** Optional heading shown beside the close button */
   title?: ReactNode;
   children: ReactNode;
+  /** Buttons pinned below the body, always in view ("Close trip"). */
+  footer?: ReactNode;
   /** Extra classes for the sheet panel */
   className?: string;
 }

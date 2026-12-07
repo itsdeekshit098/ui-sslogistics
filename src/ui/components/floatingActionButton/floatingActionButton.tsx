@@ -1,15 +1,39 @@
 "use client";
 
+import type React from "react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { PlusIcon } from "../../icons";
 import { useAccent } from "./accentContext";
-import { Corner, Fab, Reason } from "./floatingActionButton.styles";
-import type { FloatingActionButtonProps } from "./floatingActionButton.types";
+import { BarAction, BarIconButton, BarReason, Corner, Fab, Reason } from "./floatingActionButton.styles";
+import type { FloatingActionButtonProps, PhoneBarButtonProps } from "./floatingActionButton.types";
 
 /**
- * The page's main "create" action as a floating "+" in the bottom-right
- * corner, phone widths only. Always on screen — it used to slide away on
+ * The id of the element in the app's phone top bar that takes the page's
+ * main action. When it is on screen the action is drawn there as a small
+ * labelled button ("+ New booking"); otherwise it floats in the corner.
+ */
+export const PHONE_BAR_ACTIONS_ID = "phone-bar-actions";
+
+/** The phone top bar's action slot, once it is in the page. */
+function usePhoneBarSlot(): HTMLElement | null {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const find = () => document.getElementById(PHONE_BAR_ACTIONS_ID);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the slot lives outside React's tree for this component
+    setSlot(find());
+    // The bar can mount after the page (it waits for the phone check), and
+    // goes away on screens without one, so keep watching.
+    const observer = new MutationObserver(() => setSlot(find()));
+    observer.observe(document.body, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+  return slot;
+}
+
+/**
+ * The page's main "create" action on phones: a labelled button in the top
+ * bar, or a floating "+" in the bottom-right corner when there is no bar. Always on screen — it used to slide away on
  * scroll-down, which read as the button disappearing just when needed.
  * Icon-only to keep content visible beneath it; the label stays as the
  * accessible name (and title) for screen readers. Hidden (via globals.css)
@@ -29,6 +53,7 @@ export function FloatingActionButton({
   const providedAccent = useAccent();
   const accent = accentProp ?? providedAccent;
   const [mounted, setMounted] = useState(false);
+  const slot = usePhoneBarSlot();
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -51,13 +76,36 @@ export function FloatingActionButton({
   // in the corner.
   if (!mounted) return null;
 
+  const handleClick = () => (disabled ? explainable && setShowReason(true) : onClick());
+
+  if (slot) {
+    return createPortal(
+      <>
+        <BarAction
+          type="button"
+          data-ui="bar-action"
+          data-testid={testId}
+          onClick={handleClick}
+          disabled={disabled && !explainable}
+          aria-disabled={disabled || undefined}
+          $disabled={!!disabled}
+        >
+          {icon === undefined ? <PlusIcon size={18} /> : icon}
+          {label}
+        </BarAction>
+        {showReason && disabledReason && <BarReason role="status">{disabledReason}</BarReason>}
+      </>,
+      slot,
+    );
+  }
+
   return createPortal(
     <Corner data-ui="floating-action-button">
       {showReason && disabledReason && <Reason role="status">{disabledReason}</Reason>}
       <Fab
         type="button"
         data-testid={testId}
-        onClick={() => (disabled ? explainable && setShowReason(true) : onClick())}
+        onClick={handleClick}
         disabled={disabled && !explainable}
         aria-disabled={disabled || undefined}
         aria-label={label}
@@ -69,5 +117,28 @@ export function FloatingActionButton({
       </Fab>
     </Corner>,
     document.body,
+  );
+}
+
+/**
+ * An icon button at the end of the phone top bar ("⋯ More actions" on a
+ * record's page). Drawn only while that bar is on screen; elsewhere the page
+ * shows the same actions its own way, so this renders nothing.
+ */
+export function PhoneBarButton({ label, icon, testId, ref, ...rest }: PhoneBarButtonProps) {
+  const slot = usePhoneBarSlot();
+  if (!slot) return null;
+  return createPortal(
+    <BarIconButton
+      {...rest}
+      ref={ref as React.Ref<HTMLButtonElement>}
+      type="button"
+      aria-label={label}
+      title={label}
+      data-testid={testId}
+    >
+      {icon}
+    </BarIconButton>,
+    slot,
   );
 }

@@ -65,11 +65,10 @@ export const StyledBadge = styled.div<StyleProps>`
 
   }
 
-  /* On phones a badge is a pill, like the Flutter app's chips. */
+  /* On phones a badge keeps the web's 4px corners, a little taller to read. */
   ${onPhone(css`
-    border-radius: 9999px;
-    padding-inline: 9px;
-    padding-block: ${space[1]};
+    padding-inline: 0.4375rem;
+    padding-block: 0.1875rem;
     font-size: ${fontSize.xs};
   `)}
 `;

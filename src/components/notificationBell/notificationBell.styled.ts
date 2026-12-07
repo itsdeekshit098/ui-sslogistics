@@ -181,7 +181,7 @@ export const Row2 = styled(Text)`
   border-radius: calc(infinity * 1px);
   background-color: var(--destructive);
   padding-inline: 0.25rem;
-  font-size: 10px;
+  font-size: 0.625rem;
   --tw-font-weight: 600;
   font-weight: 600;
   color: var(--destructive-foreground);
@@ -212,7 +212,7 @@ export const Row3 = styled(Text)<{ $variantGlass?: boolean }>`
   border-color: var(--card);
   background-color: var(--destructive);
   padding-inline: 0.25rem;
-  font-size: 9px;
+  font-size: 0.5625rem;
   --tw-font-weight: 600;
   font-weight: 600;
   color: var(--destructive-foreground);
@@ -307,7 +307,7 @@ export const Row4 = styled(Box)`
 `;
 
 export const Text2 = styled(Text)`
-  font-size: 11px;
+  font-size: 0.6875rem;
   --tw-font-weight: 500;
   font-weight: 500;
   --tw-tracking: 0.05em;
@@ -438,6 +438,34 @@ export const Paragraph3 = styled(Paragraph)`
 
 export const Paragraph4 = styled(Paragraph)`
   margin-top: 0.125rem;
-  font-size: 11px;
+  font-size: 0.6875rem;
   color: var(--muted-foreground);
+`;
+
+/** On a phone: "Today" / "Earlier" over each group. */
+export const PhoneGroup = styled(Paragraph)`
+  padding: 0.5rem 0.5rem 0.25rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+`;
+
+export const PhoneItem = styled(ButtonBase)`
+  display: block;
+  width: 100%;
+  padding: 0.625rem 0.5rem;
+  border-radius: var(--radius);
+  text-align: left;
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: -2px;
+  }
+`;
+
+export const UnreadDot = styled(Text)`
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background-color: var(--primary);
 `;

@@ -14,7 +14,7 @@ const DANGER_TINT = mix(color.destructive, 10);
 export const Content = styled(ModalContent)`
   ${locked(css`
     max-width: 448px;
-    padding: 24px;
+    padding: 1.5rem;
   `)}
 `;
 

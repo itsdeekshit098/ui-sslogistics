@@ -23,6 +23,8 @@ import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { ErrorState } from "@ui/patterns/errorState";
 import { FundingEntryModal } from "./fundingEntryModal";
 import { RateChangeModal } from "./rateChangeModal";
+import { FundingDetailPhone, FundingDetailPhoneSkeleton } from "./fundingDetailPhone";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import {
   getFundingEntryTypeLabel,
   getFundingTotalDueLabel,
@@ -45,9 +47,31 @@ const TABS = [
   { key: "rates", label: "Rate History" },
 ];
 
+/**
+ * The funding page's shapes while it loads: drawn by the page itself and by the
+ * route's loading screen, so a tap on a funding shows them at once.
+ */
+export function FundingDetailSkeleton() {
+  const isMobile = useIsMobile();
+  if (isMobile) return <FundingDetailPhoneSkeleton />;
+  return (
+    <Box2 aria-busy="true">
+      <Skeleton block width="14rem" height="2.25rem" />
+      <Grid>
+        <StatCard title="Principal Outstanding" loading value="" icon={<HandCoinsIcon size={18} />} />
+        <StatCard title="Interest Accrued" loading value="" icon={<ReceiptIcon size={18} />} />
+        <StatCard title="Interest Due" loading value="" icon={<ReceiptIcon size={18} />} />
+        <StatCard title="Total Due" loading value="" icon={<CheckCircleIcon size={18} />} />
+      </Grid>
+      <RowsSkeleton />
+    </Box2>
+  );
+}
+
 export function FundingDetailPage({ fundingId }: { fundingId: number }) {
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
+  const isMobile = useIsMobile();
 
   const fundingData = useLoadData<{
     funding: Funding;
@@ -83,20 +107,7 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
     fetchFunding();
   };
 
-  if (authLoading || (fetching && !funding)) {
-    return (
-      <Box2 aria-busy="true">
-        <Skeleton block width="14rem" height="2.25rem" />
-        <Grid>
-          <StatCard title="Principal Outstanding" loading value="" icon={<HandCoinsIcon size={18} />} />
-          <StatCard title="Interest Accrued" loading value="" icon={<ReceiptIcon size={18} />} />
-          <StatCard title="Interest Due" loading value="" icon={<ReceiptIcon size={18} />} />
-          <StatCard title="Total Due" loading value="" icon={<CheckCircleIcon size={18} />} />
-        </Grid>
-        <RowsSkeleton />
-      </Box2>
-    );
-  }
+  if (authLoading || (fetching && !funding)) return <FundingDetailSkeleton />;
 
   if (error && !funding) {
     return (
@@ -263,6 +274,64 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
     },
   ];
 
+  const overlays = (
+    <>
+      {entryModal && (
+        <FundingEntryModal
+          isOpen
+          fundingId={fundingId}
+          entryType={entryModal.type}
+          direction={funding.direction}
+          suggestedAmount={entryModal.suggested}
+          onClose={() => setEntryModal(null)}
+          onSuccess={() => void fetchFunding()}
+        />
+      )}
+
+      <RateChangeModal
+        isOpen={showRateModal}
+        fundingId={fundingId}
+        interestMode={funding.interest_mode}
+        onClose={() => setShowRateModal(false)}
+        onSuccess={() => void fetchFunding()}
+      />
+
+      <ConfirmModal
+        isOpen={!!reverseTarget}
+        onClose={() => {
+          setReverseTarget(null);
+          reverse.clearError();
+        }}
+        onConfirm={handleReverse}
+        title="Reverse Entry"
+        description={`This cancels ${formatCurrency(reverseTarget?.amount ?? 0)} recorded on ${formatDate(reverseTarget?.entry_date)}. Interest is recalculated as if it had never been entered.`}
+        confirmText="Reverse"
+        isLoading={reverse.loading}
+        error={reverse.error}
+      />
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <>
+        <FundingDetailPhone
+          funding={funding}
+          computed={computed}
+          entries={entries}
+          rates={rates}
+          canManage={canManage}
+          refreshing={refreshing}
+          error={error}
+          onEntry={(type, suggested) => setEntryModal({ type, suggested })}
+          onChangeRate={() => setShowRateModal(true)}
+          onReverse={setReverseTarget}
+        />
+        {overlays}
+      </>
+    );
+  }
+
   return (
     <Box2>
       <PageHeader
@@ -420,39 +489,7 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
         </Box5>
       </Box3>
 
-      {entryModal && (
-        <FundingEntryModal
-          isOpen
-          fundingId={fundingId}
-          entryType={entryModal.type}
-          direction={funding.direction}
-          suggestedAmount={entryModal.suggested}
-          onClose={() => setEntryModal(null)}
-          onSuccess={() => void fetchFunding()}
-        />
-      )}
-
-      <RateChangeModal
-        isOpen={showRateModal}
-        fundingId={fundingId}
-        interestMode={funding.interest_mode}
-        onClose={() => setShowRateModal(false)}
-        onSuccess={() => void fetchFunding()}
-      />
-
-      <ConfirmModal
-        isOpen={!!reverseTarget}
-        onClose={() => {
-          setReverseTarget(null);
-          reverse.clearError();
-        }}
-        onConfirm={handleReverse}
-        title="Reverse Entry"
-        description={`This cancels ${formatCurrency(reverseTarget?.amount ?? 0)} recorded on ${formatDate(reverseTarget?.entry_date)}. Interest is recalculated as if it had never been entered.`}
-        confirmText="Reverse"
-        isLoading={reverse.loading}
-        error={reverse.error}
-      />
+      {overlays}
     </Box2>
   );
 }

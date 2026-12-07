@@ -78,7 +78,7 @@ for (const [screen, viewport] of SCREENS) {
       await page.goto("/admin/salaries");
       const summary = page.getByTestId("salaries-summary");
       await expect(summary.locator(placeholders)).toHaveCount(4);
-      await expect(summary.getByText(screen === "desktop" ? "Net Payable" : "Net payable")).toBeVisible();
+      await expect(summary.getByText(screen === "desktop" ? "Net Payable" : "Net pay")).toBeVisible();
 
       await expect.poll(() => held.length).toBe(1);
       await answer(held[0], {
@@ -101,8 +101,10 @@ for (const [screen, viewport] of SCREENS) {
     });
 
     for (const [name, path, api, testId, cards] of [
-      ["loans", "/admin/loans", /\/api\/loans\?/, "loans-summary", 5],
-      ["clients", "/admin/clients", /\/api\/clients\?/, "clients-summary", 4],
+      // A phone shows four loan tiles: the count due this month is in the EMI calendar.
+      ["loans", "/admin/loans", /\/api\/loans\?/, "loans-summary", screen === "phone" ? 4 : 5],
+      // A phone shows two client tiles: what is owed and how many owe it.
+      ["clients", "/admin/clients", /\/api\/clients\?/, "clients-summary", screen === "phone" ? 2 : 4],
     ] as const) {
       test(`${name}: summary cards while loading`, async ({ page }) => {
         await hold(page, api);
@@ -111,10 +113,27 @@ for (const [screen, viewport] of SCREENS) {
       });
     }
 
+    if (screen === "phone") {
+      test("client detail: the phone page's shapes while loading", async ({ page }) => {
+        await hold(page, /\/api\/clients\/7$/);
+        await page.goto("/admin/clients/7");
+        await expect(page.getByTestId("client-phone-skeleton").getByText("Outstanding")).toBeVisible();
+      });
+
+      test("loan detail: the phone page's shapes while loading", async ({ page }) => {
+        await hold(page, /\/api\/loans\/7$/);
+        await page.goto("/admin/loans/7");
+        await expect(page.getByTestId("loan-phone-skeleton")).toBeVisible();
+        await expect(page.getByTestId("loan-phone-skeleton").getByText("Outstanding")).toBeVisible();
+      });
+    }
+
     for (const [name, path, api, title, cards] of [
-      ["loan", "/admin/loans/7", /\/api\/loans\/7$/, "Total Paid", 3],
-      ["funding", "/admin/fundings/7", /\/api\/fundings\/7$/, "Interest Accrued", 4],
-      ["client", "/admin/clients/7", /\/api\/clients\/7$/, "Total Billed", 3],
+      ...(screen === "phone" ? [] : [["loan", "/admin/loans/7", /\/api\/loans\/7$/, "Total Paid", 3] as const]),
+      ...(screen === "phone"
+        ? [["funding", "/admin/fundings/7", /\/api\/fundings\/7$/, "Principal left", 2] as const]
+        : [["funding", "/admin/fundings/7", /\/api\/fundings\/7$/, "Interest Accrued", 4] as const]),
+      ...(screen === "phone" ? [] : [["client", "/admin/clients/7", /\/api\/clients\/7$/, "Total Billed", 3] as const]),
     ] as const) {
       test(`${name} detail: card titles while loading`, async ({ page }) => {
         await hold(page, api);

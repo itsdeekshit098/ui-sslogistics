@@ -53,3 +53,6 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0023](0023-dropdown-lists-in-the-store.md) | Dropdown lists live in the store, refreshed when they change | Accepted | 2026-11-29 |
 | [0024](0024-installments-with-history-are-never-deleted.md) | An installment with payment history is never deleted | Accepted | 2026-11-30 |
 | [0025](0025-activity-log-for-admins-only.md) | The activity log is for admins only | Accepted | 2026-11-30 |
+| [0026](0026-phone-redesign.md) | Phones get their own design: a bottom bar, one-card lists, counts on Home | Accepted | 2026-12-05 |
+| [0027](0027-phone-scale-80-percent.md) | Phone screens draw at 80% of the browser's size (root font 80%, icons in rem) | Accepted | 2026-12-06 |
+| [0028](0028-home-screen-app.md) | The portal can be put on a phone's home screen and opens full screen from there | Accepted | 2026-12-07 |

@@ -32,6 +32,16 @@ export function formatDateCompact(value: string | null | undefined): string {
   });
 }
 
+/** "16 Dec" — a date in this year's lists, where the year goes without saying. */
+export function formatDayMonth(value: string): string {
+  const [year, month, day] = value.slice(0, 10).split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
 /** "August 2026", for the calendar and interest-breakdown headings. */
 export function formatMonth(value: string): string {
   const [year, month] = value.slice(0, 7).split("-").map(Number);
@@ -56,4 +66,10 @@ export function labelFromCode(value: string | null | undefined): string {
   if (value !== value.toUpperCase()) return value;
   const words = value.replace(/_/g, " ").toLowerCase();
   return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** A phone number as a "tel:" link; null when there's nothing to dial. */
+export function telHref(phone: string | null | undefined): string | null {
+  const digits = (phone ?? "").replace(/[^\d+]/g, "");
+  return digits.length >= 6 ? `tel:${digits}` : null;
 }

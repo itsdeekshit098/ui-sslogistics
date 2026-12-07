@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { XIcon } from "../../icons";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
-import { Backdrop, Body, CloseButton, Handle, HandleRow, Header, Panel, Title } from "./bottomSheet.styles";
+import { Backdrop, Body, CloseButton, Footer, Handle, HandleRow, Header, Panel, Title } from "./bottomSheet.styles";
 import type { BottomSheetProps } from "./bottomSheet.types";
 
 /**
@@ -12,7 +12,7 @@ import type { BottomSheetProps } from "./bottomSheet.types";
  * for a centered dialog. Sits below --z-modal-overlay (50) so a confirm
  * Modal opened from inside it (e.g. sign-out) stacks on top.
  */
-export function BottomSheet({ open, onClose, title, children, className }: BottomSheetProps) {
+export function BottomSheet({ open, onClose, title, children, footer, className }: BottomSheetProps) {
   const [mounted, setMounted] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -58,6 +58,7 @@ export function BottomSheet({ open, onClose, title, children, className }: Botto
           </CloseButton>
         </Header>
         <Body>{children}</Body>
+        {footer && <Footer data-ui="bottom-sheet-footer">{footer}</Footer>}
       </Panel>
     </>,
     document.body,

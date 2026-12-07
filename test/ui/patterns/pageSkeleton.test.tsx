@@ -23,8 +23,25 @@ describe("PageSkeleton", () => {
     );
     expect(grid!.children).toHaveLength(4);
     // Every placeholder block shimmers over the theme's skeleton fill.
-    const filled = all.filter((el) => styleOf(el)["background-color"] === "var(--skeleton)");
+    const desktop = grid!.parentElement!;
+    const filled = blocks(desktop).filter((el) => styleOf(el)["background-color"] === "var(--skeleton)");
     expect(filled.length).toBe(1 + 4 + 1);
+    // Phones draw the phone list shape instead; desktop never shows it.
+    expect(styleOf(desktop, { media: "(max-width: 767.98px)" }).display).toBe("none");
+    const phone = container.querySelector<HTMLElement>("[data-testid='phone-page-skeleton']");
+    expect(phone).not.toBeNull();
+    expect(styleOf(phone!, { media: "(min-width: 768px)" }).display).toBe("none");
+  });
+
+  it("renders the phone variant: search, filter bar and one card of six rows", () => {
+    const { getByTestId } = render(<PageSkeleton variant="phone" />);
+    const phone = getByTestId("phone-page-skeleton");
+    // Shown on its own it is not hidden at any width.
+    expect(styleOf(phone, { media: "(min-width: 768px)" }).display).toBeUndefined();
+    // The card is the last child: six rows, each an icon square, two lines and an amount.
+    const card = phone.lastElementChild!;
+    expect(card.children).toHaveLength(6);
+    expect(card.firstElementChild!.children).toHaveLength(3);
   });
 
   it("renders the login variant: a centred card with a logo, two fields and a button", () => {

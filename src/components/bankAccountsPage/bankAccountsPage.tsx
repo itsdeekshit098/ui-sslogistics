@@ -8,7 +8,9 @@ import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
-import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
+import { SearchIcon, PencilIcon, Trash2Icon, LandmarkIcon } from "@ui/icons";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { PhoneListRow } from "@/components/phoneList";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Badge } from "@ui/components/badge";
@@ -34,6 +36,7 @@ export function BankAccountsPage() {
   const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
   const canManage = isAdminRole(userRole);
+  const isMobile = useIsMobile();
 
   const [searchQuery, setSearchQuery] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -171,7 +174,7 @@ export function BankAccountsPage() {
         description="Our own accounts, so a loan can record which one its EMI mandate debits from."
         primaryAction={
           canEdit
-            ? { label: "Add Account", testId: "bank-accounts-add-btn", onClick: handleAddNew }
+            ? { label: isMobile ? "Add account" : "Add Account", testId: "bank-accounts-add-btn", onClick: handleAddNew }
             : undefined
         }
       />
@@ -181,7 +184,7 @@ export function BankAccountsPage() {
           <Box5>
             <BankAccountsSearchInput
               data-testid="bank-accounts-search-input"
-              placeholder="Search by bank, nickname or number..."
+              placeholder={isMobile ? "Search bank or number" : "Search by bank, nickname or number..."}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               icon={<SearchIcon size={16} />}
@@ -220,9 +223,29 @@ export function BankAccountsPage() {
                 loading={fetching}
                 showActions={canManage}
                 rowActions={rowActions}
+                mobileCard={(a) => {
+                  const loans = a.loan_count ?? 0;
+                  return (
+                    <PhoneListRow
+                      testId={`bank-account-row-${a.id}`}
+                      icon={<LandmarkIcon size={20} />}
+                      tone={a.is_active ? "neutral" : "done"}
+                      title={a.nickname?.trim() || a.bank_name}
+                      lines={[
+                        `${a.nickname?.trim() ? `${a.bank_name} · ` : ""}${getAccountTypeLabel(a.account_type)} ••${a.account_number.slice(-4)}`,
+                        a.entities?.name,
+                      ]}
+                      badge={
+                        !a.is_active
+                          ? { label: "Inactive", variant: "secondary" }
+                          : loans > 0
+                            ? { label: loans === 1 ? "1 loan" : `${loans} loans`, variant: "secondary" }
+                            : null
+                      }
+                    />
+                  );
+                }}
               />
-
-
             </>
           )}
         </Box6>

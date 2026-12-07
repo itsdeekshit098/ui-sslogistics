@@ -9,7 +9,9 @@ import { Textarea } from "@ui/components/textarea";
 import { CardDescription, CardHeader } from "@ui/components/card";
 import { SettingsCardSkeleton } from "@/components/settingsCardSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
-import { MaintenanceSettingsCard, MaintenanceStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./maintenanceSettings.styled";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { PhoneListRow } from "@/components/phoneList";
+import { DangerOutline, MaintenanceSettingsCard, MaintenanceStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./maintenanceSettings.styled";
 
 interface MaintenanceStatus {
   maintenanceMode: boolean;
@@ -27,6 +29,7 @@ export function MaintenanceSettings() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const isMobile = useIsMobile();
 
   // Loading is split in two, so the effect below only sets state in a
   // callback, once the answer has arrived.
@@ -71,6 +74,21 @@ export function MaintenanceSettings() {
 
   return (
     <MaintenanceSettingsCard data-testid="maintenance-settings-card">
+      {isMobile ? (
+        <CardHeader>
+          <PhoneListRow
+            testId="maintenance-status-banner"
+            icon={<WrenchIcon size={20} />}
+            tone={isOn ? "bad" : "ok"}
+            title="Maintenance mode"
+            lines={[
+              isOn
+                ? { content: "On. Only admins can use the app.", tone: "bad" }
+                : "Off. The app is live for everyone.",
+            ]}
+          />
+        </CardHeader>
+      ) : (
       <CardHeader>
         <Row>
           <WrenchIcon size={20} />
@@ -81,13 +99,14 @@ export function MaintenanceSettings() {
           risky changes so no one can act on stale data mid-change.
         </CardDescription>
       </CardHeader>
+      )}
       <StyledCardContent>
-        <MaintenanceStatusBanner
+        {!isMobile && <MaintenanceStatusBanner
           $isOn={Boolean(isOn)}
           data-testid="maintenance-status-banner"
         >
           {isOn ? "Maintenance mode is ON — the app is blocked for everyone but admins." : "Maintenance mode is OFF — the app is live."}
-        </MaintenanceStatusBanner>
+        </MaintenanceStatusBanner>}
 
         <FormField label="Message shown to users (optional)" htmlFor="maintenance-message">
           {(control) => (
@@ -113,6 +132,11 @@ export function MaintenanceSettings() {
             Turn maintenance mode off
           </Button>
         ) : (
+          isMobile ? (
+            <DangerOutline variant="outline" onClick={() => toggle(true)} disabled={saving} data-testid="maintenance-toggle-on">
+              Turn maintenance mode on
+            </DangerOutline>
+          ) : (
           <Button
             variant="destructive"
             onClick={() => toggle(true)}
@@ -121,6 +145,7 @@ export function MaintenanceSettings() {
           >
             Turn maintenance mode on
           </Button>
+          )
         )}
       </StyledCardFooter>
     </MaintenanceSettingsCard>

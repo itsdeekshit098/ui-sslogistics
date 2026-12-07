@@ -3,6 +3,7 @@
 import styled, { css } from "styled-components";
 import { Card, CardTitle, CardContent, CardFooter } from "@ui/components/card";
 import { Box } from "@ui/components/box";
+import { Button } from "@ui/components/button";
 import { Paragraph } from "@ui/components/text";
 
 export const MaintenanceSettingsCard = styled(Card)`
@@ -96,4 +97,10 @@ export const Paragraph2 = styled(Paragraph)`
 
 export const StyledCardFooter = styled(CardFooter)`
   gap: 0.75rem;
+`;
+
+/** Phone: the switch that blocks everyone reads red but stays an outline until it is on. */
+export const DangerOutline = styled(Button)`
+  color: var(--destructive);
+  border-color: color-mix(in oklab, var(--destructive) 45%, var(--border));
 `;

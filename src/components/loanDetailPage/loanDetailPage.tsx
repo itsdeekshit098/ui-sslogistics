@@ -23,6 +23,8 @@ import { Money } from "@ui/components/money";
 import { DataTable } from "@ui/patterns/dataTable";
 import type { ColumnDef } from "@ui/patterns/dataTable";
 import { LoanPaymentModal } from "./loanPaymentModal";
+import { LoanDetailPhone, LoanDetailPhoneSkeleton } from "./loanDetailPhone";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import {
   getLoanStatusLabel,
   getPaymentTypeLabel,
@@ -55,9 +57,49 @@ const TABS = [
   { key: "payments", label: "Payments" },
 ];
 
+/** The Outstanding card's shape while the loan loads. */
+function HeroSkeleton() {
+  return (
+    <Stack3 aria-busy="true">
+      <Row3>
+        <Row4>
+          <HandCoinsIcon size={18} />
+        </Row4>
+        <Text7>Outstanding</Text7>
+      </Row3>
+      <Skeleton block width="10rem" height="2.5rem" />
+      <Skeleton block width="100%" height="4rem" />
+    </Stack3>
+  );
+}
+
+/**
+ * The loan page's shapes while it loads: drawn by the page itself and by the
+ * route's loading screen, so a tap on a loan shows them at once.
+ */
+export function LoanDetailSkeleton() {
+  const isMobile = useIsMobile();
+  if (isMobile) return <LoanDetailPhoneSkeleton />;
+  return (
+    <Box2 aria-busy="true">
+      <Skeleton block width="14rem" height="2.25rem" />
+      <Grid>
+        <HeroSkeleton />
+        <Grid3>
+          <StatCard title="Total Paid" loading value="" icon={<CheckCircleIcon size={18} />} />
+          <StatCard title="EMI" loading value="" icon={<ReceiptIcon size={18} />} />
+          <StatCard title="Overdue" loading value="" icon={<AlertTriangleIcon size={18} />} />
+        </Grid3>
+      </Grid>
+      <RowsSkeleton />
+    </Box2>
+  );
+}
+
 export function LoanDetailPage({ loanId }: { loanId: number }) {
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
+  const isMobile = useIsMobile();
 
   const loanData = useLoadData<{
     loan: Loan;
@@ -107,35 +149,9 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
     fetchLoan();
   };
 
-  const heroSkeleton = (
-    <Stack3 aria-busy="true">
-      <Row3>
-        <Row4>
-          <HandCoinsIcon size={18} />
-        </Row4>
-        <Text7>Outstanding</Text7>
-      </Row3>
-      <Skeleton block width="10rem" height="2.5rem" />
-      <Skeleton block width="100%" height="4rem" />
-    </Stack3>
-  );
+  const heroSkeleton = <HeroSkeleton />;
 
-  if (authLoading || (fetching && !loan)) {
-    return (
-      <Box2 aria-busy="true">
-        <Skeleton block width="14rem" height="2.25rem" />
-        <Grid>
-          {heroSkeleton}
-          <Grid3>
-            <StatCard title="Total Paid" loading value="" icon={<CheckCircleIcon size={18} />} />
-            <StatCard title="EMI" loading value="" icon={<ReceiptIcon size={18} />} />
-            <StatCard title="Overdue" loading value="" icon={<AlertTriangleIcon size={18} />} />
-          </Grid3>
-        </Grid>
-        <RowsSkeleton />
-      </Box2>
-    );
-  }
+  if (authLoading || (fetching && !loan)) return <LoanDetailSkeleton />;
 
   if (error && !loan) {
     return <ErrorState title="Couldn't load loan" description={error} onRetry={fetchLoan} />;
@@ -322,6 +338,56 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
         ]
       : []),
   ];
+
+  const overlays = (
+    <>
+      {paymentModal && (
+        <LoanPaymentModal
+          isOpen
+          loanId={loanId}
+          paymentType={paymentModal.type}
+          installment={paymentModal.installment}
+          onClose={() => setPaymentModal(null)}
+          onSuccess={() => void fetchLoan()}
+        />
+      )}
+
+      <ConfirmModal
+        isOpen={!!reverseTarget}
+        onClose={() => {
+          setReverseTarget(null);
+          reverse.clearError();
+        }}
+        onConfirm={handleReverse}
+        title="Reverse Payment"
+        description={`This cancels ${formatCurrency(reverseTarget?.amount ?? 0)} recorded on ${formatDate(reverseTarget?.paid_on)}. Both the original and the reversal stay visible in the log.`}
+        confirmText="Reverse"
+        isLoading={reverse.loading}
+        error={reverse.error}
+      />
+    </>
+  );
+
+  if (isMobile) {
+    return (
+      <>
+        <LoanDetailPhone
+          loan={loan}
+          balance={balance}
+          installments={installments}
+          payments={payments}
+          canManage={canManage}
+          refreshing={refreshing}
+          error={error ?? statusChange.error}
+          busyInstallmentId={statusBusyId}
+          onPay={(type, installment) => setPaymentModal({ type, installment })}
+          onSetStatus={(installment, status) => void setManualStatus(installment, status)}
+          onReverse={setReverseTarget}
+        />
+        {overlays}
+      </>
+    );
+  }
 
   return (
     <Box2>
@@ -538,30 +604,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
         </Box7>
       </Box5>
 
-      {paymentModal && (
-        <LoanPaymentModal
-          isOpen
-          loanId={loanId}
-          paymentType={paymentModal.type}
-          installment={paymentModal.installment}
-          onClose={() => setPaymentModal(null)}
-          onSuccess={() => void fetchLoan()}
-        />
-      )}
-
-      <ConfirmModal
-        isOpen={!!reverseTarget}
-        onClose={() => {
-          setReverseTarget(null);
-          reverse.clearError();
-        }}
-        onConfirm={handleReverse}
-        title="Reverse Payment"
-        description={`This cancels ${formatCurrency(reverseTarget?.amount ?? 0)} recorded on ${formatDate(reverseTarget?.paid_on)}. Both the original and the reversal stay visible in the log.`}
-        confirmText="Reverse"
-        isLoading={reverse.loading}
-        error={reverse.error}
-      />
+      {overlays}
     </Box2>
   );
 }

@@ -8,6 +8,7 @@ import { Heading, Paragraph, Text } from "@ui/components/text";
 import { Badge } from "@ui/components/badge";
 import { ActivityIcon, RefreshCwIcon, Trash2Icon, AlertTriangleIcon } from "@ui/icons";
 import { Card } from "@ui/components/card";
+import { Input } from "@ui/components/input";
 import { SelectTrigger } from "@ui/components/select";
 import { AccordionItem } from "@ui/components/accordion";
 import { DescriptionDetails, DescriptionList, DescriptionTerm } from "@ui/components/list";
@@ -102,7 +103,7 @@ export const StyledBadge = styled(Badge)`
     padding-block: 0.25rem;
   }
   @media (width < 48rem) {
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
 `;
 
@@ -179,9 +180,13 @@ export const AppAdminActivityLogCard1 = styled(Card)`
   @media (width >= 48rem) {
     padding: 1.5rem;
   }
+  /* Phones: no outer card — the day-grouped list (LogFrame) is the card, as
+     on every other phone list. */
   @media (width < 48rem) {
-    padding: 0.75rem;
-    box-shadow: var(--m-card-shadow);
+    padding: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
   }
 `;
 
@@ -340,6 +345,11 @@ export const LogFrame = styled(Box)<{ $busy?: boolean }>`
   border: 1px solid var(--border);
   border-radius: var(--radius);
   transition: opacity 150ms ease;
+  @media (width < 48rem) {
+    border-radius: var(--m-radius-card);
+    background-color: var(--card);
+    box-shadow: var(--m-card-shadow);
+  }
   ${(p) => p.$busy && css`
     opacity: 0.55;
     pointer-events: none;
@@ -367,4 +377,11 @@ export const SkeletonLines = styled(Box)`
   flex: 1;
   flex-direction: column;
   gap: 0.375rem;
+`;
+
+/** The phone's person search: takes the row's width beside the Filters button. */
+export const PhoneSearch = styled(Input)`
+  min-width: 0;
+  flex: 1;
+  background-color: var(--card);
 `;

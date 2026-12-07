@@ -434,9 +434,7 @@ export const Text6 = styled(Text)`
 
 export const Text7 = styled(Text)`
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   --tw-font-weight: 600;

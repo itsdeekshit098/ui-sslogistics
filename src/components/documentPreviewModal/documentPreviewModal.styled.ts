@@ -133,7 +133,7 @@ export const Stack2 = styled(Box)`
   gap: 16px;
   padding: 32px;
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 0.875rem;
   text-align: center;
 `;
 

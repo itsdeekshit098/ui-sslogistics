@@ -93,7 +93,7 @@ const SHOTS: Shot[] = [
     mocks: installSmokeMocks,
     mobileOnly: true,
     prepare: async (page) => {
-      await page.getByTestId("admin-mobile-avatar-btn").click();
+      await page.getByTestId("bottom-nav-menu").click();
       await page.waitForTimeout(500);
     },
   },

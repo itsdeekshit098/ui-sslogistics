@@ -27,7 +27,7 @@ A single panel: a search box ("Search by name, phone, place or DL...") and an **
 
 ### Phone (below 768px)
 
-The table becomes a card list (the shared `DataTable` mobile mode); **Add Driver** moves to a floating button in the corner. Each card's actions live behind an "⋯" (Actions) button that opens a bottom sheet listing Deactivate/Activate, Edit, Delete by label, rather than a strip of icon buttons on every row — confirmed live by opening the sheet, not assumed from the component's doc comment.
+One list of rows (**Add driver** in the top bar, search "Search name, phone or DL"). Each row shows today's attendance on the left (three shift bars, or a cross for absent, a calendar for leave or holiday), the name, "Today: full day" / "Today: shift A" / "Today: not marked" (amber) / "Today: absent" (red), then place and either the licence or what is unusual ("paid per trip", "runs 2 shifts a day"), and a call button. Today comes from `/api/driver-attendance`. Tapping a row opens a sheet with Deactivate/Activate, Edit, Delete.
 
 ### Add / Edit modal
 

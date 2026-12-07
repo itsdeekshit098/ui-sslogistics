@@ -42,9 +42,18 @@ for (const [screen, viewport] of [
 
     await page.goto("/admin/vehicles/5");
 
-    await expect(page.getByText("40 L · ₹3,800")).toBeVisible();
-    await expect(page.getByText("Expired")).toBeVisible();
-    await expect(page.getByText("No repairs recorded.")).toBeVisible();
+    if (screen === "desktop") {
+      await expect(page.getByText("40 L · ₹3,800")).toBeVisible();
+      await expect(page.getByText("Expired")).toBeVisible();
+      await expect(page.getByText("No repairs recorded.")).toBeVisible();
+    } else {
+      // A phone shows the fill as a row, and each history under its own tab.
+      await expect(page.getByText("40 L", { exact: true })).toBeVisible();
+      await expect(page.getByText("₹3,800")).toBeVisible();
+      await expect(page.getByText("Expired").first()).toBeVisible();
+      await page.getByRole("tab", { name: /Repairs/ }).click();
+      await expect(page.getByText("No repairs recorded.")).toBeVisible();
+    }
     for (const path of ["diesel-records", "repair-records", "trip-bookings", "loans"]) {
       expect(asked.some((u) => u.startsWith(`/api/${path}?vehicle_id=5`))).toBe(true);
     }

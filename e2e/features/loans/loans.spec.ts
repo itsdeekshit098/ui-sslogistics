@@ -213,6 +213,35 @@ test.describe("Loan detail — payments and reversal", () => {
     await expect(page.getByText("₹80,000").first()).toBeVisible(); // back to full outstanding
   });
 
+  test("on a phone: Record payment in the top bar pays the next EMI, and a tap on the payment reverses it", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/admin/loans/${loanId}`);
+    const outstanding = page.getByTestId("loan-outstanding");
+    await expect(outstanding.getByText("₹80,000")).toBeVisible();
+    await expect(outstanding.getByText("0 of 4 EMIs paid")).toBeVisible();
+
+    await page.getByTestId("loan-record-payment").click();
+    await expect(page.getByRole("heading", { name: "Record EMI payment" })).toBeVisible();
+    // On a phone the button names the amount it records.
+    await page.getByRole("dialog").getByRole("button", { name: "Record ₹20,000" }).click();
+    await expect(page.getByRole("heading", { name: "Record EMI payment" })).toBeHidden();
+    await expect(outstanding.getByText("₹60,000")).toBeVisible();
+
+    // Paid EMIs fold away under a button, so the next one due is at the top.
+    await expect(page.getByTestId("installment-1")).toHaveCount(0);
+    await page.getByRole("button", { name: "Show 1 paid EMI" }).click();
+    await expect(page.getByTestId("installment-1")).toContainText("Paid");
+
+    await page.getByRole("tab", { name: /Payments/ }).click();
+    await page.locator("[data-testid^='payment-']").first().click();
+    await page.getByRole("menuitem", { name: "Reverse" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Reverse", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Reverse Payment" })).toBeHidden();
+    await expect(outstanding.getByText("₹80,000")).toBeVisible();
+  });
+
   test(
     "a schedule-shaping edit after a reversed payment rebuilds that installment — getProtectedInstallmentIds excludes reversed pairs",
     async ({ page }) => {

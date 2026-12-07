@@ -49,9 +49,9 @@ for (const [screen, viewport] of [
 
     await page.goto("/admin/trip-bookings");
     if (screen === "phone") {
-      // On a phone the card's actions sit behind its "⋯" button, in a sheet.
-      await page.getByRole("button", { name: /actions/i }).first().click();
-      await page.getByRole("menuitem", { name: "Edit" }).click();
+      // On a phone the trip opens in a sheet; its footer edits the costs and money.
+      await page.getByTestId("trip-card-7").getByRole("button").first().click();
+      await page.getByTestId("trip-sheet-edit-7").click();
     } else {
       await page.getByTestId("trip-bookings-edit-btn-7").click();
     }

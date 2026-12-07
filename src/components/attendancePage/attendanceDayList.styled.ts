@@ -447,8 +447,8 @@ export const Row10 = styled(ListItem)<{ $isMarkedMark?: boolean }>`
 
 export const Row11 = styled(ButtonBase)`
   display: flex;
-  height: 46px;
-  width: 46px;
+  height: 2.875rem;
+  width: 2.875rem;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
@@ -459,8 +459,8 @@ export const Row11 = styled(ButtonBase)`
 
 export const Row12 = styled(Text)<{ $statusPRESENT?: boolean; $notPresentPartial?: boolean; $present?: boolean; $partial?: boolean }>`
   display: flex;
-  height: 26px;
-  width: 26px;
+  height: 1.625rem;
+  width: 1.625rem;
   align-items: center;
   justify-content: center;
   border-radius: calc(infinity * 1px);
@@ -507,21 +507,19 @@ export const Box4 = styled(Box)`
   flex: 1;
 `;
 
+/* Names wrap rather than end in "…": a phone has no hover to show the rest. */
 export const Box5 = styled(Box)`
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 15px;
+  overflow-wrap: anywhere;
+  font-size: 0.9375rem;
+  line-height: 1.25;
   --tw-font-weight: 600;
   font-weight: 600;
   color: var(--foreground);
 `;
 
 export const Box6 = styled(Box)<{ $isMarkedMark?: boolean }>`
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12.5px;
+  overflow-wrap: anywhere;
+  font-size: 0.78125rem;
   ${(p) => (!p.$isMarkedMark) && css`
     --tw-font-weight: 600;
     font-weight: 600;
@@ -563,7 +561,7 @@ export const Row13 = styled(ButtonBase)<{ $statusABSENT?: boolean }>`
   ${(p) => (!p.$statusABSENT) && css`
     background-color: var(--warning-subtle);
   `}
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   --tw-font-weight: 600;
   font-weight: 600;
   ${(p) => (p.$statusABSENT) && css`
@@ -602,7 +600,7 @@ export const Row14 = styled(Box)<{ $markShifts?: boolean }>`
 
 export const Pressable = styled(ButtonBase)<{ $on?: boolean }>`
   height: 2.5rem;
-  width: 38px;
+  width: 2.375rem;
   border-left-style: var(--tw-border-style);
   border-left-width: 1px;
   border-color: var(--border);
@@ -618,7 +616,7 @@ export const Pressable = styled(ButtonBase)<{ $on?: boolean }>`
   ${(p) => (p.$on) && css`
     background-color: var(--success-subtle);
   `}
-  font-size: 13.5px;
+  font-size: 0.84375rem;
   --tw-font-weight: 600;
   font-weight: 600;
   ${(p) => (!p.$on) && css`

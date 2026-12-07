@@ -206,7 +206,7 @@ export const StyledBadge = styled(Badge)`
   font-size: 0.75rem;
   line-height: var(--tw-leading, calc(1 / 0.75));
   @media (width < 48rem) {
-    font-size: 11px;
+    font-size: 0.6875rem;
   }
 `;
 

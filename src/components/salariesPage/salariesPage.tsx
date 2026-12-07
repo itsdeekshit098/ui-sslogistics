@@ -19,13 +19,16 @@ import { EmptyState } from "@ui/patterns/emptyState";
 import { ErrorState } from "@ui/patterns/errorState";
 import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
-import { formatMonthShort } from "@/components/attendancePage/attendancePage.utils";
-import { SalaryMobileList, SalaryMobileSummary } from "./salaryMobileList";
+import { SalaryMobileList } from "./salaryMobileList";
+import { SalaryPhoneList, SalaryPhoneSummary } from "./salariesPhone";
+import { Arrow, ErrorNote, MonthButton, MonthCard, Note, Search, Stack as PhoneStack } from "./salariesPhone.styled";
+import { FloatingActionButton, PhoneBarButton } from "@ui/components/floatingActionButton";
+import { SegmentedControl } from "@ui/components/segmentedControl";
 import type { SalaryRow, SalarySheet } from "./salariesPage.types";
 import { Text } from "@ui/components/text";
 import { MonthCalendar } from "@ui/components/monthPicker";
 import { Popover } from "@ui/components/popover";
-import { Box10, Box2, Box3, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row3, Row4, Row5, Row6, Row7, Row8, Row9, MonthLabel, SalariesSearchInput, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, Text7, StyledStepper } from "./salariesPage.styled";
+import { Box10, Box5, Box6, Box7, Box8, Box9, Grid, Paragraph2, Paragraph4, Paragraph5, Row7, Row8, Row9, SalariesSearchInput2, Stack, Stack2, Stack3, StyledBadge, StyledBadge2, StyledMoney, Text2, Text3, Text4, Text5, Text6, StyledStepper , MonthLabel, Text7 } from "./salariesPage.styled";
 
 // Lazy-loaded: only needed once a driver is opened.
 const SalaryDriverModal = lazyModal(
@@ -56,10 +59,10 @@ export function SalariesPage() {
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [show, setShow] = useState<"all" | "unsettled" | "paid">("all");
   // The phone header's month grid.
   const [monthsOpen, setMonthsOpen] = useState(false);
   const [monthAnchor, setMonthAnchor] = useState<HTMLButtonElement | null>(null);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [openDriverId, setOpenDriverId] = useState<number | null>(null);
   const [settingSalaries, setSettingSalaries] = useState(false);
   const [advanceDriver, setAdvanceDriver] = useState<SalaryRow | null>(null);
@@ -130,10 +133,10 @@ export function SalariesPage() {
   // First load: the page's own shape, with placeholders where the figures go.
   if (authLoading || (fetching && !sheet)) {
     return isMobile ? (
-      <Box2>
-        <SalaryMobileSummary loading />
+      <PhoneStack>
+        <SalaryPhoneSummary loading />
         <RowsSkeleton />
-      </Box2>
+      </PhoneStack>
     ) : (
       <Box5>
         <PageHeader title="Salaries" description={DESCRIPTION} />
@@ -352,119 +355,120 @@ export function SalariesPage() {
   );
 
   if (isMobile) {
-
+    const unsettledCount = sheet.drivers.filter((d) => !d.is_settled).length;
+    const paidCount = sheet.drivers.length - unsettledCount;
+    const shown = rows.filter((r) => show === "all" || (show === "paid") === r.is_settled);
     return (
-      <Box2>
-        {/* One row: the month on the left, search and export as icons on the
-            right. Search opens in place of the row, as on Attendance, so
-            nothing below it jumps. */}
-        {searchOpen ? (
-          <Row>
-            <Box3>
-              <SalariesSearchInput
-                data-testid="salaries-search-input"
-                placeholder="Search driver or place..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                autoFocus
-                icon={<SearchIcon size={16} />}
-                clearable
-                clearLabel="Clear search"
-              />
-            </Box3>
-            <Pressable
-              type="button"
-              onClick={() => {
-                setSearch("");
-                setSearchOpen(false);
+      <PhoneStack>
+        {unsalaried.length > 0 && (
+          <FloatingActionButton
+            label="Set salaries"
+            icon={null}
+            disabled={fetching}
+            onClick={() => setSettingSalaries(true)}
+            testId="salaries-set-phone"
+          />
+        )}
+        <PhoneBarButton
+          label={exporting ? "Preparing download" : "Download this month"}
+          icon={<DownloadIcon size={20} />}
+          testId="salaries-export-btn"
+          disabled={fetching || exporting || sheet.drivers.length === 0}
+          onClick={exportSheet}
+        />
+
+        <MonthCard>
+          <Arrow
+            type="button"
+            aria-label="Previous month"
+            onClick={() => fetchSheet(addMonths(sheet.month, -1))}
+            disabled={fetching}
+          >
+            <ChevronLeftIcon size={20} />
+          </Arrow>
+          {/* The month doubles as the picker: tapping it opens the months. */}
+          <MonthButton
+            type="button"
+            ref={setMonthAnchor}
+            data-testid="salaries-month-input"
+            aria-label={`Choose month, ${formatMonth(sheet.month)} selected`}
+            aria-haspopup="dialog"
+            aria-expanded={monthsOpen}
+            disabled={fetching}
+            onClick={() => setMonthsOpen((open) => !open)}
+          >
+            {formatMonth(sheet.month)}
+          </MonthButton>
+          <Popover open={monthsOpen && !fetching} onOpenChange={setMonthsOpen} anchor={monthAnchor} width={288}>
+            <MonthCalendar
+              value={sheet.month}
+              currentMonth={currentMonth}
+              max={currentMonth}
+              onSelect={(month) => {
+                setMonthsOpen(false);
+                if (month) void fetchSheet(month);
               }}
-            >
-              Cancel
-            </Pressable>
-          </Row>
-        ) : (
-          <Row3>
-            <Row4>
-              <Row5
-                type="button"
-                aria-label="Previous month"
-                onClick={() => fetchSheet(addMonths(sheet.month, -1))}
-                disabled={fetching}
-              >
-                <ChevronLeftIcon size={18} />
-              </Row5>
-              {/* The label doubles as the month picker: tapping it opens the months. */}
-              <MonthLabel
-                type="button"
-                ref={setMonthAnchor}
-                data-testid="salaries-month-input"
-                aria-label={`Choose month, ${formatMonthShort(sheet.month)} selected`}
-                aria-haspopup="dialog"
-                aria-expanded={monthsOpen}
-                disabled={fetching}
-                onClick={() => setMonthsOpen((open) => !open)}
-              >
-                <Text7>{formatMonthShort(sheet.month)}</Text7>
-              </MonthLabel>
-              <Popover open={monthsOpen && !fetching} onOpenChange={setMonthsOpen} anchor={monthAnchor} width={288}>
-                <MonthCalendar
-                  value={sheet.month}
-                  currentMonth={currentMonth}
-                  max={currentMonth}
-                  onSelect={(month) => {
-                    setMonthsOpen(false);
-                    if (month) void fetchSheet(month);
-                  }}
-                />
-              </Popover>
-              <Row5
-                type="button"
-                aria-label="Next month"
-                onClick={() => fetchSheet(addMonths(sheet.month, 1))}
-                disabled={fetching || sheet.month >= currentMonth}
-              >
-                <ChevronRightIcon size={18} />
-              </Row5>
-            </Row4>
-            <Row6>
-              <Row5
-                type="button"
-                aria-label="Search drivers"
-                onClick={() => setSearchOpen(true)}
-                disabled={fetching}
-              >
-                <SearchIcon size={18} />
-              </Row5>
-              <Row5
-                type="button"
-                data-testid="salaries-export-btn"
-                aria-label={exporting ? "Preparing export" : "Export this month"}
-                disabled={fetching || exporting || sheet.drivers.length === 0}
-                onClick={exportSheet}
-              >
-                <DownloadIcon size={18} />
-              </Row5>
-            </Row6>
-          </Row3>
+            />
+          </Popover>
+          <Arrow
+            type="button"
+            aria-label="Next month"
+            onClick={() => fetchSheet(addMonths(sheet.month, 1))}
+            disabled={fetching || sheet.month >= currentMonth}
+          >
+            <ChevronRightIcon size={20} />
+          </Arrow>
+        </MonthCard>
+
+        {exportError && <ErrorNote>{exportError}</ErrorNote>}
+        {error && <ErrorNote>{error}</ErrorNote>}
+
+        <SalaryPhoneSummary sheet={sheet} loading={fetching} />
+        {withoutSalary > 0 && (
+          <Note>
+            {withoutSalary} {withoutSalary === 1 ? "driver has" : "drivers have"} no pay worked out yet (no salary
+            set, or no trips entered) and {withoutSalary === 1 ? "is" : "are"} not in these totals.
+          </Note>
         )}
 
-        {exportError && <Paragraph2>{exportError}</Paragraph2>}
-        {error && <Paragraph2>{error}</Paragraph2>}
-
-        {!query && <SalaryMobileSummary sheet={sheet} loading={fetching} />}
+        {sheet.drivers.length > 0 && (
+          <SegmentedControl
+            aria-label="Show"
+            idPrefix="salaries-show"
+            fullWidth
+            value={show}
+            onValueChange={(key) => setShow(key as typeof show)}
+            items={[
+              { key: "all", label: "All", count: sheet.drivers.length },
+              { key: "unsettled", label: "Unsettled", count: unsettledCount },
+              { key: "paid", label: "Paid", count: paidCount },
+            ]}
+          />
+        )}
+        {sheet.drivers.length > 0 && (
+          <Search
+            data-testid="salaries-search-input"
+            placeholder="Search driver or place"
+            aria-label="Search drivers"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            icon={<SearchIcon size={16} />}
+            clearable
+            clearLabel="Clear search"
+          />
+        )}
 
         <LoadingOverlay busy={fetching}>
-          {!query && withoutSalary > 0 && (
-            <Paragraph3>
-              {withoutSalary} {withoutSalary === 1 ? "driver has" : "drivers have"} no pay worked out
-              yet (no salary set, or no trips entered) and {withoutSalary === 1 ? "is" : "are"} not in these totals.
-            </Paragraph3>
-          )}
-          {!query && setSalariesButton}
-
-          {emptyState ?? (
-            <SalaryMobileList rows={rows} onOpen={setOpenDriverId} onAddAdvance={setAdvanceDriver} />
-          )}
+          {emptyState ??
+            (shown.length === 0 ? (
+              <EmptyState
+                title={show === "paid" ? "Nobody paid yet" : "Everyone is paid"}
+                description={show === "paid" ? "No driver's month is settled yet." : "Every driver's month is settled."}
+                icon={HandCoinsIcon}
+              />
+            ) : (
+              <SalaryPhoneList rows={shown} onOpen={setOpenDriverId} />
+            ))}
         </LoadingOverlay>
 
         {driverModal}
@@ -477,7 +481,7 @@ export function SalariesPage() {
             onSaved={() => fetchSheet(sheet.month)}
           />
         )}
-      </Box2>
+      </PhoneStack>
     );
   }
 

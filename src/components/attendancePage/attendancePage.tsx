@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callApi, downloadFile } from "@/lib/callApi";
 import { lazyModal } from "@/lib/lazyModal";
-import { CalendarIcon, CheckIcon, SearchIcon, UndoIcon, UsersIcon, DownloadIcon } from "@ui/icons";
+import { CalendarIcon, SearchIcon, UsersIcon, DownloadIcon } from "@ui/icons";
+import { PhoneActionBar } from "@/components/phoneActionBar";
 import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { addDays, todayInIndia } from "@/lib/dateOnly";
@@ -41,7 +42,7 @@ import {
 } from "./attendancePage.utils";
 import { Calendar } from "@ui/components/datePicker";
 import { Popover } from "@ui/components/popover";
-import { DateLabel, AttendanceMonthInput, AttendanceSaveBar, AttendanceSaveBar2, AttendanceSaveBtn, AttendanceSearchInput, Box10, Box11, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row16, Row17, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledStepper } from "./attendancePage.styled";
+import { DateLabel, AttendanceMonthInput, AttendanceSaveBar2, AttendanceSearchInput, Box10, Box11, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, StyledStepper } from "./attendancePage.styled";
 
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
@@ -805,83 +806,61 @@ export function AttendancePage() {
       )}
 
       {/* Outside the panel on purpose: the panel clips overflow, which would
-          stop this from sticking to the bottom of the scrolling page. */}
-      {dirty.length > 0 ? (
-        isMobile ? (
-          // Phones: a small floating pair in the thumb corner instead of a
-          // bar across the list. Discard is the
-          // quiet icon and asks first, since one tap could undo a whole
-          // day's marking.
-          <AttendanceSaveBar
+          stop the desktop bar from sticking to the bottom of the scrolling page. */}
+      {isMobile ? (
+        // Phones: a bar docked above the bottom bar, in words, never over a
+        // row (the page reserves its height). Discard asks first, since one
+        // tap could undo a whole day's marking.
+        // "Saved" belongs to the day just marked, so it isn't carried
+        // over to the register; unsaved marks are, and can be saved there.
+        (dirty.length > 0 || (justSaved && view === "day")) && (
+          <PhoneActionBar
             data-testid="attendance-save-bar"
+            headline={`${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}`}
+            detail={formatDayLabel(day.date)}
+            error={saveError}
+            done={dirty.length === 0 ? `Saved for ${formatDayLabel(day.date)}` : undefined}
           >
-            {saveError && (
-              <Text9
-                role="alert"
-              >
-                {saveError}
-              </Text9>
-            )}
-            <Row14>
-              <Row15
-                type="button"
-                aria-label={`Discard ${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}`}
-                onClick={() => setConfirmDiscard(true)}
-                disabled={saving}
-              >
-                <UndoIcon size={18} />
-              </Row15>
-              <AttendanceSaveBtn
-                data-testid="attendance-save-btn"
-                onClick={save}
-                disabled={saving}
-              >
-                <CheckIcon size={18} />
-                {saving ? "Saving…" : <>Save {dirty.length} {dirty.length === 1 ? "change" : "changes"}</>}
-              </AttendanceSaveBtn>
-            </Row14>
-          </AttendanceSaveBar>
-        ) : (
-          <AttendanceSaveBar2
-            data-testid="attendance-save-bar"
-          >
-            <Text8>
-              {dirty.length} unsaved {dirty.length === 1 ? "change" : "changes"} for{" "}
-              {formatDayLabel(day.date)}
-            </Text8>
-            {saveError && (
-              <Text10 role="alert">
-                {saveError}
-              </Text10>
-            )}
-            <Row3>
-              <Button variant="ghost" onClick={discard} disabled={saving}>
-                Discard
-              </Button>
-              <Button data-testid="attendance-save-btn" onClick={save} disabled={saving}>
-                {saving ? "Saving…" : "Save attendance"}
-              </Button>
-            </Row3>
-          </AttendanceSaveBar2>
-        )
-      ) : (
-        justSaved &&
-        (isMobile ? (
-          // Where the Save button just was — at the end of a 60-row list
-          // nobody would see it.
-          <Row16>
-            <Row17
-              role="status"
+            <Button
+              variant="outline"
+              onClick={() => setConfirmDiscard(true)}
+              disabled={saving}
             >
-              <CheckIcon size={18} />
-              Saved
-            </Row17>
-          </Row16>
-        ) : (
+              Discard
+            </Button>
+            <Button data-testid="attendance-save-btn" onClick={save} disabled={saving}>
+              {saving ? "Saving…" : saveError ? "Try again" : "Save"}
+            </Button>
+          </PhoneActionBar>
+        )
+      ) : dirty.length > 0 ? (
+        <AttendanceSaveBar2
+          data-testid="attendance-save-bar"
+        >
+          <Text8>
+            {dirty.length} unsaved {dirty.length === 1 ? "change" : "changes"} for{" "}
+            {formatDayLabel(day.date)}
+          </Text8>
+          {saveError && (
+            <Text10 role="alert">
+              {saveError}
+            </Text10>
+          )}
+          <Row3>
+            <Button variant="ghost" onClick={discard} disabled={saving}>
+              Discard
+            </Button>
+            <Button data-testid="attendance-save-btn" onClick={save} disabled={saving}>
+              {saving ? "Saving…" : "Save attendance"}
+            </Button>
+          </Row3>
+        </AttendanceSaveBar2>
+      ) : (
+        justSaved && (
           <Paragraph5 role="status">
             Attendance saved for {formatDayLabel(day.date)}.
           </Paragraph5>
-        ))
+        )
       )}
 
       <ConfirmModal

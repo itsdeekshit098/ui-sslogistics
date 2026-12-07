@@ -7,7 +7,7 @@ import { SelectTrigger } from "@ui/components/select";
 import { Button } from "@ui/components/button";
 import { Box } from "@ui/components/box";
 import { Label } from "@ui/components/label";
-import { Text } from "@ui/components/text";
+import { Paragraph, Text } from "@ui/components/text";
 import { ModalContent } from "@ui/components/modal";
 import { Input } from "@ui/components/input";
 import { Textarea } from "@ui/components/textarea";
@@ -151,4 +151,48 @@ export const StyledTextarea = styled(Textarea)`
 
 export const StyledError = styled(Alert)`
   margin-top: 1rem;
+`;
+
+/** On a phone: a heading over each group of fields, with a rule above all but the first. */
+export const PhoneSection = styled(Paragraph)<{ $first?: boolean }>`
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--foreground);
+  ${(p) => (p.$first ? "" : "margin-top: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--border);")}
+`;
+
+/** Two fields side by side on a phone (dates, money). */
+export const PhonePair = styled(Box)`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+`;
+
+/** A section heading with an action at its end (Route · Swap). */
+export const PhoneSectionRow = styled(Box)`
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+`;
+
+/* Chips are thumb targets here: 36px tall, all one size. */
+export const PhoneChips = styled(Box)`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  & > * {
+    min-height: 2.25rem;
+    padding-inline: 0.875rem;
+  }
+`;
+
+export const PhoneHint = styled(Text)`
+  display: block;
+  margin-top: -0.5rem;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
 `;

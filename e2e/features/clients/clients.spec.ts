@@ -54,6 +54,34 @@ test.describe("Client lifecycle", () => {
     assertApiCallsAreMocked(mocks);
   });
 
+  test("on a phone: bills and payments from the balance panel, and a tap on an entry reverses it", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await installClientsMocks(page);
+    await page.goto(`/admin/clients/${CLIENT_ID}`);
+    const panel = page.getByTestId("client-balance");
+
+    await panel.getByRole("button", { name: "Add bill" }).click();
+    await humanFill(page.getByLabel("Amount (₹)"), "25000");
+    await pickDate(page, page.getByLabel("Date", { exact: true }), "2026-08-01");
+    await page.getByRole("dialog").getByRole("button", { name: "Add Bill" }).click();
+    await expect(page.getByRole("heading", { name: "Add Bill" })).toBeHidden();
+    await expect(panel.getByText("₹25,000").first()).toBeVisible();
+    await expect(page.getByText("Owes money")).toBeVisible();
+
+    await panel.getByRole("button", { name: "Record payment" }).click();
+    await humanFill(page.getByLabel("Amount (₹)"), "10000");
+    await pickDate(page, page.getByLabel("Date", { exact: true }), "2026-08-10");
+    await page.getByRole("dialog").getByRole("button", { name: "Record Payment" }).click();
+    await expect(page.getByRole("heading", { name: "Record Payment" })).toBeHidden();
+    await expect(page.getByText("− ₹10,000")).toBeVisible();
+
+    await page.locator("[data-testid^='client-entry-']", { hasText: "Bill" }).click();
+    await page.getByRole("menuitem", { name: "Reverse" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Reverse", exact: true }).click();
+    await expect(panel.getByText("Advance held")).toBeVisible();
+    await expect(panel.getByText("₹10,000").first()).toBeVisible();
+  });
+
   test("adds a contact and a describe-by-type vehicle deployment", async ({ page }) => {
     const mocks = await installClientsMocks(page);
     await page.goto(`/admin/clients/${CLIENT_ID}`);

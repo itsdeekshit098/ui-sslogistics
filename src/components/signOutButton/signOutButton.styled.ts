@@ -91,10 +91,13 @@ export const Row = styled(SignOutTriggerBtn)<{ $isIconInline?: boolean; $isDeskt
     height: 3rem;
     gap: 0.5rem;
     padding: 0;
-    font-size: 0.875rem;
+    border: 1px solid color-mix(in oklab, var(--destructive) 45%, transparent);
+    border-radius: var(--m-radius-control);
+    background-color: var(--card);
+    font-size: 0.9375rem;
     font-weight: 500;
-    color: var(--m-drawer-text);
-    justify-content: flex-start;
+    color: var(--destructive-subtle-foreground);
+    justify-content: center;
   `}
   ${(p) => (!p.$isIconInline && !p.$isDesktopInline && !p.$variantDrawerInline) && css`
     width: 100%;

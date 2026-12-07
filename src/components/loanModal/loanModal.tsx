@@ -43,6 +43,7 @@ import { todayInIndia } from "@/lib/dateOnly";
 import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
 import { applyLoanField } from "./loanModal.utils";
 import type { LoanModalProps } from "./loanModal.types";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { StyledAlert, StyledFormField, StyledFormGrid, Text2, StyledModalContent } from "./loanModal.styled";
 
 interface FormState {
@@ -100,6 +101,7 @@ const LoanForm: React.FC<{
   const { toast } = useOptionalToast();
   const isEdit = !!loanToEdit;
 
+  const isMobile = useIsMobile();
   const [form, setForm] = useState<FormState>(() => initialState(loanToEdit));
   // Vehicles are only offered as collateral; the shared store holds the whole
   // fleet and the typeahead filters it client-side.
@@ -322,7 +324,7 @@ const LoanForm: React.FC<{
               <Input
                 {...control}
                 disabled={loading}
-                placeholder="e.g. land survey no., gold, vehicle not in fleet"
+                placeholder={isMobile ? "e.g. land, gold" : "e.g. land survey no., gold, vehicle not in fleet"}
                 value={form.collateralDescription}
                 onChange={(e) => setField("collateralDescription", e.target.value)}
               />

@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
+import { formatDayMonth as dayMonth } from "@/lib/format";
+import { urgentDoc, vehicleBadge, vehicleStateLine } from "@/components/vehiclesPage/vehiclePhoneRow.utils";
+
+const base: Vehicle = {
+  id: 1, vehicle_number: "TN 09 AB 1234", vehicle_type: "TRUCK", seating_capacity: null, company: "Tata", model: "Signa",
+  status: "Active", last_service_date: "2026-11-18", owner_type: "OWN", owner_name: null,
+  fc_end_date: "2027-06-01", fc_status: "active", insurance_end_date: "2027-03-01", insurance_status: "active",
+};
+
+describe("vehicle phone row", () => {
+  it("formats a date as day and month without shifting it", () => {
+    expect(dayMonth("2026-12-01")).toBe("1 Dec");
+  });
+
+  it("puts an expired document before one that is only expiring", () => {
+    const v = { ...base, fc_end_date: "2026-12-16", fc_status: "expiring_soon" as const, insurance_end_date: "2026-12-20", insurance_status: "expired" as const };
+    expect(urgentDoc(v)?.name).toBe("Insurance");
+    expect(vehicleBadge(v)).toEqual({ label: "Insurance expired", variant: "destructive-subtle" });
+    expect(vehicleStateLine(v)).toBe("Insurance ended 20 Dec · serviced 18 Nov");
+  });
+
+  it("shows a vehicle that isn't running by its status, not its papers", () => {
+    expect(vehicleBadge({ ...base, status: "Maintenance" })?.label).toBe("In repair");
+  });
+
+  it("names an outside owner when the papers are fine, and says when it was never serviced", () => {
+    const v = { ...base, owner_type: "EXTERNAL" as const, owner_name: "P. Venkatesh", last_service_date: null };
+    expect(vehicleStateLine(v)).toBe("External · P. Venkatesh · no service yet");
+    expect(vehicleBadge(v)?.label).toBe("Valid");
+  });
+
+  it("has no badge when no document dates are known", () => {
+    expect(vehicleBadge({ ...base, fc_status: null, insurance_status: null })).toBeNull();
+  });
+});

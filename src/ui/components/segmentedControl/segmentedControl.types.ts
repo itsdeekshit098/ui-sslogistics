@@ -17,6 +17,8 @@ export interface SegmentedControlProps {
   /** Locks every option, e.g. while a save is in flight. */
   disabled?: boolean;
   size?: "sm" | "default" | "lg";
+  /** The group's name for screen readers ("Theme", "Show"). */
+  "aria-label"?: string;
   /** Segments share the container's width equally. */
   fullWidth?: boolean;
 }

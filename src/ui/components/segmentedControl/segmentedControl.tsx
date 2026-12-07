@@ -21,6 +21,7 @@ export function SegmentedControl({
   disabled = false,
   size,
   fullWidth,
+  "aria-label": ariaLabel,
 }: SegmentedControlProps) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
 
@@ -57,7 +58,7 @@ export function SegmentedControl({
   );
 
   return (
-    <Track data-ui="segmented-control" role="radiogroup" className={className} $fullWidth={fullWidth}>
+    <Track data-ui="segmented-control" role="radiogroup" aria-label={ariaLabel} className={className} $fullWidth={fullWidth}>
       {items.map((item, index) => {
         const isActive = item.key === value;
         return (

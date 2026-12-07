@@ -14,6 +14,9 @@ import { useLoadData } from "@/hooks/useLoadData";
 import { lazyModal } from "@/lib/lazyModal";
 import { Input } from "@ui/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui/components/select";
+import { Menu } from "@ui/components/menu";
+import { PhoneBarButton } from "@ui/components/floatingActionButton";
+import { MoreHorizontalIcon, RefreshCwIcon, SearchIcon } from "@ui/icons";
 import { ActivityIcon, Building2Icon, CalendarIcon, FileTextIcon, FuelIcon, HandCoinsIcon, LandmarkIcon, PackageIcon, RouteIcon, SettingsIcon, ShieldIcon, SlidersIcon, Trash2Icon, TruckIcon, UserCogIcon, UserIcon, UsersIcon, WalletIcon, WrenchIcon } from "@ui/icons";
 import { Skeleton } from "@ui/components/skeleton";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
@@ -34,6 +37,7 @@ import {
   retentionCutoff,
 } from "./activityLog.constants";
 import { Text } from "@ui/components/text";
+import { PhoneSearch } from "./page.styled";
 import { AppAdminActivityLogButton2, AppAdminActivityLogButton3, AppAdminActivityLogCard1, Box2, Box3, Box8, Heading2, Paragraph2, Row, Stack, Stack4, Stack5, StyledActivityIcon, StyledBadge, StyledRefreshCwIcon, StyledSelectTrigger, StyledTrash2Icon, Text2, Text6, Text7, ActionTile, ToneIcon, ActionLabel, StyledAlertTriangleIcon, EntryItem, EntryTitle, Subject, EntryTime, NoDetails, DetailList, DetailTerm, DetailValue, SkeletonHeading, SkeletonRow, SkeletonLines, DayGroup, DayHeading, PagingBar, LogFrame } from "./page.styled";
 
 // Lazy-loaded: superadmin-only, and opened rarely even by them — it has no
@@ -129,6 +133,17 @@ export default function ActivityLogPage() {
 
   const handleRefresh = () => log.reload();
 
+  // Phone: the person filter is a search box above the feed, sent once typing pauses.
+  const [personSearch, setPersonSearch] = useState("");
+  useEffect(() => {
+    if (personSearch.trim() === filters.person) return;
+    const timer = setTimeout(() => {
+      setFilters((f) => ({ ...f, person: personSearch.trim() }));
+      setPage(1);
+    }, 400);
+    return () => clearTimeout(timer);
+  }, [personSearch, filters.person]);
+
   const openPurge = () => {
     setConfirmPhrase("");
     setPurgeError(null);
@@ -200,7 +215,40 @@ export default function ActivityLogPage() {
             Track all actions performed across the system.
           </Paragraph2>
         </Box3>
-        <Row>
+        {isMobile ? (
+          <Row>
+            <PhoneSearch
+              placeholder="Search person"
+              aria-label="Search person"
+              maxLength={100}
+              value={personSearch}
+              onChange={(e) => setPersonSearch(e.target.value)}
+              icon={<SearchIcon size={16} />}
+              clearable
+              clearLabel="Clear search"
+              onClear={() => setPersonSearch("")}
+            />
+            <FilterButton
+              data-testid="activity-log-filters-btn"
+              count={activeFilters}
+              showLabel="always"
+              onClick={() => {
+                setDraft(filters);
+                setFiltersOpen(true);
+              }}
+            />
+            <Menu
+              label="Activity log actions"
+              items={[
+                { key: "refresh", label: "Refresh", icon: <RefreshCwIcon size={18} />, onSelect: handleRefresh },
+                ...(isSuperAdmin
+                  ? [{ key: "purge", label: "Clear old logs", icon: <Trash2Icon size={18} />, onSelect: openPurge, tone: "danger" as const }]
+                  : []),
+              ]}
+              trigger={(props) => <PhoneBarButton {...props} label="More actions" icon={<MoreHorizontalIcon size={22} />} />}
+            />
+          </Row>
+        ) : <Row>
           <StyledBadge variant="secondary">
             <StyledActivityIcon size={14} />
             {loading ? "..." : `${total} entries`}
@@ -240,7 +288,7 @@ export default function ActivityLogPage() {
               <Text2>Clear Old Logs</Text2>
             </AppAdminActivityLogButton3>
           )}
-        </Row>
+        </Row>}
       </Stack>
 
       <FilterDrawer
@@ -252,7 +300,14 @@ export default function ActivityLogPage() {
           setFiltersOpen(false);
         }}
       >
-        <Button variant="ghost" size="sm" onClick={() => setDraft(NO_FILTERS)}>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => {
+            setDraft(NO_FILTERS);
+            setPersonSearch("");
+          }}
+        >
           Clear all
         </Button>
         <FormField label="Person" htmlFor="log-person">

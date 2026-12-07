@@ -350,7 +350,12 @@ export const CardList = styled.div<{ $timeline: boolean; $loading: boolean }>`
         : css`
             display: flex;
             flex-direction: column;
-            gap: ${space[3]};
+            overflow: hidden;
+            border-radius: ${radius.phoneCard};
+            border-width: 1px;
+            border-style: solid;
+            border-color: ${color.border};
+            background-color: ${color.card};
           `}
 
     ${(p) =>
@@ -372,17 +377,17 @@ export const Card = styled.div<{ $clickable: boolean; $css?: RuleSet<object> }>`
   @layer ui {
     /* Same reason as TimelineRow: long unbroken text wraps. */
     overflow-wrap: anywhere;
-    border-radius: ${radius.phoneCard};
-    border-width: 1px;
-    border-style: solid;
-    border-color: ${color.border};
     background-color: ${color.card};
     padding-inline: ${space[3.5]};
     padding-block: ${space[3]};
-    box-shadow: ${shadow.phoneCard};
-    transition-property: transform, translate, scale, rotate;
-    transition-timing-function: ${motion.easing};
-    transition-duration: ${motion.duration};
+    -webkit-tap-highlight-color: transparent;
+
+    /* Rows share one card, split by a line. */
+    & + & {
+      border-top-width: 1px;
+      border-top-style: solid;
+      border-top-color: ${color.border};
+    }
 
     ${(p) =>
       p.$clickable &&
@@ -390,10 +395,14 @@ export const Card = styled.div<{ $clickable: boolean; $css?: RuleSet<object> }>`
         cursor: pointer;
 
         &:active {
-          scale: 0.99;
-          background-color: ${mix(color.muted, 50)};
+          background-color: ${mix(color.muted, 60)};
         }
       `}
+
+    &:focus-visible {
+      outline: 2px solid ${color.ring};
+      outline-offset: -2px;
+    }
   }
   /* A caller's own rules (rowCss / column css): unlayered, so they win over the layer above. */
   ${(p) => p.$css}
@@ -441,6 +450,7 @@ export const Title = styled.div<{ $timeline: boolean }>`
 export const Subtitle = styled.div`
   @layer ui {
     font-size: ${fontSize.caption};
+    line-height: 1.4;
     color: ${color.mutedForeground};
   }
 `;
@@ -523,25 +533,33 @@ export const MinZero = styled.div`
 
 export const Fields = styled.dl`
   @layer ui {
-    margin-top: ${space[2.5]};
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-top: ${space[1.5]};
+    display: flex;
+    flex-wrap: wrap;
     column-gap: ${space[4]};
-    row-gap: ${space[2.5]};
+    row-gap: ${space[1]};
+
+    & > * {
+      display: flex;
+      align-items: baseline;
+      gap: ${space[1.5]};
+    }
   }
 `;
 
 export const FieldLabel = styled.dt`
   @layer ui {
-    font-size: ${fontSize.xs};
+    flex-shrink: 0;
+    font-size: ${fontSize.caption};
     color: ${color.mutedForeground};
   }
 `;
 
 export const FieldValue = styled.dd`
   @layer ui {
+    min-width: 0;
     font-size: ${fontSize.caption};
-    font-weight: ${fontWeight.semibold};
+    font-weight: ${fontWeight.medium};
     color: ${color.foreground};
   }
 `;
@@ -635,11 +653,11 @@ export const TimelineValue = styled.dd`
 
 export const SkeletonCardBox = styled.div`
   @layer ui {
-    border-radius: ${radius.phoneCard};
-    border-width: 1px;
-    border-style: solid;
-    border-color: ${color.border};
-    background-color: ${color.card};
+    & + & {
+      border-top-width: 1px;
+      border-top-style: solid;
+      border-top-color: ${color.border};
+    }
     padding-inline: ${space[3.5]};
     padding-block: ${space[3]};
     ${stack(space[3])}
@@ -754,8 +772,8 @@ export const MenuIcon = styled.span`
     justify-content: center;
 
     & svg {
-      height: 18px;
-      width: 18px;
+      height: 1.125rem;
+      width: 1.125rem;
     }
   }
 `;

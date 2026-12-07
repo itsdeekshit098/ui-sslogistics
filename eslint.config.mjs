@@ -72,6 +72,12 @@ const eslintConfig = defineConfig([
     // Build output of the isolated mocked-e2e dev server (playwright.config.ts
     // webServer, E2E_MOCK_AUTH=true) — generated chunks, not source.
     ".next-mock-e2e/**",
+    // Test output (git-ignored): the Playwright report ships minified trace
+    // viewer code and coverage writes its own scripts; neither is source.
+    "coverage/**",
+    "e2e-report/**",
+    "test-results/**",
+    "visual-snapshots/**",
   ]),
   {
     // Everything outside the UI library reaches it through a component's own

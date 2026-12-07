@@ -2,6 +2,21 @@
 
 Changes to `src/ui`, newest first. What a user sees is in [docs/CHANGELOG.md](../../docs/CHANGELOG.md); how to use the library is in [docs/ui/README.md](../../docs/ui/README.md).
 
+## 2026-12-06 — Phone sheets and bars
+
+- **Changed:** on a phone, an outline `Button` has no fill of its own (it takes the colour of the sheet or card it sits on), so a sheet's Cancel is no longer a dark block in dark mode.
+- **Changed:** a phone sheet's body and footer share the title's 20px edge, and the footer is the sheet's own colour rather than a grey shelf.
+- **Changed:** `FloatingActionButton` and toasts sit above a docked phone action bar (`--m-action-bar`).
+- **Note:** a phone rule written inside a component's `@layer ui { … }` block becomes a nested layer and loses to the block's own rules; put `onPhone(...)` after the block.
+
+## 2026-12-05 — Phone redesign
+
+- **Added:** `SmartphoneIcon`.
+- **Changed:** a full-width `SegmentedControl` keeps each label on one line (no wrapping under its count) and gives the segments less side padding.
+- **Changed:** `DataTable` draws no "⋯" on a phone row that has its own `mobileCard` and opens its actions when tapped.
+- **Fixed:** a `ModalContent` with its own `width` (such as `95vw`) is still full width as a phone sheet.
+- **Changed:** `FloatingActionButton` takes `icon={null}` for a word-only top-bar button; `PhoneBarButton` is a second top-bar icon button and a `Menu` trigger.
+
 ## 2026-11-29 — Row action tooltips
 
 - **Changed:** `DataTable`'s row action buttons show their label in `Tooltip`, in place of the browser's `title`. A disabled action with `disabledTooltip` still shows that reason instead.
