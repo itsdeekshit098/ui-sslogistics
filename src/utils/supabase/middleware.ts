@@ -21,6 +21,9 @@ const MAINTENANCE_EXEMPT_PATHS = new Set([
   // Sentry's tunnel route (next.config.ts tunnelRoute) — must stay reachable
   // so client-side error reports aren't redirected to /maintenance.
   "/monitoring",
+  // The home-screen app's manifest (app/manifest.ts); the phone fetches it
+  // in the background and a redirect to /maintenance would break the icon.
+  "/manifest.webmanifest",
 ]);
 
 // API routes reachable without a session at all (no auth gate below).

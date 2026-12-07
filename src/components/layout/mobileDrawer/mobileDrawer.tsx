@@ -7,6 +7,7 @@ import { useTheme } from "@wrksz/themes/client";
 import { MoonIcon } from "@ui/icons";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { SignOutButton } from "@/components/signOutButton";
+import { InstallAppCard } from "@/components/installApp";
 import { useAuth } from "@/context/AuthContext";
 import type { UserRole } from "@/lib/routePermissions";
 import { filterNavSections, matchNavItem, phoneName } from "../navConfig";
@@ -131,6 +132,8 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
             <Hint>Every module is also on Home.</Hint>
           </>
         )}
+
+        <InstallAppCard />
 
         <ThemeRow>
           <MoonIcon size={20} />
