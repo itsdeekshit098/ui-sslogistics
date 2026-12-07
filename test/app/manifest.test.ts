@@ -11,7 +11,7 @@ describe("home-screen manifest", () => {
     const sizes = m.icons?.map((i) => i.sizes);
     expect(sizes).toContain("192x192");
     expect(sizes).toContain("512x512");
-    for (const icon of m.icons ?? []) expect(existsSync(join("public", icon.src))).toBe(true);
+    for (const icon of m.icons ?? []) expect(existsSync(join("public", icon.src.split("?")[0]))).toBe(true);
     expect(existsSync("public/icons/apple-touch-icon.png")).toBe(true);
   });
 });
