@@ -51,7 +51,10 @@ function downloadBlob(blob: Blob, fileName: string) {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  window.URL.revokeObjectURL(link.href);
+  // Not at once: Android Chrome (tab or home-screen app) reads the file after
+  // the click returns, and a link revoked by then fails as "download failed".
+  const href = link.href;
+  window.setTimeout(() => window.URL.revokeObjectURL(href), 60_000);
 }
 
 /* ---- The "File ready" dialog, for when iOS refuses the share sheet without a fresh tap. ---- */

@@ -18,6 +18,9 @@ const MAINTENANCE_EXEMPT_PATHS = new Set([
   "/api/auth/signout",
   "/api/system/maintenance-stream",
   "/api/system/app-version",
+  // Which build is deployed (/version and its JSON); worth knowing most during maintenance.
+  "/version",
+  "/api/system/build",
   // Sentry's tunnel route (next.config.ts tunnelRoute) — must stay reachable
   // so client-side error reports aren't redirected to /maintenance.
   "/monitoring",
@@ -35,6 +38,8 @@ const PUBLIC_API_PATHS = new Set([
   // Signed-out people on /login and /maintenance listen to this to learn when
   // maintenance starts or ends; it carries only a flag and a message.
   "/api/system/maintenance-stream",
+  // Which build is deployed: version, commit, branch, build time. Nothing secret.
+  "/api/system/build",
 ]);
 
 export async function updateSession(request: NextRequest) {

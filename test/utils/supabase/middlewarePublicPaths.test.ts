@@ -29,6 +29,11 @@ describe("signed-out API requests", () => {
     expect((await call("/api/system/app-version")).status).toBe(200);
   });
 
+  it("reach the build check and the /version page, even while maintenance mode is on", async () => {
+    expect((await call("/api/system/build")).status).toBe(200);
+    expect((await call("/version")).status).toBe(200);
+  });
+
   it("still get 401 SESSION_INVALID on a protected route", async () => {
     const res = await call("/api/vehicles");
     // Maintenance mode answers first for signed-out callers; either way it is not a pass-through.

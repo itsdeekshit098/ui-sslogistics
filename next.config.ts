@@ -1,5 +1,30 @@
 import type { NextConfig } from "next";
+import { execSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { withSentryConfig } from "@sentry/nextjs";
+
+function git(args: string): string {
+  try {
+    return execSync(`git ${args}`, { stdio: ["ignore", "pipe", "ignore"] }).toString().trim();
+  } catch {
+    return "";
+  }
+}
+
+// Which code this build is, stamped in at build time so /version, /api/system/build
+// and the phone Menu can say exactly what is running (src/lib/buildInfo.ts).
+// On Vercel the commit and branch come from its build variables; locally from git.
+const onVercel = Boolean(process.env.VERCEL_GIT_COMMIT_SHA);
+const buildEnv = {
+  NEXT_PUBLIC_APP_VERSION: JSON.parse(readFileSync("package.json", "utf8")).version as string,
+  NEXT_PUBLIC_BUILD_COMMIT: process.env.VERCEL_GIT_COMMIT_SHA || git("rev-parse HEAD") || "unknown",
+  NEXT_PUBLIC_BUILD_BRANCH: process.env.VERCEL_GIT_COMMIT_REF || git("rev-parse --abbrev-ref HEAD") || "unknown",
+  NEXT_PUBLIC_BUILD_TIME: new Date().toISOString(),
+  NEXT_PUBLIC_BUILD_ENV:
+    process.env.VERCEL_ENV || (process.env.NODE_ENV === "production" ? "local build" : "local dev"),
+  // A local build of a working tree with uncommitted edits is not the commit it names.
+  NEXT_PUBLIC_BUILD_LOCAL_CHANGES: !onVercel && git("status --porcelain") !== "" ? "1" : "",
+};
 
 const securityHeaders = [
   {
@@ -30,6 +55,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  env: buildEnv,
   // Otherwise `next dev` appends its own block to agents.md on every start.
   agentRules: false,
   distDir: process.env.NEXT_DIST_DIR || ".next",
