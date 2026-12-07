@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fileNameFrom, isIos, listenForDownloadLinks, saveBlob } from "@/lib/saveFile";
+import { closeSavePrompt, currentSavePrompt, fileNameFrom, isIos, listenForDownloadLinks, saveBlob } from "@/lib/saveFile";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 
@@ -17,6 +17,7 @@ beforeEach(() => {
   click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 });
 afterEach(() => {
+  closeSavePrompt();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   // @ts-expect-error test cleanup
@@ -70,7 +71,7 @@ describe("saveBlob", () => {
     expect(click).not.toHaveBeenCalled();
   });
 
-  it("falls back to the download when the share sheet is refused", async () => {
+  it("asks again with the File ready dialog, never a download, when iOS refuses the sheet", async () => {
     pretend({ iphone: true, standalone: true });
     Object.assign(navigator, {
       share: vi.fn().mockRejectedValue(Object.assign(new Error("x"), { name: "NotAllowedError" })),
@@ -79,7 +80,30 @@ describe("saveBlob", () => {
 
     await saveBlob(new Blob(["x"]), "a.pdf");
 
-    expect(click).toHaveBeenCalledTimes(1);
+    expect(click).not.toHaveBeenCalled();
+    expect(currentSavePrompt()).toMatchObject({ canShare: true });
+    expect(currentSavePrompt()?.file.name).toBe("a.pdf");
+  });
+
+  it("says to use Safari, never a download, when the phone cannot share files", async () => {
+    pretend({ iphone: true, standalone: true });
+
+    await saveBlob(new Blob(["x"]), "a.pdf");
+
+    expect(click).not.toHaveBeenCalled();
+    expect(currentSavePrompt()).toMatchObject({ canShare: false });
+  });
+
+  it("shows no dialog when the sheet is closed without a choice", async () => {
+    pretend({ iphone: true, standalone: true });
+    Object.assign(navigator, {
+      share: vi.fn().mockRejectedValue(Object.assign(new Error("x"), { name: "AbortError" })),
+      canShare: () => true,
+    });
+
+    await saveBlob(new Blob(["x"]), "a.pdf");
+
+    expect(currentSavePrompt()).toBeNull();
   });
 });
 
