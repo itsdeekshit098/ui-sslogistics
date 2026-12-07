@@ -147,6 +147,30 @@ describe("listenForDownloadLinks", () => {
     expect((share.mock.calls[0][0].files[0] as File).name).toBe("insurance.pdf");
   });
 
+  it("still hears a download link inside a dialog that stops clicks bubbling", async () => {
+    listenForDownloadLinks();
+    pretend({ iphone: true, standalone: true });
+    const share = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { share, canShare: () => true });
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("pdf")));
+
+    // Like the Modal: clicks inside it stop before reaching the document.
+    const dialog = document.createElement("div");
+    dialog.addEventListener("click", (e) => e.stopPropagation());
+    const a = document.createElement("a");
+    a.href = "/api/vehicles/documents/view?filePath=x&download=true";
+    a.setAttribute("download", "rc.pdf");
+    dialog.appendChild(a);
+    document.body.appendChild(dialog);
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true, button: 0 });
+    a.dispatchEvent(event);
+    dialog.remove();
+
+    expect(event.defaultPrevented).toBe(true);
+    await vi.waitFor(() => expect(share).toHaveBeenCalled());
+    expect((share.mock.calls[0][0].files[0] as File).name).toBe("rc.pdf");
+  });
+
   it("leaves download links alone in a browser tab", () => {
     listenForDownloadLinks();
     pretend({ iphone: true, standalone: false });
