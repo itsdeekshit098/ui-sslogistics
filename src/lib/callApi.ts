@@ -1,3 +1,5 @@
+import { saveBlob } from "@/lib/saveFile";
+
 /**
  * The one place that talks to our `/api/*` routes from the browser.
  *
@@ -110,13 +112,7 @@ export async function downloadFile(
     return { ok: false, error: json?.error || fallbackError, status: res.status, code: json?.code };
   }
 
-  // Hand the file to the browser: a temporary link, clicked once, then removed.
-  const link = document.createElement("a");
-  link.href = window.URL.createObjectURL(await res.blob());
-  link.download = fileName;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  window.URL.revokeObjectURL(link.href);
+  // A download in a browser tab; the share sheet in the iPhone home-screen app.
+  await saveBlob(await res.blob(), fileName);
   return { ok: true, data: null, status: res.status };
 }

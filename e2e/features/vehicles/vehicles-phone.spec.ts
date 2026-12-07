@@ -57,3 +57,69 @@ test("the Add form's sheet fills the width", async ({ page }) => {
   expect(Math.round(box!.x)).toBe(0);
   expect(Math.round(box!.width)).toBe(390);
 });
+
+test.describe("document preview on a phone", () => {
+  test.beforeEach(async ({ page }) => {
+    // The first describe's list stands in for the seeded vehicles; drop it.
+    await page.unroute("**/api/vehicles?*");
+    await page.goto("/admin/vehicles");
+    await expect(page.getByText("MK01DEL0001")).toBeVisible();
+  });
+
+  test("fills the sheet, with the title, Download and × on one line", async ({ page }) => {
+    // On a phone a row opens the vehicle; its "⋯" sheet has Documents.
+    await page.getByRole("listitem").filter({ hasText: "MK01DEL0001" }).getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("dialog").getByText("Documents", { exact: true }).click();
+    const card = page.getByRole("dialog").filter({ hasText: "Document Management" })
+      .getByRole("heading", { name: "Insurance", exact: true })
+      .locator("xpath=../..");
+    await card.locator("input[type=file]").setInputFiles({ name: "doc.png", mimeType: "image/png", buffer: Buffer.from("png-bytes") });
+    await card.getByRole("button", { name: "View" }).click();
+
+    const preview = page.getByRole("dialog").filter({ hasText: "Download" });
+    await expect(preview.locator("img")).toBeVisible();
+    // The sheet slides up; measure it once it has settled.
+    await expect.poll(async () => (await preview.boundingBox())!.y).toBeLessThan(844 * 0.1);
+    const box = await preview.boundingBox();
+    // 92dvh of an 844px screen: the sheet's full height, not a strip.
+    expect(box!.height).toBeGreaterThan(844 * 0.9);
+
+    // The title, Download and the × sit on one line, as in every phone sheet.
+    const middle = async (l: import("@playwright/test").Locator) => {
+      const b = (await l.boundingBox())!;
+      return b.y + b.height / 2;
+    };
+    const close = await middle(preview.getByRole("button", { name: /close/i }));
+    expect(Math.abs((await middle(preview.getByRole("link", { name: "Download document" }))) - close)).toBeLessThan(1);
+    expect(Math.abs((await middle(preview.getByRole("heading", { name: "Insurance" }))) - close)).toBeLessThan(2);
+  });
+});
+
+test.describe("photo viewer on a phone", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.unroute("**/api/vehicles?*");
+    await page.goto("/admin/vehicles");
+    await expect(page.getByText("MK01DEL0001")).toBeVisible();
+  });
+
+  test("fills the sheet, with the name, Download and × on one line", async ({ page }) => {
+    await page.getByRole("listitem").filter({ hasText: "MK01DEL0001" }).getByRole("button", { name: "Actions" }).click();
+    await page.getByRole("dialog").getByText("Images", { exact: true }).click();
+    const gallery = page.getByRole("dialog").filter({ hasText: "Vehicle photos" });
+    await gallery.locator("input[type=file]").setInputFiles({ name: "front.png", mimeType: "image/png", buffer: Buffer.from("a") });
+    await gallery.locator("img").first().click();
+
+    const viewer = page.getByRole("dialog").last();
+    await expect.poll(async () => (await viewer.boundingBox())!.y).toBeLessThan(844 * 0.1);
+    expect((await viewer.boundingBox())!.height).toBeGreaterThan(844 * 0.9);
+
+    const middle = async (l: import("@playwright/test").Locator) => {
+      const b = (await l.boundingBox())!;
+      return b.y + b.height / 2;
+    };
+    const close = await middle(viewer.getByRole("button", { name: /close/i }));
+    expect(Math.abs((await middle(viewer.getByRole("link", { name: "Download" }))) - close)).toBeLessThan(1);
+    expect(Math.abs((await middle(viewer.getByText("front.png", { exact: true }))) - close)).toBeLessThan(2);
+    await page.screenshot({ path: "test-results/photo-viewer-phone.png", clip: { x: 0, y: 60, width: 390, height: 80 } });
+  });
+});

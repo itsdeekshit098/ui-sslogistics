@@ -25,10 +25,12 @@ Opened in a phone browser, the portal sits under the browser's address bar and b
 - On an iPhone the home-screen app keeps its own sign-in, apart from Safari. Signing in there ends the Safari session, the same as signing in on another device.
 - No service worker: the portal does not work offline, and Chrome no longer requires one to install.
 - `/manifest.webmanifest` is exempt from maintenance mode, so the icon keeps working while maintenance is on.
+- A download is a trap in the iPhone home-screen app: a link with `download`, or a saved blob, opens the file over the whole app with no Back, Share or Done, and the person has to close the app. So there, every download goes to the share sheet instead (Save to Files, WhatsApp, Open in…), and closing the sheet comes back to the page: `saveBlob` in `src/lib/saveFile.ts` for files the app builds (CSV exports, the photos zip), and a click listener from the root layout for every `<a download>` (vehicle documents, attachments). A browser tab, Android and the desktop still download as before. If the share sheet is refused (the tap's permission ran out on a slow file), it falls back to the download.
 - This is web only. The Flutter app is already a native app.
 
 ## Where it shows up
 
 - [src/app/manifest.ts](../../src/app/manifest.ts), [src/app/layout.tsx](../../src/app/layout.tsx)
+- [src/lib/saveFile.ts](../../src/lib/saveFile.ts) (downloads in the iPhone home-screen app), used by `downloadFile` in [callApi.ts](../../src/lib/callApi.ts), the attachments zip, and installed by `installApp.tsx`
 - [src/components/installApp/](../../src/components/installApp/), used in [mobileDrawer.tsx](../../src/components/layout/mobileDrawer/mobileDrawer.tsx)
-- Tests: `test/components/installApp/`, `test/app/manifest.test.ts`, `e2e/features/smoke/mobile-layout.spec.ts`
+- Tests: `test/components/installApp/`, `test/lib/saveFile.test.ts`, `test/app/manifest.test.ts`, `e2e/features/smoke/mobile-layout.spec.ts`

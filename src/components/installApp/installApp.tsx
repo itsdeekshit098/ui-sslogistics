@@ -3,12 +3,16 @@
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@ui/components/button";
 import { SmartphoneIcon } from "@ui/icons";
+import { listenForDownloadLinks } from "@/lib/saveFile";
 import { currentInstallMode, listenForInstallPrompt, promptInstall, subscribeInstall } from "./installApp.utils";
 import { Card, Help, Text, Title } from "./installApp.styled";
 
 // Runs when the root layout's script loads, ahead of hydration, so Chrome's
 // one install event is kept even if it fires before any component mounts.
 listenForInstallPrompt();
+// In the iPhone home-screen app a download link would open the file with no
+// way back; this sends every one to the share sheet instead.
+listenForDownloadLinks();
 
 /** Mounted once in the root layout so this module (and its listener) loads on every page. */
 export function InstallAppListener() {

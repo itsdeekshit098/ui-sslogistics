@@ -5,6 +5,7 @@ import { ErrorState } from "@ui/patterns/errorState";
 import { Alert } from "@ui/components/alert";
 import { useRef, useState } from "react";
 import { callApi } from "@/lib/callApi";
+import { saveBlob } from "@/lib/saveFile";
 import JSZip from "jszip";
 import { Button } from "@ui/components/button";
 import { Spinner } from "@ui/components/spinner";
@@ -134,14 +135,7 @@ export function AttachmentsPanel({
         zip.file(name, blob);
       }
       const content = await zip.generateAsync({ type: "blob" });
-      const url = URL.createObjectURL(content);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = `${ownerType}-${ownerId}-photos.zip`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      URL.revokeObjectURL(url);
+      await saveBlob(content, `${ownerType}-${ownerId}-photos.zip`);
       exitSelectMode();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Download failed");
@@ -395,6 +389,7 @@ export function AttachmentsPanel({
               <StyledAnchor
                 href={VIEW_URL(preview.id, true)}
                 download={preview.file_name}
+                aria-label="Download"
               >
                 <StyledButton variant="outline" size="sm" icon={<DownloadIcon size={14} />}>
                   <Text5>Download</Text5>
