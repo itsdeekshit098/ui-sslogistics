@@ -20,7 +20,8 @@ export const metadata: Metadata = {
     "Premium transport and operations management by Sri Srinivasa Secure Logistics (SSL). Reliable and secure enterprise logistics solutions.",
   icons: {
     icon: "/favicon.png",
-    apple: "/icons/apple-touch-icon.png",
+    // ?v= changes when the picture does: an iPhone keeps an icon it has seen.
+    apple: "/icons/apple-touch-icon.png?v=2",
   },
   // Opened from the iPhone home screen, the portal runs full screen (see
   // app/manifest.ts for Android). "default" keeps a solid status bar, so the

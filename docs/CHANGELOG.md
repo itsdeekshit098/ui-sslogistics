@@ -4,6 +4,7 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/phone-redesign`, not yet pushed)
 
+- **Home-screen icon (web, phone):** the icon is now the Flutter app's icon, the full SS logo on navy, instead of a small logo on a white square.
 - **Which version is running (web):** `/version` shows the deployed build (version, commit, branch, build time, environment), also as JSON at `/api/system/build`; both work signed out and in maintenance mode. The phone Menu ends with the version this screen is running, and offers Reload when a newer one is deployed.
 - **Document preview (web, phone):** a vehicle document or attachment opened on a phone fills the screen, instead of showing in a small strip at the bottom, and its name, Download and × sit on one line like every other phone sheet.
 - **Downloads in the iPhone home-screen app (web, phone):** a download never opens the file full screen any more. This now includes Download inside a document or attachment preview. If the iPhone refuses the share sheet after a slow file, a "File ready" dialog appears with Save or share, which opens it. On Android a download goes to the downloads as usual, and no longer risks failing for a file the app builds (CSV, photos zip) ([0028](decisions/0028-home-screen-app.md)).

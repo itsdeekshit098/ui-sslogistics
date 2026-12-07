@@ -17,7 +17,7 @@ Opened in a phone browser, the portal sits under the browser's address bar and b
 
 ## Decision
 
-`app/manifest.ts` declares the portal as a standalone app that starts on `/admin`, with icons made from the SS logo (`public/icons/`). `appleWebApp` in the root layout does the same for iPhone. The Menu screen shows "Install app" with an Install button when Chrome reports it can install, and on an iPhone shows "Open full screen" with the Share → Add to Home Screen steps. Neither shows once the portal runs from the home screen.
+`app/manifest.ts` declares the portal as a standalone app that starts on `/admin`, with icons made from the SS logo (`public/icons/`). They are the Flutter app's icon (`mobile_sslogistics/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png`) resized: a solid navy square, because an iPhone puts white behind a see-through icon and the logo then looks small. The icon links carry `?v=N`; raise it when the picture changes, since an iPhone keeps an icon it has already fetched. `appleWebApp` in the root layout does the same for iPhone. The Menu screen shows "Install app" with an Install button when Chrome reports it can install, and on an iPhone shows "Open full screen" with the Share → Add to Home Screen steps. Neither shows once the portal runs from the home screen.
 
 ## Consequences
 
