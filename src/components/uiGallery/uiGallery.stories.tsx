@@ -73,6 +73,7 @@ import {
 import { todayInIndia } from "@/lib/dateOnly";
 import type { Args, Story } from "./uiGallery.types";
 import { jsx, TONES } from "./uiGallery.utils";
+import { PHONE_STORIES } from "./uiGallery.phoneStories";
 import { Box2, Box3, Box5, Box6, Grid, Grid2, Paragraph2, Paragraph3, Row10, Row11, Row2, Row3, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, Stack7, StyledCard, StyledCard2, StyledInput, StyledMoneyInput, StyledNumberInput, StyledPanel, StyledSelectTrigger, StyledStatStrip, StyledTextarea, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, TypeSample, StyledBox4, StyledBox42, StyledRow4, StyledRow5, StyledStack6 } from "./uiGallery.stories.styled";
 
 const BUTTON_VARIANTS: readonly ButtonVariant[] = ["default", "destructive", "outline", "secondary", "ghost", "link"];
@@ -121,6 +122,7 @@ const buttonControls = {
 
 const button: Story = {
   id: "button",
+  phone: true,
   name: "Button",
   group: "Actions",
   description:
@@ -710,6 +712,7 @@ const monthPicker: Story = {
 
 const segmentedControl: Story = {
   id: "segmented-control",
+  phone: true,
   name: "SegmentedControl",
   group: "Pickers",
   description: "Pick one of a few views. Chips on phones. Segments take a count, an icon and `disabled`.",
@@ -807,6 +810,7 @@ const badgeControls = {
 
 const badge: Story = {
   id: "badge",
+  phone: true,
   name: "Badge",
   group: "Feedback",
   description: "A small status label.",
@@ -1492,6 +1496,7 @@ const modal: Story = {
 
 const bottomSheet: Story = {
   id: "bottom-sheet",
+  phone: true,
   name: "BottomSheet",
   group: "Overlays",
   description: "A panel that rises from the bottom edge. Menus and filters use it on phones.",
@@ -2261,6 +2266,7 @@ export const STORIES: Story[] = [
   passwordInput,
   filterButton,
   periodStepper,
+  ...PHONE_STORIES,
 ];
 
 export type { Args };

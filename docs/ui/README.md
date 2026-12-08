@@ -8,6 +8,8 @@ The shared components of the portal, as one in-house library. Why it exists and 
 src/ui/
   components/<name>/      one folder per component: name.tsx, name.styles.ts, name.types.ts,
                           optional name.utils.ts, index.ts (the only importable file)
+  mobile/<name>/          phone-only parts (decision 0033): BottomBar, ListRow, SectionCard, TileGrid,
+                          StatTiles, HeroHeader, SearchLauncher, SummaryCard, IconTile, ActionBar
   patterns/<name>/        compositions of components: DataTable, PageHeader, StatCard, EmptyState,
                           ErrorState, FilterDrawer, ConfirmModal, PageSkeleton, EnterpriseTable,
                           CardListSkeleton, FeedSkeleton (each its own folder)
@@ -27,6 +29,7 @@ Import a component from its folder, never a file inside it (lint enforces this o
 import { Button } from "@ui/components/button";
 import { DataTable, type ColumnDef } from "@ui/patterns/dataTable";
 import { PlusIcon } from "@ui/icons";
+import { ListRow } from "@ui/mobile/listRow";
 ```
 
 `src/ui` may not import app code (`@/…`); a value the library needs from the app is passed in as a prop (the date pickers take `today`, so the library never reads the clock for a business day).
@@ -53,6 +56,7 @@ import { PlusIcon } from "@ui/icons";
 | Lists and tables | `DataTable` (cards on phones; the everyday list), `EnterpriseTable` (the list and data grid: selection, expansion, pinned columns, resizing, editing, reordering, server paging, row actions, phone cards), `ListTable` (`DataTable`'s props on the grid; what most list screens use), `Table…`, `Pagination` |
 | Loading / empty / error | `Spinner`, `Skeleton` (the one loading block; every placeholder is built from it), `PageSkeleton`, `LoadingOverlay`, `EmptyState`, `ErrorState` |
 | Page chrome | `PageHeader`, `PageContainer`, `Panel`, `StatCard` + `StatStrip` (`loading` keeps the card and puts a placeholder where the value goes; use it for any summary being fetched), `FloatingActionButton` |
+| Phone screens (below 768px only; decision 0033) | `BottomBar` (tabs, red counts, a raised centre action), `ListRow` (one record in a card of rows: icon, up to three lines, amount, badge, call button, side actions; `variant` `default` / `menu` / `bare`), `SectionCard` (a titled block: `list`, `inset` or `raised`), `TileGrid` (module tiles with counts), `StatTiles` (Home's Today figures), `HeroHeader` + `HeroBrand` + `HeroOverlap` (Home's navy header), `SearchLauncher` (a search-looking button that opens Search), `SummaryCard` (one big figure and a few small ones), `IconTile` (the tinted square), `ActionBar` (unsaved work, above the bottom bar) |
 | A plain element, no look of its own (structure around the things above) | `Box` (`div`; `as` for `section`, `header`, `footer`, `nav`, `main`, `aside`, `article`, `fieldset`, `figure`, `label`) · `Text` (`span`; `as` for `strong`, `em`, `mark`, `small`, `code`) · `Paragraph` · `Heading level={1–6}` · `LineBreak` · `Preformatted` · `List` / `ListItem` · `DescriptionList` / `DescriptionTerm` / `DescriptionDetails` · `Anchor` · `Image` · `Form` · `ButtonBase` · `FileInput` · `NativeDateInput` · `PlainTable…` · `Frame` · `Disclosure` / `DisclosureSummary` · `Svg…` · `MotionBox`, `MotionText`, `MotionButton`, `MotionAnchor`, `MotionSvgPath` |
 
 ### No bare HTML in app code
@@ -61,12 +65,12 @@ Nothing outside `src/ui` writes `<div>`, `<span>`, `<button>`, `<p>`, `<h2>`, `<
 
 ## Looking at them: `/admin/ui-library`
 
-A page in the app (admin and superadmin) that shows each component live: the list on the left, the component with dummy data in the middle and its options on the right. Change an option and the component and its code change. It is built from `src/components/uiGallery/`, and a story there is one component: its options, a live preview, and the code. **A new component needs a story** (a test fails otherwise, unless it is listed as exempt, with a reason, in `test/components/uiGallery/uiGallery.test.tsx`).
+A page in the app (admin and superadmin) that shows each component live: the list on the left, the component with dummy data in the middle and its options on the right. Change an option and the component and its code change. It is built from `src/components/uiGallery/`, and a story there is one component: its options, a live preview, and the code. Phone parts (the Phone group) and the components with a phone look (Button, Badge, Segmented control, Bottom sheet) are also drawn in a frame of `/admin/ui-library/frame` at 320, 360, 393 or 430px, light or dark, so the real phone media queries apply. **A new component needs a story** (a test fails otherwise, unless it is listed as exempt, with a reason, in `test/components/uiGallery/uiGallery.test.tsx`).
 
 ## How a component is styled
 
 - Styles live **only** in `name.styles.ts`, as styled-components wrapped in `@layer ui { … }`. Colours, radii and spacing come from `tokens.ts` (`color.primary` is `var(--primary)`), so light/dark and the phone overrides work with no JavaScript theme. Raw hex values and magic pixel numbers are a review comment.
-- **Phone rules** use `onPhone(css\`…\`)` (below 768px), `onSm`, `onDesktop`. Desktop pixels never change for a phone-only edit. Phone sizes are written in rem: below 768px the root font size is 80% (decision 0027), and px sizes would not follow it.
+- **Phone rules** use `onPhone(css\`…\`)` (below 768px), `onSm`, `onDesktop`. Desktop pixels never change for a phone-only edit. Phone sizes come from the `--m-*` tokens (`phone` and `phoneType` in `tokens.ts`; `phoneText(step)` sets a type step's size, line height and weight together). Phones draw at the browser's own size, so a design px is px ÷ 16 rem (decision 0030, which replaced the 80% root of 0027). `media.smallPhone` (<360px) and `media.tinyPhone` (<340px) are for the narrowest phones.
 - **No inline styles.** A value that changes continuously (a tooltip's position, a progress width) is set as CSS custom properties with `.attrs` in the styles file; nothing else.
 - **`locked(css…)`** is for a rule a caller's class must not change (the old inline styles). Use it sparingly; it is for keeping an existing behaviour, not for new components.
 - **`data-ui="name"`** on a component's root is its stable hook for global rules and tests. Existing `data-testid`s never change.

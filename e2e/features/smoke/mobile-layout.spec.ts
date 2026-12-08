@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { installSmokeMocks } from "../../fixtures/smoke.fixtures";
 
 /**
- * Phone chrome: Home's own header, the bottom bar, the Menu screen, the top
+ * Phone chrome: Home's own header, the bottom bar and its "+" sheet, the More screen, the top
  * bar with the page's action and a detail page's back button — and none of it
  * on desktop. Fully mocked.
  */
@@ -13,30 +13,50 @@ test.describe("phone layout", () => {
     await installSmokeMocks(page);
   });
 
-  test("Home shows the modules in sections and the bottom bar marks Home", async ({ page }) => {
+  test("Home shows today's figures, what needs doing and the bottom bar marks Home", async ({ page }) => {
     await page.goto("/admin");
     await expect(page.getByTestId("mobile-dashboard")).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Every day" })).toBeVisible();
+    await expect(page.getByTestId("home-today")).toContainText("4/8");
+    await expect(page.getByTestId("home-needs-emis")).toContainText("1 EMI overdue");
+    await expect(page.getByTestId("home-money")).toContainText("₹55,39,150");
+    await expect(page.getByTestId("home-coming-up")).toContainText("Kukatpally → Tirupati");
     await expect(page.getByTestId("admin-mobile-topbar")).toHaveCount(0);
     await expect(page.getByTestId("bottom-nav-home")).toHaveAttribute("aria-current", "page");
   });
 
   test("the bottom bar moves between the everyday screens", async ({ page }) => {
     await page.goto("/admin");
-    await page.getByTestId("bottom-nav-diesel").click();
-    await expect(page).toHaveURL(/\/admin\/diesel-records$/);
-    await expect(page.getByTestId("admin-mobile-topbar").getByRole("heading")).toHaveText("Diesel");
-    await expect(page.getByTestId("bottom-nav-diesel")).toHaveAttribute("aria-current", "page");
+    await page.getByTestId("bottom-nav-attendance").click();
+    await expect(page).toHaveURL(/\/admin\/attendance$/);
+    await expect(page.getByTestId("admin-mobile-topbar").getByRole("heading")).toHaveText("Attendance");
+    await expect(page.getByTestId("bottom-nav-attendance")).toHaveAttribute("aria-current", "page");
+    // Diesel moved into the "+" sheet.
+    await expect(page.getByTestId("bottom-nav-diesel")).toHaveCount(0);
   });
 
-  test("Menu opens, lists the other modules and navigates", async ({ page }) => {
+  test("the + opens Add new, and a row opens that page's form", async ({ page }) => {
+    await page.goto("/admin");
+    await page.getByTestId("bottom-nav-create").click();
+    const sheet = page.getByRole("dialog", { name: "Add new" });
+    await expect(sheet).toBeVisible();
+    await expect(page.getByTestId("bottom-nav-create")).toHaveAttribute("aria-expanded", "true");
+    // The smoke user is an admin, so money rows are offered.
+    await expect(sheet.getByTestId("create-sheet-emi")).toBeVisible();
+    await sheet.getByTestId("create-sheet-diesel").click();
+    await expect(page).toHaveURL(/\/admin\/diesel-records$/);
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole("dialog").first()).toBeVisible();
+  });
+
+  test("More opens, lists every module in groups and navigates", async ({ page }) => {
     await page.goto("/admin");
     await page.getByTestId("bottom-nav-menu").click();
     const menu = page.getByTestId("admin-mobile-menu");
     await expect(menu).toBeVisible();
     await expect(page.getByTestId("bottom-nav-menu")).toHaveAttribute("aria-current", "page");
-    // The bottom bar's own screens are not repeated in Menu.
-    await expect(menu.getByRole("link", { name: "Diesel" })).toHaveCount(0);
+    await expect(menu.getByRole("heading", { name: "More" })).toBeVisible();
+    await expect(menu.getByRole("heading", { name: "Money" })).toBeVisible();
+    await expect(menu.getByRole("link", { name: "Diesel" })).toBeVisible();
 
     await menu.getByRole("link", { name: "Loans" }).click();
     await expect(page).toHaveURL(/\/admin\/loans$/);
@@ -55,6 +75,20 @@ test.describe("phone layout", () => {
     await expect(page.getByTestId("admin-mobile-menu")).toBeHidden();
   });
 
+  test("Home's bell opens Notifications, and its search opens Search", async ({ page }) => {
+    await page.goto("/admin");
+    await page.getByTestId("mobile-dashboard").getByRole("button", { name: "Notifications" }).click();
+    await expect(page).toHaveURL(/\/admin\/notifications$/);
+    await expect(page.getByTestId("admin-mobile-topbar").getByRole("heading")).toHaveText("Notifications");
+    await page.goto("/admin");
+    await page.getByTestId("home-search").click();
+    await expect(page).toHaveURL(/\/admin\/search$/);
+    await page.getByTestId("search-input").fill("TS09");
+    await page.getByTestId("search-scope-vehicles").click();
+    await page.getByTestId("search-input").press("Enter");
+    await expect(page).toHaveURL(/\/admin\/vehicles\?search=TS09$/);
+  });
+
   test("Menu's theme choice switches to dark", async ({ page }) => {
     await page.goto("/admin");
     await page.getByTestId("bottom-nav-menu").click();
@@ -69,10 +103,15 @@ test.describe("phone layout", () => {
     await expect(page.getByTestId("install-app")).toHaveCount(0);
   });
 
-  test("a Home tile opens its module", async ({ page }) => {
+  test("a Needs you button opens the module, and a quick action opens its form", async ({ page }) => {
     await page.goto("/admin");
-    await page.getByTestId("mobile-dashboard-module-loans").click();
+    await page.getByTestId("home-needs-emis").getByRole("link", { name: "Pay" }).click();
     await expect(page).toHaveURL(/\/admin\/loans$/);
+    // (The dev server's badge covers the Home tab's corner, so go by address.)
+    await page.goto("/admin");
+    await page.getByTestId("home-quick-diesel").click();
+    await expect(page).toHaveURL(/\/admin\/diesel-records$/);
+    await expect(page.getByRole("dialog").first()).toBeVisible();
   });
 
   // The router keeps the old page until the new one's server response comes
@@ -101,20 +140,20 @@ test.describe("phone layout", () => {
     await page.goto("/admin/trip-bookings");
     const bar = page.getByTestId("admin-mobile-topbar");
     await expect(bar.getByRole("heading")).toHaveText("Trips");
-    const release = await holdPage(page, "/admin/diesel-records");
+    const release = await holdPage(page, "/admin/attendance");
 
-    await page.getByTestId("bottom-nav-diesel").click();
+    await page.getByTestId("bottom-nav-attendance").click();
     await expect(pendingSkeleton(page)).toBeVisible();
-    await expect(bar.getByRole("heading")).toHaveText("Diesel");
-    await expect(page.getByTestId("bottom-nav-diesel")).toHaveAttribute("aria-current", "page");
+    await expect(bar.getByRole("heading")).toHaveText("Attendance");
+    await expect(page.getByTestId("bottom-nav-attendance")).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("bottom-nav-trips")).not.toHaveAttribute("aria-current", "page");
     // Trips' own "New booking" is not left in the bar.
     await expect(bar.getByRole("button", { name: /New booking/ })).toBeHidden();
 
     release();
-    await expect(page).toHaveURL(/\/admin\/diesel-records$/);
+    await expect(page).toHaveURL(/\/admin\/attendance$/);
     await expect(page.getByTestId("phone-page-skeleton")).toHaveCount(0);
-    await expect(bar.getByRole("heading")).toHaveText("Diesel");
+    await expect(bar.getByRole("heading")).toHaveText("Attendance");
   });
 
   test("a Menu item closes Menu and shows a skeleton while its page loads", async ({ page }) => {

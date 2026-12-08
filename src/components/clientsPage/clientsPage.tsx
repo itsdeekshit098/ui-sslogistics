@@ -14,7 +14,7 @@ import { useLoadData } from "@/hooks/useLoadData";
 import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { PencilIcon, Trash2Icon, Building2Icon, AlertTriangleIcon, HandCoinsIcon, CheckCircleIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
@@ -55,8 +55,10 @@ export function ClientsPage() {
   const [inactiveOnly, setInactiveOnly] = useState(false);
   const isMobile = useIsMobile();
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  // The phone Search screen opens a list with ?search=… already typed.
+  const initialSearch = useSearchParams()?.get("search") ?? "";
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 

@@ -217,8 +217,8 @@ export const AdminMain = styled(Box)<{ $pending?: boolean }>`
   flex: 1;
   overflow-y: auto;
   background-color: var(--background);
-  /* Phones: the design's 12px page gutter. */
-  padding: 0.75rem;
+  /* Phones: the page gutter (16pt on an iPhone). */
+  padding: var(--m-gutter);
   transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
   transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
   transition-duration: var(--tw-duration, 150ms);

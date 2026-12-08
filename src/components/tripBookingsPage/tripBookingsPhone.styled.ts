@@ -15,9 +15,9 @@ export const Root = styled(Box)`
 /** Tabs (and the refresh line) stay under the top bar while the list scrolls. */
 export const StickyTop = styled(Box)`
   position: sticky;
-  top: -0.75rem;
+  top: calc(-1 * var(--m-gutter));
   z-index: 5;
-  margin: -0.75rem -0.75rem 0;
+  margin: calc(-1 * var(--m-gutter)) calc(-1 * var(--m-gutter)) 0;
   background-color: var(--card);
   border-bottom: 1px solid var(--border);
   [role="tablist"] {

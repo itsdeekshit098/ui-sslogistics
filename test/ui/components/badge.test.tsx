@@ -41,15 +41,16 @@ describe("Badge styles", () => {
     render(<Badge>x</Badge>);
     const lineHeight = styleOf(screen.getByText("x"))["line-height"];
     expect(lineHeight).toBe("var(--tw-leading, calc(1 / 0.75))");
-    expect(styleOf(screen.getByText("x"), { media: "(max-width: 767.98px)" })["line-height"]).toBeUndefined();
+    expect(styleOf(screen.getByText("x"), { media: "(max-width: 767.98px)" })["line-height"]).toBe("var(--m-leading-caption)");
   });
 
-  it("keeps the desktop corners with tighter padding on phones", () => {
+  it("is a 12/16 pill on phones, from the phone tokens", () => {
     render(<Badge>x</Badge>);
     const phone = styleOf(screen.getByText("x"), { media: "(max-width: 767.98px)" });
-    expect(phone["border-radius"]).toBeUndefined();
-    expect(phone["padding-inline"]).toBe("0.4375rem");
-    expect(phone["font-size"]).toBe("0.75rem");
+    expect(phone["border-radius"]).toBe("var(--m-radius-pill)");
+    expect(phone["padding-inline"]).toBe("var(--m-gap-sm)");
+    expect(phone["font-size"]).toBe("var(--m-text-caption)");
+    expect(phone["white-space"]).toBe("nowrap");
   });
 
   it.each([

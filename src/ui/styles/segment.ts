@@ -1,6 +1,7 @@
 import { css } from "styled-components";
-import { color, fontWeight, radius, shadow, space } from "../tokens/tokens";
-import { colorTransition, onHover, onPhone, text } from "./mixins";
+import { color, fontWeight, phone, phoneType, radius, shadow, space } from "../tokens/tokens";
+import { colorTransition, onHover, onPhone, phoneText, text } from "./mixins";
+import { media } from "../tokens/media";
 
 /*
  * The look of SegmentedControl: a grey track with a raised card for the active
@@ -17,6 +18,13 @@ export const segmentTrack = css`
     padding: ${space[1]};
   }
 
+  /* Phones: the design's grey track, 36 high (decision 0030). */
+  ${onPhone(css`
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    border-radius: ${phone.radiusIcon};
+    background-color: ${phone.segTrack};
+  `)}
 `;
 
 export const segment = css<{ $active: boolean }>`
@@ -50,9 +58,17 @@ export const segment = css<{ $active: boolean }>`
           `}
   }
 
-  /* Phones keep the same track look as the web, sized for a thumb. */
+  /* Phones: segments fill the 36px track, label 14 (13 under 360px). */
   ${onPhone(css`
-    padding-block: 0.625rem;
+    justify-content: center;
+    min-height: calc(${phone.segHeight} - 0.375rem);
+    padding-block: 0;
+    border-radius: calc(${phone.radiusIcon} - 0.1875rem);
+    ${phoneText(phoneType.secondary)}
+    font-weight: ${fontWeight.semibold};
+    ${media.smallPhone} {
+      font-size: ${phoneType.small.size};
+    }
   `)}
 `;
 

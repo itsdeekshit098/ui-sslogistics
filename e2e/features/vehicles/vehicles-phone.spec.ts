@@ -80,6 +80,7 @@ test.describe("document preview on a phone", () => {
     await expect(preview.locator("img")).toBeVisible();
     // The sheet slides up; measure it once it has settled.
     await expect.poll(async () => (await preview.boundingBox())!.y).toBeLessThan(844 * 0.1);
+    await preview.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
     const box = await preview.boundingBox();
     // 92dvh of an 844px screen: the sheet's full height, not a strip.
     expect(box!.height).toBeGreaterThan(844 * 0.9);
@@ -111,6 +112,7 @@ test.describe("photo viewer on a phone", () => {
 
     const viewer = page.getByRole("dialog").last();
     await expect.poll(async () => (await viewer.boundingBox())!.y).toBeLessThan(844 * 0.1);
+    await viewer.evaluate((el) => Promise.all(el.getAnimations({ subtree: true }).map((a) => a.finished)));
     expect((await viewer.boundingBox())!.height).toBeGreaterThan(844 * 0.9);
 
     const middle = async (l: import("@playwright/test").Locator) => {

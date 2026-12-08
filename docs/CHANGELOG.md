@@ -4,6 +4,12 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/phone-redesign`, not yet pushed)
 
+- **Phone bottom bar (web, phone):** the bar is now Home, Trips, a raised "+", Attendance and More. Diesel moved into "+" ([0031](decisions/0031-phone-bar-with-add-new-and-home-summary.md)).
+- **Add new (web, phone):** "+" opens a sheet of eight things to add, by role; a trip booking, a completed trip, a diesel fill and a repair open their form at once.
+- **Phone Home (web):** a navy header with the greeting and a search box, today's figures, quick actions, what needs doing today with a button for each, money (admins) and the next trips, all from one new `GET /api/home/summary` (also for the Flutter app).
+- **More (web, phone):** Menu is now More: the person, every module as tiles grouped as on the sidebar with red counts, install, theme, sign out and the version.
+- **Phone search and notifications (web):** Home's search opens a Search screen that opens Trips, Vehicles, Drivers, Clients or Loans already searched; the bell opens a Notifications page with New, Earlier and Read all ([0032](decisions/0032-phone-search-opens-a-list.md)).
+- **Phone size (web):** phone screens draw at the browser's own size again, matching the approved design 1:1 (64px rows, 44px buttons, 15px text); list pages have a large title ([0030](decisions/0030-phone-scale-drawn-at-full-size.md), replacing 0027). Desktop is unchanged.
 - **Home-screen icon (web, phone):** the icon is now the Flutter app's icon, the full SS logo on navy, instead of a small logo on a white square.
 - **Which version is running (web):** `/version` shows the deployed build (version, commit, branch, build time, environment), also as JSON at `/api/system/build`; both work signed out and in maintenance mode. The phone Menu ends with the version this screen is running, and offers Reload when a newer one is deployed.
 - **Document preview (web, phone):** a vehicle document or attachment opened on a phone fills the screen, instead of showing in a small strip at the bottom, and its name, Download and × sit on one line like every other phone sheet.

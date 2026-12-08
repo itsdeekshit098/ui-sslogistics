@@ -13,8 +13,6 @@ interface IconDefaults {
  * the stroke width lives on the `<svg>` itself so a parent can restyle it from
  * CSS (e.g. to draw an active state heavier). Icons are decorative
  * (`aria-hidden`); a caller that needs a labelled icon passes its own `aria-*`.
- * On a phone the size is restated in rem so icons shrink with the text
- * (`icon.styles.ts`).
  */
 export function createIcon(
   displayName: string,
@@ -24,7 +22,6 @@ export function createIcon(
   function Icon({ size = defaultSize, ...svgProps }: IconProps) {
     return (
       <IconSvg
-        $size={size}
         width={size}
         height={size}
         viewBox="0 0 24 24"

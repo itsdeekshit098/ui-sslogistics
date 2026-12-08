@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenFromLink } from "@/hooks/useOpenFromLink";
 import { getVehicleTypeLabel } from "@/components/vehiclesPage/vehiclesPage.utils";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { callApi } from "@/lib/callApi";
@@ -111,7 +112,8 @@ export function TripBookingsPage() {
   );
 
   // What is in the search box; `filters.search` is what the list on screen was loaded with.
-  const [searchText, setSearchText] = useState("");
+  // The phone Search screen opens Trips with ?search=… already typed.
+  const [searchText, setSearchText] = useState(() => searchParams.get("search") ?? "");
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // The last filters asked for, which may still be loading, and their number: an
   // older answer that arrives late is dropped.
@@ -198,7 +200,9 @@ export function TripBookingsPage() {
         : isMobile
           ? filtersForTab("upcoming", getDefaultTripBookingFilters())
           : getDefaultTripBookingFilters();
-      void loadBookings(initial);
+      // Opened from the phone Search screen: start searched.
+      const search = searchParams.get("search");
+      void loadBookings(search ? { ...initial, search } : initial);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, isMobile]);
@@ -282,6 +286,9 @@ export function TripBookingsPage() {
     setEditRecord(null);
     setShowModal(true);
   };
+
+  // The phone's Add new sheet links here with ?new=booking or ?new=completed.
+  useOpenFromLink({ booking: handleAddNew, completed: () => setShowDirectComplete(true) }, canEdit);
 
   const handleCancel = async () => {
     if (!cancelTarget) return;

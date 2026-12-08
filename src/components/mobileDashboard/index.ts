@@ -1,5 +1,2 @@
-export { MobileDashboard } from "./mobileDashboard";
-export type {
-  MobileDashboardModule,
-  MobileDashboardProps,
-} from "./mobileDashboard.types";
+export * from "./mobileDashboard";
+export type * from "./mobileDashboard.types";

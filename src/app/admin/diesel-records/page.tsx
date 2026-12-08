@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenFromLink } from "@/hooks/useOpenFromLink";
 import { formatAmount } from "@/lib/format";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { useOptionalToast } from "@ui/components/toast";
@@ -62,6 +63,8 @@ export default function DieselRecordsPage() {
   );
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  // The phone's Add new sheet links here with ?new=fill.
+  useOpenFromLink({ fill: () => setIsCreateOpen(true) });
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
   const isMobile = useIsMobile();

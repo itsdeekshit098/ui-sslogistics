@@ -8,6 +8,7 @@ import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { RouteAccent } from "@/components/layout/routeAccent";
 import { MobileDrawer, MobileDrawerContext } from "@/components/layout/mobileDrawer";
 import { MobileBottomNav } from "@/components/layout/mobileBottomNav";
+import { HomeSummaryProvider } from "@/hooks/useHomeSummary";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { usePathname, useRouter } from "next/navigation";
@@ -117,9 +118,20 @@ export default function AdminLayout({
     );
   }
 
+  // The UI library's phone frames draw one part alone, at a phone's width:
+  // no sidebar, top bar or bottom bar around it.
+  if (pathname?.startsWith("/admin/ui-library/frame")) {
+    return (
+      <StoreProvider>
+        <ToastProvider>{children}</ToastProvider>
+      </StoreProvider>
+    );
+  }
+
   return (
     <StoreProvider>
     <ToastProvider>
+    <HomeSummaryProvider enabled={isMobile && !!user} path={pathname ?? ""}>
     <Stack>
         {/* Desktop Sidebar */}
         <StyledSidebar
@@ -201,6 +213,7 @@ export default function AdminLayout({
           <MobileBottomNav path={shownPath} menuOpen={isMobileMenuOpen} onOpenMenu={openMobileMenu} onCloseMenu={closeMobileMenu} />
         )}
     </Stack>
+    </HomeSummaryProvider>
     </ToastProvider>
     </StoreProvider>
   );

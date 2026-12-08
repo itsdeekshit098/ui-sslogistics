@@ -1,27 +1,13 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { Box } from "@ui/components/box";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircleIcon, BellIcon, CalendarIcon, CheckIcon, FileTextIcon, FuelIcon, RouteIcon, TruckIcon } from "@ui/icons";
+import { BellIcon } from "@ui/icons";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { todayInIndia } from "@/lib/dateOnly";
-import { PhoneListRow } from "@/components/phoneList";
-import { KIND_TONE, notificationGroup, notificationKind, notificationWhen, type NotificationKind } from "./notificationPhone.utils";
 import { useNotifications, type NotificationItem } from "@/hooks/useNotifications";
 import type { NotificationBellProps } from "./notificationBell.types";
-import { Box2, Box3, Box4, Box5, Box6, Box7, Paragraph2, Paragraph3, Paragraph4, Pressable, Pressable2, Pressable3, Row, Row2, Row3, Row4, Row5, Stack, Stack2, Text2, Text3 , PhoneGroup, PhoneItem, UnreadDot } from "./notificationBell.styled";
+import { Box2, Box3, Box4, Box5, Box6, Box7, Paragraph2, Paragraph3, Paragraph4, Pressable, Pressable2, Pressable3, Row, Row2, Row3, Row4, Row5, Stack, Stack2, Text2, Text3 } from "./notificationBell.styled";
 
-const KIND_ICON: Record<NotificationKind, ReactNode> = {
-  overdue: <AlertCircleIcon size={20} />,
-  due: <CalendarIcon size={20} />,
-  paid: <CheckIcon size={20} />,
-  diesel: <FuelIcon size={20} />,
-  vehicle: <TruckIcon size={20} />,
-  document: <FileTextIcon size={20} />,
-  trip: <RouteIcon size={20} />,
-  other: <BellIcon size={20} />,
-};
 
 function timeAgo(iso: string): string {
   const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
@@ -61,12 +47,17 @@ export function NotificationBell({ className, variant = "default" }: Notificatio
         variant="outline"
         type="button"
         onClick={() => {
+          // On a phone the bell opens the Notifications page, not a panel.
+          if (isMobile) {
+            router.push("/admin/notifications");
+            return;
+          }
           // Opening after a failed load tries again.
           if (!isOpen && status === "failed") void refresh();
           setIsOpen((prev) => !prev);
         }}
-        aria-expanded={isOpen}
-        aria-haspopup="true"
+        aria-expanded={isMobile ? undefined : isOpen}
+        aria-haspopup={isMobile ? undefined : "true"}
         aria-label="Notifications"
         $variantGhost={Boolean(variant === "ghost")}
         $variantGlass={Boolean(!(variant === "ghost") && (variant === "glass"))}
@@ -122,37 +113,7 @@ export function NotificationBell({ className, variant = "default" }: Notificatio
                         : "No notifications yet"}
                   </Box6>
                 )}
-                {isMobile &&
-                  (["Today", "Earlier"] as const).map((group) => {
-                    const today = todayInIndia();
-                    const items = notifications.filter((n) => notificationGroup(n.created_at, today) === group);
-                    if (items.length === 0) return null;
-                    return (
-                      <Box key={group}>
-                        <PhoneGroup>{group}</PhoneGroup>
-                        {items.map((n) => {
-                          const kind = notificationKind(n.type);
-                          return (
-                            <PhoneItem
-                              key={n.id}
-                              type="button"
-                              onClick={() => handleClick(n)}
-                              aria-label={`${n.read_at ? "" : "Unread: "}${n.title}`}
-                            >
-                              <PhoneListRow
-                                icon={KIND_ICON[kind]}
-                                tone={KIND_TONE[kind]}
-                                title={n.title}
-                                lines={[n.body, notificationWhen(n.created_at, today)]}
-                                aside={n.read_at ? undefined : <UnreadDot aria-hidden="true" />}
-                              />
-                            </PhoneItem>
-                          );
-                        })}
-                      </Box>
-                    );
-                  })}
-                {!isMobile && notifications.map((n) => (
+                {notifications.map((n) => (
                   <Pressable3
                     key={n.id}
                     type="button"

@@ -1,6 +1,6 @@
 import styled from "styled-components";
 import { enterFrom } from "../../tokens/keyframes";
-import { color, fontSize, fontWeight, layer, radius, shadow, space } from "../../tokens/tokens";
+import { color, layer, phoneType, radius, shadow, space } from "../../tokens/tokens";
 import { colorTransition, customScrollbar, playOnce } from "../../styles/mixins";
 
 const fadeIn = enterFrom({ opacity: 0 });
@@ -72,11 +72,13 @@ export const Header = styled.div`
   }
 `;
 
+/** 20/700 (decision 0030). */
 export const Title = styled.div`
   @layer ui {
     min-width: 0;
-    font-size: ${fontSize.phoneTitle};
-    font-weight: ${fontWeight.semibold};
+    font-size: ${phoneType.sheetTitle.size};
+    line-height: ${phoneType.sheetTitle.leading};
+    font-weight: ${phoneType.sheetTitle.weight};
   }
 `;
 

@@ -5,7 +5,7 @@ import { DataTable, type RowAction } from "@ui/patterns/dataTable";
 import { StatCard } from "@ui/patterns/statCard";
 import { KeyRoundIcon, LockIcon, LogOutIcon, MonitorIcon, SearchIcon, ShieldCheckIcon, ShieldOffIcon, SmartphoneIcon } from "@ui/icons";
 import { Hint, Tiles } from "@/components/phoneDetail";
-import { PhoneListRow } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
 import type { SessionUser } from "./sessionsPage.types";
 import { onPhoneOnly, sessionLine } from "./sessionsPhone.utils";
 import { Search, Stack } from "./sessionsPhone.styled";
@@ -85,10 +85,11 @@ export function SessionsPhone({ users, loading, onAction }: SessionsPhoneProps) 
         emptyMessage={q ? `No one matches “${query.trim()}”` : "No users found"}
         rowActions={actions}
         mobileCard={(u) => (
-          <PhoneListRow
+          <ListRow
+            variant="bare"
             testId={`session-user-${u.id}`}
             icon={onPhoneOnly(u) ? <SmartphoneIcon size={20} /> : <MonitorIcon size={20} />}
-            tone={u.isBanned ? "bad" : u.sessions.length > 0 ? "neutral" : "done"}
+            tone={u.isBanned ? "danger" : u.sessions.length > 0 ? "primary" : "neutral"}
             title={u.displayName || u.email}
             lines={[sessionLine(u, now)]}
             badge={

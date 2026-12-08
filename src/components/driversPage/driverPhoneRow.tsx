@@ -2,7 +2,8 @@
 
 import { CalendarIcon, CheckIcon, UserIcon, XIcon } from "@ui/icons";
 import { Lead } from "@/components/phoneDetail";
-import { PhoneListRow } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
+import { telHref } from "@/lib/format";
 import type { AttendanceDayDriver } from "@/components/attendancePage/attendancePage.types";
 import type { Driver } from "./driversPage.types";
 import { driverFactsLine, driverToday, type DriverToday } from "./driverPhoneRow.utils";
@@ -52,14 +53,15 @@ function TodayLead({ today, mark }: { today: DriverToday | null; mark: Attendanc
 export function DriverPhoneRow({ driver, mark }: { driver: Driver; mark: AttendanceDayDriver | undefined }) {
   const today = driver.is_active ? driverToday(mark) : null;
   return (
-    <PhoneListRow
+    <ListRow
+      variant="bare"
       testId={`driver-row-${driver.id}`}
       lead={<TodayLead today={today} mark={driver.is_active ? mark : undefined} />}
       title={driver.name}
       lines={[today && { content: today.line, tone: today.tone }, driverFactsLine(driver, mark)]}
       badge={driver.is_active ? null : { label: "Inactive", variant: "secondary" }}
-      phone={driver.phone}
-      callName={driver.name}
+      callHref={telHref(driver.phone)}
+      callLabel={driver.name}
     />
   );
 }

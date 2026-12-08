@@ -17,7 +17,8 @@ import { lazyModal } from "@/lib/lazyModal";
 import { SearchIcon, PencilIcon, Trash2Icon, Building2Icon, UserIcon } from "@ui/icons";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { PhoneListRow } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
+import { telHref } from "@/lib/format";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { invalidateVehicleOwnersCache } from "@/hooks/useVehicleOwners";
@@ -354,15 +355,16 @@ export function EntitiesPage() {
                 showActions={canManage}
                 rowActions={rowActions}
                 mobileCard={(e) => (
-                  <PhoneListRow
+                  <ListRow
+                    variant="bare"
                     testId={`entity-row-${e.id}`}
                     icon={e.entity_kind === "FIRM" ? <Building2Icon size={20} /> : <UserIcon size={20} />}
-                    tone={e.relationship === "INTERNAL" ? "neutral" : "done"}
+                    tone={e.relationship === "INTERNAL" ? "primary" : "neutral"}
                     title={e.name}
                     lines={[entityLine(e), e.proprietor_name ? `Proprietor: ${e.proprietor_name}` : null]}
                     badge={{ label: getRelationshipLabel(e.relationship), variant: e.relationship === "INTERNAL" ? "info-subtle" : "secondary" }}
-                    phone={e.phone}
-                    callName={e.name}
+                    callHref={telHref(e.phone)}
+                    callLabel={e.name}
                   />
                 )}
               />

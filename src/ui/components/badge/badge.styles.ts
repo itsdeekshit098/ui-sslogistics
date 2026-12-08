@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, fontSize, fontWeight, mix, radius, space } from "../../tokens/tokens";
-import { colorTransition, focusRing, onHover, onPhone, text } from "../../styles/mixins";
+import { color, fontWeight, mix, phone, phoneType, radius, space } from "../../tokens/tokens";
+import { colorTransition, focusRing, onHover, onPhone, phoneText, text } from "../../styles/mixins";
 import type { BadgeVariant } from "./badge.types";
 
 interface StyleProps {
@@ -65,11 +65,14 @@ export const StyledBadge = styled.div<StyleProps>`
 
   }
 
-  /* On phones a badge keeps the web's 4px corners, a little taller to read. */
+  /* Phones (decision 0030): a pill, 12/16 semibold, never wrapping. */
   ${onPhone(css`
-    padding-inline: 0.4375rem;
-    padding-block: 0.1875rem;
-    font-size: ${fontSize.xs};
+    border-radius: ${phone.radiusPill};
+    padding-inline: ${phone.gapSm};
+    padding-block: 0.125rem;
+    ${phoneText(phoneType.caption)}
+    font-weight: ${fontWeight.semibold};
+    white-space: nowrap;
   `)}
 `;
 

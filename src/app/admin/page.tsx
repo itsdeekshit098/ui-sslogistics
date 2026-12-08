@@ -385,12 +385,7 @@ export default function DashboardPage() {
   return (
     <Box2>
       {isMobile && (
-        <MobileDashboard
-          name={user?.displayName || user?.email || null}
-          role={userRole ?? null}
-          loading={authLoading}
-          modules={visibleMenuItems}
-        />
+        <MobileDashboard name={user?.displayName || user?.email || null} role={userRole ?? null} />
       )}
 
       <Box4>

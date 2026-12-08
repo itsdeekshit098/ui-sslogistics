@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { callApi, downloadFile } from "@/lib/callApi";
 import { lazyModal } from "@/lib/lazyModal";
 import { CalendarIcon, SearchIcon, UsersIcon, DownloadIcon } from "@ui/icons";
-import { PhoneActionBar } from "@/components/phoneActionBar";
+import { ActionBar } from "@ui/mobile/actionBar";
 import { useAuth } from "@/context/AuthContext";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { addDays, todayInIndia } from "@/lib/dateOnly";
@@ -814,9 +814,9 @@ export function AttendancePage() {
         // "Saved" belongs to the day just marked, so it isn't carried
         // over to the register; unsaved marks are, and can be saved there.
         (dirty.length > 0 || (justSaved && view === "day")) && (
-          <PhoneActionBar
-            data-testid="attendance-save-bar"
-            headline={`${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}`}
+          <ActionBar
+            testId="attendance-save-bar"
+            summary={`${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}`}
             detail={formatDayLabel(day.date)}
             error={saveError}
             done={dirty.length === 0 ? `Saved for ${formatDayLabel(day.date)}` : undefined}
@@ -831,7 +831,7 @@ export function AttendancePage() {
             <Button data-testid="attendance-save-btn" onClick={save} disabled={saving}>
               {saving ? "Saving…" : saveError ? "Try again" : "Save"}
             </Button>
-          </PhoneActionBar>
+          </ActionBar>
         )
       ) : dirty.length > 0 ? (
         <AttendanceSaveBar2

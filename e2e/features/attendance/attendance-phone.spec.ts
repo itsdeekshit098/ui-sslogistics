@@ -42,7 +42,7 @@ async function mockDay(page: Page, save: { fail: boolean }) {
 test.describe("attendance on a phone", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
-  test("the Save bar is docked, never over the last row, and retries after a failure", async ({ page }) => {
+  test("the Save bar sits above the bottom bar, never over the last row, and retries after a failure", async ({ page }) => {
     const save = { fail: true };
     await mockDay(page, save);
     await page.goto("/admin/attendance");
@@ -61,10 +61,11 @@ test.describe("attendance on a phone", () => {
     const navBox = await page.getByTestId("admin-bottom-nav").boundingBox();
     const lastRow = await page.getByTestId("attendance-row-7").boundingBox();
     expect(barBox && navBox && lastRow).toBeTruthy();
-    // Docked: full width, touching the bottom bar.
-    expect(barBox!.x).toBe(0);
-    expect(barBox!.width).toBe(360);
-    expect(Math.abs(barBox!.y + barBox!.height - navBox!.y)).toBeLessThanOrEqual(1);
+    // A card on the page's 16px edges, just above the bottom bar.
+    expect(barBox!.x).toBe(16);
+    expect(barBox!.width).toBe(360 - 32);
+    expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(navBox!.y);
+    expect(navBox!.y - (barBox!.y + barBox!.height)).toBeLessThanOrEqual(16);
     expect(lastRow!.y + lastRow!.height).toBeLessThanOrEqual(barBox!.y);
 
     await page.getByTestId("attendance-save-btn").click();

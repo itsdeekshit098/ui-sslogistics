@@ -11,7 +11,7 @@ import { useChangeData } from "@/hooks/useChangeData";
 import { useLoadData } from "@/hooks/useLoadData";
 import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { lazyModal } from "@/lib/lazyModal";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, FileTextIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
@@ -138,8 +138,10 @@ export function LoansPage() {
   const [lenderFilter, setLenderFilter] = useState("");
   // What the drawer shows while it is open; nothing changes until Apply.
   const [draft, setDraft] = useState<LoanFilterDraft>(NO_LOAN_FILTERS);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  // The phone Search screen opens a list with ?search=… already typed.
+  const initialSearch = useSearchParams()?.get("search") ?? "";
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const searchDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // For the Borrower/Lender filter typeaheads — loaded once, not scoped to

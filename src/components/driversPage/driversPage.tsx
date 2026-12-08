@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { driversList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
 import { TruncatedText } from "@ui/components/truncatedText";
@@ -40,9 +41,11 @@ export function DriversPage() {
   // Edit/delete/status-toggle are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
 
-  const [searchQuery, setSearchQuery] = useState("");
+  // The phone Search screen opens a list with ?search=… already typed.
+  const initialSearch = useSearchParams()?.get("search") ?? "";
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   // What the list is showing: changing any of these loads it again.
-  const [query, setQuery] = useState({ search: "", page: 1, pageSize: DEFAULT_PAGE_SIZE });
+  const [query, setQuery] = useState({ search: initialSearch, page: 1, pageSize: DEFAULT_PAGE_SIZE });
   const { search: debouncedSearch, page, pageSize } = query;
 
   const params = new URLSearchParams({

@@ -14,6 +14,9 @@ const DEFAULT_ICON: Record<Tone, ReactNode> = {
   success: <CheckCircleIcon size={16} />,
   warning: <AlertTriangleIcon size={16} />,
   danger: <AlertCircleIcon size={16} />,
+  violet: <AlertCircleIcon size={16} />,
+  orange: <AlertCircleIcon size={16} />,
+  teal: <AlertCircleIcon size={16} />,
 };
 
 /**

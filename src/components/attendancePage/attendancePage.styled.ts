@@ -159,11 +159,11 @@ export const Box6 = styled(Box)`
 
 export const Box7 = styled(Box)`
   position: sticky;
-  /* The scrolling page has a 0.75rem gutter; reach over it so nothing shows above. */
-  top: -0.75rem;
+  /* Reach over the scrolling page's gutter so nothing shows above. */
+  top: calc(-1 * var(--m-gutter));
   z-index: 10;
-  margin-inline: -0.75rem;
-  margin-top: -0.75rem;
+  margin-inline: calc(-1 * var(--m-gutter));
+  margin-top: calc(-1 * var(--m-gutter));
   :where(& > :not(:last-child)) {
     --tw-space-y-reverse: 0;
     margin-block-start: calc(0.5rem * var(--tw-space-y-reverse));
@@ -173,7 +173,7 @@ export const Box7 = styled(Box)`
   border-bottom-width: 1px;
   border-color: var(--border);
   background-color: var(--card);
-  padding-inline: 0.75rem;
+  padding-inline: var(--m-gutter);
   padding-top: 0.5rem;
   padding-bottom: 0.625rem;
 `;

@@ -1,0 +1,72 @@
+"use client";
+
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { callApi } from "@/lib/callApi";
+import type { HomeSummary } from "@/app/api/home/summary/home-summary.types";
+
+interface HomeSummaryState {
+  summary: HomeSummary | null;
+  error: string | null;
+  loading: boolean;
+  reload: () => void;
+}
+
+const HomeSummaryContext = createContext<HomeSummaryState>({
+  summary: null,
+  error: null,
+  loading: false,
+  reload: () => {},
+});
+
+/** Whether a reply has the parts every reader of the summary relies on. */
+export function isHomeSummary(value: unknown): value is HomeSummary {
+  if (!value || typeof value !== "object") return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.today === "string" && !!v.today_stats && typeof v.today_stats === "object" && !!v.needs_you && typeof v.needs_you === "object";
+}
+
+/** How long a summary is fresh enough to show again without asking. */
+const FRESH_MS = 30_000;
+
+/**
+ * Loads `GET /api/home/summary` for the phone chrome: Home draws it, and the
+ * bottom bar and More take their red counts from it. Asked again when the
+ * page changes (at most every 30 s), so a count drops soon after the work is
+ * done elsewhere. `enabled` is false on desktop, where nothing shows it.
+ */
+export function HomeSummaryProvider({ enabled, path, children }: { enabled: boolean; path: string; children: ReactNode }) {
+  const [state, setState] = useState<Omit<HomeSummaryState, "reload">>({ summary: null, error: null, loading: false });
+  const [reloads, setReloads] = useState(0);
+  const loadedAt = useRef(0);
+  const forced = useRef(0);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const force = reloads !== forced.current;
+    if (!force && Date.now() - loadedAt.current < FRESH_MS) return;
+    forced.current = reloads;
+    const controller = new AbortController();
+    setState((s) => ({ ...s, loading: true }));
+    void callApi<HomeSummary>("/api/home/summary", { signal: controller.signal }).then((result) => {
+      if (controller.signal.aborted) return;
+      // A reply without the summary's parts must not take the bar and Home down.
+      const usable = result.ok && isHomeSummary(result.data);
+      if (usable) loadedAt.current = Date.now();
+      setState((s) =>
+        usable
+          ? { summary: result.data, error: null, loading: false }
+          : result.ok
+            ? { summary: s.summary, error: "Couldn’t load today’s figures", loading: false }
+          : { summary: s.summary, error: result.error, loading: false },
+      );
+    });
+    return () => controller.abort();
+  }, [enabled, path, reloads]);
+
+  const value: HomeSummaryState = { ...state, reload: () => setReloads((n) => n + 1) };
+  return <HomeSummaryContext.Provider value={value}>{children}</HomeSummaryContext.Provider>;
+}
+
+export function useHomeSummary(): HomeSummaryState {
+  return useContext(HomeSummaryContext);
+}

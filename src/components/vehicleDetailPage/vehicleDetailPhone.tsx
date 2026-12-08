@@ -12,7 +12,8 @@ import { StatCard } from "@ui/patterns/statCard";
 import { CalendarIcon, FileTextIcon, FuelIcon, LandmarkIcon, RouteIcon, ShieldCheckIcon, WrenchIcon } from "@ui/icons";
 import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { Head, HeadRow, Name, Page, Panel, Sub, TabBody, Tiles } from "@/components/phoneDetail";
-import { PartIcon, PhoneListRow } from "@/components/phoneList";
+import { PartIcon } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
 import { repairTitle } from "@/components/repairRecordsPage/repairPhoneRow";
 import { formatCurrency, labelFromCode } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
@@ -134,7 +135,8 @@ export function VehicleDetailPhone({ vehicle: v, loading, diesel, repairs, trips
           </PapersHead>
           <Rows>
             {papers.papers.map((p) => (
-              <PhoneListRow
+              <ListRow
+                variant="bare"
                 key={p.key}
                 testId={`vehicle-paper-${p.key}`}
                 icon={<FileTextIcon size={20} />}
@@ -156,9 +158,10 @@ export function VehicleDetailPhone({ vehicle: v, loading, diesel, repairs, trips
             empty="No fills recorded."
             more={{ href: `/admin/diesel-records?vehicle_id=${id}`, label: "All diesel fills" }}
             row={(r) => (
-              <PhoneListRow
+              <ListRow
+                variant="bare"
                 icon={<FuelIcon size={20} />}
-                tone={r.kml != null && r.expected_kml && r.kml < r.expected_kml * 0.9 ? "warn" : "done"}
+                tone={r.kml != null && r.expected_kml && r.kml < r.expected_kml * 0.9 ? "warning" : "neutral"}
                 title={`${r.fuel_litres} L`}
                 lines={[[shortDay(r.fill_date, today), r.driver_name].filter(Boolean).join(" · ")]}
                 amount={<Money value={r.amount} />}
@@ -173,9 +176,10 @@ export function VehicleDetailPhone({ vehicle: v, loading, diesel, repairs, trips
             empty="No repairs recorded."
             more={{ href: "/admin/repair-records", label: "All repairs" }}
             row={(r) => (
-              <PhoneListRow
+              <ListRow
+                variant="bare"
                 icon={<PartIcon text={`${r.issues.join(" ")} ${r.category}`} />}
-                tone={r.status === "Closed" ? "done" : "warn"}
+                tone={r.status === "Closed" ? "neutral" : "warning"}
                 title={repairTitle(r)}
                 lines={[[shortDay(r.repair_date, today), r.technicians?.name].filter(Boolean).join(" · ")]}
                 amount={<Money value={r.cost} />}
@@ -190,9 +194,10 @@ export function VehicleDetailPhone({ vehicle: v, loading, diesel, repairs, trips
             empty="No trips with this vehicle."
             more={{ href: "/admin/trip-bookings", label: "All trips" }}
             row={(t) => (
-              <PhoneListRow
+              <ListRow
+                variant="bare"
                 icon={<RouteIcon size={20} />}
-                tone={t.status === "completed" ? "done" : t.status === "cancelled" ? "done" : "neutral"}
+                tone={t.status === "completed" ? "neutral" : t.status === "cancelled" ? "neutral" : "primary"}
                 title={[t.from_location, t.to_location].filter(Boolean).join(" to ")}
                 lines={[[shortDay(t.start_date, today), t.customer_name].filter(Boolean).join(" · ")]}
                 badge={{ label: labelFromCode(t.status.toUpperCase()), variant: t.status === "confirmed" ? "info-subtle" : "secondary" }}
@@ -207,9 +212,10 @@ export function VehicleDetailPhone({ vehicle: v, loading, diesel, repairs, trips
             more={{ href: "/admin/loans", label: "All loans" }}
             row={(l) => (
               <RowLink href={`/admin/loans/${l.id}`}>
-                <PhoneListRow
+                <ListRow
+                  variant="bare"
                   icon={<LandmarkIcon size={20} />}
-                  tone={l.balance.overdue_count > 0 ? "bad" : "neutral"}
+                  tone={l.balance.overdue_count > 0 ? "danger" : "primary"}
                   title={l.lenders?.name ?? labelFromCode(l.loan_type)}
                   lines={[`EMI ${formatCurrency(l.emi_amount)}`]}
                   amount={<Money value={l.balance.outstanding} />}

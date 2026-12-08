@@ -9,6 +9,7 @@ import { Switch } from "@ui/components/switch";
 import { ToastProvider } from "@ui/components/toast";
 import { RefreshCwIcon } from "@ui/icons";
 import { STORIES } from "./uiGallery.stories";
+import { PhonePreview } from "./uiGallery.phone";
 import type { Args, Control, Story, StoryGroup } from "./uiGallery.types";
 import { defaultsOf } from "./uiGallery.utils";
 import { Box } from "@ui/components/box";
@@ -23,6 +24,7 @@ const GROUP_ORDER: StoryGroup[] = [
   "Navigation",
   "Overlays",
   "Data display",
+  "Phone",
 ];
 
 function ControlField({
@@ -76,23 +78,40 @@ function ControlField({
 
 function Stage({ story, args }: { story: Story; args: Args }) {
   const { Preview, Examples } = story;
+  // A Phone part has no desktop look, so its frame is the whole stage.
+  const phoneOnly = story.group === "Phone";
   return (
     <Stack>
       <Box as="section" aria-label="Preview">
-        <UiGalleryStage
-          data-testid="ui-gallery-stage"
-          $storyWide={Boolean(story.wide)}
-        >
-          <Preview args={args} />
-        </UiGalleryStage>
+        {phoneOnly ? (
+          <PhonePreview story={story} args={args} part="preview" />
+        ) : (
+          <UiGalleryStage
+            data-testid="ui-gallery-stage"
+            $storyWide={Boolean(story.wide)}
+          >
+            <Preview args={args} />
+          </UiGalleryStage>
+        )}
       </Box>
+
+      {story.phone && !phoneOnly && (
+        <Stack2 forwardedAs="section" aria-label="On a phone">
+          <Heading2 level={2}>On a phone</Heading2>
+          <PhonePreview story={story} args={args} part="preview" />
+        </Stack2>
+      )}
 
       {Examples && (
         <Stack2 forwardedAs="section" aria-label="All variants">
           <Heading2 level={2}>All variants</Heading2>
-          <Box2>
-            <Examples />
-          </Box2>
+          {phoneOnly ? (
+            <PhonePreview story={story} args={args} part="examples" />
+          ) : (
+            <Box2>
+              <Examples />
+            </Box2>
+          )}
         </Stack2>
       )}
 

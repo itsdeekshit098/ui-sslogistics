@@ -46,7 +46,7 @@ export interface Paper {
   title: string;
   line: string | null;
   badge: { label: string; variant: NonNullable<BadgeProps["variant"]> } | null;
-  tone: "bad" | "warn" | "ok" | "done";
+  tone: "danger" | "warning" | "success" | "neutral";
 }
 
 function datedPaper(
@@ -66,7 +66,7 @@ function datedPaper(
         : end
           ? { label: "Valid", variant: "success-subtle" as const }
           : null;
-  const tone = status === "expired" ? "bad" : status === "expiring_soon" ? "warn" : url ? "done" : "done";
+  const tone = status === "expired" ? "danger" : status === "expiring_soon" ? "warning" : url ? "neutral" : "neutral";
   return { key, title, line, badge, tone };
 }
 
@@ -92,7 +92,7 @@ export function vehiclePapers(v: Vehicle): { papers: Paper[]; uploaded: number; 
           ? "4 files"
           : `${others.length} of 4 files · missing ${missing.join(", ")}`,
       badge: null,
-      tone: "done",
+      tone: "neutral",
     },
   ];
   const uploaded = [v.fc_url, v.insurance_url].filter(Boolean).length + others.length;

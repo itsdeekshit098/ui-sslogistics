@@ -41,7 +41,12 @@ describe("UI library page", () => {
     for (const story of STORIES) {
       fireEvent.click(screen.getByTestId(`ui-gallery-item-${story.id}`));
       expect(screen.getByRole("heading", { level: 1, name: story.name })).toBeInTheDocument();
-      expect(screen.getByTestId("ui-gallery-stage")).toBeInTheDocument();
+      // A Phone part is drawn only in a phone frame; the rest on the stage.
+      if (story.group === "Phone") {
+        expect(screen.getByTestId("ui-gallery-phone-preview")).toBeInTheDocument();
+      } else {
+        expect(screen.getByTestId("ui-gallery-stage")).toBeInTheDocument();
+      }
     }
   }, 20_000); // opens every page in turn, so it grows with the library
 
@@ -111,7 +116,7 @@ describe("UI library page", () => {
     ]);
     const kebab = (name: string) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
     const ids = new Set(STORIES.map((s) => s.id));
-    const folders = ["components", "patterns"].flatMap((dir) =>
+    const folders = ["components", "patterns", "mobile"].flatMap((dir) =>
       readdirSync(`src/ui/${dir}`, { withFileTypes: true })
         .filter((d) => d.isDirectory())
         .map((d) => d.name),
@@ -124,5 +129,21 @@ describe("UI library page", () => {
     expect(canRoleAccessPage("/admin/ui-library", "admin")).toBe(true);
     expect(canRoleAccessPage("/admin/ui-library", "staff")).toBe(false);
     expect(canRoleAccessPage("/admin/ui-library", "driver")).toBe(false);
+    expect(canRoleAccessPage("/admin/ui-library/frame", "staff")).toBe(false);
+  });
+
+  it("draws phone stories in a frame at the chosen width and theme", () => {
+    render(<UiGallery initialId="list-row" />);
+    const frame = screen.getByTestId("ui-gallery-phone-preview");
+    expect(frame.getAttribute("src")).toContain("/admin/ui-library/frame?component=list-row");
+    expect(frame.getAttribute("src")).toContain("theme=light");
+    fireEvent.click(screen.getAllByRole("radio", { name: "Dark" })[0]);
+    expect(screen.getByTestId("ui-gallery-phone-preview").getAttribute("src")).toContain("theme=dark");
+  });
+
+  it("shows a shared component on the stage and again in a phone frame", () => {
+    render(<UiGallery initialId="button" />);
+    expect(screen.getByTestId("ui-gallery-stage")).toBeInTheDocument();
+    expect(screen.getAllByTestId("ui-gallery-phone-preview").length).toBeGreaterThan(0);
   });
 });

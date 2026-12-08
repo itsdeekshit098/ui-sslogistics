@@ -1,62 +1,92 @@
 "use client";
 
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MenuIcon } from "@ui/icons";
+import { MenuIcon, PlusIcon } from "@ui/icons";
+import { BottomBar, type BottomBarItem } from "@ui/mobile/bottomBar";
 import { useAuth } from "@/context/AuthContext";
+import { useHomeSummary } from "@/hooks/useHomeSummary";
+import { homeCounts } from "@/components/mobileDashboard/mobileDashboard.utils";
 import { canRoleAccessPage, type UserRole } from "@/lib/routePermissions";
+import { CREATE_ITEMS, CreateSheet, createItemsFor } from "../createSheet";
 import { matchNavItem } from "../navConfig";
 import { BOTTOM_NAV_ITEMS } from "./mobileBottomNav.constants";
 import type { MobileBottomNavProps } from "./mobileBottomNav.types";
-import { Bar, Count, IconBox, TabButton, TabLink } from "./mobileBottomNav.styled";
 
 /**
- * Phone navigation: Home, the three everyday screens and Menu, on a navy bar
- * at the bottom. A tab is current on its own page and on pages under it
- * (a trip's detail lights Trips); Menu is current while the Menu screen is open.
+ * Phone navigation: Home, Trips, the raised "+" (Add new), Attendance and
+ * More, on a navy bar at the bottom. A tab is current on its own page and on
+ * pages under it (a trip's detail lights Trips); More is current while the
+ * More screen is open. The "+" opens the Add new sheet.
  */
-export function MobileBottomNav({ menuOpen, onOpenMenu, onCloseMenu, counts, path }: MobileBottomNavProps) {
+export function MobileBottomNav({ menuOpen, onOpenMenu, onCloseMenu, counts: givenCounts, path }: MobileBottomNavProps) {
   const currentPath = usePathname();
   const pathname = path ?? currentPath;
   const { userRole } = useAuth();
   const role = userRole as UserRole | null;
+  const [createOpen, setCreateOpen] = useState(false);
+  const { summary } = useHomeSummary();
+  const counts = givenCounts ?? (summary ? homeCounts(summary.needs_you) : undefined);
   const currentHref = pathname === "/admin" ? "/admin" : matchNavItem(pathname)?.item.href;
-  const items = BOTTOM_NAV_ITEMS.filter((item) => role && canRoleAccessPage(item.href, role));
+
+  // A page change (from the sheet or anywhere else) closes the sheet.
+  useEffect(() => {
+    const t = setTimeout(() => setCreateOpen(false), 0);
+    return () => clearTimeout(t);
+  }, [currentPath]);
+
+  const tabs: BottomBarItem[] = BOTTOM_NAV_ITEMS.filter((item) => role && canRoleAccessPage(item.href, role)).map(
+    ({ name, href, icon: Icon }) => ({
+      id: href,
+      label: name,
+      icon: <Icon />,
+      href,
+      onClick: onCloseMenu,
+      active: !menuOpen && !createOpen && currentHref === href,
+      count: counts?.[href],
+      testId: `bottom-nav-${name.toLowerCase()}`,
+    }),
+  );
+  // More carries what is waiting on the modules that have no tab of their own.
+  const tabHrefs = new Set(tabs.map((t) => t.href));
+  const moreCount = Object.entries(counts ?? {})
+    .filter(([href]) => href !== "more" && !tabHrefs.has(href))
+    .reduce((sum, [, n]) => sum + n, counts?.more ?? 0);
+  tabs.push({
+    id: "more",
+    label: "More",
+    icon: <MenuIcon />,
+    onClick: menuOpen ? onCloseMenu : onOpenMenu,
+    active: menuOpen,
+    expanded: menuOpen,
+    count: moreCount,
+    testId: "bottom-nav-menu",
+  });
+  const canCreate = createItemsFor(CREATE_ITEMS, role).length > 0;
 
   return (
-    <Bar forwardedAs="nav" aria-label="Main" data-testid="admin-bottom-nav">
-      {items.map(({ name, href, icon: Icon }) => {
-        const current = !menuOpen && currentHref === href;
-        const count = counts?.[href] ?? 0;
-        return (
-          <TabLink
-            key={href}
-            href={href}
-            onClick={onCloseMenu}
-            aria-current={current ? "page" : undefined}
-            $current={current}
-            data-testid={`bottom-nav-${name.toLowerCase()}`}
-          >
-            <IconBox $current={current}>
-              <Icon size={22} />
-            </IconBox>
-            {name}
-            {count > 0 && <Count as="b" aria-label={`${count} need attention`}>{count}</Count>}
-          </TabLink>
-        );
-      })}
-      <TabButton
-        type="button"
-        onClick={menuOpen ? onCloseMenu : onOpenMenu}
-        aria-expanded={menuOpen}
-        aria-current={menuOpen ? "page" : undefined}
-        $current={menuOpen}
-        data-testid="bottom-nav-menu"
-      >
-        <IconBox $current={menuOpen}>
-          <MenuIcon size={22} />
-        </IconBox>
-        Menu
-      </TabButton>
-    </Bar>
+    <>
+      <BottomBar
+        items={tabs}
+        linkAs={Link}
+        testId="admin-bottom-nav"
+        centreAction={
+          canCreate
+            ? {
+                label: "Add new",
+                icon: <PlusIcon />,
+                expanded: createOpen,
+                onClick: () => {
+                  onCloseMenu();
+                  setCreateOpen((o) => !o);
+                },
+                testId: "bottom-nav-create",
+              }
+            : undefined
+        }
+      />
+      <CreateSheet open={createOpen} onClose={() => setCreateOpen(false)} />
+    </>
   );
 }

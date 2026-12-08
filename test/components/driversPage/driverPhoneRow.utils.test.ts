@@ -12,9 +12,9 @@ describe("driverToday", () => {
   });
 
   it("flags absent in red and not-marked and leave in amber", () => {
-    expect(driverToday(mark({ status: "ABSENT" }))).toMatchObject({ kind: "absent", tone: "bad" });
-    expect(driverToday(mark({ status: "LEAVE" }))).toMatchObject({ kind: "leave", tone: "warn" });
-    expect(driverToday(mark())).toEqual({ kind: "unmarked", line: "Today: not marked", tone: "warn" });
+    expect(driverToday(mark({ status: "ABSENT" }))).toMatchObject({ kind: "absent", tone: "danger" });
+    expect(driverToday(mark({ status: "LEAVE" }))).toMatchObject({ kind: "leave", tone: "warning" });
+    expect(driverToday(mark())).toEqual({ kind: "unmarked", line: "Today: not marked", tone: "warning" });
   });
 
   it("counts a full day against the driver's own shift count", () => {

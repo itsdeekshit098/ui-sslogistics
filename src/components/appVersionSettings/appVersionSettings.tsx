@@ -12,7 +12,7 @@ import { SettingsCardSkeleton } from "@/components/settingsCardSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { SmartphoneIcon } from "@ui/icons";
-import { PhoneListRow } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
 import { AppVersionSettingsCard, AppVersionStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./appVersionSettings.styled";
 
 interface AppVersionConfig {
@@ -90,10 +90,11 @@ export function AppVersionSettings() {
     <AppVersionSettingsCard data-testid="app-version-settings-card">
       {isMobile ? (
         <CardHeader>
-          <PhoneListRow
+          <ListRow
+            variant="bare"
             testId="app-version-status-banner"
             icon={<SmartphoneIcon size={20} />}
-            tone={isOn ? "warn" : "neutral"}
+            tone={isOn ? "warning" : "primary"}
             title="Required app version"
             lines={[
               isOn

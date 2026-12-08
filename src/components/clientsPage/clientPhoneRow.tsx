@@ -2,7 +2,7 @@
 
 import { Building2Icon, UserIcon } from "@ui/icons";
 import { Money } from "@ui/components/money";
-import { PhoneListRow } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
 import type { Client } from "./clientsPage.types";
 import { clientPaidLine } from "./clientsPage.utils";
 
@@ -12,14 +12,15 @@ export function ClientPhoneRow({ client, today }: { client: Client; today: strin
   const owes = outstanding > 0.004;
   const held = advance > 0.004;
   return (
-    <PhoneListRow
+    <ListRow
+      variant="bare"
       testId={`client-row-${client.id}`}
       icon={client.party_kind === "INDIVIDUAL" ? <UserIcon size={20} /> : <Building2Icon size={20} />}
-      tone="done"
+      tone="neutral"
       title={client.name}
       lines={[clientPaidLine(client, today)]}
       amount={owes ? <Money value={outstanding} /> : held ? <><Money value={advance} /> advance</> : "Settled"}
-      amountTone={owes ? undefined : "ok"}
+      amountTone={owes ? undefined : "success"}
       badge={client.is_active ? null : { label: "Inactive", variant: "secondary" }}
     />
   );

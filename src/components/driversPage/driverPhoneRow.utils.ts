@@ -7,7 +7,7 @@ export interface DriverToday {
   kind: TodayKind;
   /** "Today: full day", "Today: shift A", "Today: not marked". */
   line: string;
-  tone: "muted" | "bad" | "warn";
+  tone: "muted" | "danger" | "warning";
 }
 
 /**
@@ -17,11 +17,11 @@ export interface DriverToday {
  */
 export function driverToday(mark: AttendanceDayDriver | undefined): DriverToday | null {
   if (!mark) return null;
-  if (mark.status === "ABSENT") return { kind: "absent", line: "Today: absent", tone: "bad" };
-  if (mark.status === "LEAVE") return { kind: "leave", line: "Today: on leave", tone: "warn" };
+  if (mark.status === "ABSENT") return { kind: "absent", line: "Today: absent", tone: "danger" };
+  if (mark.status === "LEAVE") return { kind: "leave", line: "Today: on leave", tone: "warning" };
   if (mark.status === "HOLIDAY") return { kind: "holiday", line: "Today: holiday", tone: "muted" };
   if (mark.status === "PRESENT") return { kind: "present", line: "Today: present", tone: "muted" };
-  if (mark.shifts.length === 0) return { kind: "unmarked", line: "Today: not marked", tone: "warn" };
+  if (mark.shifts.length === 0) return { kind: "unmarked", line: "Today: not marked", tone: "warning" };
   if (mark.shifts.length >= mark.shift_count) return { kind: "full", line: "Today: full day", tone: "muted" };
   const shifts = [...mark.shifts].sort();
   return {

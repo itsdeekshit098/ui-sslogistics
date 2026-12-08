@@ -4,7 +4,7 @@ import { Skeleton } from "@ui/components/skeleton";
 import { Money } from "@ui/components/money";
 import { DataTable } from "@ui/patterns/dataTable";
 import { formatCurrency, formatMonth } from "@/lib/format";
-import { PhoneListRow } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
 import type { SalaryRow, SalarySheet } from "./salariesPage.types";
 import { missingPay, salaryBadge, salaryLines } from "./salariesPhone.utils";
 import { Missing, Part, PartLabel, Parts, PartValue, Summary, SummaryFigure, SummaryLabel } from "./salariesPhone.styled";
@@ -57,7 +57,8 @@ export function SalaryPhoneSummary({ sheet, loading }: { sheet?: SalarySheet; lo
 function SalaryPhoneRow({ row }: { row: SalaryRow }) {
   const badge = salaryBadge(row);
   return (
-    <PhoneListRow
+    <ListRow
+      variant="bare"
       testId={`salary-row-${row.driver_id}`}
       title={row.name}
       lines={[

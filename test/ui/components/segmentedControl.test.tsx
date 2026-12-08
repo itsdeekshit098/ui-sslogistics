@@ -76,13 +76,15 @@ describe("SegmentedControl styles", () => {
     { key: "open", label: "Open" },
   ];
 
-  it("is a grey track on desktop and on phones, with taller segments on phones", () => {
+  it("is a grey track on desktop, and the phone design's 36px track on phones", () => {
     render(<SegmentedControl items={items} value="all" onValueChange={() => {}} />);
     const group = screen.getByRole("radiogroup");
     expect(isInUiLayer(group)).toBe(true);
     expect(styleOf(group)["background-color"]).toBe("var(--muted)");
-    expect(styleOf(group, { media: phone })["background-color"]).toBeUndefined();
-    expect(styleOf(screen.getByRole("radio", { name: "Open" }), { media: phone })["padding-block"]).toBe("0.625rem");
+    expect(styleOf(group, { media: phone })["background-color"]).toBe("var(--m-seg-track)");
+    const segment = styleOf(screen.getByRole("radio", { name: "Open" }), { media: phone });
+    expect(segment["min-height"]).toBe("calc(var(--m-seg-height) - 0.375rem)");
+    expect(segment["font-size"]).toBe("var(--m-text-secondary)");
   });
 
   it("marks the selected segment", () => {

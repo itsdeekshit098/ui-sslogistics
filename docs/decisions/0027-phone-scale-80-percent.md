@@ -1,6 +1,6 @@
 # 0027 — Phone screens draw at 80% of the browser's size
 
-- **Status:** Accepted
+- **Status:** Superseded by [0030](0030-phone-scale-drawn-at-full-size.md)
 - **Date:** 2026-12-06
 - **Area:** every web screen below 768px. `src/app/globals.css` (root font size and the iPhone field rule), `src/ui/icons/icon.styles.ts`, `src/ui/icons/createIcon.tsx`. The Flutter app follows when it gets the phone design.
 

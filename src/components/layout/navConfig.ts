@@ -18,6 +18,7 @@ import {
   HandCoinsIcon,
 } from "@ui/icons";
 import { canRoleAccessPage, type UserRole } from "@/lib/routePermissions";
+import type { Tone } from "@ui/styles/tone";
 
 export type NavItem = {
   name: string;
@@ -28,6 +29,8 @@ export type NavItem = {
   short?: string;
   /** Phone "+" button colour — the Flutter app's module colour. */
   accent?: string;
+  /** The tint of its tile on the phone's More screen and Home. */
+  tone?: Tone;
   /** Other route roots that belong to this item (e.g. funding detail pages
    * are reached from Loans, so they light up Loans in the nav). */
   alsoMatches?: string[];
@@ -46,14 +49,14 @@ export const navSections: NavSection[] = [
     label: "Operations",
     items: [
       { name: "Dashboard", href: "/admin", icon: LayoutDashboardIcon, enabled: true },
-      { name: "Vehicles", href: "/admin/vehicles", accent: "#2563eb", icon: TruckIcon, enabled: true },
-      { name: "Diesel Records", short: "Diesel", href: "/admin/diesel-records", accent: "#ea580c", icon: FuelIcon, enabled: true },
-      { name: "Repair Records", short: "Repairs", href: "/admin/repair-records", accent: "#dc2626", icon: WrenchIcon, enabled: true },
-      { name: "Warranty", href: "/admin/warranty", accent: "#e11d48", icon: PackageIcon, enabled: true },
-      { name: "Technicians", href: "/admin/technicians", accent: "#059669", icon: UserCogIcon, enabled: true },
-      { name: "Drivers", href: "/admin/drivers", accent: "#16a34a", icon: UsersIcon, enabled: true },
-      { name: "Attendance", href: "/admin/attendance", accent: "#0d9488", icon: CalendarIcon, enabled: true },
-      { name: "Trips", href: "/admin/trip-bookings", accent: "#d97706", icon: ClockIcon, enabled: true },
+      { name: "Vehicles", href: "/admin/vehicles", tone: "primary", accent: "#2563eb", icon: TruckIcon, enabled: true },
+      { name: "Diesel Records", short: "Diesel", href: "/admin/diesel-records", tone: "orange", accent: "#ea580c", icon: FuelIcon, enabled: true },
+      { name: "Repair Records", short: "Repairs", href: "/admin/repair-records", tone: "danger", accent: "#dc2626", icon: WrenchIcon, enabled: true },
+      { name: "Warranty", href: "/admin/warranty", tone: "warning", accent: "#e11d48", icon: PackageIcon, enabled: true },
+      { name: "Technicians", href: "/admin/technicians", tone: "teal", accent: "#059669", icon: UserCogIcon, enabled: true },
+      { name: "Drivers", href: "/admin/drivers", tone: "violet", accent: "#16a34a", icon: UsersIcon, enabled: true },
+      { name: "Attendance", href: "/admin/attendance", tone: "success", accent: "#0d9488", icon: CalendarIcon, enabled: true },
+      { name: "Trips", href: "/admin/trip-bookings", tone: "info", accent: "#d97706", icon: ClockIcon, enabled: true },
     ],
   },
   {
@@ -61,24 +64,24 @@ export const navSections: NavSection[] = [
     items: [
       {
         name: "Loans",
-        href: "/admin/loans",
+        href: "/admin/loans", tone: "primary",
         icon: LandmarkIcon,
         enabled: true,
         accent: "#1e40af",
         alsoMatches: ["/admin/fundings"],
       },
-      { name: "Clients", href: "/admin/clients", accent: "#9333ea", icon: Building2Icon, enabled: true },
-      { name: "Firms & Owners", href: "/admin/entities", accent: "#7c3aed", icon: UserIcon, enabled: true },
-      { name: "Bank Accounts", href: "/admin/bank-accounts", accent: "#0f766e", icon: WalletIcon, enabled: true },
-      { name: "Salaries", href: "/admin/salaries", accent: "#059669", icon: HandCoinsIcon, enabled: true },
+      { name: "Clients", href: "/admin/clients", tone: "violet", accent: "#9333ea", icon: Building2Icon, enabled: true },
+      { name: "Firms & Owners", short: "Firms", href: "/admin/entities", tone: "orange", accent: "#7c3aed", icon: UserIcon, enabled: true },
+      { name: "Bank Accounts", short: "Banks", href: "/admin/bank-accounts", tone: "teal", accent: "#0f766e", icon: WalletIcon, enabled: true },
+      { name: "Salaries", href: "/admin/salaries", tone: "success", accent: "#059669", icon: HandCoinsIcon, enabled: true },
     ],
   },
   {
     label: "Administration",
     items: [
-      { name: "Activity Log", href: "/admin/activity-log", accent: "#0d9488", icon: ActivityIcon, enabled: true },
-      { name: "Sessions", href: "/admin/sessions", accent: "#0d9488", icon: ShieldIcon, enabled: true },
-      { name: "Settings", href: "/admin/settings", accent: "#64748b", icon: SettingsIcon, enabled: true },
+      { name: "Activity Log", short: "Activity", href: "/admin/activity-log", tone: "neutral", accent: "#0d9488", icon: ActivityIcon, enabled: true },
+      { name: "Sessions", href: "/admin/sessions", tone: "neutral", accent: "#0d9488", icon: ShieldIcon, enabled: true },
+      { name: "Settings", href: "/admin/settings", tone: "neutral", accent: "#64748b", icon: SettingsIcon, enabled: true },
     ],
   },
 ];

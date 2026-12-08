@@ -91,7 +91,7 @@ const eslintConfig = defineConfig([
         {
           patterns: [
             {
-              group: ["@ui/components/*/*", "@ui/patterns/*/*"],
+              group: ["@ui/components/*/*", "@ui/patterns/*/*", "@ui/mobile/*/*"],
               message:
                 "Import a component from its folder entry (e.g. @ui/components/button), not a file inside it.",
             },

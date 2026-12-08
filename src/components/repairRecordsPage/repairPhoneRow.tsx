@@ -3,7 +3,8 @@
 import { NumberPlate } from "@ui/components/numberPlate";
 import { Money } from "@ui/components/money";
 import { formatDayMonth, labelFromCode } from "@/lib/format";
-import { Inline, PartIcon, PhoneListRow } from "@/components/phoneList";
+import { Inline, PartIcon } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
 import type { RepairRecordWithVehicle } from "./repairRecordsPage.types";
 
 /** What a repair was for, in a few words: its issues, or its category when none were picked. */
@@ -19,10 +20,11 @@ export function RepairPhoneRow({ repair: r, showVehicle }: { repair: RepairRecor
   const plate = showVehicle ? r.vehicles?.vehicle_number : null;
   const why = [r.technicians?.name, r.description?.trim()].filter(Boolean).join(" · ");
   return (
-    <PhoneListRow
+    <ListRow
+      variant="bare"
       testId={`repair-row-${r.id}`}
       icon={<PartIcon text={`${r.issues.join(" ")} ${r.category}`} />}
-      tone={open ? "warn" : "done"}
+      tone={open ? "warning" : "neutral"}
       title={repairTitle(r)}
       lines={[
         plate ? (

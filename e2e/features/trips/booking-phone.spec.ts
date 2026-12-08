@@ -24,12 +24,12 @@ test("New booking on a phone says what is missing and lines up", async ({ page }
   const route = await sheet.getByText("Route", { exact: true }).boundingBox();
   expect(Math.abs(swap!.y + swap!.height / 2 - (route!.y + route!.height / 2))).toBeLessThan(4);
 
-  // One edge for the fields and the footer buttons: 1.25rem, which the
-  // phone scale (80%, decision 0027) draws at 16px.
+  // One edge for the fields and the footer buttons: 1.25rem, drawn at 20px
+  // now that phones draw at the browser's size (decision 0030).
   const field = await sheet.locator("#booking-customer-name").boundingBox();
   const cancel = await sheet.getByRole("button", { name: "Cancel" }).boundingBox();
-  expect(field!.x).toBe(16);
-  expect(cancel!.x).toBe(16);
+  expect(field!.x).toBe(20);
+  expect(cancel!.x).toBe(20);
 
   // A picked chip says so.
   await sheet.getByRole("button", { name: "Tomorrow" }).click();

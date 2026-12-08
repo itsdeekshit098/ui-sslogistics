@@ -1,5 +1,6 @@
 "use client";
 
+import { useOpenFromLink } from "@/hooks/useOpenFromLink";
 import { formatAmount } from "@/lib/format";
 import { PhoneVehicle } from "@/components/phoneVehicle";
 import { specializationsList, techniciansList } from "@/store/lists";
@@ -329,6 +330,9 @@ export function RepairRecordsPage() {
     setEditRecord(null);
     setModalOpen(true);
   };
+
+  // The phone's Add new sheet links here with ?new=repair.
+  useOpenFromLink({ repair: openCreate }, canEdit);
 
   const openEdit = (record: RepairRecordWithVehicle) => {
     setModalMode("edit");
