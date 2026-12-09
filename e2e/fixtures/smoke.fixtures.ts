@@ -21,6 +21,39 @@ const PAGED_LIST_PATHS = new Set([
   "/api/vehicle-owners",
 ]);
 
+/** Home's figures for an admin, fixed so screenshots are stable. */
+export const HOME_SUMMARY = {
+  today: "2026-12-08",
+  today_stats: {
+    trips_on_road: 1,
+    drivers_marked: 4,
+    drivers_to_mark: 8,
+    vehicles_active: 6,
+    vehicles_total: 8,
+    vehicles_papers_due: 1,
+    diesel_litres_month: 1240,
+  },
+  needs_you: {
+    trips_to_close: 1,
+    drivers_unmarked: 4,
+    bookings_without_driver: 1,
+    documents_expiring: 1,
+    documents_expired: 0,
+    emis_overdue: 1,
+  },
+  money: {
+    clients_owe: 506751,
+    clients_with_dues: 5,
+    loans_outstanding: 5539150,
+    emis_overdue_amount: 41300,
+    emis_due_this_month: 3,
+  },
+  coming_up: [
+    { id: 1, customer_name: "Anitha Rao", from_location: "Kukatpally", to_location: "Tirupati", start_date: "2026-12-12", end_date: "2026-12-14", vehicle_number: "TS09UB4521", driver_name: "Ravi Kumar" },
+    { id: 2, customer_name: "Kakatiya Textiles", from_location: "Warangal", to_location: "Hyderabad", start_date: "2026-12-18", end_date: null, vehicle_number: null, driver_name: null },
+  ],
+};
+
 const PLAIN_ARRAY_LIST_PATHS = new Set(["/api/lenders", "/api/lookups"]);
 
 export async function installSmokeMocks(page: Page): Promise<void> {
@@ -120,6 +153,14 @@ export async function installSmokeMocks(page: Page): Promise<void> {
         status: 200,
         contentType: "application/json",
         body: JSON.stringify(successfulJson({ data: [], total: 0 })),
+      });
+    }
+
+    if (path === "/api/home/summary" && method === "GET") {
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(successfulJson(HOME_SUMMARY)),
       });
     }
 

@@ -24,21 +24,29 @@
   --page-max-width: 120rem;
 }
 
-/* Phone scale. Below 768px the root font size is 80% of the browser's, so
-   everything sized in rem (text, spacing, bars, tiles) and every icon
-   (`src/ui/icons/icon.styles.ts`) draws at 80%: 16px text becomes 12.8px. The
-   user chose this look over the full size (decision 0027). Desktop keeps the
-   browser's root size, so its pixels do not change. Sizes on phone screens
-   are written in rem, never px, so they follow this. */
-@media (max-width: 767px) {
-  html {
-    font-size: 80%;
-  }
+/* Phone scale. Phones draw at the browser's own size: the phone design is
+   drawn at 1:1 for real phones, so a design px is 1/16 rem (decision 0030,
+   which replaced the 80% phone root of 0027). Phone sizes are still written
+   in rem, from the --m-* tokens, never px. */
+
+/* The colour iOS paints behind the clock in the iPhone home-screen app
+   (StatusTint in app/layout.styled.ts): the colour of the page's top bar, so
+   the clock area and the bar read as one: the card colour, which is also the
+   top of sign-in, the public site and Version. Home's header is navy. */
+:root {
+  --m-status-tint: var(--m-appbar);
+}
+body:has([data-testid="mobile-dashboard"]) {
+  --m-status-tint: var(--m-navy);
+}
+.dark body:has([data-testid="mobile-dashboard"]) {
+  --m-status-tint: #0b1428;
 }
 
 /* iPhone Safari zooms the whole page into any field whose text is under 16px
-   and leaves it zoomed. At the phone scale fields would be 12.8px, so on iOS
-   (the only browser with -webkit-touch-callout) they keep 16px text. */
+   and leaves it zoomed. Phone fields are 16px already; this keeps the smaller
+   desktop field sizes (14px) from triggering it on iOS (the only browser with
+   -webkit-touch-callout). */
 @supports (-webkit-touch-callout: none) {
   @media (max-width: 767px) {
     input:not([type="checkbox"]):not([type="radio"]),
@@ -135,7 +143,7 @@
     height: 2.875rem !important;
     border-radius: var(--m-radius-control) !important;
   }
-  button[aria-label="Filters"] {
+  button[aria-label="Filters"]:not([data-ui="bar-icon"]) {
     height: 2.875rem !important;
     min-width: 2.875rem;
     border-radius: var(--m-radius-control) !important;
@@ -178,21 +186,26 @@ body:has([data-ui="empty-state-action"]) [data-ui="floating-action-button"] {
   display: none;
 }
 
-/* Phone pages end 16px above the bottom bar. Pages with the floating "+"
-   (56px, 16px up) get room for that too, so the last card is never stuck
-   behind it. */
+/* The phone bottom bar is a floating navy pill (BottomBar, decision 0031):
+   --m-nav-height tall and --m-nav-bottom up from the screen's bottom edge. On
+   an iPhone with a home indicator it sits a little into the 34pt inset, as
+   iOS's own floating tab bars do. --m-bottom-nav is then its top edge less
+   the inset, so everything that sits on --mobile-bottom-clearance +
+   --m-bottom-nav (page padding, the Save bar, toasts) clears it. The raised
+   "+" stands above the pill, so phone pages end 24px above the pill's top. */
 body:has([data-testid="admin-bottom-nav"]) {
-  --m-bottom-nav: 4rem;
+  --m-nav-offset: max(var(--m-nav-bottom), calc(env(safe-area-inset-bottom, 0px) - 0.625rem));
+  --m-bottom-nav: calc(var(--m-nav-offset) + var(--m-nav-height) - var(--mobile-bottom-clearance, 0px));
 }
 @media (max-width: 767px) {
   /* "body" lifts this above the layout's own padding (a styled-components
      class of equal weight that loads later and would otherwise win, leaving
      the last card under the bottom bar). */
   /* --m-action-bar is the height of a docked phone action bar (Save /
-     Discard), set by PhoneActionBar while it is shown; 0 otherwise. The
+     Discard), set by ActionBar (@ui/mobile/actionBar) while it is shown; 0 otherwise. The
      scroll padding keeps a focused or scrolled-to row clear of both bars. */
   body [data-testid="admin-main"] {
-    padding-bottom: calc(var(--mobile-bottom-clearance, 0px) + var(--m-bottom-nav) + var(--m-action-bar, 0px) + 1rem);
+    padding-bottom: calc(var(--mobile-bottom-clearance, 0px) + var(--m-bottom-nav) + var(--m-action-bar, 0px) + 1.5rem);
     scroll-padding-bottom: calc(var(--mobile-bottom-clearance, 0px) + var(--m-bottom-nav) + var(--m-action-bar, 0px) + 0.5rem);
   }
   body:has([data-ui="floating-action-button"]) [data-testid="admin-main"] {
@@ -293,6 +306,12 @@ body:has([data-testid="admin-bottom-nav"]) {
   body {
     overscroll-behavior-y: none;
     overflow: hidden;
+  }
+
+  /* In the iPhone home-screen app 100dvh stops short of the screen's bottom
+     edge, and the html behind it would show as a white band under the page. */
+  html {
+    background-color: var(--background);
   }
 
   body {

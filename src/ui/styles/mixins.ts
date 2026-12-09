@@ -1,7 +1,7 @@
 import { css, type RuleSet } from "styled-components";
 import { media } from "../tokens/media";
 import type { Keyframes } from "styled-components";
-import { color, fontSize, lineHeight, motion } from "../tokens/tokens";
+import { color, fontSize, lineHeight, motion, type PhoneTypeStep } from "../tokens/tokens";
 
 /**
  * Font size plus its matching line height (Tailwind's `text-sm`, `text-xs`…).
@@ -23,6 +23,16 @@ export const text = (step: keyof typeof fontSize) => css`
 export const setLeading = (value: number) => css`
   --tw-leading: ${value};
   line-height: ${value};
+`;
+
+/**
+ * One step of the phone type ramp (`phoneType` in tokens.ts): size, line
+ * height and weight together, e.g. `${phoneText(phoneType.row)}`.
+ */
+export const phoneText = (step: PhoneTypeStep) => css`
+  font-size: ${step.size};
+  line-height: ${step.leading};
+  font-weight: ${step.weight};
 `;
 
 /** Colour/background/border changes ease in over the standard duration. */

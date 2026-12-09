@@ -13,12 +13,15 @@ import { createPortal } from "react-dom";
 import { XIcon } from "../../icons";
 import { Highlight } from "../highlight";
 import { Spinner } from "../spinner";
+import { useIsMobile } from "../../hooks/useIsMobile";
 import {
   ClearButton,
   CustomLeadingIcon,
   Empty,
   Field,
+  FieldBox,
   GroupLabel,
+  InlineListbox,
   LeadingIcon,
   TrailingSpinner,
   Listbox,
@@ -75,6 +78,10 @@ const Combobox = <TOption,>({
   fieldSize,
 }: ComboboxProps<TOption>) => {
   const generatedId = useId();
+  // On a phone the list opens inside the form, under its field, rather than
+  // floating over the page: with the keyboard up the floating list had no
+  // reliable room and could land on its own field and label.
+  const inline = useIsMobile();
   const inputId = id ?? generatedId;
   const listboxId = `${inputId}-listbox`;
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -96,7 +103,7 @@ const Combobox = <TOption,>({
   const [dropdownRect, setDropdownRect] = useState<DOMRect | null>(null);
 
   useEffect(() => {
-    if (open && rootRef.current) {
+    if (open && !inline && rootRef.current) {
       const measure = () => {
         const next = rootRef.current?.getBoundingClientRect();
         if (!next) return;
@@ -147,19 +154,22 @@ const Combobox = <TOption,>({
       const handle = requestAnimationFrame(() => setDropdownRect(null));
       return () => cancelAnimationFrame(handle);
     }
-  }, [open]);
+  }, [open, inline]);
 
   // On a phone the keyboard eats half the screen, so a field left mid-form has
   // a sliver of room either side for its options. Once the keyboard has slid
   // up, scroll the field to the top of its container (keeping the label in
   // view via scroll-margin) so the list drops into the space beneath it.
   useEffect(() => {
-    if (!open || !window.matchMedia("(pointer: coarse)").matches) return;
+    if (!open || !(inline || window.matchMedia("(pointer: coarse)").matches)) return;
+    // A picker that narrows a list (in a phone search) is already at the top
+    // of the page; scrolling it there would push the tabs off the screen.
+    if (rootRef.current?.closest('[data-ui="phone-search"]')) return;
     const timer = window.setTimeout(() => {
       rootRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
     }, 300);
     return () => window.clearTimeout(timer);
-  }, [open]);
+  }, [open, inline]);
 
   useEffect(() => {
     const handlePointerDown = (event: PointerEvent) => {
@@ -370,95 +380,8 @@ const Combobox = <TOption,>({
     };
   };
 
-  return (
-    <Root
-      data-ui="combobox"
-      ref={rootRef}
-      className={className}
-      onBlur={(event) => {
-        const nextFocusedElement = event.relatedTarget;
-        if (
-          nextFocusedElement instanceof Node &&
-          (rootRef.current?.contains(nextFocusedElement) ||
-            listboxRef.current?.contains(nextFocusedElement))
-        ) {
-          return;
-        }
-        setOpen(false);
-      }}
-    >
-      {icon === undefined ? (
-        <LeadingIcon size={16} />
-      ) : (
-        icon !== null && <CustomLeadingIcon aria-hidden>{icon}</CustomLeadingIcon>
-      )}
-      <Field
-        fieldSize={fieldSize}
-        ref={inputRef}
-        id={inputId}
-        role="combobox"
-        aria-autocomplete="list"
-        aria-controls={listboxId}
-        aria-expanded={listShown}
-        aria-invalid={invalid}
-        aria-busy={loading || undefined}
-        aria-activedescendant={
-          listShown && activeIndex >= 0 ? `${inputId}-option-${activeIndex}` : undefined
-        }
-        autoComplete="off"
-        disabled={disabled}
-        data-testid={dataTestId}
-        placeholder={placeholder}
-        value={inputValue}
-        onFocus={() => {
-          if (clearingRef.current) {
-            clearingRef.current = false;
-            return;
-          }
-          if (programmaticFocusRef.current) {
-            programmaticFocusRef.current = false;
-            return;
-          }
-          if (!openOnFocus) return;
-          setSearchText(selectedLabel);
-          setHighlightedIndex(0);
-          setOpen(true);
-        }}
-        onChange={(event) => {
-          setSearchText(event.target.value);
-          typed(event.target.value, debounce);
-          setHighlightedIndex(0);
-          setOpen(true);
-        }}
-        onKeyDown={handleKeyDown}
-        className={inputClassName}
-        $invalid={!!invalid}
-        $withIcon={icon !== null}
-      />
-      {shouldShowClear && (
-        <ClearButton
-          variant="ghost"
-          type="button"
-          aria-label="Clear selection"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={clearSelection}
-        >
-          <XIcon size={16} />
-        </ClearButton>
-      )}
-      {loading ? <TrailingSpinner aria-hidden><Spinner size="sm" /></TrailingSpinner> : <TrailingIcon size={16} />}
-
-      {listShown &&
-            !disabled &&
-        dropdownRect &&
-        createPortal(
-          <Listbox
-            data-ui="combobox-listbox"
-            ref={listboxRef}
-            id={listboxId}
-            role="listbox"
-            $placement={placement(dropdownRect)}
-          >
+  const listItems = (
+    <>
             {shownOptions.length > 0 ? (
               shownOptions.map((option, index) => {
                 const optionValue = getOptionValue(option);
@@ -522,6 +445,108 @@ const Combobox = <TOption,>({
               <Empty>{loading ? loadingMessage : emptyMessage}</Empty>
             )}
             {footer}
+    </>
+  );
+
+  return (
+    <Root
+      data-ui="combobox"
+      ref={rootRef}
+      className={className}
+      onBlur={(event) => {
+        const nextFocusedElement = event.relatedTarget;
+        if (
+          nextFocusedElement instanceof Node &&
+          (rootRef.current?.contains(nextFocusedElement) ||
+            listboxRef.current?.contains(nextFocusedElement))
+        ) {
+          return;
+        }
+        setOpen(false);
+      }}
+    >
+      <FieldBox>
+      {icon === undefined ? (
+        <LeadingIcon size={16} />
+      ) : (
+        icon !== null && <CustomLeadingIcon aria-hidden>{icon}</CustomLeadingIcon>
+      )}
+      <Field
+        fieldSize={fieldSize}
+        ref={inputRef}
+        id={inputId}
+        role="combobox"
+        aria-autocomplete="list"
+        aria-controls={listboxId}
+        aria-expanded={listShown}
+        aria-invalid={invalid}
+        aria-busy={loading || undefined}
+        aria-activedescendant={
+          listShown && activeIndex >= 0 ? `${inputId}-option-${activeIndex}` : undefined
+        }
+        autoComplete="off"
+        disabled={disabled}
+        data-testid={dataTestId}
+        placeholder={placeholder}
+        value={inputValue}
+        onFocus={() => {
+          if (clearingRef.current) {
+            clearingRef.current = false;
+            return;
+          }
+          if (programmaticFocusRef.current) {
+            programmaticFocusRef.current = false;
+            return;
+          }
+          if (!openOnFocus) return;
+          setSearchText(selectedLabel);
+          setHighlightedIndex(0);
+          setOpen(true);
+        }}
+        onChange={(event) => {
+          setSearchText(event.target.value);
+          typed(event.target.value, debounce);
+          setHighlightedIndex(0);
+          setOpen(true);
+        }}
+        onKeyDown={handleKeyDown}
+        className={inputClassName}
+        $invalid={!!invalid}
+        $withIcon={icon !== null}
+      />
+      {shouldShowClear && (
+        <ClearButton
+          variant="ghost"
+          type="button"
+          data-ui="combobox-clear"
+          aria-label="Clear selection"
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={clearSelection}
+        >
+          <XIcon size={16} />
+        </ClearButton>
+      )}
+      {loading ? <TrailingSpinner aria-hidden><Spinner size="sm" /></TrailingSpinner> : <TrailingIcon size={16} data-ui="combobox-chevron" />}
+      </FieldBox>
+
+      {listShown && !disabled && inline && (
+        <InlineListbox data-ui="combobox-listbox" ref={listboxRef} id={listboxId} role="listbox">
+          {listItems}
+        </InlineListbox>
+      )}
+      {listShown &&
+        !disabled &&
+        !inline &&
+        dropdownRect &&
+        createPortal(
+          <Listbox
+            data-ui="combobox-listbox"
+            ref={listboxRef}
+            id={listboxId}
+            role="listbox"
+            $placement={placement(dropdownRect)}
+          >
+            {listItems}
           </Listbox>,
           document.body,
         )}

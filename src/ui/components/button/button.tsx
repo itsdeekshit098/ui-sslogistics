@@ -35,6 +35,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
     $fullWidth: fullWidth,
     $justify: justify,
     "data-ui": "button",
+    "data-variant": variant ?? "default",
   };
 
   if (asChild) {

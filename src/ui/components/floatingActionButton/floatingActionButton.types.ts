@@ -26,6 +26,10 @@ export interface PhoneBarButtonProps
   label: string;
   icon: ReactNode;
   testId?: string;
+  /** A small count on the icon, e.g. how many filters are on; 0 or unset draws none. */
+  count?: number;
+  /** Work it started is under way (a download): a spinner in place of the icon, and it can't be pressed again. */
+  loading?: boolean;
   /** Lets it be a `<Menu>` trigger, which positions and focuses from it. */
   ref?: React.Ref<HTMLElement>;
 }

@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@ui/components/select";
+import { FormCard } from "@ui/components/formCard";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import {
@@ -134,7 +135,7 @@ const BankAccountForm: React.FC<{
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{isEdit ? "Edit Bank Account" : "Add Bank Account"}</ModalTitle>
+        <ModalTitle>{isMobile ? (isEdit ? "Edit bank account" : "Add bank account") : isEdit ? "Edit Bank Account" : "Add Bank Account"}</ModalTitle>
         <ModalDescription>
           One of our own accounts — used to record which account a loan&rsquo;s
           EMI mandate debits from. Not a lender, and not tied to any payment.
@@ -143,6 +144,7 @@ const BankAccountForm: React.FC<{
 
       <ModalBody>
         <Grid>
+          <FormCard>
           <FieldStack label="Held By" required htmlFor="bank-account-holder" error={fieldErrors.holderEntityId}>
             <Combobox<Entity>
               id="bank-account-holder"
@@ -254,6 +256,7 @@ const BankAccountForm: React.FC<{
               />
             )}
           </FieldStack>
+          </FormCard>
         </Grid>
 
         {submitError && (
@@ -265,7 +268,7 @@ const BankAccountForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update" : "Add", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: loading ? "Saving..." : isMobile ? "Save account" : isEdit ? "Update" : "Add", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
 
       <EntityModal

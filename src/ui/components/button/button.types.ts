@@ -6,7 +6,9 @@ export type ButtonVariant =
   | "outline"
   | "secondary"
   | "ghost"
-  | "link";
+  | "link"
+  /** A soft blue tint with blue text: a small action beside a phone row ("Pay", "Renew"). */
+  | "tonal";
 
 export type ButtonSize = "default" | "sm" | "lg" | "icon";
 

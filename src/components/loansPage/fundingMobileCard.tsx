@@ -1,12 +1,13 @@
 "use client";
 
 import { HandCoinsIcon } from "@ui/icons";
-import { Badge } from "@ui/components/badge";
 import { Money } from "@ui/components/money";
+import { ListRow } from "@ui/mobile/listRow";
 import { formatDate } from "@/lib/format";
 import type { Funding } from "./loansPage.types";
 import { fundingDue, rateWords } from "./loanPhoneRow.utils";
-import { Amount, Lead, Line, Main, Row, Side, Title } from "./loanMobileCard.styled";
+
+const ICON_TONE = { bad: "danger", warn: "warning", neutral: "primary", done: "neutral" } as const;
 
 /**
  * One private funding in the phone list: who, at what rate since when, and on
@@ -18,21 +19,18 @@ export function FundingMobileCard({ funding }: { funding: Funding }) {
   const rate = rateWords(funding.current_rate, funding.interest_mode);
   const name = lent ? (funding.counterparty?.name ?? "Money lent") : (funding.lenders?.name ?? "Private funding");
   return (
-    <Row data-testid={`funding-card-${funding.id}`}>
-      <Lead $tone={due.tone} aria-hidden="true">
-        <HandCoinsIcon size={20} />
-      </Lead>
-      <Main>
-        <Title>{name}</Title>
-        <Line>{[rate, `since ${formatDate(funding.start_date)}`].filter(Boolean).join(" · ")}</Line>
-        {!lent && funding.borrower && <Line>for {funding.borrower.name}</Line>}
-      </Main>
-      <Side>
-        <Amount>
-          <Money value={funding.computed?.principal_outstanding ?? 0} />
-        </Amount>
-        <Badge variant={due.variant}>{due.label}</Badge>
-      </Side>
-    </Row>
+    <ListRow
+      variant="bare"
+      testId={`funding-card-${funding.id}`}
+      icon={<HandCoinsIcon size={20} />}
+      tone={ICON_TONE[due.tone]}
+      title={name}
+      lines={[
+        [rate, `since ${formatDate(funding.start_date)}`].filter(Boolean).join(" · "),
+        !lent && funding.borrower ? `for ${funding.borrower.name}` : null,
+      ]}
+      amount={<Money value={funding.computed?.principal_outstanding ?? 0} />}
+      badge={{ label: due.label, variant: due.variant }}
+    />
   );
 }

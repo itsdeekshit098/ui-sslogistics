@@ -35,7 +35,10 @@ beforeAll(() => {
   window.addEventListener(
     "click",
     (e) => {
-      if ((e.target as Element | null)?.closest?.("a[download]")) {
+      const link = (e.target as Element | null)?.closest?.("a[download]") as HTMLAnchorElement | null;
+      // A tracked link is fetched by the page itself (with a spinner); leave it to it.
+      if (link?.dataset.download === "tracked") return;
+      if (link) {
         appTookLink = e.defaultPrevented;
         e.preventDefault();
       }
@@ -83,7 +86,11 @@ afterEach(() => {
   delete navigator.canShare;
 });
 
-/** What became of the press: the share sheet with this file, or a real download. */
+/**
+ * What became of the press: the share sheet with this file, or a real download.
+ * "link" is a plain link the home-screen handler takes; "blob" a file the page
+ * fetched and saved itself (a tracked link with a spinner, a zip, a CSV).
+ */
 async function expectOutcome(phone: Phone, fileName: string, kind: "link" | "blob") {
   if (phone === "iphone") {
     if (kind === "link") expect(appTookLink).toBe(true);
@@ -107,7 +114,7 @@ describe.each<Phone>(["iphone", "android"])("Download in the home-screen app on 
     onPhone(phone);
     render(<DocumentPreviewModal isOpen onClose={() => {}} filePath="vehicles/AP1/rc.pdf" label="RC" />);
     fireEvent.click(screen.getByLabelText("Download document"));
-    await expectOutcome(phone, "server-name.pdf", "link");
+    await expectOutcome(phone, "server-name.pdf", "blob");
   });
 
   it("attachments list: a row's Download", async () => {
@@ -115,7 +122,7 @@ describe.each<Phone>(["iphone", "android"])("Download in the home-screen app on 
     render(<AttachmentsPanel ownerType="vehicle" ownerId={1} canManage={false} accept="*" layout="list" />);
     const [first] = await screen.findAllByLabelText("Download file");
     fireEvent.click(first);
-    await expectOutcome(phone, "front.jpg", "link");
+    await expectOutcome(phone, "front.jpg", "blob");
   });
 
   it("attachment preview: Download (inside a dialog)", async () => {
@@ -124,7 +131,7 @@ describe.each<Phone>(["iphone", "android"])("Download in the home-screen app on 
     const [view] = await screen.findAllByLabelText("View file");
     fireEvent.click(view);
     fireEvent.click(await screen.findByLabelText("Download"));
-    await expectOutcome(phone, "front.jpg", "link");
+    await expectOutcome(phone, "front.jpg", "blob");
   });
 
   it("photos: select, then Download (n) as a zip", async () => {

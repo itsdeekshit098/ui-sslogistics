@@ -50,8 +50,8 @@ test("a tapped tab opens at once with loading cards, then its trips", async ({ p
   await page.goto("/admin/trip-bookings");
   await expect(page.getByText("Customer 1")).toBeVisible();
 
-  await page.getByRole("tab", { name: /Completed/ }).click();
-  await expect(page.getByRole("tab", { name: /Completed/ })).toHaveAttribute("aria-selected", "true");
+  await page.getByRole("radio", { name: /Done/ }).click();
+  await expect(page.getByRole("radio", { name: /Done/ })).toHaveAttribute("aria-checked", "true");
   await expect(page.getByLabel("Loading trips")).toBeVisible();
   await expect(page.getByText("Customer 1")).toHaveCount(0);
   await expect(page.getByLabel("Refreshing trips")).toHaveCount(0);

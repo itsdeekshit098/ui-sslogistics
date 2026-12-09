@@ -1,21 +1,28 @@
 "use client";
 
 import { useState } from "react";
-import { BadgeCheckIcon, CheckCircleIcon, HandCoinsIcon, MoreHorizontalIcon, ReceiptIcon, UndoIcon, XCircleIcon } from "@ui/icons";
-import { Alert } from "@ui/components/alert";
+import { AlertTriangleIcon, BadgeCheckIcon, CalendarIcon, CheckCircleIcon, CheckIcon, ClockIcon, HandCoinsIcon, MoreHorizontalIcon, ReceiptIcon, UndoIcon, XCircleIcon } from "@ui/icons";
+import { Button } from "@ui/components/button";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { ActionBar } from "@ui/mobile/actionBar";
+import { FactList } from "@ui/mobile/factList";
+import { ListRow } from "@ui/mobile/listRow";
+import { RecordHero } from "@ui/mobile/recordHero";
+import { SectionCard } from "@ui/mobile/sectionCard";
+import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { Struck } from "./loanDetailPhone.styled";
 import { Badge } from "@ui/components/badge";
 import { Box } from "@ui/components/box";
-import { FloatingActionButton, PhoneBarButton } from "@ui/components/floatingActionButton";
+import { PhoneBarButton } from "@ui/components/floatingActionButton";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { Menu } from "@ui/components/menu";
 import { Money } from "@ui/components/money";
-import { NumberPlate } from "@ui/components/numberPlate";
 import { Skeleton } from "@ui/components/skeleton";
-import { Tabs, tabPanelProps } from "@ui/components/tabs";
+import { tabPanelProps } from "@ui/components/tabs";
 import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { DataTable } from "@ui/patterns/dataTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
-import { formatCurrency, formatDate, labelFromCode } from "@/lib/format";
+import { formatCurrency, formatDate, formatDayMonth, formatMonth, labelFromCode } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
 import {
   getLoanStatusLabel,
@@ -34,34 +41,32 @@ import {
   progressPercent,
 } from "@/components/loansPage/loansPage.utils";
 import { loanKindLine } from "@/components/loansPage/loanPhoneRow.utils";
-import { installmentLine, interestText, isOpen, ordinal, overdueNote } from "./loanDetailPhone.utils";
+import { installmentKind, installmentLine, interestText, isOpen, ordinal, overdueNote, type InstallmentLookKind } from "./loanDetailPhone.utils";
 import {
-  Amount,
   ErrorText,
   FactLabel,
   Facts,
-  FactValue,
-  Figure,
-  Fill,
   Head,
   HeadRow,
-  Hint,
   Label,
-  Line,
-  Main,
-  Name,
-  No,
-  NoteSpace,
   Page,
   Panel,
-  Row,
   ShowPaid,
-  Side,
-  Sub,
   TabBody,
-  Title,
   Track,
 } from "@/components/phoneDetail";
+
+const LOOK: Record<InstallmentLookKind, { icon: React.ReactNode; tone: "danger" | "success" | "warning" | "neutral"; lineTone: "danger" | "muted" | "warning" }> = {
+  late: { icon: <AlertTriangleIcon size={20} />, tone: "danger", lineTone: "danger" },
+  paid: { icon: <CheckIcon size={20} />, tone: "success", lineTone: "muted" },
+  partial: { icon: <CheckIcon size={20} />, tone: "warning", lineTone: "warning" },
+  upcoming: { icon: <CalendarIcon size={20} />, tone: "neutral", lineTone: "muted" },
+  off: { icon: <CheckIcon size={20} />, tone: "neutral", lineTone: "muted" },
+};
+
+function installmentLook(i: LoanInstallment) {
+  return LOOK[installmentKind(i)];
+}
 
 export interface LoanDetailPhoneProps {
   loan: Loan;
@@ -107,21 +112,6 @@ export function LoanDetailPhone({
   const settled = installments.filter((i) => !isOpen(i));
   const schedule = showPaid ? [...open, ...settled] : open;
 
-  const sub = [
-    plate ? null : loanKindLine(loan),
-    loan.loan_number ? `Loan no. ${loan.loan_number}` : null,
-    loan.entities ? `in the name of ${loan.entities.name}` : null,
-    loan.disbursed_amount != null && loan.disbursed_amount !== loan.principal_amount
-      ? `disbursed ${formatCurrency(loan.disbursed_amount)}`
-      : null,
-    loan.bank_accounts
-      ? `debits from ${formatBankAccountLabel(loan.bank_accounts, loan.bank_accounts.entities?.name)}${
-          loan.mandate_type ? ` (${getMandateTypeLabel(loan.mandate_type)})` : ""
-        }`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   const scheduleColumns: ColumnDef<LoanInstallment>[] = [
     {
@@ -186,7 +176,6 @@ export function LoanDetailPhone({
     <Page>
       {canManage && active && (
         <>
-          <FloatingActionButton label="Record payment" icon={null} onClick={() => onPay("EMI", nextOpen)} testId="loan-record-payment" />
           <Menu
             label="Loan actions"
             items={[
@@ -199,79 +188,69 @@ export function LoanDetailPhone({
         </>
       )}
 
-      <Head>
-        <HeadRow>
-          {plate && <NumberPlate>{plate}</NumberPlate>}
-          <Badge variant={active ? "success-subtle" : "secondary"}>{getLoanStatusLabel(loan.status)}</Badge>
-          {loan.outstanding_override != null && <Badge variant="outline">Overridden</Badge>}
-        </HeadRow>
-        <Name level={2}>{loan.lenders?.name ?? labelFromCode(loan.loan_type)}</Name>
-        {sub && <Sub>{sub}</Sub>}
-      </Head>
-
       <LoadingOverlay busy={refreshing}>
-        <Panel data-testid="loan-outstanding">
-          <Label>Outstanding</Label>
-          <Figure>
-            <Money value={balance.outstanding} />
-          </Figure>
-          <Track>
-            <Fill $width={`${progressPercent(balance.installments_paid, loan.total_installments)}%`} />
-          </Track>
-          <Hint>
-            {balance.installments_paid} of {loan.total_installments} EMIs paid
-            {balance.final_due_date ? ` · last EMI ${formatDate(balance.final_due_date)}` : ""}
-          </Hint>
-          {loan.outstanding_override != null && (
-            <Hint>
-              Set to match the lender&rsquo;s statement; the schedule works out to{" "}
-              <Money value={balance.total_payable - balance.total_paid} />.
-            </Hint>
-          )}
-          {note && (
-            <NoteSpace>
-              <Alert tone="danger" size="sm" title={note.title}>
-                {note.detail}
-              </Alert>
-            </NoteSpace>
-          )}
-        </Panel>
+        <RecordHero
+          testId="loan-outstanding"
+          eyebrow={[plate ? labelFromCode(loan.loan_type) : loanKindLine(loan), loan.loan_number].filter(Boolean).join(" · ")}
+          badge={
+            balance.overdue_count > 0 ? (
+              <Badge variant="destructive-subtle">{balance.overdue_count} overdue</Badge>
+            ) : (
+              <Badge variant={active ? "success-subtle" : "secondary"}>{getLoanStatusLabel(loan.status)}</Badge>
+            )
+          }
+          title={loan.lenders?.name ?? labelFromCode(loan.loan_type)}
+          subtitle={[plate ? spacedPlate(plate) : null, loan.entities?.name].filter(Boolean).join(" · ") || null}
+          tiles={[
+            { id: "left", value: <Money value={balance.outstanding} />, label: loan.outstanding_override != null ? "Left to pay (as the lender says)" : "Left to pay" },
+            { id: "emi", value: <Money value={loan.emi_amount} />, label: `EMI on the ${ordinal(loan.emi_day_of_month)}` },
+          ]}
+          note={
+            note
+              ? { icon: <AlertTriangleIcon size={16} />, content: `${note.title} ${note.detail}`.trim(), tone: "danger" }
+              : loan.bank_accounts
+                ? {
+                    icon: <ClockIcon size={16} />,
+                    content: `${loan.mandate_type ? getMandateTypeLabel(loan.mandate_type) : "Debit"} from ${formatBankAccountLabel(loan.bank_accounts, loan.bank_accounts.entities?.name)}`,
+                    tone: "plain",
+                  }
+                : null
+          }
+          progress={{
+            percent: progressPercent(balance.installments_paid, loan.total_installments),
+            start: `${balance.installments_paid} of ${loan.total_installments} EMIs paid`,
+            end: balance.final_due_date ? `Ends ${formatMonth(balance.final_due_date.slice(0, 7))}` : null,
+          }}
+        />
       </LoadingOverlay>
 
-      <Panel>
-        <Facts>
-          <Box>
-            <FactLabel>Principal</FactLabel>
-            <FactValue>
-              <Money value={loan.principal_amount} />
-            </FactValue>
-          </Box>
-          <Box>
-            <FactLabel>Total payable</FactLabel>
-            <FactValue>
-              <Money value={balance.total_payable} />
-            </FactValue>
-          </Box>
-          <Box>
-            <FactLabel>Interest</FactLabel>
-            <FactValue>
-              {interestText(flatRoiFromSchedule(loan.principal_amount, balance.total_payable, loan.total_installments))}
-            </FactValue>
-          </Box>
-          <Box>
-            <FactLabel>EMI</FactLabel>
-            <FactValue>
-              <Money value={loan.emi_amount} /> on the {ordinal(loan.emi_day_of_month)}
-            </FactValue>
-          </Box>
-        </Facts>
-      </Panel>
+      <SectionCard>
+        <FactList
+          items={[
+            { id: "principal", label: "Principal", value: <Money value={loan.principal_amount} /> },
+            { id: "payable", label: "Total payable", value: <Money value={balance.total_payable} /> },
+            {
+              id: "interest",
+              label: "Interest",
+              value: interestText(flatRoiFromSchedule(loan.principal_amount, balance.total_payable, loan.total_installments)),
+            },
+            ...(loan.disbursed_amount != null && loan.disbursed_amount !== loan.principal_amount
+              ? [{ id: "disbursed", label: "Disbursed", value: <Money value={loan.disbursed_amount} /> }]
+              : []),
+            ...(loan.outstanding_override != null
+              ? [{ id: "schedule", label: "The schedule says", value: <Money value={balance.total_payable - balance.total_paid} /> }]
+              : []),
+          ]}
+        />
+      </SectionCard>
 
-      <Tabs
-        idPrefix="loan-phone"
+      <SegmentedControl
+        aria-label="Show"
+        idPrefix="loan-phone-tab"
+        fullWidth
         items={[
           { key: "schedule", label: "Schedule" },
-          { key: "payments", label: "Payments", badge: payments.length },
+          { key: "payments", label: "Payments", count: payments.length || undefined },
         ]}
         value={tab}
         onValueChange={setTab}
@@ -287,24 +266,22 @@ export function LoanDetailPhone({
               rowActions={scheduleActions}
               emptyMessage={settled.length > 0 ? "Every EMI is paid." : "No schedule yet."}
               mobileCard={(i) => {
-                const line = installmentLine(i, today);
+                const look = installmentLook(i);
+                const line = i.status === "PENDING" ? null : installmentLine(i, today);
                 return (
-                  <Row data-testid={`installment-${i.installment_no}`}>
-                    <No>#{i.installment_no}</No>
-                    <Main>
-                      <Title>{formatDate(i.due_date)}</Title>
-                      {line && <Line>{line}</Line>}
-                    </Main>
-                    <Side>
-                      <Amount>
-                        <Money value={i.amount_due} />
-                      </Amount>
-                      {/* A wall of blue "Pending" badges would drown the one that is late. */}
-                      <Badge variant={i.status === "PENDING" ? "secondary" : installmentStatusVariant(i.status)}>
-                        {INSTALLMENT_STATUS_LABELS[i.status]}
-                      </Badge>
-                    </Side>
-                  </Row>
+                  <ListRow
+                    variant="bare"
+                    testId={`installment-${i.installment_no}`}
+                    icon={look.icon}
+                    tone={look.tone}
+                    title={`EMI ${i.installment_no} · ${formatDayMonth(i.due_date)}`}
+                    lines={[
+                      line ? { content: line, tone: look.lineTone } : null,
+                      i.status === "PAID" ? null : formatCurrency(i.amount_remaining > 0 ? i.amount_remaining : i.amount_due),
+                    ]}
+                    amount={i.status === "PAID" || i.status === "PARTIAL" ? <Money value={i.amount_paid} /> : undefined}
+                    badge={{ label: i.status === "PENDING" ? "Upcoming" : INSTALLMENT_STATUS_LABELS[i.status], variant: i.status === "PENDING" ? "secondary" : installmentStatusVariant(i.status) }}
+                  />
                 );
               }}
             />
@@ -316,21 +293,19 @@ export function LoanDetailPhone({
               rowActions={paymentActions}
               emptyMessage="No payments recorded yet."
               mobileCard={(p) => (
-                <Row data-testid={`payment-${p.id}`} $struck={p.is_reversed}>
-                  <Main>
-                    <Title $struck={p.is_reversed}>{getPaymentTypeLabel(p.payment_type)}</Title>
-                    <Line>
-                      {[formatDate(p.paid_on), p.reference ?? p.payment_method, p.notes].filter(Boolean).join(" · ")}
-                    </Line>
-                  </Main>
-                  <Side>
-                    <Amount $struck={p.is_reversed}>
-                      <Money value={p.amount} />
-                    </Amount>
-                    {p.is_reversal && <Badge variant="outline">Reversal</Badge>}
-                    {p.is_reversed && <Badge variant="secondary">Reversed</Badge>}
-                  </Side>
-                </Row>
+                <ListRow
+                  variant="bare"
+                  testId={`payment-${p.id}`}
+                  icon={p.is_reversal || p.is_reversed ? <UndoIcon size={20} /> : <ReceiptIcon size={20} />}
+                  tone={p.is_reversed || p.is_reversal ? "neutral" : "success"}
+                  title={getPaymentTypeLabel(p.payment_type)}
+                  lines={[
+                    [formatDayMonth(p.paid_on), p.reference ?? p.payment_method].filter(Boolean).join(" · "),
+                    p.notes ? { content: p.notes, clamp: true } : null,
+                  ]}
+                  amount={p.is_reversed ? <Struck><Money value={p.amount} /></Struck> : <Money value={p.amount} />}
+                  badge={p.is_reversal ? { label: "Reversal", variant: "outline" } : p.is_reversed ? { label: "Reversed", variant: "secondary" } : null}
+                />
               )}
             />
           )}
@@ -341,6 +316,18 @@ export function LoanDetailPhone({
           </ShowPaid>
         )}
       </TabBody>
+
+      {canManage && active && (
+        <ActionBar
+          testId="loan-actions"
+          summary={nextOpen ? <Money value={nextOpen.amount_remaining > 0 ? nextOpen.amount_remaining : nextOpen.amount_due} /> : null}
+          detail={nextOpen ? `EMI ${nextOpen.installment_no} · ${formatDayMonth(nextOpen.due_date)}` : null}
+        >
+          <Button onClick={() => onPay("EMI", nextOpen)} data-testid="loan-record-payment">
+            Record payment
+          </Button>
+        </ActionBar>
+      )}
     </Page>
   );
 }

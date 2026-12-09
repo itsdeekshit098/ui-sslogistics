@@ -7,6 +7,8 @@ export interface PageHeaderPrimaryAction {
   disabled?: boolean;
   /** Shown as a tooltip (desktop) or tap bubble (phone) while disabled. */
   disabledReason?: string;
+  /** A shorter word for the phone top bar ("Book" for "New booking"). */
+  phoneLabel?: string;
   /** Applied to the desktop button; the phone floating button gets `${testId}-fab`. */
   testId?: string;
 }

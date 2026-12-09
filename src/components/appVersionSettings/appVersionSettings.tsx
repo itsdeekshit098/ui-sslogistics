@@ -12,7 +12,7 @@ import { SettingsCardSkeleton } from "@/components/settingsCardSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { SmartphoneIcon } from "@ui/icons";
-import { PhoneListRow } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
 import { AppVersionSettingsCard, AppVersionStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./appVersionSettings.styled";
 
 interface AppVersionConfig {
@@ -90,11 +90,12 @@ export function AppVersionSettings() {
     <AppVersionSettingsCard data-testid="app-version-settings-card">
       {isMobile ? (
         <CardHeader>
-          <PhoneListRow
+          <ListRow
+            variant="bare"
             testId="app-version-status-banner"
             icon={<SmartphoneIcon size={20} />}
-            tone={isOn ? "warn" : "neutral"}
-            title="Required app version"
+            tone={isOn ? "warning" : "primary"}
+            title={isMobile ? "Force app update" : "Required app version"}
             lines={[
               isOn
                 ? `Enforced. Builds below ${config?.minAndroidVersionCode} must update before they can be used.`
@@ -124,7 +125,7 @@ export function AppVersionSettings() {
             : "Force update is OFF — no minimum version enforced."}
         </AppVersionStatusBanner>}
 
-        <FormField label={isMobile ? "Minimum version code" : "Minimum Android versionCode"} htmlFor="min-version-code" error={!isValidVersionCode ? "Must be a positive whole number, or blank." : undefined}>
+        <FormField label={isMobile ? "Lowest Android version allowed" : "Minimum Android versionCode"} htmlFor="min-version-code" error={!isValidVersionCode ? "Must be a positive whole number, or blank." : undefined}>
           {(control) => (
             <Input {...control}
               type="number"
@@ -138,7 +139,7 @@ export function AppVersionSettings() {
           )}
         </FormField>
 
-        <FormField label="Message shown to users (optional)" htmlFor="app-version-message">
+        <FormField label={isMobile ? "Message people will see" : "Message shown to users (optional)"} htmlFor="app-version-message">
           {(control) => (
             <Textarea {...control}
               placeholder="A new version is available. Please update to continue."

@@ -38,6 +38,8 @@ import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Box } from "@ui/components/box";
+import { FormCard } from "@ui/components/formCard";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Grid, Grid2, Grid3, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledButton, StyledButton2, StyledInput, StyledInput2, StyledLabel, StyledModalContent, StyledPackageIcon, StyledSelectTrigger, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledTextarea, StyledZapIcon, StyledError } from "./repairModal.styled";
 import { formatDate } from "@/lib/format";
 
@@ -103,6 +105,7 @@ const RepairForm: React.FC<{
   onTechnicianAdded,
   onSpecializationAdded,
 }) => {
+  const isMobile = useIsMobile();
   const vehicleEmptyMessage = useVehicleEmptyMessage();
   const { toast } = useOptionalToast();
   const dispatch = useAppDispatch();
@@ -492,7 +495,7 @@ const RepairForm: React.FC<{
     <>
       <ModalHeader>
         <ModalTitle>
-          {isEdit ? "Edit Repair Record" : "New Repair Record"}
+          {isMobile ? (isEdit ? "Edit repair" : "Log a repair") : isEdit ? "Edit Repair Record" : "New Repair Record"}
         </ModalTitle>
         <ModalDescription>
           {isEdit
@@ -503,6 +506,7 @@ const RepairForm: React.FC<{
 
       <ModalBody>
         <Stack>
+          <FormCard title="What happened">
           {/* ── Vehicle ── */}
           <FormField label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId}>
             <>
@@ -566,7 +570,7 @@ const RepairForm: React.FC<{
           {/* ── Category (radio-style cards) ── */}
           <Stack2>
             <StyledLabel>
-              Category
+              {isMobile ? "Kind" : "Category"}
               {!isEdit && <StyledText>*</StyledText>}
             </StyledLabel>
 
@@ -626,7 +630,7 @@ const RepairForm: React.FC<{
           {/* ── Sub-issues (Combobox) ── */}
           {formData.category && (
             <Stack2>
-              <StyledLabel htmlFor="repair-issues">Specific Issues</StyledLabel>
+              <StyledLabel htmlFor="repair-issues">{isMobile ? "Problems" : "Specific Issues"}</StyledLabel>
               <Combobox
                 id="repair-issues"
                 placeholder={
@@ -722,9 +726,12 @@ const RepairForm: React.FC<{
             </Stack2>
           )}
 
+          </FormCard>
+
+          <FormCard title="Who fixed it">
           {/* ── Technician & Cost ── */}
           <Grid3>
-            <FormField label="Technician" required htmlFor="technicianId" error={fieldErrors.technicianId}>
+            <FormField label={isMobile ? "Mechanic" : "Technician"} required htmlFor="technicianId" error={fieldErrors.technicianId}>
               <Combobox
                 id="technicianId"
                 options={technicians}
@@ -783,7 +790,7 @@ const RepairForm: React.FC<{
           </Grid3>
 
           {/* ── Description ── */}
-          <FormField label="Description / Notes" htmlFor="description">
+          <FormField label={isMobile ? "Details" : "Description / Notes"} htmlFor="description">
             {(control) => (
               <Textarea {...control}
                 placeholder="Describe the work done or parts replaced..."
@@ -794,6 +801,9 @@ const RepairForm: React.FC<{
             )}
           </FormField>
 
+          </FormCard>
+
+          <FormCard title="Parts" description="Parts with a warranty show in Warranty">
           {/* ── Parts Toggle ── */}
           <Box>
             <Row8
@@ -1133,8 +1143,11 @@ const RepairForm: React.FC<{
             )}
           </Box>
 
+          </FormCard>
+
           {/* ── Status Toggle (edit only) ── */}
           {isEdit && (
+            <FormCard title="Status">
             <Row14>
               <Box>
                 <StyledBox4>Status</StyledBox4>
@@ -1153,6 +1166,7 @@ const RepairForm: React.FC<{
                 {formData.status === "Open" ? "Mark Closed" : "Reopen"}
               </StyledButton2>
             </Row14>
+            </FormCard>
           )}
         </Stack>
 
@@ -1167,7 +1181,7 @@ const RepairForm: React.FC<{
       {/* ── Footer ── */}
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update Record" : "Save Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: loading ? "Saving..." : isMobile ? "Save repair" : isEdit ? "Update Record" : "Save Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
 
       {/* ── Stacked Add Technician Modal ── */}

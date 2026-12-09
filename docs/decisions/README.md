@@ -54,5 +54,10 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0024](0024-installments-with-history-are-never-deleted.md) | An installment with payment history is never deleted | Accepted | 2026-11-30 |
 | [0025](0025-activity-log-for-admins-only.md) | The activity log is for admins only | Accepted | 2026-11-30 |
 | [0026](0026-phone-redesign.md) | Phones get their own design: a bottom bar, one-card lists, counts on Home | Accepted | 2026-12-05 |
-| [0027](0027-phone-scale-80-percent.md) | Phone screens draw at 80% of the browser's size (root font 80%, icons in rem) | Accepted | 2026-12-06 |
+| [0027](0027-phone-scale-80-percent.md) | Phone screens draw at 80% of the browser's size (root font 80%, icons in rem) | Superseded by 0030 | 2026-12-06 |
 | [0028](0028-home-screen-app.md) | The portal can be put on a phone's home screen and opens full screen from there | Accepted | 2026-12-07 |
+| [0029](0029-ios-status-bar-tint.md) | The home-screen app colours the iPhone clock area with a thin fixed strip | Accepted | 2026-12-07 |
+| [0030](0030-phone-scale-drawn-at-full-size.md) | Phone screens draw at the browser's own size again (replaces 0027) | Accepted | 2026-12-08 |
+| [0031](0031-phone-bar-with-add-new-and-home-summary.md) | Phone bar: Home, Trips, "+", Attendance, More; Home from one summary call | Accepted | 2026-12-08 |
+| [0032](0032-phone-search-opens-a-list.md) | Phone search opens one list already searched; no cross-module search yet | Accepted | 2026-12-08 |
+| [0033](0033-phone-parts-in-src-ui-mobile.md) | Phone-only parts live in `src/ui/mobile` (amends 0009) | Accepted | 2026-12-08 |

@@ -47,11 +47,13 @@ for (const [screen, viewport] of [
       await expect(page.getByText("Expired")).toBeVisible();
       await expect(page.getByText("No repairs recorded.")).toBeVisible();
     } else {
-      // A phone shows the fill as a row, and each history under its own tab.
+      // A phone shows each history under its own tab; the fill is a row under Diesel.
+      await expect(page.getByTestId("vehicle-tile-mileage")).not.toContainText("no fills yet");
+      await page.getByRole("radio", { name: /Diesel/ }).click();
       await expect(page.getByText("40 L", { exact: true })).toBeVisible();
       await expect(page.getByText("₹3,800")).toBeVisible();
-      await expect(page.getByText("Expired").first()).toBeVisible();
-      await page.getByRole("tab", { name: /Repairs/ }).click();
+      await expect(page.getByTestId("vehicle-tile-insurance")).toContainText(/Ended/);
+      await page.getByRole("radio", { name: /Repairs/ }).click();
       await expect(page.getByText("No repairs recorded.")).toBeVisible();
     }
     for (const path of ["diesel-records", "repair-records", "trip-bookings", "loans"]) {

@@ -61,7 +61,8 @@ export const Row3 = styled(Box)`
 
 export const StyledBox = styled(Box)`
   position: sticky;
-  top: 0;
+  /* Below the navy strip behind the clock in the iPhone home-screen app. */
+  top: env(safe-area-inset-top, 0px);
   z-index: 50;
   flex-shrink: 0;
   padding: 0.65rem 0;

@@ -1,5 +1,7 @@
 "use client";
 
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
+import { useSearchParams } from "next/navigation";
 import { driversList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
 import { TruncatedText } from "@ui/components/truncatedText";
@@ -7,10 +9,11 @@ import { useOptionalToast } from "@ui/components/toast";
 import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
-import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
+import { SearchIcon, PencilIcon, SettingsIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { lazyModal } from "@/lib/lazyModal";
+import { todayInIndia } from "@/lib/dateOnly";
 import type { Driver } from "./driversPage.types";
 import type { AttendanceDay } from "@/components/attendancePage/attendancePage.types";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
@@ -28,6 +31,9 @@ import { Box2, Box3, Box4, Box5, Box6, Box7, DriversSearchInput, StyledCheckCirc
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
 const AddDriverModal = lazyModal(() => import("@/components/addDriverModal").then((m) => m.AddDriverModal));
+const ShiftCountModal = lazyModal(() =>
+  import("@/components/attendancePage/shiftCountModal").then((m) => m.ShiftCountModal),
+);
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 const DEFAULT_PAGE_SIZE = 10;
@@ -40,9 +46,11 @@ export function DriversPage() {
   // Edit/delete/status-toggle are admin-tier only (staff can add but not modify existing records).
   const canManage = isAdminRole(userRole);
 
-  const [searchQuery, setSearchQuery] = useState("");
+  // The phone Search screen opens a list with ?search=… already typed.
+  const initialSearch = useSearchParams()?.get("search") ?? "";
+  const [searchQuery, setSearchQuery] = useState(initialSearch);
   // What the list is showing: changing any of these loads it again.
-  const [query, setQuery] = useState({ search: "", page: 1, pageSize: DEFAULT_PAGE_SIZE });
+  const [query, setQuery] = useState({ search: initialSearch, page: 1, pageSize: DEFAULT_PAGE_SIZE });
   const { search: debouncedSearch, page, pageSize } = query;
 
   const params = new URLSearchParams({
@@ -71,6 +79,8 @@ export function DriversPage() {
   const [driverToEdit, setDriverToEdit] = useState<Driver | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
+  // Phones: the driver whose "Shifts a day" sheet is open.
+  const [shiftDriver, setShiftDriver] = useState<{ driver_id: number; name: string; shift_count: 1 | 2 | 3 } | null>(null);
   const remove = useChangeData();
   const toggle = useChangeData();
 
@@ -139,27 +149,29 @@ export function DriversPage() {
         description="Manage your fleet drivers and their details"
         primaryAction={
           canEdit
-            ? { label: isMobile ? "Add driver" : "Add Driver", testId: "drivers-add-btn", onClick: handleAddNew }
+            ? { label: "Add Driver", phoneLabel: "Add", testId: "drivers-add-btn", onClick: handleAddNew }
             : undefined
         }
       />
 
       <Box3 className="ss-panel">
         {/* Search */}
-        <Box4>
-          <Box5>
-            <DriversSearchInput
-              data-testid="drivers-search-input"
-              placeholder={isMobile ? "Search name, phone or DL" : "Search by name, phone, place or DL..."}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              icon={<SearchIcon size={16} />}
-              clearable
-              clearLabel="Clear search"
-              onClear={clearSearch}
-            />
-          </Box5>
-        </Box4>
+        <PhoneSearch label="Search drivers" active={searchQuery !== ""} onCancel={clearSearch}>
+          <Box4>
+            <Box5>
+              <DriversSearchInput
+                data-testid="drivers-search-input"
+                placeholder={isMobile ? "Search name or licence" : "Search by name, phone, place or DL..."}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                icon={<SearchIcon size={16} />}
+                clearable
+                clearLabel="Clear search"
+                onClear={clearSearch}
+              />
+            </Box5>
+          </Box4>
+        </PhoneSearch>
 
         {/* Content */}
         <Box6>
@@ -259,6 +271,9 @@ export function DriversPage() {
                           size={14}
                         />
                       ),
+                    description: (row) =>
+                      row.is_active ? "Hides from attendance; keeps history" : "Shows in attendance and pickers again",
+                    tone: "orange",
                     onClick: (row) => toggleStatus(row),
                     hidden: () => !canManage,
                     testId: (row) => `drivers-toggle-status-btn-${row.id}`,
@@ -267,15 +282,35 @@ export function DriversPage() {
                     key: "edit",
                     label: "Edit driver",
                     icon: <PencilIcon size={14} />,
+                    description: "Name, phone, licence, photo",
                     onClick: (row) => handleEdit(row),
                     hidden: () => !canManage,
                     testId: (row) => `drivers-edit-btn-${row.id}`,
+                  },
+                  {
+                    key: "shifts",
+                    label: "Shifts a day",
+                    icon: <SettingsIcon size={14} />,
+                    tone: "teal",
+                    mobileOnly: true,
+                    description: (row) => {
+                      const count = marks.get(row.id)?.shift_count;
+                      return count ? `Now ${count} · ${["A", "B", "C"].slice(0, count).join(", ")}` : null;
+                    },
+                    onClick: (row) => {
+                      const mark = marks.get(row.id);
+                      if (mark) setShiftDriver({ driver_id: row.id, name: row.name, shift_count: mark.shift_count });
+                    },
+                    // Only drivers on today's roll call, paid by the month, have shifts to set.
+                    hidden: (row) => !canManage || marks.get(row.id)?.pay_type !== "MONTHLY",
+                    testId: (row) => `drivers-shifts-btn-${row.id}`,
                   },
                   {
                     key: "delete",
                     label: "Delete driver",
                     icon: <Trash2Icon size={14} />,
                     variant: "danger",
+                    description: "Only a driver with no records",
                     onClick: (row) => setDeleteTarget(row),
                     hidden: () => !canManage,
                     testId: (row) => `drivers-delete-btn-${row.id}`,
@@ -309,6 +344,12 @@ export function DriversPage() {
         mode="standalone"
       />
 
+      <ShiftCountModal
+        driver={shiftDriver}
+        month={(day.data?.date ?? todayInIndia()).slice(0, 7)}
+        onClose={() => setShiftDriver(null)}
+        onSaved={() => day.reload()}
+      />
       <ConfirmModal
         isOpen={!!deleteTarget}
         onClose={() => {

@@ -42,7 +42,7 @@ async function mockDay(page: Page, save: { fail: boolean }) {
 test.describe("attendance on a phone", () => {
   test.use({ viewport: { width: 360, height: 740 } });
 
-  test("the Save bar is docked, never over the last row, and retries after a failure", async ({ page }) => {
+  test("the Save bar sits above the bottom bar, never over the last row, and retries after a failure", async ({ page }) => {
     const save = { fail: true };
     await mockDay(page, save);
     await page.goto("/admin/attendance");
@@ -61,10 +61,11 @@ test.describe("attendance on a phone", () => {
     const navBox = await page.getByTestId("admin-bottom-nav").boundingBox();
     const lastRow = await page.getByTestId("attendance-row-7").boundingBox();
     expect(barBox && navBox && lastRow).toBeTruthy();
-    // Docked: full width, touching the bottom bar.
-    expect(barBox!.x).toBe(0);
-    expect(barBox!.width).toBe(360);
-    expect(Math.abs(barBox!.y + barBox!.height - navBox!.y)).toBeLessThanOrEqual(1);
+    // A card on the page's 16px edges, just above the bottom bar.
+    expect(barBox!.x).toBe(16);
+    expect(barBox!.width).toBe(360 - 32);
+    expect(barBox!.y + barBox!.height).toBeLessThanOrEqual(navBox!.y);
+    expect(navBox!.y - (barBox!.y + barBox!.height)).toBeLessThanOrEqual(16);
     expect(lastRow!.y + lastRow!.height).toBeLessThanOrEqual(barBox!.y);
 
     await page.getByTestId("attendance-save-btn").click();
@@ -83,5 +84,26 @@ test.describe("attendance on a phone", () => {
     await expect(name).toBeVisible();
     const cut = await name.evaluate((el) => el.scrollWidth > el.clientWidth || getComputedStyle(el).textOverflow === "ellipsis");
     expect(cut).toBe(false);
+  });
+
+  test("search opens under the bar as the full row with a ×, like every list, and the × clears it", async ({ page }) => {
+    await mockDay(page, { fail: false });
+    await page.goto("/admin/attendance");
+    await page.getByTestId("attendance-row-7").waitFor();
+    await page.getByTestId("attendance-search-phone").click();
+    const field = page.getByTestId("attendance-search-input");
+    await expect(field).toBeFocused();
+    await expect(page.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+    const row = page.locator('[data-ui="phone-search"][data-open="true"]');
+    const box = (await row.locator('[data-ui="input"]').boundingBox())!;
+    const close = (await row.getByRole("button", { name: "Close search" }).boundingBox())!;
+    expect(box.x).toBeLessThan(20);
+    expect(close.x + close.width).toBeGreaterThan(340);
+
+    await field.fill("Ravi");
+    await expect(page.getByTestId("attendance-row-7")).toHaveCount(0);
+    await row.getByRole("button", { name: "Close search" }).click();
+    await expect(page.getByTestId("attendance-row-7")).toBeVisible();
+    await expect(row).toHaveCount(0);
   });
 });

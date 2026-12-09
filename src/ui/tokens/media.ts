@@ -16,5 +16,9 @@ export const media = {
   sm: "@media (min-width: 640px)",
   // Below Tailwind's `sm`, where modals turn into bottom sheets.
   narrow: "@media (max-width: 639.98px)",
+  /** The narrowest phones (under 340px): the bottom bar tightens its edges and labels. */
+  tinyPhone: "@media (max-width: 339.98px)",
+  /** Phones under 360px: segmented tab labels drop to 13px. */
+  smallPhone: "@media (max-width: 359.98px)",
   reducedMotion: "@media (prefers-reduced-motion: reduce)",
 } as const;

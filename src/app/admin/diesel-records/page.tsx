@@ -1,11 +1,13 @@
 "use client";
 
+import { useOpenFromLink } from "@/hooks/useOpenFromLink";
 import { formatAmount } from "@/lib/format";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { useOptionalToast } from "@ui/components/toast";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Card } from "@ui/components/card";
 import { Trash2Icon, PencilIcon, RefreshCwIcon } from "@ui/icons";
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { useState, useEffect, useCallback } from "react";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useLoadData } from "@/hooks/useLoadData";
@@ -62,6 +64,8 @@ export default function DieselRecordsPage() {
   );
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
+  // The phone's Add new sheet links here with ?new=fill.
+  useOpenFromLink({ fill: () => setIsCreateOpen(true) });
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
   const isMobile = useIsMobile();
@@ -215,6 +219,12 @@ export default function DieselRecordsPage() {
 
         <>
             <Row>
+              <PhoneSearch
+                label="Search vehicle"
+                active={selectedVehicleId !== ""}
+                onCancel={() => handleVehicleChange("")}
+                testId="diesel-records-search-phone"
+              >
               <DieselRecordsVehicleTypeahead
                 id="diesel-records-vehicle"
                 data-testid="diesel-records-vehicle-typeahead"
@@ -227,11 +237,12 @@ export default function DieselRecordsPage() {
                 }
                 getOptionKeywords={vehicleKeywords}
                 placeholder={
-                  vehiclesLoading ? "Loading vehicles..." : "Search vehicle..."
+                  vehiclesLoading ? "Loading vehicles..." : isMobile ? "Search vehicle" : "Search vehicle..."
                 }
                 emptyMessage={vehicleEmptyMessage}
                 disabled={vehiclesLoading || Boolean(vehiclesError)}
               />
+              </PhoneSearch>
               {vehiclesError && (
                 <StyledButton
                   variant="outline"

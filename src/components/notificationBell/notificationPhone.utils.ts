@@ -1,4 +1,4 @@
-import type { LeadTone } from "@/components/phoneDetail";
+import type { Tone } from "@ui/styles/tone";
 
 export type NotificationKind = "overdue" | "due" | "paid" | "diesel" | "vehicle" | "document" | "trip" | "other";
 
@@ -27,15 +27,15 @@ export function notificationKind(type: string): NotificationKind {
   }
 }
 
-export const KIND_TONE: Record<NotificationKind, LeadTone> = {
-  overdue: "bad",
-  due: "warn",
-  paid: "ok",
-  diesel: "done",
-  vehicle: "done",
-  document: "warn",
-  trip: "neutral",
-  other: "done",
+export const KIND_TONE: Record<NotificationKind, Tone> = {
+  overdue: "danger",
+  due: "warning",
+  paid: "success",
+  diesel: "neutral",
+  vehicle: "neutral",
+  document: "warning",
+  trip: "primary",
+  other: "neutral",
 };
 
 const IST = "Asia/Kolkata";

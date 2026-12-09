@@ -15,10 +15,11 @@ function shortDate(date: string, today: string): string {
   return date.slice(0, 4) === today.slice(0, 4) ? formatDayMonth(date) : formatDate(date);
 }
 
-/** "covered until 13 Dec", or "ended 30 Oct" once it has run out. */
+/** "Till 13 Dec", "Ends 13 Dec" when it ends soon, or "Ended 30 Oct" once it has run out. */
 export function coverLine(item: Pick<WarrantyItem, "warranty_expiry" | "warranty_status">, today: string): string {
   const when = shortDate(item.warranty_expiry, today);
-  return item.warranty_status === "expired" ? `ended ${when}` : `covered until ${when}`;
+  if (item.warranty_status === "expired") return `Ended ${when}`;
+  return item.warranty_status === "expiring_soon" ? `Ends ${when}` : `Till ${when}`;
 }
 
 /** The badge on a part: days left when it is ending soon, Expired, or Active. */
@@ -32,5 +33,5 @@ export function warrantyBadge(
     const label = left === 0 ? "Ends today" : left === 1 ? "1 day left" : `${left} days left`;
     return { label, variant: "warning-subtle" };
   }
-  return { label: "Active", variant: "secondary" };
+  return { label: "Active", variant: "success-subtle" };
 }

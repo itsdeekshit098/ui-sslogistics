@@ -333,6 +333,10 @@ export async function GET(req: Request) {
     if (fcStatus instanceof Response) return fcStatus;
     const insuranceStatus = expiryFilter("insuranceStatus");
     if (insuranceStatus instanceof Response) return insuranceStatus;
+    // "papers=due": vehicles whose FC or insurance has ended or ends soon, the
+    // same papers the home summary counts as needing attention.
+    const papers = searchParams.get("papers")?.trim() ?? "";
+    if (papers && papers !== "due") return apiError("Invalid papers. Allowed value: due", 400);
 
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
@@ -369,6 +373,10 @@ export async function GET(req: Request) {
       query = query.gte("fc_end_date", today).lte("fc_end_date", cutoff);
     } else if (fcStatus === "active") {
       query = query.gt("fc_end_date", cutoff);
+    }
+    if (papers === "due") {
+      // Both dates are the server's own (YYYY-MM-DD), never user text.
+      query = query.or(`fc_end_date.lte.${cutoff},insurance_end_date.lte.${cutoff}`);
     }
     if (insuranceStatus === "expired") {
       query = query.lt("insurance_end_date", today);

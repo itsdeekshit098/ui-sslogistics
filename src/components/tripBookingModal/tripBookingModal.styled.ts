@@ -26,6 +26,11 @@ export const Stack = styled(Box)`
   flex-direction: column;
   gap: 1rem;
   margin-top: 1.5rem;
+  /* Phone sheet: the sections are cards on the grey, 12px apart. */
+  @media (max-width: 639.98px) {
+    gap: 0.75rem;
+    margin-top: 0;
+  }
 `;
 
 export const Grid = styled(Box)`
@@ -180,16 +185,6 @@ export const PhoneSectionRow = styled(Box)`
 `;
 
 /* Chips are thumb targets here: 36px tall, all one size. */
-export const PhoneChips = styled(Box)`
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  & > * {
-    min-height: 2.25rem;
-    padding-inline: 0.875rem;
-  }
-`;
-
 export const PhoneHint = styled(Text)`
   display: block;
   margin-top: -0.5rem;

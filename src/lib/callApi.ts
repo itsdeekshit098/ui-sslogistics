@@ -1,4 +1,4 @@
-import { saveBlob } from "@/lib/saveFile";
+import { fileNameFrom, saveBlob } from "@/lib/saveFile";
 
 /**
  * The one place that talks to our `/api/*` routes from the browser.
@@ -98,7 +98,8 @@ export async function callApi<T>(url: string, options: CallApiOptions = {}): Pro
  */
 export async function downloadFile(
   url: string,
-  fileName: string,
+  /** `null` takes the name the server gave the file. */
+  fileName: string | null,
   { fallbackError = "Couldn't download the file. Try again." }: { fallbackError?: string } = {},
 ): Promise<ApiResult<null>> {
   let res: Response;
@@ -113,6 +114,10 @@ export async function downloadFile(
   }
 
   // A download in a browser tab; the share sheet in the iPhone home-screen app.
-  await saveBlob(await res.blob(), fileName);
+  const name =
+    fileName ||
+    fileNameFrom(res.headers.get("Content-Disposition")) ||
+    decodeURIComponent(new URL(url, window.location.href).pathname.split("/").pop() || "download");
+  await saveBlob(await res.blob(), name);
   return { ok: true, data: null, status: res.status };
 }

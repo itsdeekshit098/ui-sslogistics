@@ -5,7 +5,17 @@ import { color, mix } from "../tokens/tokens";
  * `tone` (what it means) separately from `variant` (how it is drawn), so
  * "danger" looks like danger whether it is an alert, a chip or a toast.
  */
-export type Tone = "neutral" | "primary" | "info" | "success" | "warning" | "danger";
+export type Tone =
+  | "neutral"
+  | "primary"
+  | "info"
+  | "success"
+  | "warning"
+  | "danger"
+  /** Three extra tints for phone icon tiles (clients, diesel, attendance). */
+  | "violet"
+  | "orange"
+  | "teal";
 
 export interface ToneColors {
   /** A filled surface and the readable colour on it. */
@@ -17,6 +27,11 @@ export interface ToneColors {
   border: string;
   /** The tone as a plain accent (an icon, a border, a focus ring). */
   accent: string;
+}
+
+/** A tint-only tone: its solid fill is its text colour. */
+function tint(subtle: string, onSubtle: string): ToneColors {
+  return { solid: onSubtle, onSolid: color.card, subtle, onSubtle, border: mix(onSubtle, 20), accent: onSubtle };
 }
 
 export const toneColors: Record<Tone, ToneColors> = {
@@ -32,7 +47,7 @@ export const toneColors: Record<Tone, ToneColors> = {
     solid: color.primary,
     onSolid: color.primaryForeground,
     subtle: mix(color.primary, 10),
-    onSubtle: color.primary,
+    onSubtle: color.primaryText,
     border: mix(color.primary, 25),
     accent: color.primary,
   },
@@ -68,4 +83,7 @@ export const toneColors: Record<Tone, ToneColors> = {
     border: mix(color.destructive, 20),
     accent: color.destructive,
   },
+  violet: tint(color.violetSubtle, color.violetSubtleForeground),
+  orange: tint(color.orangeSubtle, color.orangeSubtleForeground),
+  teal: tint(color.tealSubtle, color.tealSubtleForeground),
 };

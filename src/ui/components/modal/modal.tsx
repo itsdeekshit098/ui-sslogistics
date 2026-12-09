@@ -16,6 +16,9 @@ import { AlertCircleIcon, AlertTriangleIcon, BadgeCheckIcon, XIcon } from "../..
 import { Alert } from "../alert";
 import { Button } from "../button";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
+import { useSheetExit } from "../../hooks/useSheetExit";
+import { useDragToDismiss } from "../../hooks/useDragToDismiss";
+import { media } from "../../tokens/media";
 import type { Tone } from "../../styles/tone";
 import {
   Body,
@@ -23,11 +26,13 @@ import {
   Content,
   Description,
   ErrorSlot,
+  BodyCard,
   Footer,
   FooterEnd,
   FooterStart,
   Header,
   Overlay,
+  SheetLayer,
   Title,
   TitleIcon,
 } from "./modal.styles";
@@ -60,6 +65,8 @@ const ModalContext = createContext<{
   hideCloseButton: boolean;
   /** Closes unless a save is in progress. */
   requestClose: () => void;
+  /** A stray close (backdrop, Escape, a pull down): asks first when something was typed. */
+  dismiss: () => void;
   /** A footer says a save is in progress. */
   setFooterBusy: (busy: boolean) => void;
   /** Something was typed or picked in the dialog. */
@@ -73,12 +80,16 @@ const ModalContext = createContext<{
   placement: "center",
   hideCloseButton: false,
   requestClose: () => {},
+  dismiss: () => {},
   setFooterBusy: () => {},
   markEdited: () => {},
 });
 
 /** Picking one of these is an answer, like typing: custom pickers fire no input event. */
 const PICKABLE = '[role="option"], [role="gridcell"], [role="radio"], [role="checkbox"], [role="switch"]';
+
+/** Where a dialog becomes a bottom sheet (matches `media.narrow`). */
+const SHEET_QUERY = media.narrow.replace("@media ", "");
 
 const SIZE_WIDTH: Record<ModalSize, string> = {
   sm: "400px",
@@ -153,6 +164,7 @@ export const Modal: FC<ModalProps> = ({
   nested = false,
   disableBackdropClose = false,
   disableEscapeClose = false,
+  standIn = false,
   title,
   description,
   icon,
@@ -216,6 +228,8 @@ export const Modal: FC<ModalProps> = ({
   // this one, closes before this modal does (see useEscapeKey).
   useEscapeKey(dismiss, open && !disableEscapeClose);
   useModalSideEffects(open);
+  // On a phone a copy of the sheet slides away after it closes.
+  const exitRef = useSheetExit(SHEET_QUERY);
 
   if (!open) return null;
 
@@ -248,7 +262,7 @@ export const Modal: FC<ModalProps> = ({
           </ModalTitle>
           {description && <Description>{description}</Description>}
         </Header>
-        <Body aria-busy={busy || undefined}>
+        <Body data-ui="modal-body" aria-busy={busy || undefined}>
           {error && (
             <ErrorSlot>
               <Alert tone="danger" scrollIntoView>
@@ -256,7 +270,7 @@ export const Modal: FC<ModalProps> = ({
               </Alert>
             </ErrorSlot>
           )}
-          {children}
+          <BodyCard>{children}</BodyCard>
         </Body>
         {hasFooter && (
           <Footer data-ui="modal-footer">
@@ -288,6 +302,7 @@ export const Modal: FC<ModalProps> = ({
         placement,
         hideCloseButton,
         requestClose,
+        dismiss,
         setFooterBusy,
         markEdited,
       }}
@@ -320,17 +335,25 @@ export const Modal: FC<ModalProps> = ({
     </ModalContext.Provider>
   );
 
+  const shown = (
+    <SheetLayer ref={exitRef} data-sheet-stand-in={standIn || undefined}>
+      {modalNode}
+    </SheetLayer>
+  );
+
   if (typeof document !== "undefined") {
-    return createPortal(modalNode, document.body);
+    return createPortal(shown, document.body);
   }
 
-  return modalNode;
+  return shown;
 };
 
 export const ModalContent: FC<ModalContentProps> = ({ children, ...rest }) => {
-  const { titleId, pressStartedInside, takePressStartedInside, size, width, height, placement, hideCloseButton, requestClose, markEdited } =
+  const { open, titleId, pressStartedInside, takePressStartedInside, size, width, height, placement, hideCloseButton, requestClose, dismiss, markEdited } =
     useContext(ModalContext);
   const contentRef = useRef<HTMLDivElement>(null);
+  // A phone sheet can be pulled down by its top edge to close it.
+  useDragToDismiss(contentRef, { enabled: open && placement === "center", onDismiss: dismiss, query: SHEET_QUERY });
 
   // Move focus into the dialog on mount so screen readers and keyboard users
   // are immediately placed inside the modal.
@@ -413,7 +436,11 @@ export const ModalContent: FC<ModalContentProps> = ({ children, ...rest }) => {
   );
 };
 
-export const ModalBody: FC<ModalBodyProps> = (props) => <Body {...props} />;
+export const ModalBody: FC<ModalBodyProps> = ({ children, ...props }) => (
+  <Body data-ui="modal-body" {...props}>
+    <BodyCard>{children}</BodyCard>
+  </Body>
+);
 
 export const ModalHeader: FC<ModalHeaderProps> = (props) => <Header {...props} />;
 

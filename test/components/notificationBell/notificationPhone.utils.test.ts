@@ -6,7 +6,7 @@ const TODAY = "2026-12-04";
 describe("notifications on a phone", () => {
   it("knows each type the server sends", () => {
     expect(notificationKind("loan_emi_overdue")).toBe("overdue");
-    expect(KIND_TONE[notificationKind("loan_emi_overdue")]).toBe("bad");
+    expect(KIND_TONE[notificationKind("loan_emi_overdue")]).toBe("danger");
     expect(notificationKind("loan_emi_due")).toBe("due");
     expect(notificationKind("loan_emi_auto_settled")).toBe("paid");
     expect(notificationKind("diesel_record_created")).toBe("diesel");

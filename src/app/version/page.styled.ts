@@ -9,7 +9,7 @@ export const Page = styled(Box)`
   min-height: 100%;
   margin-inline: auto;
   max-width: 32rem;
-  padding: calc(2rem + env(safe-area-inset-top, 0px)) 1rem 2rem;
+  padding: 2rem 1rem;
 `;
 
 export const BackLink = styled(Link)`

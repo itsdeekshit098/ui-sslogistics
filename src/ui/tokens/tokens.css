@@ -49,6 +49,17 @@
   --destructive-subtle-foreground: hsl(0 70% 36%);
   --info-subtle: hsl(197 75% 94%);
   --info-subtle-foreground: hsl(197 90% 22%);
+  /* The primary blue as text (links, tonal buttons): the same as --primary
+     on desktop; a darker blue on phones, where the action blue is too light
+     for small text. */
+  --primary-text: var(--primary);
+  /* Three more tints, used by phone icon tiles (clients, diesel, attendance). */
+  --violet-subtle: #f1ebfe;
+  --violet-subtle-foreground: #6d28d9;
+  --orange-subtle: #ffedd5;
+  --orange-subtle-foreground: #c2410c;
+  --teal-subtle: #ddf3f0;
+  --teal-subtle-foreground: #0f766e;
 
   --card: hsl(0 0% 100%); /* pure white */
   --card-foreground: hsl(218 45% 10%);
@@ -130,25 +141,122 @@
      bottom padding — only has to clear the device's home-indicator inset. */
   --mobile-bottom-clearance: env(safe-area-inset-bottom, 0px);
 
-  /* ─── Phone design ───
-     The web's own corners at phone width (decision 0012): 8px surfaces and
-     sheets, 6px controls and tiles, no card shadows. Only read by
-     phone-width components. */
-  --m-radius-card: 0.5rem;
-  --m-radius-tile: 0.375rem;
-  --m-radius-sheet: 0.5rem;
-  --m-radius-control: 0.375rem;
-  --m-card-shadow: none;
-  /* Height of the app's phone bottom bar above the home indicator; zero
-     until the bar is on screen (globals.css), so pages without it don't pad. */
+  /* ─── Phone design (v2) ───
+     Only read by phone-width parts (src/ui/mobile, onPhone rules, the phone
+     shells in src/components/layout). The design is drawn at 1:1 for real
+     phones, so its px are written here as px / 16 rem (decision 0030). Every
+     phone colour, size and type step lives here, never in a component. */
+
+  /* Edges, gaps and corners */
+  --m-gutter: 1rem;
+  /* How far above the home-indicator inset the phone bottom bar reaches
+     (its top edge, less the inset); zero until the bar is on screen
+     (globals.css), so pages without it don't pad. Everything pinned to the
+     bottom sits on --mobile-bottom-clearance + --m-bottom-nav. */
   --m-bottom-nav: 0px;
-  --m-navy: #12203d;
+  --m-gap-sm: 0.5rem;
+  --m-gap: 0.75rem;
+  --m-gap-lg: 1rem;
+  --m-radius-card: 1rem;
+  --m-radius-hero-card: 1.25rem;
+  --m-radius-tile: 0.875rem;
+  --m-radius-icon: 0.75rem;
+  --m-radius-action: 1.125rem;
+  --m-radius-sheet: 1.5rem;
+  --m-radius-control: 0.75rem;
+  --m-radius-pill: 999px;
+  --m-card-shadow: none;
+  --m-raised-shadow: 0 10px 30px rgb(11 21 51 / 0.1);
+
+  /* Sizes */
+  --m-tap: 2.75rem;
+  --m-row-min: 4rem;
+  --m-icon-tile: 2.5rem;
+  --m-action-tile: 3.5rem;
+  --m-menu-tile: 3.25rem;
+  --m-count: 1.25rem;
+  --m-btn-main: 3.25rem;
+  --m-btn: 2.75rem;
+  --m-btn-sm: 2.25rem;
+  --m-field: 3.25rem;
+  --m-chip: 2.5rem;
+  --m-search: 3rem;
+  --m-seg-height: 2.25rem;
+
+  /* Type ramp: size / line height (weights are in tokens.ts) */
+  --m-text-title: 1.625rem;
+  --m-leading-title: 2rem;
+  --m-text-hero: 2rem;
+  --m-leading-hero: 2.375rem;
+  --m-text-stat: 1.5rem;
+  --m-leading-stat: 1.875rem;
+  --m-text-sheet-title: 1.25rem;
+  --m-leading-sheet-title: 1.625rem;
+  --m-text-bar-title: 1.125rem;
+  --m-leading-bar-title: 1.5rem;
+  --m-text-section: 1.0625rem;
+  --m-leading-section: 1.375rem;
+  --m-text-row: 1rem;
+  --m-leading-row: 1.375rem;
+  --m-text-body: 0.9375rem;
+  --m-leading-body: 1.25rem;
+  --m-text-input: 1rem;
+  --m-text-secondary: 0.875rem;
+  --m-leading-secondary: 1.25rem;
+  --m-text-small: 0.8125rem;
+  --m-leading-group: 1.125rem;
+  --m-leading-small: 1rem;
+  --m-text-caption: 0.75rem;
+  --m-leading-caption: 1rem;
+  --m-text-label: 0.6875rem;
+  --m-leading-label: 0.875rem;
+  --m-text-nav: 0.6875rem;
+  --m-text-nav-narrow: 0.625rem;
+
+  /* Navy surfaces: Home's hero, the summary card, the bottom bar */
+  --m-navy: #0b1533;
+  --m-navy-raised: #18244a;
+  --m-on-navy: #ffffff;
+  --m-on-navy-muted: #a9b6d6;
+  --m-summary-bg: var(--m-navy);
+  --m-hero-bg: var(--m-navy);
+  --m-hero-gradient: var(--m-navy);
   --m-navy-mid: #16305c;
-  --m-hero-gradient: #12203d;
   --m-drawer-gradient: linear-gradient(180deg, #12203d 0%, #16305c 50%, #12203d 100%);
   --m-drawer-text: #cbd5e1;
   --m-drawer-text-muted: #64748b;
   --m-appbar: var(--card);
+  --m-text-tertiary: #7a849c;
+  --m-tile-soft: #f6f8fb;
+  --m-seg-track: #e7ebf1;
+  /* The selected segment's card, which slides between segments on a phone */
+  --m-seg-thumb: var(--card);
+  --m-seg-thumb-edge: transparent;
+  --m-seg-thumb-shadow: 0 1px 3px rgb(11 21 51 / 0.12);
+  --m-seg-slide: 260ms;
+  --m-unread: #f97316;
+
+  /* The bottom bar: a floating navy pill with a raised "+" */
+  --m-nav-bg: var(--m-navy);
+  --m-nav-fg: #9aa8cc;
+  --m-nav-fg-active: #ffffff;
+  --m-nav-active: #1c2a55;
+  --m-nav-height: 4.25rem;
+  --m-nav-tab-height: 3.375rem;
+  --m-nav-tab-radius: 1rem;
+  --m-nav-inset: 0.75rem;
+  --m-nav-inset-narrow: 0.5rem;
+  --m-nav-bottom: 1rem;
+  --m-nav-radius: 1.5rem;
+  --m-nav-shadow: 0 14px 30px rgb(11 21 51 / 0.35);
+  --m-nav-border: transparent;
+  --m-fab-size: 3.5rem;
+  --m-fab-radius: 1.25rem;
+  --m-fab-ring: 4px;
+  --m-fab-lift: -1.875rem;
+  --m-fab-bg: var(--primary);
+  --m-fab-fg: var(--primary-foreground);
+  --m-fab-shadow: 0 10px 22px rgb(47 107 255 / 0.45);
 
   /* ─── Motion ───
      120ms for feedback (hover, focus, press), 180ms for things that open or
@@ -226,6 +334,12 @@
   --destructive-subtle-foreground: hsl(0 85% 76%);
   --info-subtle: hsl(195 40% 15%);
   --info-subtle-foreground: hsl(192 80% 70%);
+  --violet-subtle: color-mix(in oklab, #a78bfa 18%, transparent);
+  --violet-subtle-foreground: #c4b5fd;
+  --orange-subtle: color-mix(in oklab, #fb923c 18%, transparent);
+  --orange-subtle-foreground: #fdba74;
+  --teal-subtle: color-mix(in oklab, #2dd4bf 18%, transparent);
+  --teal-subtle-foreground: #5eead4;
 
   --card: hsl(218 28% 12%); /* one step above background */
   --card-foreground: hsl(218 30% 94%);
@@ -258,6 +372,40 @@
   --skeleton: color-mix(in oklab, var(--foreground) 10%, transparent);
   --skeleton-shine: color-mix(in oklab, var(--foreground) 8%, transparent);
   --popup-border: var(--border);
+}
+
+/* Phone palette (decision 0030). Below 768px the light theme takes the phone
+   design's colours: page, card, ink, the action blue, dividers and the five
+   tone tints. Desktop keeps its own. `:not(.dark)` so the dark theme's
+   values (and the pre-hydration fallback, which comes after) still win. */
+@media (max-width: 767.98px) {
+  :root:not(.dark) {
+    --background: #f4f6fa;
+    --foreground: #0b1220;
+    --card: #ffffff;
+    --card-foreground: #0b1220;
+    --popover: #ffffff;
+    --popover-foreground: #0b1220;
+    --primary: #2f6bff;
+    --primary-foreground: #ffffff;
+    --primary-text: #1f4fd8;
+    --secondary: #eef1f5;
+    --secondary-foreground: #0b1220;
+    --muted: #eef1f5;
+    --muted-foreground: #5b6683;
+    --accent: #eef1f5;
+    --accent-foreground: #0b1220;
+    --border: #e8ecf2;
+    --input: #d3dae5;
+    --success-subtle: #e6f6ec;
+    --success-subtle-foreground: #15803d;
+    --warning-subtle: #fef1dc;
+    --warning-subtle-foreground: #a04a08;
+    --destructive-subtle: #fdecec;
+    --destructive-subtle-foreground: #b91c1c;
+    --info-subtle: #e8efff;
+    --info-subtle-foreground: #1f4fd8;
+  }
 }
 
 /* Pre-hydration fallback: mirrors .dark so the very first paint (before the
@@ -302,6 +450,12 @@
     --destructive-subtle-foreground: hsl(0 85% 76%);
     --info-subtle: hsl(195 40% 15%);
     --info-subtle-foreground: hsl(192 80% 70%);
+    --violet-subtle: color-mix(in oklab, #a78bfa 18%, transparent);
+    --violet-subtle-foreground: #c4b5fd;
+    --orange-subtle: color-mix(in oklab, #fb923c 18%, transparent);
+    --orange-subtle-foreground: #fdba74;
+    --teal-subtle: color-mix(in oklab, #2dd4bf 18%, transparent);
+    --teal-subtle-foreground: #5eead4;
 
     --card: hsl(218 28% 12%);
     --card-foreground: hsl(218 30% 94%);
@@ -339,6 +493,20 @@
     --accent: #273449;
     --border: #334155;
     --input: #334155;
+    --m-navy: #0b1428;
+    --m-navy-raised: #1e293b;
+    --m-nav-bg: #1e293b;
+    --m-nav-border: rgb(255 255 255 / 0.1);
+    --m-nav-active: rgb(255 255 255 / 0.12);
+    --m-nav-shadow: 0 14px 30px rgb(0 0 0 / 0.5);
+    --m-fab-shadow: 0 10px 22px rgb(0 0 0 / 0.5);
+    --m-tile-soft: #273449;
+    --m-seg-track: rgb(148 163 184 / 0.14);
+    --m-seg-thumb: #334155;
+    --m-seg-thumb-edge: rgb(255 255 255 / 0.1);
+    --m-seg-thumb-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+    --m-text-tertiary: #94a3b8;
+    --m-raised-shadow: none;
   }
 }
 @media (max-width: 767.98px) and (prefers-color-scheme: dark) {
@@ -354,5 +522,19 @@
     --accent: #273449;
     --border: #334155;
     --input: #334155;
+    --m-navy: #0b1428;
+    --m-navy-raised: #1e293b;
+    --m-nav-bg: #1e293b;
+    --m-nav-border: rgb(255 255 255 / 0.1);
+    --m-nav-active: rgb(255 255 255 / 0.12);
+    --m-nav-shadow: 0 14px 30px rgb(0 0 0 / 0.5);
+    --m-fab-shadow: 0 10px 22px rgb(0 0 0 / 0.5);
+    --m-tile-soft: #273449;
+    --m-seg-track: rgb(148 163 184 / 0.14);
+    --m-seg-thumb: #334155;
+    --m-seg-thumb-edge: rgb(255 255 255 / 0.1);
+    --m-seg-thumb-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+    --m-text-tertiary: #94a3b8;
+    --m-raised-shadow: none;
   }
 }

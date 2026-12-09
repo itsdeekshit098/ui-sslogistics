@@ -11,6 +11,7 @@ import { MonthPicker } from "@ui/components/monthPicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { Textarea } from "@ui/components/textarea";
 import { LookupSelect } from "@/components/lookupSelect";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { LEDGER_DESCRIPTION_MAX_LENGTH } from "@/components/clientsPage/clientsPage.types";
 import { formatCurrency } from "@/lib/format";
@@ -23,6 +24,8 @@ export interface LedgerEntryModalProps {
   kind: "BILL" | "PAYMENT";
   /** Current outstanding, offered as the default when settling in full. */
   outstanding?: number;
+  /** The client's name, the sheet's title on a phone. */
+  clientName?: string;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -31,11 +34,13 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
   clientId,
   kind,
   outstanding = 0,
+  clientName,
   onClose,
   onSuccess,
 }) => {
   const { toast } = useOptionalToast();
   const isBill = kind === "BILL";
+  const isMobile = useIsMobile();
 
   const [amount, setAmount] = useState<number | null>(null);
   // The business day in India: the UTC date is still "yesterday" until 05:30.
@@ -85,9 +90,11 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{isBill ? "Add Bill" : "Record Payment"}</ModalTitle>
+        <ModalTitle>{isMobile && clientName ? clientName : isBill ? "Add Bill" : "Record Payment"}</ModalTitle>
         <ModalDescription>
-          {isBill
+          {isMobile && clientName
+            ? `${isBill ? "Add a bill" : "Got a payment"}${outstanding > 0.004 ? ` · owes ${formatCurrency(outstanding)}` : ""}`
+            : isBill
             ? "A new bill on this client's account. It adds to whatever is already outstanding."
             : "Money received from this client. It comes off their account — it does not have to match any particular bill."}
         </ModalDescription>
@@ -95,7 +102,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
 
       <ModalBody>
         <Stack>
-          <FormField label="Amount (₹)" required>
+          <FormField label={isMobile ? (isBill ? "Bill amount" : "Amount received") : "Amount (₹)"} required>
             {(control) => (
               <>
                 <MoneyInput
@@ -212,7 +219,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : isBill ? "Add Bill" : "Record Payment", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: loading ? "Saving..." : isMobile ? "Save" : isBill ? "Add Bill" : "Record Payment", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
     </>
   );

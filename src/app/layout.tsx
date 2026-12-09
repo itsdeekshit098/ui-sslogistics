@@ -7,6 +7,7 @@ import { MaintenanceProvider } from "@/context/MaintenanceContext";
 import { MaintenanceGate } from "@/components/maintenanceGate";
 import { StyledComponentsRegistry } from "@ui/styles/registry";
 import { InstallAppListener } from "@/components/installApp";
+import { StatusTint } from "./layout.styled";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -24,8 +25,13 @@ export const metadata: Metadata = {
     apple: "/icons/apple-touch-icon.png?v=2",
   },
   // Opened from the iPhone home screen, the portal runs full screen (see
-  // app/manifest.ts for Android). "default" keeps a solid status bar, so the
-  // top bar is not drawn under the clock.
+  // app/manifest.ts for Android). "default" keeps the page below the clock.
+  // iOS 26/27 blurs the top of a home-screen app unless a full-width fixed
+  // element sits at the top of the page; StatusTint (layout.styled.ts) is
+  // that element, and its colour fills the clock area. "black-translucent"
+  // was tried and dropped: with it iOS always blurs the top (WebKit bug
+  // 317153; decision 0029). iOS reads this once, when the app is added to the
+  // home screen.
   appleWebApp: {
     capable: true,
     title: "SS Logistics",
@@ -77,6 +83,7 @@ export default function RootLayout({
     <html lang="en" suppressHydrationWarning>
       <body className={inter.variable} suppressHydrationWarning>
         <StyledComponentsRegistry>
+          <StatusTint aria-hidden="true" />
           <ThemeProvider
             attribute="class"
             defaultTheme="system"

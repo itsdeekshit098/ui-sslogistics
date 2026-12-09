@@ -14,141 +14,122 @@ export const Body = styled(Box)`
   padding-bottom: 0.5rem;
 `;
 
+export const Head = styled(Box)`
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+`;
+
 export const HeadRow = styled(Box)`
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
+  font-size: var(--m-text-secondary);
+  line-height: var(--m-leading-secondary);
+  color: var(--muted-foreground);
 `;
 
 export const Heading = styled(UiHeading)`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.375rem;
-  margin-top: -0.25rem;
-  font-size: 1.375rem;
-  line-height: 1.25;
-  font-weight: 600;
-  letter-spacing: -0.02rem;
+  font-size: var(--m-text-title);
+  line-height: var(--m-leading-title);
+  font-weight: 700;
+  letter-spacing: -0.02em;
   overflow-wrap: anywhere;
 `;
 
 export const Sub = styled(Text)`
-  font-size: 0.8125rem;
-  line-height: 1.4;
+  font-size: var(--m-text-body);
+  line-height: var(--m-leading-body);
   color: var(--muted-foreground);
+`;
+
+export const Panel = styled(Box)<{ $flush?: boolean }>`
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--m-radius-card);
+  background-color: var(--card);
+  ${(p) =>
+    p.$flush &&
+    css`
+      gap: 0;
+      padding: 0;
+      overflow: hidden;
+    `}
+`;
+
+export const PanelTitle = styled(Paragraph)`
+  font-size: var(--m-text-section);
+  line-height: var(--m-leading-section);
+  font-weight: 600;
 `;
 
 export const Steps = styled(Box)`
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 0.375rem;
-  margin-top: 0.25rem;
 `;
 
-export const Step = styled(Box)<{ $state: StepState }>`
+export const Step = styled(Box)<{ $state: StepState; $first: boolean; $doneBefore: boolean }>`
+  position: relative;
   display: flex;
   min-width: 0;
   flex-direction: column;
+  align-items: center;
   gap: 0.25rem;
-  color: var(--muted-foreground);
+  text-align: center;
+  /* The line to the step before. */
   ${(p) =>
-    p.$state !== "todo" &&
+    !p.$first &&
     css`
-      color: var(--foreground);
+      &::before {
+        content: "";
+        position: absolute;
+        top: 0.6875rem;
+        right: calc(50% + 0.75rem);
+        left: calc(-50% + 0.75rem);
+        height: 2px;
+        background-color: ${p.$doneBefore ? "var(--success)" : "var(--border)"};
+      }
     `}
 `;
 
 export const StepDot = styled(Text)<{ $state: StepState }>`
-  display: block;
-  height: 0.25rem;
-  border-radius: 0.125rem;
-  background-color: var(--muted);
+  display: inline-flex;
+  width: 1.5rem;
+  height: 1.5rem;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--m-text-tertiary);
+  border-radius: 50%;
+  background-color: var(--card);
+  color: var(--success-foreground);
   ${(p) =>
     p.$state === "done" &&
     css`
-      background-color: var(--primary);
+      border-color: var(--success);
+      background-color: var(--success);
     `}
   ${(p) =>
     p.$state === "now" &&
     css`
-      background-color: var(--warning);
+      border-color: var(--primary);
+      box-shadow: inset 0 0 0 4px var(--primary);
     `}
 `;
 
 export const StepLabel = styled(Text)`
-  font-size: 0.75rem;
+  font-size: var(--m-text-small);
+  line-height: var(--m-leading-small);
   font-weight: 600;
-  line-height: 1.3;
 `;
 
 export const StepSub = styled(Text)`
-  font-size: 0.6875rem;
-  line-height: 1.3;
+  font-size: var(--m-text-caption);
+  line-height: var(--m-leading-caption);
   color: var(--muted-foreground);
-`;
-
-export const Section = styled(Box)`
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  padding: 0.75rem 0.875rem;
-  border: 1px solid var(--border);
-  border-radius: var(--m-radius-card);
-`;
-
-export const SectionTitle = styled(Paragraph)`
-  font-size: 0.9375rem;
-  font-weight: 600;
-`;
-
-export const Person = styled(Box)`
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-`;
-
-export const Lead = styled(Text)`
-  display: flex;
-  width: 2.5rem;
-  height: 2.5rem;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.375rem;
-  background-color: var(--muted);
-  color: var(--muted-foreground);
-`;
-
-export const PersonText = styled(Box)`
-  min-width: 0;
-  flex: 1;
-`;
-
-export const PersonName = styled(Paragraph)<{ $muted?: boolean }>`
-  font-size: 0.9375rem;
-  font-weight: 600;
-  line-height: 1.3;
-  overflow-wrap: anywhere;
-  ${(p) =>
-    p.$muted &&
-    css`
-      font-weight: 500;
-      color: var(--warning-subtle-foreground);
-    `}
-`;
-
-export const PersonSub = styled(Paragraph)`
-  font-size: 0.8125rem;
-  color: var(--muted-foreground);
-`;
-
-export const VehicleRow = styled(Box)`
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 0.625rem;
 `;
 
 export const MoneyRow = styled(Box)<{ $total?: boolean }>`
@@ -156,49 +137,49 @@ export const MoneyRow = styled(Box)<{ $total?: boolean }>`
   align-items: baseline;
   justify-content: space-between;
   gap: 0.75rem;
-  font-size: 0.875rem;
+  font-size: var(--m-text-body);
+  line-height: var(--m-leading-body);
   color: var(--muted-foreground);
   font-variant-numeric: tabular-nums;
+  & > :last-child {
+    font-weight: 600;
+    color: var(--foreground);
+  }
   ${(p) =>
     p.$total &&
     css`
-      padding-top: 0.5rem;
+      padding-top: 0.75rem;
       border-top: 1px solid var(--border);
-      font-weight: 600;
-      color: var(--foreground);
+      font-size: var(--m-text-row);
+      & > :last-child {
+        font-size: var(--m-text-section);
+        font-weight: 700;
+      }
     `}
 `;
 
-export const MoneyFigure = styled(Text)<{ $big?: boolean; $loss?: boolean }>`
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-  color: var(--success-subtle-foreground);
+export const Figure = styled(Text)<{ $tone?: "success" | "danger" }>`
   ${(p) =>
-    p.$loss &&
+    p.$tone &&
     css`
-      color: var(--destructive-subtle-foreground);
-    `}
-  ${(p) =>
-    p.$big &&
-    css`
-      font-size: 1.5rem;
-      letter-spacing: -0.02rem;
-      color: var(--foreground);
+      && {
+        color: ${p.$tone === "success" ? "var(--success-subtle-foreground)" : "var(--destructive-subtle-foreground)"};
+      }
     `}
 `;
 
 export const Note = styled(Paragraph)`
-  font-size: 0.875rem;
-  line-height: 1.5;
-  white-space: pre-line;
+  font-size: var(--m-text-body);
+  line-height: var(--m-leading-body);
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
 `;
 
 export const CancelLink = styled(ButtonBase)`
-  align-self: flex-start;
-  min-height: 2.75rem;
-  padding: 0 0.25rem;
-  font-size: 0.875rem;
-  font-weight: 500;
+  align-self: center;
+  min-height: var(--m-tap);
+  padding: 0 1rem;
+  font-size: var(--m-text-body);
+  font-weight: 600;
   color: var(--destructive-subtle-foreground);
 `;

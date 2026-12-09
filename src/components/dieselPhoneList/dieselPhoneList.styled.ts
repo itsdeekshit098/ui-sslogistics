@@ -194,3 +194,14 @@ export const SkeletonRow = styled(Box)`
     border-top: 1px solid var(--border);
   }
 `;
+
+/** Words for a screen reader only ("· low" after a red km/L badge, which says it only by colour). */
+export const SpokenOnly = styled(Text)`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+`;

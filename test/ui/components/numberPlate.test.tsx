@@ -16,6 +16,11 @@ describe("NumberPlate", () => {
     expect(isInUiLayer(plate)).toBe(true);
   });
 
+  it("spaces a number written without spaces, as the plate shows it", () => {
+    render(<NumberPlate>ts09ud0456</NumberPlate>);
+    expect(screen.getByText("TS 09 UD 0456")).toBeInTheDocument();
+  });
+
   it("is taller for a heading", () => {
     render(<NumberPlate size="lg">TN 07 CD 5678</NumberPlate>);
     expect(styleOf(screen.getByText("TN 07 CD 5678")).height).toBe("2rem");

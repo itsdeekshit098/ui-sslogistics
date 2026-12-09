@@ -6,7 +6,8 @@ import { lazyModal } from "@/lib/lazyModal";
 import { VehicleDetailPhone } from "./vehicleDetailPhone";
 import { useAuth } from "@/context/AuthContext";
 import { useLoadData } from "@/hooks/useLoadData";
-import { isAdmin } from "@/lib/routePermissions";
+import { canEdit as canEditRole, isAdmin } from "@/lib/routePermissions";
+import { useRouter } from "next/navigation";
 import { formatAmount, formatDate, labelFromCode } from "@/lib/format";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { StatCard } from "@ui/patterns/statCard";
@@ -26,6 +27,7 @@ import { Cards, Empty, Item, Main, Page, Section, SectionHead, SectionTitle, Sid
 
 const RECENT = 5;
 
+const DocumentModal = lazyModal(() => import("@/components/documentModal").then((m) => m.DocumentModal));
 const EditVehicleModal = lazyModal(() => import("@/components/editVehicleModal").then((m) => m.EditVehicleModal));
 
 type Listed<T> = { data: T[]; total: number };
@@ -130,6 +132,11 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
   const loadingVehicle = authLoading || found.loading;
   const isMobile = useIsMobile();
   const [editing, setEditing] = useState(false);
+  // The one paper whose sheet is open on a phone (its `*_url` key).
+  const [paper, setPaper] = useState<string | null>(null);
+  /** "See all" on a phone: every paper in one sheet. */
+  const [allPapers, setAllPapers] = useState(false);
+  const router = useRouter();
 
   if (!loadingVehicle && !vehicle) {
     return (
@@ -153,6 +160,23 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
           loans={loans}
           seesMoney={seesMoney}
           onEdit={seesMoney ? () => setEditing(true) : undefined}
+          onOpenPaper={canEditRole(userRole) ? setPaper : undefined}
+          onOpenPapers={canEditRole(userRole) ? () => setAllPapers(true) : undefined}
+          onAddDiesel={
+            vehicle && canEditRole(userRole)
+              ? () => router.push(`/admin/diesel-records?vehicle_id=${vehicle.id}&new=fill`)
+              : undefined
+          }
+        />
+        <DocumentModal
+          isOpen={paper !== null || allPapers}
+          only={paper ?? undefined}
+          vehicle={paper || allPapers ? (vehicle ?? null) : null}
+          onClose={() => {
+            setPaper(null);
+            setAllPapers(false);
+          }}
+          onUpdate={() => found.reload()}
         />
         <EditVehicleModal
           isOpen={editing}

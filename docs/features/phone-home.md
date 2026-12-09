@@ -1,0 +1,69 @@
+# Phone Home, bottom bar, Add new, More, Search and Notifications
+
+## Purpose
+
+What a person sees first on a phone (below 768px): today's figures and the work waiting, one tap to add anything, and every module one more tap away. Desktop has none of this; its dashboard is unchanged.
+
+## Who can do what
+
+| | Admin / super admin | Staff | Driver |
+|---|---|---|---|
+| Bottom bar | Home, Trips, "+", Attendance, More | Same | Home, "+", Attendance, More (no Trips page) |
+| Add new ("+") | All eight | Book a trip, Record a completed trip, Add diesel fill, Log a repair | Add diesel fill |
+| Today figures | Trips to close, attendance marked, vehicles active, vehicles with insurance or FC due | No attendance figure (only admins mark) | Diesel this month |
+| Needs you today | Papers, EMIs, trips to close, drivers not marked, trips with no driver | No EMIs, no attendance | Nothing |
+| Money and Coming up | Both | Coming up only | Neither |
+| Search | Trips, Vehicles, Drivers, Clients, Loans | Trips, Vehicles, Drivers | No lists to search |
+
+The server decides every figure; a figure a role may not see comes back as `null` and is not drawn. Every page a tile or row points at still checks the role itself.
+
+## The screen
+
+**Bottom bar.** A floating navy bar: Home, Trips, a raised blue "+" in the middle, Attendance, More. A tab with work waiting has a red count (Trips: trips to close; Attendance: drivers not marked); More's count adds up the modules without a tab (papers expired, EMIs overdue).
+
+**Add new.** "+" opens a sheet of eight rows, each with what the form asks for: Book a trip, Record a completed trip, Mark attendance, Add diesel fill, Log a repair, Client payment or bill, EMI payment, Salary advance. Booking, a completed trip, a diesel fill and a repair open their form at once; the others open the page that holds the form.
+
+**Home.** A navy header with the SS logo, the bell and a search box (no greeting, date or role). Under it, the Today card overlaps the header: four figure tiles that open their module. Trips counts the trips waiting to be closed and opens Trips on To close; Insurance / FC counts the vehicles with either paper ended or ending in the next 30 days (red while any are, green at none) and opens Vehicles showing only those. Then four quick actions (Book trip, Attendance, Diesel, Done trip), Needs you today (one row per kind of waiting work, with a button: Renew, Pay, Close, Mark, Assign, or "Nothing waiting"), Money (what clients owe, loans left and what is overdue) and Coming up (the next three trips, with "No driver yet" where none is set).
+
+**More.** A large "More" title, the person (initials, name, role, email), then every module as tiles in Operations, Money and Admin, as on the desktop sidebar and for the same roles, with red counts. Then install, the theme (Auto, Light, Dark), sign out and the version line.
+
+**Search.** Opened from Home's search box: a field with Cancel, chips for the lists the role can open, and a row per list. Pressing Search (or a row) opens that list already searched. There is no search across every module yet ([0032](../decisions/0032-phone-search-opens-a-list.md)).
+
+**Notifications.** The bell opens a page: unread ones under New (with Read all), the rest under Earlier. A tap marks one read and opens what it is about.
+
+**Top bars.** Lists have a large title; record pages, Search and Notifications a back chevron and a smaller title.
+
+## Flows
+
+1. **Add a diesel fill from anywhere.** Tap "+", then Add diesel fill. The Diesel page opens with its form already open; the address loses `?new=fill`, so Back or a reload does not open it again.
+2. **Clear the waiting work.** On Home, tap Mark beside "4 not marked" → Attendance. Once saved, the count on Home, the Attendance tab and More drops the next time a page is opened (within 30 seconds).
+3. **Find a vehicle.** Tap the search box, type "TS09", pick Vehicles, press Search → the Vehicles list opens searched for "TS09".
+
+## Rules the user can notice
+
+- "Trips to close" counts confirmed trips that started before today, exactly as the Trips screen's To close tab does.
+- "Papers due" are insurance and FC ending in the next 30 days (India's date); "expired" ones ended before today.
+- Attendance counts only active, monthly-paid drivers; per-trip drivers are never "not marked".
+- While the figures load, Home is already whole: the role's Today tiles with grey placeholders for the numbers, and placeholder rows in each section the role will see. Nothing jumps in later.
+- If the figures fail to load, Home says so with Try again; the bar and More then show no counts.
+
+## Where it lives
+
+- Bar: `src/components/layout/mobileBottomNav/`; Add new: `src/components/layout/createSheet/`; More: `src/components/layout/mobileDrawer/`; top bar: `src/components/layout/mobileTopBar/`.
+- Home: `src/components/mobileDashboard/`, `src/app/admin/page.tsx`; figures: `GET /api/home/summary` (`src/app/api/home/summary/`), `src/hooks/useHomeSummary.tsx`; loan figures shared with `/api/loans` in `src/services/loanSummary.ts`.
+- Opening a form from a link: `src/hooks/useOpenFromLink.ts`.
+- Search: `src/components/searchPage/`, `/admin/search`; Notifications: `src/components/notificationsPage/`, `/admin/notifications`.
+- Parts: `src/ui/mobile/`. Rule: `.claude/rules/phone-layout.md`.
+- Tests: `test/app/api/home/summary.test.ts`, `test/components/mobileDashboard/`, `test/components/layout/createSheet.utils.test.ts`, `test/components/searchPage/`, `test/components/notificationsPage/`, `test/ui/mobile/`, `e2e/features/smoke/mobile-layout.spec.ts`.
+- Flutter: `../mobile_sslogistics/lib/features/dashboard/data/home_summary_models.dart` (the model only; its screens are not rebuilt yet).
+
+## Why it works this way
+
+[0026](../decisions/0026-phone-redesign.md), [0029](../decisions/0029-ios-status-bar-tint.md), [0030](../decisions/0030-phone-scale-drawn-at-full-size.md), [0031](../decisions/0031-phone-bar-with-add-new-and-home-summary.md), [0032](../decisions/0032-phone-search-opens-a-list.md), [0033](../decisions/0033-phone-parts-in-src-ui-mobile.md).
+
+## Not built / open questions
+
+- Search across every module (needs its own server route and the user's yes).
+- "Salaries due" in Money, and individual rows (a named vehicle's insurance) in Needs you; the summary gives counts only.
+- Client payment, EMI payment and salary advance open their page, not the form itself.
+- The Flutter app's screens.

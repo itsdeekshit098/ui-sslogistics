@@ -4,10 +4,11 @@ import { Skeleton } from "@ui/components/skeleton";
 import { Money } from "@ui/components/money";
 import { DataTable } from "@ui/patterns/dataTable";
 import { formatCurrency, formatMonth } from "@/lib/format";
-import { PhoneListRow } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
 import type { SalaryRow, SalarySheet } from "./salariesPage.types";
 import { missingPay, salaryBadge, salaryLines } from "./salariesPhone.utils";
-import { Missing, Part, PartLabel, Parts, PartValue, Summary, SummaryFigure, SummaryLabel } from "./salariesPhone.styled";
+import { Missing } from "./salariesPhone.styled";
+import { RecordHero } from "@ui/mobile/recordHero";
 
 const minus = (n: number) => (n > 0 ? `− ${formatCurrency(n)}` : formatCurrency(0));
 
@@ -24,32 +25,38 @@ export function SalaryPhoneSummary({ sheet, loading }: { sheet?: SalarySheet; lo
   // then always add up to the figure above them.
   const earned = totals && totals.net_pay + totals.attendance_cut + totals.advances + totals.deductions;
   const parts = [
-    { label: "Salaries and trip pay", value: earned != null ? formatCurrency(earned) : undefined },
-    { label: "Absence cuts", value: totals && minus(totals.attendance_cut) },
-    { label: "Advances and deductions", value: totals && minus(totals.advances + totals.deductions) },
+    { label: "Salaries and trip pay", short: "salary + trips", value: earned != null ? formatCurrency(earned) : undefined },
+    { label: "Absence cuts", short: "absences", value: totals && minus(totals.attendance_cut) },
+    { label: "Advances and deductions", short: "advances", value: totals && minus(totals.advances + totals.deductions) },
   ];
+  const drivers = loading ? [] : (sheet?.drivers ?? []);
+  const priced = drivers.filter((d) => d.net_pay != null);
+  const paid = priced.filter((d) => d.is_settled);
+  const left = priced.filter((d) => !d.is_settled);
+  const wait = <Skeleton width="4rem" height="1.25rem" />;
   return (
-    <Summary data-testid="salaries-summary" aria-busy={!totals}>
-      <SummaryLabel>
-        {month ? `Net pay for ${month}` : "Net pay"}
-        {totals && sheet?.is_provisional ? " so far" : ""}
-      </SummaryLabel>
-      <SummaryFigure>
-        {totals ? (
+    <RecordHero
+      testId="salaries-summary"
+      aria-busy={!totals}
+      eyebrow={`${month ? `Net pay for ${month}` : "Net pay"}${totals && sheet?.is_provisional ? " so far" : ""}`}
+      value={
+        totals ? (
           <Money value={totals.net_pay} tone={totals.net_pay < 0 ? "negative" : "neutral"} />
         ) : (
           <Skeleton width="9rem" height="2.1rem" />
-        )}
-      </SummaryFigure>
-      <Parts>
-        {parts.map((p) => (
-          <Part key={p.label}>
-            <PartLabel>{p.label}</PartLabel>
-            <PartValue>{p.value ?? <Skeleton width="3.5rem" height="1rem" />}</PartValue>
-          </Part>
-        ))}
-      </Parts>
-    </Summary>
+        )
+      }
+      tiles={parts.map((p, i) => ({ id: String(i), value: p.value ?? wait, label: p.short }))}
+      progress={
+        priced.length > 0
+          ? {
+              percent: (paid.length / priced.length) * 100,
+              start: `${paid.length} paid`,
+              end: `${left.length} still to pay`,
+            }
+          : null
+      }
+    />
   );
 }
 
@@ -57,7 +64,8 @@ export function SalaryPhoneSummary({ sheet, loading }: { sheet?: SalarySheet; lo
 function SalaryPhoneRow({ row }: { row: SalaryRow }) {
   const badge = salaryBadge(row);
   return (
-    <PhoneListRow
+    <ListRow
+      variant="bare"
       testId={`salary-row-${row.driver_id}`}
       title={row.name}
       lines={[

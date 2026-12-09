@@ -1,6 +1,11 @@
 "use client";
 
-import { FileTextIcon, PlusIcon, WalletIcon } from "@ui/icons";
+import { keepParts } from "@ui/utils/keepParts";
+import { AlertTriangleIcon, ClockIcon, FileTextIcon, WalletIcon } from "@ui/icons";
+import { ActionBar } from "@ui/mobile/actionBar";
+import { RecordHero } from "@ui/mobile/recordHero";
+import { todayInIndia } from "@/lib/dateOnly";
+import { LATE_PAYER_DAYS } from "@/components/clientsPage/clientsPage.utils";
 import { Badge } from "@ui/components/badge";
 import { Button } from "@ui/components/button";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
@@ -11,11 +16,8 @@ import { RowsSkeleton } from "@/components/rowsSkeleton";
 import type { Client, ClientBalance, LedgerEntry } from "@/components/clientsPage/clientsPage.types";
 import {
   Amount,
-  ButtonRow,
-  Figure,
   Head,
   HeadRow,
-  Hint,
   Label,
   Lead,
   Line,
@@ -27,7 +29,7 @@ import {
   Sub,
   Title,
 } from "@/components/phoneDetail";
-import { balanceBadge, entryLine, entryTitle, signedAmount } from "./clientDetailPhone.utils";
+import { balanceBadge, daysSince, entryDate, entryLine, entryTitle, signedAmount } from "./clientDetailPhone.utils";
 import { TitleRow } from "./clientDetailPhone.styled";
 
 type ClientProfile = Omit<Client, "balance" | "deployment_mix">;
@@ -56,38 +58,51 @@ export function ClientDetailPhoneHead({
   const advance = Number(balance?.advance_amount ?? 0);
   const status = balanceBadge(outstanding, advance);
   const inactiveReason = client.is_active ? undefined : "This client is inactive. Mark it active to add entries.";
+  const today = todayInIndia();
+  const lastPaid = balance?.last_payment_date ?? null;
+  const gap = lastPaid ? daysSince(lastPaid, today) : null;
+  const late = outstanding > 0.004 && (lastPaid == null || (gap ?? 0) > LATE_PAYER_DAYS);
   return (
     <>
       <Head>
-        <HeadRow>
-          <Badge variant="secondary">{labelFromCode(client.client_type)}</Badge>
-          <Badge variant={status.variant}>{status.label}</Badge>
-          {!client.is_active && <Badge variant="outline">Inactive</Badge>}
-        </HeadRow>
         <Name level={2}>{client.name}</Name>
-        {sub && <Sub>{sub}</Sub>}
+        <Sub>
+          {keepParts([labelFromCode(client.client_type), sub, client.is_active ? null : "not active"].filter(Boolean).join(" · "))}
+        </Sub>
       </Head>
       <LoadingOverlay busy={refreshing}>
-        <Panel data-testid="client-balance">
-          <Label>{advance > 0 ? "Advance held" : "Outstanding"}</Label>
-          <Figure>
-            <Money value={advance > 0 ? advance : outstanding} />
-          </Figure>
-          <Hint>
-            {formatCurrency(balance?.total_billed ?? 0)} billed · {formatCurrency(balance?.total_paid ?? 0)} received
-          </Hint>
-          {canManage && (
-            <ButtonRow>
-              <Button disabled={!client.is_active} title={inactiveReason} onClick={() => onAdd("BILL")} icon={<PlusIcon size={18} />}>
-                Add bill
-              </Button>
-              <Button variant="outline" disabled={!client.is_active} title={inactiveReason} onClick={() => onAdd("PAYMENT")}>
-                Record payment
-              </Button>
-            </ButtonRow>
-          )}
-        </Panel>
+        <RecordHero
+          testId="client-balance"
+          eyebrow={advance > 0.004 ? "Advance they hold with us" : outstanding > 0.004 ? "They owe you" : "Settled"}
+          badge={status.variant === "secondary" ? null : <Badge variant={status.variant}>{status.label}</Badge>}
+          value={<Money value={advance > 0.004 ? advance : outstanding} />}
+          tiles={[
+            { id: "billed", value: <Money value={balance?.total_billed ?? 0} />, label: "Billed" },
+            { id: "paid", value: <Money value={balance?.total_paid ?? 0} />, label: "Paid" },
+          ]}
+          note={
+            balance
+              ? {
+                  icon: late ? <AlertTriangleIcon size={16} /> : <ClockIcon size={16} />,
+                  content: lastPaid
+                    ? `Last paid ${entryDate(lastPaid, today)}${gap != null && gap > 0 ? ` · ${gap === 1 ? "1 day" : `${gap} days`} ago` : ""}`
+                    : "No payment yet",
+                  tone: late ? "danger" : "plain",
+                }
+              : null
+          }
+        />
       </LoadingOverlay>
+      {canManage && (
+        <ActionBar testId="client-actions">
+          <Button variant="secondary" disabled={!client.is_active} title={inactiveReason} onClick={() => onAdd("BILL")}>
+            Add bill
+          </Button>
+          <Button disabled={!client.is_active} title={inactiveReason} onClick={() => onAdd("PAYMENT")}>
+            Got payment
+          </Button>
+        </ActionBar>
+      )}
     </>
   );
 }

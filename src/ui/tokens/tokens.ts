@@ -14,6 +14,8 @@ export const color = {
   foreground: v("foreground"),
   primary: v("primary"),
   primaryForeground: v("primary-foreground"),
+  /** The primary blue as text (links, tonal buttons). Darker than `primary` on phones. */
+  primaryText: v("primary-text"),
   secondary: v("secondary"),
   secondaryForeground: v("secondary-foreground"),
   muted: v("muted"),
@@ -51,6 +53,12 @@ export const color = {
   infoForeground: v("info-foreground"),
   infoSubtle: v("info-subtle"),
   infoSubtleForeground: v("info-subtle-foreground"),
+  violetSubtle: v("violet-subtle"),
+  violetSubtleForeground: v("violet-subtle-foreground"),
+  orangeSubtle: v("orange-subtle"),
+  orangeSubtleForeground: v("orange-subtle-foreground"),
+  tealSubtle: v("teal-subtle"),
+  tealSubtleForeground: v("teal-subtle-foreground"),
 } as const;
 
 export const space = {
@@ -215,6 +223,110 @@ export const palette = {
   black: "#000",
 } as const;
 
+/**
+ * The phone design (decision 0030), read only by phone-width parts:
+ * `src/ui/mobile`, `onPhone` rules and the phone shells. Change a value in
+ * tokens.css and every phone screen that shows it changes.
+ */
+export const phone = {
+  gutter: v("m-gutter"),
+  gapSm: v("m-gap-sm"),
+  gap: v("m-gap"),
+  gapLg: v("m-gap-lg"),
+  bottomNav: v("m-bottom-nav"),
+  radiusCard: v("m-radius-card"),
+  radiusHeroCard: v("m-radius-hero-card"),
+  radiusTile: v("m-radius-tile"),
+  radiusIcon: v("m-radius-icon"),
+  radiusAction: v("m-radius-action"),
+  radiusSheet: v("m-radius-sheet"),
+  radiusControl: v("m-radius-control"),
+  radiusPill: v("m-radius-pill"),
+  cardShadow: v("m-card-shadow"),
+  raisedShadow: v("m-raised-shadow"),
+  tap: v("m-tap"),
+  rowMin: v("m-row-min"),
+  iconTile: v("m-icon-tile"),
+  actionTile: v("m-action-tile"),
+  menuTile: v("m-menu-tile"),
+  count: v("m-count"),
+  btnMain: v("m-btn-main"),
+  btn: v("m-btn"),
+  btnSm: v("m-btn-sm"),
+  field: v("m-field"),
+  chip: v("m-chip"),
+  search: v("m-search"),
+  segHeight: v("m-seg-height"),
+  segTrack: v("m-seg-track"),
+  segThumb: v("m-seg-thumb"),
+  segThumbEdge: v("m-seg-thumb-edge"),
+  segThumbShadow: v("m-seg-thumb-shadow"),
+  segSlide: v("m-seg-slide"),
+  navy: v("m-navy"),
+  navyRaised: v("m-navy-raised"),
+  onNavy: v("m-on-navy"),
+  onNavyMuted: v("m-on-navy-muted"),
+  summaryBg: v("m-summary-bg"),
+  heroBg: v("m-hero-bg"),
+  textTertiary: v("m-text-tertiary"),
+  tileSoft: v("m-tile-soft"),
+  unread: v("m-unread"),
+  navBg: v("m-nav-bg"),
+  navFg: v("m-nav-fg"),
+  navFgActive: v("m-nav-fg-active"),
+  navActive: v("m-nav-active"),
+  navHeight: v("m-nav-height"),
+  navTabHeight: v("m-nav-tab-height"),
+  navTabRadius: v("m-nav-tab-radius"),
+  navInset: v("m-nav-inset"),
+  navInsetNarrow: v("m-nav-inset-narrow"),
+  navBottom: v("m-nav-bottom"),
+  navRadius: v("m-nav-radius"),
+  navShadow: v("m-nav-shadow"),
+  navBorder: v("m-nav-border"),
+  fabSize: v("m-fab-size"),
+  fabRadius: v("m-fab-radius"),
+  fabRing: v("m-fab-ring"),
+  fabLift: v("m-fab-lift"),
+  fabBg: v("m-fab-bg"),
+  fabFg: v("m-fab-fg"),
+  fabShadow: v("m-fab-shadow"),
+} as const;
+
+/** One step of the phone type ramp: size, line height and weight. */
+export interface PhoneTypeStep {
+  size: string;
+  leading: string;
+  weight: number;
+}
+
+const step = (name: string, weight: number, leadingName = name): PhoneTypeStep => ({
+  size: v(`m-text-${name}`),
+  leading: v(`m-leading-${leadingName}`),
+  weight,
+});
+
+/** The phone type ramp. Inputs are always 16px so iPhones don't zoom in. */
+export const phoneType = {
+  title: step("title", 700),
+  hero: step("hero", 700),
+  stat: step("stat", 700),
+  sheetTitle: step("sheet-title", 700),
+  barTitle: step("bar-title", 600),
+  section: step("section", 600),
+  row: step("row", 600),
+  body: step("body", 400),
+  input: { size: v("m-text-input"), leading: v("m-leading-body"), weight: 400 },
+  secondary: step("secondary", 400),
+  small: step("small", 500),
+  /** A quiet group heading inside a card ("Operations", "Money"). */
+  group: { size: v("m-text-small"), leading: v("m-leading-group"), weight: 600 },
+  caption: step("caption", 500),
+  label: step("label", 600),
+  nav: { size: v("m-text-nav"), leading: v("m-leading-label"), weight: 600 },
+  navNarrow: { size: v("m-text-nav-narrow"), leading: v("m-leading-label"), weight: 600 },
+} as const satisfies Record<string, PhoneTypeStep>;
+
 /** Every token above as its bare custom-property name, for the tokens test. */
 export const tokenNames: string[] = [
   color,
@@ -223,8 +335,10 @@ export const tokenNames: string[] = [
   shadow,
   zIndex,
   control,
+  phone,
+  ...Object.values(phoneType).map((t) => ({ size: t.size, leading: t.leading })),
 ].flatMap((group) =>
   Object.values(group)
-    .filter((ref) => ref.startsWith("var(--"))
+    .filter((ref): ref is string => typeof ref === "string" && ref.startsWith("var(--"))
     .map((ref) => ref.slice("var(--".length, -1)),
 );

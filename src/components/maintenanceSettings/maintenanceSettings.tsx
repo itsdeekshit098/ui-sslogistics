@@ -10,7 +10,7 @@ import { CardDescription, CardHeader } from "@ui/components/card";
 import { SettingsCardSkeleton } from "@/components/settingsCardSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { PhoneListRow } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
 import { DangerOutline, MaintenanceSettingsCard, MaintenanceStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./maintenanceSettings.styled";
 
 interface MaintenanceStatus {
@@ -76,14 +76,15 @@ export function MaintenanceSettings() {
     <MaintenanceSettingsCard data-testid="maintenance-settings-card">
       {isMobile ? (
         <CardHeader>
-          <PhoneListRow
+          <ListRow
+            variant="bare"
             testId="maintenance-status-banner"
             icon={<WrenchIcon size={20} />}
-            tone={isOn ? "bad" : "ok"}
+            tone={isOn ? "danger" : "success"}
             title="Maintenance mode"
             lines={[
               isOn
-                ? { content: "On. Only admins can use the app.", tone: "bad" }
+                ? { content: "On. Only admins can use the app.", tone: "danger" }
                 : "Off. The app is live for everyone.",
             ]}
           />
@@ -108,7 +109,7 @@ export function MaintenanceSettings() {
           {isOn ? "Maintenance mode is ON — the app is blocked for everyone but admins." : "Maintenance mode is OFF — the app is live."}
         </MaintenanceStatusBanner>}
 
-        <FormField label="Message shown to users (optional)" htmlFor="maintenance-message">
+        <FormField label={isMobile ? "Message people will see" : "Message shown to users (optional)"} htmlFor="maintenance-message">
           {(control) => (
             <Textarea {...control}
               placeholder="We're performing scheduled maintenance. Please check back shortly."

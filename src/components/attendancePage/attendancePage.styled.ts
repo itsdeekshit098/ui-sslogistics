@@ -31,8 +31,12 @@ export const DateLabel = styled(ButtonBase)`
   font-weight: 600;
   color: var(--foreground);
   @media (width < 48rem) {
-    /* As tall as the arrows beside it, so it is as easy to tap. */
-    min-height: 2.25rem;
+    /* As tall as the arrows beside it, so it is as easy to tap; reads left to right. */
+    display: flex;
+    min-height: var(--m-tap);
+    flex-direction: column;
+    justify-content: center;
+    text-align: left;
   }
   @media (width >= 48rem) {
     min-width: 9.5rem;
@@ -159,11 +163,11 @@ export const Box6 = styled(Box)`
 
 export const Box7 = styled(Box)`
   position: sticky;
-  /* The scrolling page has a 0.75rem gutter; reach over it so nothing shows above. */
-  top: -0.75rem;
+  /* Reach over the scrolling page's gutter so nothing shows above. */
+  top: calc(-1 * var(--m-gutter));
   z-index: 10;
-  margin-inline: -0.75rem;
-  margin-top: -0.75rem;
+  margin-inline: calc(-1 * var(--m-gutter));
+  margin-top: calc(-1 * var(--m-gutter));
   :where(& > :not(:last-child)) {
     --tw-space-y-reverse: 0;
     margin-block-start: calc(0.5rem * var(--tw-space-y-reverse));
@@ -173,7 +177,7 @@ export const Box7 = styled(Box)`
   border-bottom-width: 1px;
   border-color: var(--border);
   background-color: var(--card);
-  padding-inline: 0.75rem;
+  padding-inline: var(--m-gutter);
   padding-top: 0.5rem;
   padding-bottom: 0.625rem;
 `;
@@ -228,6 +232,12 @@ export const Row6 = styled(ButtonBase)`
 export const StyledSegmentedControl = styled(SegmentedControl)`
   &>button {
     padding-inline: 0.625rem;
+  }
+  /* Narrow phones: room for the page title beside it. */
+  @media (width < 22.5rem) {
+    &>button {
+      padding-inline: 0.375rem;
+    }
   }
   &>button {
     padding-block: 0.25rem;

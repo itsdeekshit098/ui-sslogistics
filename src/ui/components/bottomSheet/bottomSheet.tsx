@@ -4,7 +4,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { XIcon } from "../../icons";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
-import { Backdrop, Body, CloseButton, Footer, Handle, HandleRow, Header, Panel, Title } from "./bottomSheet.styles";
+import { useSheetExit } from "../../hooks/useSheetExit";
+import { useDragToDismiss } from "../../hooks/useDragToDismiss";
+import { media } from "../../tokens/media";
+import { Backdrop, Body, CloseButton, Description, Footer, Handle, HandleRow, Header, Layer, Panel, Title } from "./bottomSheet.styles";
 import type { BottomSheetProps } from "./bottomSheet.types";
 
 /**
@@ -12,7 +15,10 @@ import type { BottomSheetProps } from "./bottomSheet.types";
  * for a centered dialog. Sits below --z-modal-overlay (50) so a confirm
  * Modal opened from inside it (e.g. sign-out) stacks on top.
  */
-export function BottomSheet({ open, onClose, title, children, footer, className }: BottomSheetProps) {
+/** The sheet slides on screens where it is drawn: phones. */
+const SHEET_QUERY = media.phone.replace("@media ", "");
+
+export function BottomSheet({ open, onClose, title, description, children, footer, className }: BottomSheetProps) {
   const [mounted, setMounted] = useState(false);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
@@ -34,9 +40,13 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
     return () => opener?.focus?.({ preventScroll: true });
   }, [open, mounted]);
 
+  // It slides away on close instead of vanishing, and can be pulled down by its top.
+  const exitRef = useSheetExit(SHEET_QUERY);
+  useDragToDismiss(panelRef, { enabled: open && mounted, onDismiss: onClose });
+
   if (!open || !mounted) return null;
 
-  return createPortal(
+  const node = (
     <>
       <Backdrop data-ui="bottom-sheet-backdrop" aria-hidden="true" onClick={onClose} />
       <Panel
@@ -52,7 +62,10 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
           <Handle />
         </HandleRow>
         <Header>
-          <Title id={titleId}>{title}</Title>
+          <Title id={titleId}>
+            {title}
+            {description && <Description>{description}</Description>}
+          </Title>
           <CloseButton type="button" onClick={onClose} aria-label="Close">
             <XIcon size={20} />
           </CloseButton>
@@ -60,7 +73,8 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
         <Body>{children}</Body>
         {footer && <Footer data-ui="bottom-sheet-footer">{footer}</Footer>}
       </Panel>
-    </>,
-    document.body,
+    </>
   );
+
+  return createPortal(<Layer ref={exitRef}>{node}</Layer>, document.body);
 }

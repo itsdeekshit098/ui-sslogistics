@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { formatAmount } from "@/lib/format";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Alert } from "@ui/components/alert";
@@ -28,7 +29,7 @@ import { useVehicles } from "@/hooks/useVehicles";
 import { StyledButton, StyledSelectTrigger, Text2, Row, SearchRowActions, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledInput, StyledLabel, StyledText2 } from "./warrantyPage.styled";
 import { formatDate } from "@/lib/format";
 import { PhoneVehicle } from "@/components/phoneVehicle";
-import { SegmentedControl } from "@ui/components/segmentedControl";
+import { FilterChips } from "@ui/mobile/filterChips";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { todayInIndia } from "@/lib/dateOnly";
 import { WarrantyPhoneRow } from "./warrantyPhoneRow";
@@ -250,44 +251,28 @@ export function WarrantyPage() {
     <Stack>
       <PageHeader title={isMobile ? "Warranty" : "Warranty Tracking"} />
       <FloatingActionButton
-        label={isMobile ? "Add part" : "Add Part"}
+        label={isMobile ? "Add" : "Add Part"}
         testId="warranty-add-btn-fab"
         onClick={() => setShowAddPart(true)}
         disabled={refDataLoading || !!refDataError}
         disabledReason={refDataError ?? undefined}
       />
 
-      {isMobile && (
-        <SegmentedControl
-          aria-label="Show"
-          idPrefix="warranty-status"
-          fullWidth
-          value={statusFilter === "active" ? "all" : statusFilter}
-          onValueChange={(key) => {
-            setStatusFilter(key as WarrantyStatusFilter);
-            setPage(1);
-          }}
-          items={[
-            { key: "all", label: "All" },
-            { key: "expiring_soon", label: "Ending soon" },
-            { key: "expired", label: "Expired" },
-          ]}
-        />
-      )}
-
       {/* Search bar */}
       <Row3>
-        <StyledBox4>
-          <StyledInput
-            data-testid="warranty-search-input"
-            placeholder={isMobile ? "Search part" : "Search by part name..."}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            icon={<SearchIcon size={16} />}
-            clearable
-            clearLabel="Clear search"
-          />
-        </StyledBox4>
+        <PhoneSearch label="Search parts" active={search !== ""} onCancel={() => setSearch("")}>
+          <StyledBox4>
+            <StyledInput
+              data-testid="warranty-search-input"
+              placeholder={isMobile ? "Search part" : "Search by part name..."}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              icon={<SearchIcon size={16} />}
+              clearable
+              clearLabel="Clear search"
+            />
+          </StyledBox4>
+        </PhoneSearch>
         {/* Phones: an icon-only Filters button; the labelled actions after it
             are desktop only, and adding is the floating button. */}
         {!isMobile && <StyledButton
@@ -320,6 +305,25 @@ export function WarrantyPage() {
           </Text2>
         </SearchRowActions>
       </Row3>
+
+      {isMobile && (
+        <FilterChips
+          label="Show"
+          testIdPrefix="warranty-status"
+          value={statusFilter}
+          onChange={(key) => {
+            setStatusFilter(key);
+            setPage(1);
+          }}
+          items={[
+            { key: "all", label: "All" },
+            { key: "active", label: "Active" },
+            { key: "expiring_soon", label: "Ends soon" },
+            { key: "expired", label: "Expired" },
+          ]}
+        />
+      )}
+
 
       {fetchError && items.length > 0 && (
         <Alert
@@ -401,6 +405,7 @@ export function WarrantyPage() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onApply={applyDrawerFilters}
+        onClear={clearAllFilters}
       >
         <Stack2>
           <StyledLabel>Status</StyledLabel>

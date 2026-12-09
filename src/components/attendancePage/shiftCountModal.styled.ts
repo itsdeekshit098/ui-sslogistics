@@ -65,6 +65,11 @@ export const Stack3 = styled(ButtonBase)<{ $active?: boolean }>`
   &:disabled {
     opacity: 60%;
   }
+  @media (max-width: 639.98px) {
+    padding: 0.75rem;
+    border-radius: var(--m-radius-control);
+    border-width: ${(p) => (p.$active ? "2px" : "1px")};
+  }
 `;
 
 export const Text2 = styled(Text)`
@@ -195,4 +200,46 @@ export const StyledModalContent = styled(ModalContent)`
 
 export const FieldStack4 = styled(FormField)`
   gap: 0.375rem;
+`;
+
+/* Phones (the sheet look, under 640px): left-aligned choice cards and pill buttons. */
+export const PhoneOption = styled(Box)`
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  text-align: left;
+`;
+
+export const PhoneOptionTitle = styled(Text)`
+  font-size: var(--m-text-row);
+  line-height: var(--m-leading-row);
+  font-weight: 700;
+  color: var(--foreground);
+`;
+
+export const PhoneOptionSub = styled(Text)`
+  font-size: var(--m-text-caption);
+  line-height: var(--m-leading-caption);
+  color: var(--muted-foreground);
+`;
+
+export const PhoneButtons = styled(Row3)`
+  @media (max-width: 639.98px) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+    order: 10;
+    & > button {
+      height: var(--m-btn-main);
+      border-radius: var(--m-radius-pill);
+      font-size: var(--m-text-row);
+    }
+    & > button[data-variant="ghost"] {
+      background-color: var(--card);
+    }
+    & > :only-child {
+      grid-column: 1 / -1;
+    }
+  }
 `;

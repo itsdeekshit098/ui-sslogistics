@@ -1,75 +1,76 @@
 "use client";
 
+import { keepParts } from "@ui/utils/keepParts";
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { useState } from "react";
 import { getVehicleTypeLabel } from "@/components/vehiclesPage/vehiclesPage.utils";
-import { formatCurrency, formatDate } from "@/lib/format";
-import { Badge, type BadgeProps } from "@ui/components/badge";
-import { Button } from "@ui/components/button";
-import { FilterButton } from "@ui/patterns/filterButton";
+import { formatCurrency } from "@/lib/format";
+import { PhoneBarButton } from "@ui/components/floatingActionButton";
 import { Input } from "@ui/components/input";
-import { NumberPlate } from "@ui/components/numberPlate";
 import { Pagination } from "@ui/components/pagination";
 import { RefreshRail } from "@ui/components/refreshRail";
+import { SegmentedControl } from "@ui/components/segmentedControl";
 import { Skeleton } from "@ui/components/skeleton";
-import { Tabs } from "@ui/components/tabs";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { ErrorState } from "@ui/patterns/errorState";
-import { AlertTriangleIcon, ChevronRightIcon, ClockIcon, PhoneIcon, PlusIcon, SearchIcon, UserIcon } from "@ui/icons";
+import { DateTile } from "@ui/mobile/dateTile";
+import { IconTile } from "@ui/mobile/iconTile";
+import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, ClockIcon, PhoneIcon, PlusIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { TripDetailSheet } from "./tripDetailSheet";
 import type { TripBookingSummary, TripBookingWithDetails } from "./tripBookingsPage.types";
 import {
-  PHASE_LABEL,
   balanceDue,
-  dateRange,
-  dayHeading,
-  groupByDay,
+  groupTrips,
+  spacedPlate,
+  statusLine,
   telHref,
+  tripDays,
   tripPhase,
-  type TripPhase,
   type TripTab,
 } from "./tripBookingsPhone.utils";
 import {
-  Actions,
+  ActionButton,
+  Amount,
+  AmountWord,
+  Arrow,
   AttentionCard,
-  CallLink,
-  AttentionIcon,
   AttentionSub,
   AttentionText,
   AttentionTitle,
+  Bar,
+  BarFill,
+  CallButton,
   Card,
   CardMain,
-  CardTop,
-  Chip,
-  Chips,
+  Chevron,
   Customer,
-  DayLabel,
-  DueAmount,
-  DueBar,
-  DueFill,
-  DueText,
+  Fact,
+  FactLabel,
+  FactSub,
+  FactValue,
+  Facts,
+  GroupLabel,
+  Head,
   List,
-  Money,
-  Profit,
+  MoneyBox,
+  MoneyLine,
+  MoneySub,
+  PaidInFull,
+  RecordCard,
+  RecordSub,
+  RecordText,
+  RecordTitle,
   Root,
   Route,
-  RouteArrow,
+  ShowButton,
   SkeletonCard,
+  SkeletonLines,
   SkeletonRow,
-  StickyTop,
-  Sub,
+  Status,
   Tools,
 } from "./tripBookingsPhone.styled";
 
-const PHASE_BADGE: Record<TripPhase, BadgeProps["variant"]> = {
-  booked: "secondary",
-  on_road: "info-subtle",
-  ended: "warning-subtle",
-  completed: "success-subtle",
-  cancelled: "destructive-subtle",
-};
-
 // Paise show when there are any, so the figures on a card add up.
-const rupees = (v: number) => formatCurrency(v);
 
 export interface TripBookingsPhoneProps {
   bookings: TripBookingWithDetails[];
@@ -134,52 +135,65 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
   const open = bookings.find((b) => b.id === openId) ?? null;
   const firstLoad = fetching && (bookings.length === 0 || switchingTab);
 
-  const count = (n: number) => (summaryLoaded ? n : undefined);
+  const count = (n: number) => (summaryLoaded && n > 0 ? n : undefined);
   const tabs = [
-    { key: "upcoming", label: "Upcoming", badge: count(summary.upcomingCount) },
-    {
-      key: "to_close",
-      label: "To close",
-      badge: count(summary.overdueCount),
-      badgeTone: summary.overdueCount > 0 ? ("warning" as const) : undefined,
-    },
-    { key: "completed", label: "Completed" },
+    { key: "upcoming", label: "Upcoming", count: count(summary.upcomingCount) },
+    { key: "to_close", label: "To close", count: count(summary.overdueCount) },
+    { key: "completed", label: "Done" },
   ];
 
   return (
     <Root data-testid="trip-bookings-phone">
-      <StickyTop>
-        <Tabs
-          items={tabs}
-          value={tab ?? ""}
-          onValueChange={(v) => onTabChange(v as TripTab)}
-          idPrefix="trips-phone"
-          fullWidth
-        />
-        <RefreshRail active={fetching && !firstLoad} label="Refreshing trips" />
-      </StickyTop>
+      <SegmentedControl
+        items={tabs}
+        value={tab ?? ""}
+        onValueChange={(v) => onTabChange(v as TripTab)}
+        idPrefix="trips-phone"
+        aria-label="Show"
+        fullWidth
+      />
+      <RefreshRail active={fetching && !firstLoad} label="Refreshing trips" />
 
       {tab === "upcoming" && summaryLoaded && summary.overdueCount > 0 && (
         <AttentionCard>
-          <AttentionIcon>
-            <AlertTriangleIcon size={20} />
-          </AttentionIcon>
+          <AlertTriangleIcon size={20} />
           <AttentionText>
             <AttentionTitle>
               {summary.overdueCount} {summary.overdueCount === 1 ? "trip" : "trips"} to close
             </AttentionTitle>
-            <AttentionSub>Record the costs and money received.</AttentionSub>
+            <AttentionSub>Add its costs and money received</AttentionSub>
           </AttentionText>
-          <Button size="sm" variant="outline" onClick={() => onTabChange("to_close")}>
+          <ShowButton type="button" onClick={() => onTabChange("to_close")}>
             Show
-          </Button>
+          </ShowButton>
         </AttentionCard>
       )}
 
+      {tab === "completed" && canEdit && (
+        <RecordCard type="button" onClick={props.onRecordUnbooked} data-testid="trip-bookings-record-unbooked">
+          <IconTile icon={<PlusIcon size={20} />} tone="success" />
+          <RecordText>
+            <RecordTitle>Record a completed trip</RecordTitle>
+            <RecordSub>For a trip that was never booked</RecordSub>
+          </RecordText>
+          <Chevron>
+            <ChevronRightIcon size={18} />
+          </Chevron>
+        </RecordCard>
+      )}
+
+      <PhoneBarButton
+        label={props.activeFilterCount > 0 ? `Filters, ${props.activeFilterCount} on` : "Filters"}
+        icon={<SlidersHorizontalIcon size={22} />}
+        count={props.activeFilterCount}
+        onClick={props.onOpenFilters}
+        testId="trip-bookings-filters-phone"
+      />
       <Tools>
+        <PhoneSearch label="Search trips" active={props.searchText !== ""} onCancel={props.onSearchClear} testId="trip-bookings-search-phone">
         <Input
           data-testid="trip-bookings-search-input"
-          placeholder="Search customer or phone"
+          placeholder="Search customer"
           value={props.searchText}
           onChange={(e) => props.onSearchChange(e.target.value)}
           clearable
@@ -188,33 +202,35 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
           icon={<SearchIcon size={16} />}
           aria-label="Search customer or phone"
         />
-        <FilterButton onClick={props.onOpenFilters} count={props.activeFilterCount} showLabel="never" />
+        </PhoneSearch>
       </Tools>
-
-      {tab === "completed" && canEdit && (
-        <Button variant="outline" onClick={props.onRecordUnbooked} icon={<PlusIcon size={16} />}>
-          Record a trip that wasn&apos;t booked
-        </Button>
-      )}
 
       {error && bookings.length === 0 && !fetching ? (
         <ErrorState title="Couldn't load trips" description={error} onRetry={props.onRetry} />
       ) : firstLoad ? (
         <List aria-busy="true" aria-label="Loading trips">
-          <Skeleton width="7.5rem" height="0.8125rem" />
+          <Skeleton width="6rem" height="0.875rem" />
           {[0, 1, 2].map((i) => (
             <SkeletonCard key={i} aria-hidden="true">
               <SkeletonRow>
-                <Skeleton width="9.5rem" height="0.8125rem" />
-                <Skeleton width="5rem" height="1.375rem" borderRadius="0.25rem" />
+                <Skeleton width="3.25rem" height="3.625rem" borderRadius="var(--m-radius-icon)" />
+                <SkeletonLines>
+                  <Skeleton width="45%" height="0.8125rem" />
+                  <Skeleton width="80%" height="1.125rem" />
+                  <Skeleton width="55%" height="0.875rem" />
+                </SkeletonLines>
               </SkeletonRow>
-              <Skeleton width="13rem" height="1.25rem" />
-              <Skeleton width="10rem" height="0.8125rem" />
               <SkeletonRow>
-                <Skeleton width="6.5rem" height="1.5rem" borderRadius="0.25rem" />
-                <Skeleton width="8rem" height="1.5rem" borderRadius="0.25rem" />
+                <SkeletonLines>
+                  <Skeleton width="60%" height="0.75rem" />
+                  <Skeleton width="80%" height="1rem" />
+                </SkeletonLines>
+                <SkeletonLines>
+                  <Skeleton width="60%" height="0.75rem" />
+                  <Skeleton width="80%" height="1rem" />
+                </SkeletonLines>
               </SkeletonRow>
-              <Skeleton width="100%" height="0.375rem" borderRadius="0.1875rem" />
+              <Skeleton width="100%" height="3.5rem" borderRadius="var(--m-radius-icon)" />
             </SkeletonCard>
           ))}
         </List>
@@ -244,9 +260,9 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
         />
       ) : (
         <List>
-          {groupByDay(bookings).map((group) => (
-            <List key={group.date} forwardedAs="section" aria-label={dayHeading(group.date, today)}>
-              <DayLabel>{dayHeading(group.date, today)}</DayLabel>
+          {groupTrips(bookings, today, tab).map((group) => (
+            <List key={group.heading} forwardedAs="section" aria-label={group.heading}>
+              <GroupLabel>{group.heading}</GroupLabel>
               {group.rows.map((b) => (
                 <TripCard
                   key={b.id}
@@ -307,96 +323,120 @@ interface TripCardProps {
   onAssign: () => void;
 }
 
-function TripCard({ booking: b, today, canEdit, canManage, onOpen, onCloseTrip, onAssign }: TripCardProps) {
+/**
+ * One trip: a calendar leaf, what happens next in colour, the route and the
+ * customer (call beside them), vehicle and driver side by side, the money
+ * box, and the one action the trip needs, only when it needs it.
+ */
+export function TripCard({ booking: b, today, canEdit, canManage, onOpen, onCloseTrip, onAssign }: TripCardProps) {
   const phase = tripPhase(b, today);
   const open = phase === "booked" || phase === "on_road" || phase === "ended";
+  const status = statusLine(b, today);
   const due = balanceDue(b);
-  const tel = telHref(b.customer_phone);
+  const tel = open ? telHref(b.customer_phone) : null;
+  const days = tripDays(b.start_date, b.end_date);
   const typeLabel = `${getVehicleTypeLabel(b.vehicle_type)}${b.seating_capacity ? ` · ${b.seating_capacity} seats` : ""}`;
   const profit =
-    b.status === "completed" && b.amount_received != null && b.total_cost != null
-      ? b.amount_received - b.total_cost
-      : null;
+    b.status === "completed" && b.amount_received != null && b.total_cost != null ? b.amount_received - b.total_cost : null;
   const needsDriver = open && !b.driver_id;
   const needsVehicle = open && !b.vehicle_id;
+  const tileTone = phase === "booked" && b.start_date === today ? "success" : status.tone;
 
   return (
-    <Card forwardedAs="article" data-testid={`trip-card-${b.id}`}>
-      <CardMain type="button" onClick={onOpen} aria-label={`${b.from_location} to ${b.to_location}, ${b.customer_name}. Open trip`}>
-        <CardTop>
-          <Sub>{dateRange(b.start_date, b.end_date)}</Sub>
-          {profit != null ? (
-            <Profit $loss={profit < 0}>{profit < 0 ? `− ${rupees(-profit)}` : `+ ${rupees(profit)}`}</Profit>
-          ) : (
-            <Badge variant={PHASE_BADGE[phase]}>{PHASE_LABEL[phase]}</Badge>
-          )}
-        </CardTop>
-        <Route>
-          {b.from_location}
-          <RouteArrow as={ChevronRightIcon} size={16} aria-hidden="true" />
-          {b.to_location}
-        </Route>
-        <Customer>{b.customer_name}</Customer>
-        <Chips>
-          {b.vehicles?.vehicle_number && <NumberPlate>{b.vehicles.vehicle_number}</NumberPlate>}
-          <Chip>{typeLabel}</Chip>
-          {b.drivers?.name && (
-            <Chip>
-              <UserIcon size={13} />
-              {b.drivers.name}
-            </Chip>
-          )}
-          {needsVehicle && (
-            <Chip $warn>
-              <AlertTriangleIcon size={13} />
-              No vehicle yet
-            </Chip>
-          )}
-          {needsDriver && (
-            <Chip $warn>
-              <AlertTriangleIcon size={13} />
-              No driver yet
-            </Chip>
-          )}
-        </Chips>
-        {open && due != null && b.quoted_amount ? (
-          <Money>
-            <DueBar aria-hidden="true">
-              <DueFill $paid={Math.min(1, (b.quoted_amount - due) / b.quoted_amount)} />
-            </DueBar>
-            <DueText>
-              <DueAmount>{rupees(due)}</DueAmount> due of {rupees(b.quoted_amount)}
-            </DueText>
-          </Money>
-        ) : profit != null ? (
-          <DueText>
-            Received {rupees(b.amount_received ?? 0)} · costs {rupees(b.total_cost ?? 0)}
-            {b.completed_at ? ` · closed ${formatDate(b.completed_at.slice(0, 10))}` : ""}
-          </DueText>
-        ) : null}
+    <Card forwardedAs="article" data-testid={`trip-card-${b.id}`} $quiet={phase === "cancelled"}>
+      <CardMain type="button" $call={!!tel} onClick={onOpen} aria-label={`${b.from_location} to ${b.to_location}, ${b.customer_name}. Open trip`}>
+        <DateTile date={b.start_date} tone={tileTone} />
+        <Head>
+          <Status $tone={status.tone}>{status.text}</Status>
+          <Route>
+            {b.from_location}
+            <Arrow aria-hidden="true">→</Arrow>
+            {b.to_location}
+          </Route>
+          <Customer>
+            {keepParts(`${b.customer_name} · ${days} ${days === 1 ? "day" : "days"}`)}
+          </Customer>
+        </Head>
       </CardMain>
-      {open && (tel || (canEdit && phase === "ended") || (canManage && (needsDriver || needsVehicle))) && (
-        <Actions>
-          {canEdit && phase === "ended" && (
-            <Button size="sm" onClick={onCloseTrip} data-testid={`trip-bookings-card-complete-${b.id}`}>
-              Close trip
-            </Button>
-          )}
-          {canManage && phase !== "ended" && (needsDriver || needsVehicle) && (
-            <Button size="sm" onClick={onAssign} data-testid={`trip-card-assign-${b.id}`}>
-              {needsDriver ? "Assign driver" : "Assign vehicle"}
-            </Button>
-          )}
-          {tel && (
-            <Button size="sm" variant="outline" asChild>
-              <CallLink href={tel} aria-label={`Call ${b.customer_name}`}>
-                <PhoneIcon size={16} />
-                Call
-              </CallLink>
-            </Button>
-          )}
-        </Actions>
+      {tel && (
+        <CallButton href={tel} aria-label={`Call ${b.customer_name}`} data-testid={`trip-card-call-${b.id}`}>
+          <PhoneIcon size={20} />
+        </CallButton>
       )}
+
+      <Facts>
+        <Fact>
+          <FactLabel>Vehicle</FactLabel>
+          {b.vehicles?.vehicle_number ? (
+            <FactValue>{spacedPlate(b.vehicles.vehicle_number)}</FactValue>
+          ) : (
+            <FactValue $warn={needsVehicle}>Not assigned</FactValue>
+          )}
+          <FactSub>{typeLabel}</FactSub>
+        </Fact>
+        <Fact>
+          <FactLabel>Driver</FactLabel>
+          {b.drivers?.name ? (
+            <FactValue>{b.drivers.name}</FactValue>
+          ) : (
+            <>
+              <FactValue $warn={needsDriver}>Not assigned</FactValue>
+              {needsDriver && <FactSub>Assign before the trip</FactSub>}
+            </>
+          )}
+        </Fact>
+      </Facts>
+
+      {profit != null ? (
+        <MoneyBox>
+          <MoneyLine>
+            <Amount $tone={profit < 0 ? "danger" : "success"}>
+              {profit < 0 ? `− ${formatCurrency(-profit)}` : `+ ${formatCurrency(profit)}`}
+              <AmountWord>{profit < 0 ? "loss" : "profit"}</AmountWord>
+            </Amount>
+            <MoneySub>
+              Got {formatCurrency(b.amount_received ?? 0)} · spent {formatCurrency(b.total_cost ?? 0)}
+            </MoneySub>
+          </MoneyLine>
+        </MoneyBox>
+      ) : open && due != null && b.quoted_amount ? (
+        due === 0 ? (
+          <MoneyBox>
+            <MoneyLine>
+              <PaidInFull>
+                <CheckIcon size={16} />
+                Paid in full
+              </PaidInFull>
+              <Amount>{formatCurrency(b.quoted_amount)}</Amount>
+            </MoneyLine>
+          </MoneyBox>
+        ) : (
+          <MoneyBox>
+            <MoneyLine>
+              <Amount>
+                {formatCurrency(due)}
+                <AmountWord>to collect</AmountWord>
+              </Amount>
+              <MoneySub>
+                {b.advance_amount ? `${formatCurrency(b.advance_amount)} advance` : "No advance"} · of {formatCurrency(b.quoted_amount)}
+              </MoneySub>
+            </MoneyLine>
+            <Bar aria-hidden="true">
+              <BarFill $paid={Math.min(1, (b.quoted_amount - due) / b.quoted_amount)} />
+            </Bar>
+          </MoneyBox>
+        )
+      ) : null}
+
+      {canEdit && phase === "ended" ? (
+        <ActionButton type="button" $tone="primary" onClick={onCloseTrip} data-testid={`trip-bookings-card-complete-${b.id}`}>
+          Close trip · add costs
+        </ActionButton>
+      ) : canManage && open && (needsDriver || needsVehicle) ? (
+        <ActionButton type="button" $tone="warning" onClick={onAssign} data-testid={`trip-card-assign-${b.id}`}>
+          {needsDriver ? "Assign a driver" : "Assign a vehicle"}
+        </ActionButton>
+      ) : null}
     </Card>
   );
 }

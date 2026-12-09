@@ -289,7 +289,8 @@ describe("Modal styles", () => {
   it("sizes the header, title, body and footer", () => {
     open();
     expect(styleOf(screen.getByText("Title"))["font-size"]).toBe("1.25rem");
-    expect(styleOf(screen.getByText("Body"))["overflow-y"]).toBe("auto");
+    // The text sits in the body's card (a white card on a phone, nothing on desktop); the body scrolls.
+    expect(styleOf(screen.getByText("Body").parentElement!)["overflow-y"]).toBe("auto");
     expect(styleOf(screen.getByText("Foot"))["justify-content"]).toBe("flex-end");
     expect(screen.getByText("Foot")).toHaveAttribute("data-ui", "modal-footer");
   });

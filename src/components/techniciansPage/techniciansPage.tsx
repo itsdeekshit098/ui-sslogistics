@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { specializationsList, techniciansList } from "@/store/lists";
 import { useStoredList } from "@/hooks/useStoredList";
 import { useAppDispatch } from "@/store/hooks";
@@ -11,7 +12,9 @@ import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { PartIcon, PhoneListRow } from "@/components/phoneList";
+
+import { ListRow } from "@ui/mobile/listRow";
+import { telHref } from "@/lib/format";
 import { specialtiesLine } from "./techniciansPage.utils";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
@@ -253,20 +256,22 @@ export function TechniciansPage() {
 
       <Box3 className="ss-panel">
         {/* Search */}
-        <Box4>
-          <Box5>
-            <TechniciansSearchInput
-              data-testid="technicians-search-input"
-              placeholder={isMobile ? "Search name, skill or place" : "Search by name, phone or location..."}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              icon={<SearchIcon size={16} />}
-              clearable
-              clearLabel="Clear search"
-              onClear={clearSearch}
-            />
-          </Box5>
-        </Box4>
+        <PhoneSearch label="Search mechanics" active={searchQuery !== ""} onCancel={clearSearch}>
+          <Box4>
+            <Box5>
+              <TechniciansSearchInput
+                data-testid="technicians-search-input"
+                placeholder={isMobile ? "Search name, skill or place" : "Search by name, phone or location..."}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                icon={<SearchIcon size={16} />}
+                clearable
+                clearLabel="Clear search"
+                onClear={clearSearch}
+              />
+            </Box5>
+          </Box4>
+        </PhoneSearch>
 
         {/* Content */}
         <Box6>
@@ -314,15 +319,18 @@ export function TechniciansPage() {
                     : undefined
                 }
                 mobileCard={(t) => (
-                  <PhoneListRow
+                  <ListRow
+                    variant="bare"
                     testId={`technician-row-${t.id}`}
-                    icon={<PartIcon text={t.specializations[0]} />}
-                    tone={t.is_active ? "neutral" : "done"}
+                    initials={t.name}
+                    tone={t.is_active ? "success" : "neutral"}
                     title={t.name}
-                    lines={[specialtiesLine(t.specializations), t.location]}
-                    badge={t.is_active ? null : { label: "Inactive", variant: "secondary" }}
-                    phone={t.phone}
-                    callName={t.name}
+                    lines={[
+                      [t.location?.trim(), t.is_active ? null : "not active"].filter(Boolean).join(" · "),
+                      specialtiesLine(t.specializations) ? { content: specialtiesLine(t.specializations), tone: "primary" } : null,
+                    ]}
+                    callHref={telHref(t.phone)}
+                    callLabel={t.name}
                   />
                 )}
               />

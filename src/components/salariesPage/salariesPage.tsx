@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { callApi, downloadFile } from "@/lib/callApi";
 import { lazyModal } from "@/lib/lazyModal";
@@ -373,7 +374,8 @@ export function SalariesPage() {
           label={exporting ? "Preparing download" : "Download this month"}
           icon={<DownloadIcon size={20} />}
           testId="salaries-export-btn"
-          disabled={fetching || exporting || sheet.drivers.length === 0}
+          loading={exporting}
+          disabled={fetching || sheet.drivers.length === 0}
           onClick={exportSheet}
         />
 
@@ -432,6 +434,20 @@ export function SalariesPage() {
         )}
 
         {sheet.drivers.length > 0 && (
+          <PhoneSearch label="Search drivers" active={search !== ""} onCancel={() => setSearch("")}>
+          <Search
+            data-testid="salaries-search-input"
+            placeholder="Search driver or place"
+            aria-label="Search drivers"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            icon={<SearchIcon size={16} />}
+            clearable
+            clearLabel="Clear search"
+          />
+          </PhoneSearch>
+        )}
+        {sheet.drivers.length > 0 && (
           <SegmentedControl
             aria-label="Show"
             idPrefix="salaries-show"
@@ -443,18 +459,6 @@ export function SalariesPage() {
               { key: "unsettled", label: "Unsettled", count: unsettledCount },
               { key: "paid", label: "Paid", count: paidCount },
             ]}
-          />
-        )}
-        {sheet.drivers.length > 0 && (
-          <Search
-            data-testid="salaries-search-input"
-            placeholder="Search driver or place"
-            aria-label="Search drivers"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            icon={<SearchIcon size={16} />}
-            clearable
-            clearLabel="Clear search"
           />
         )}
 

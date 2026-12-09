@@ -6,6 +6,7 @@ import React, { useState } from "react";
 import type { KeyboardEvent } from "react";
 import { ChevronRightIcon, InboxIcon, MoreHorizontalIcon } from "../../icons";
 import { BottomSheet } from "../../components/bottomSheet";
+import { Spinner } from "../../components/spinner";
 import {
   Block,
   Card,
@@ -103,6 +104,8 @@ export function MobileCards<TData>({
     row: TData;
     title: React.ReactNode;
   } | null>(null);
+  // The action whose server call is under way, while the sheet waits for it.
+  const [running, setRunning] = useState<string | null>(null);
 
   // Skeletons only for a first load. With cards already on screen (a
   // "Load more", a refresh after an edit) they stay put — swapping them for
@@ -134,34 +137,56 @@ export function MobileCards<TData>({
 
   return (
     <>
-      <BottomSheet open={!!menu} onClose={() => setMenu(null)} title={menu?.title}>
+      <BottomSheet
+        open={!!menu}
+        onClose={() => running === null && setMenu(null)}
+        title={menu?.title}
+      >
         <SheetMenu role="menu">
           {menu &&
             menuActions.map((action) => {
               const row = menu.row;
-              const isDisabled = action.disabled?.(row) ?? false;
+              const isDisabled = (action.disabled?.(row) ?? false) || (running !== null && running !== action.key);
+              const isRunning = running === action.key;
               const label = typeof action.label === "function" ? action.label(row) : action.label;
               const icon = typeof action.icon === "function" ? action.icon(row) : action.icon;
               const reason =
                 typeof action.disabledTooltip === "function"
                   ? action.disabledTooltip(row)
                   : action.disabledTooltip;
+              const description =
+                typeof action.description === "function" ? action.description(row) : action.description;
+              const tone = isDisabled ? "neutral" : (action.tone ?? (action.variant === "danger" ? "danger" : "primary"));
               return (
                 <MenuItem
                   key={action.key}
                   type="button"
                   role="menuitem"
                   disabled={isDisabled}
+                  aria-busy={isRunning || undefined}
                   $danger={action.variant === "danger"}
                   onClick={() => {
-                    setMenu(null);
-                    action.onClick(row);
+                    if (running !== null) return;
+                    const result = action.onClick(row);
+                    if (!(result instanceof Promise)) {
+                      setMenu(null);
+                      return;
+                    }
+                    setRunning(action.key);
+                    void result.finally(() => {
+                      setRunning(null);
+                      setMenu(null);
+                    });
                   }}
                 >
-                  <MenuIcon>{icon}</MenuIcon>
+                  <MenuIcon $tone={tone}>{isRunning ? <Spinner size="sm" /> : icon}</MenuIcon>
                   <MenuText>
                     <Block>{label}</Block>
-                    {isDisabled && reason && <MenuReason>{reason}</MenuReason>}
+                    {isDisabled && reason ? (
+                      <MenuReason>{reason}</MenuReason>
+                    ) : (
+                      description && <MenuReason>{description}</MenuReason>
+                    )}
                   </MenuText>
                 </MenuItem>
               );

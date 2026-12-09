@@ -1,10 +1,11 @@
 import type { CSSProperties } from "react";
 import styled, { css } from "styled-components";
 import { keyframes } from "styled-components";
-import { color, fontSize, fontWeight, motion, radius, shadow, space, zIndex } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, motion, phone, phoneType, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
 import { toneColors, type Tone } from "../../styles/tone";
 import { locked } from "../../styles/mixins";
+import { sheetBackdropMotion, sheetPanelMotion, sheetTiming } from "../../styles/sheetMotion";
 
 /*
  * Everything here is `locked`: the modal's look used to be inline style, which
@@ -27,8 +28,23 @@ const slideInLeft = keyframes`
   from { transform: translate3d(-100%, 0, 0); }
 `;
 
-const sheetUp = keyframes`
-  from { transform: translate3d(0, 100%, 0); }
+
+const standInFade = keyframes`
+  from { opacity: 0; }
+`;
+
+/** Holds a dialog and its backdrop; marks them while they slide away on a phone. No box of its own. */
+export const SheetLayer = styled.div`
+  @layer ui {
+    display: contents;
+  }
+
+  /* A stand-in fades in where a sheet would rise (see \`standIn\`). */
+  ${media.narrow} {
+    &[data-sheet-stand-in] [data-ui="modal-content"] {
+      animation: ${standInFade} ${sheetTiming.fadeIn} both !important;
+    }
+  }
 `;
 
 export const Overlay = styled.div<{ $nested: boolean; $placement: "center" | "right" | "left" }>`
@@ -51,6 +67,7 @@ export const Overlay = styled.div<{ $nested: boolean; $placement: "center" | "ri
       align-items: flex-end !important;
       justify-content: center !important;
       padding: 0 !important;
+      ${sheetBackdropMotion(true)}
     }
   `)}
 `;
@@ -110,9 +127,9 @@ export const Content = styled.div.attrs<{ $maxWidth?: string; $height?: string; 
       border-width: 1px 0 0 !important;
       height: var(--modal-height, auto) !important;
       padding-bottom: env(safe-area-inset-bottom);
-      animation: ${sheetUp} 0.28s cubic-bezier(0.32, 0.72, 0, 1) !important;
+      ${sheetPanelMotion(true)}
 
-      /* Drag handle */
+      /* Drag handle: pull the top of the sheet down to close it. */
       &::before {
         content: "";
         display: block;
@@ -124,22 +141,25 @@ export const Content = styled.div.attrs<{ $maxWidth?: string; $height?: string; 
         background: ${color.border};
       }
 
-      /* Header: the Flutter sheet's 17px heavy title over a divider. */
+      /* v2 design: the sheet is the page's grey, fields sit in white cards,
+         the title is 20/700 with its line under it, and there is no rule
+         between the parts. */
+      background-color: ${color.background} !important;
+      border-width: 0 !important;
       & [data-ui="modal-title"] {
-        font-size: ${fontSize.phoneTitle} !important;
-        font-weight: ${fontWeight.semibold} !important;
-        line-height: 1.3 !important;
+        font-size: ${phoneType.sheetTitle.size} !important;
+        line-height: ${phoneType.sheetTitle.leading} !important;
+        font-weight: ${phoneType.sheetTitle.weight} !important;
+        letter-spacing: -0.01em;
       }
       & > div:has(> [data-ui="modal-title"]) {
-        padding: 0.5rem 3.5rem 0.75rem 1.25rem !important;
-        border-bottom: 1px solid ${color.border};
-        margin-bottom: 0.75rem;
+        touch-action: none;
+        gap: 0.125rem !important;
+        padding: 0.75rem 4rem 0.75rem 1rem !important;
       }
-      /* A dialog with no body (e.g. sign-out) would show the header's divider
-         and the footer's divider stacked; keep just the footer's. */
-      & > div:has(> [data-ui="modal-title"]):has(+ [data-ui="modal-footer"]) {
-        border-bottom-width: 0;
-        margin-bottom: 0;
+      & > div:has(> [data-ui="modal-title"]) > p {
+        font-size: ${phoneType.secondary.size} !important;
+        line-height: ${phoneType.secondary.leading} !important;
       }
     }
 
@@ -172,12 +192,19 @@ export const CloseButton = styled.button`
       opacity: 1;
     }
 
-    /* 40px close target (24px on desktop is fine for a mouse) */
+    /* A 40px round close button on the sheet (24px on desktop is fine for a mouse). */
     ${media.narrow} {
-      top: 0.75rem;
-      right: 0.5rem;
+      top: 1.375rem;
+      right: 1rem;
       width: 2.5rem;
       height: 2.5rem;
+      border-radius: 50%;
+      background-color: ${color.card};
+      opacity: 1;
+      & svg {
+        width: 1.25rem;
+        height: 1.25rem;
+      }
     }
   `)}
 `;
@@ -233,9 +260,38 @@ export const Body = styled.div`
     min-height: 0;
     padding: ${space[2]} ${space[6]} ${space[6]};
 
-    /* The same 20px edge as the sheet's title and buttons. */
+    /* The sheet's 16px edge, the fields in a white card (BodyCard). */
     ${media.narrow} {
-      padding-inline: 1.25rem !important;
+      padding: 0 1rem 1rem !important;
+    }
+  `)}
+`;
+
+/**
+ * The body's content. Nothing of its own on desktop; on a phone sheet, one
+ * white card holding the fields, unless the form draws its own cards
+ * (`data-ui="phone-card"` children), which then stack on the grey.
+ */
+export const BodyCard = styled.div`
+  ${locked(css`
+    display: contents;
+
+    ${media.narrow} {
+      display: block;
+      padding: 1rem;
+      border-radius: ${radius.phoneCard};
+      background-color: ${color.card};
+
+      &:empty {
+        display: none;
+      }
+      &:has([data-ui="phone-card"]) {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 0;
+        background-color: transparent;
+      }
     }
   `)}
 `;
@@ -258,16 +314,24 @@ export const Footer = styled.div`
     /* One surface with the sheet (a grey shelf made Cancel a dark block in
        dark mode), and the same 20px edge as the fields above. */
     ${media.narrow} {
-      padding: 0.75rem 1.25rem !important;
-      border-top: 1px solid ${color.border};
-      background-color: ${color.card};
+      padding: 0.75rem 1rem !important;
+      border-top: 0;
+      background-color: ${color.background};
 
-      & > button,
-      & > a {
+      & button,
+      & a {
         flex: 1 1 0;
-        min-height: 3rem;
-        font-size: ${fontSize.phoneBody};
+        min-height: ${phone.btnMain};
+        border-radius: ${phone.radiusPill};
+        font-size: ${phoneType.row.size};
         font-weight: ${fontWeight.semibold};
+      }
+      /* Cancel is a quiet white pill; the action is the solid one. */
+      & button[data-variant="outline"],
+      & button[data-variant="secondary"],
+      & button[data-variant="ghost"] {
+        border-color: transparent;
+        background-color: ${color.card};
       }
     }
   `)}

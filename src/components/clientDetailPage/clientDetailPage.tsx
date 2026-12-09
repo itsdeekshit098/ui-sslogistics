@@ -13,6 +13,7 @@ import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
 import { Badge } from "@ui/components/badge";
 import { Tabs, tabPanelProps } from "@ui/components/tabs";
+import { SegmentedControl } from "@ui/components/segmentedControl";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
@@ -416,13 +417,24 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
 
       <Box3 className="ss-panel">
         <Box4>
-          <Tabs
-            idPrefix="client-detail"
-            divider={false}
-            items={tabs}
-            value={effectiveTab}
-            onValueChange={setActiveTab}
-          />
+          {/* Phones use the pill switch every other record page uses. */}
+          {isMobile ? (
+            <SegmentedControl
+              idPrefix="client-detail"
+              fullWidth
+              items={tabs.map((t) => ({ key: t.key, label: t.label, count: t.badge }))}
+              value={effectiveTab}
+              onValueChange={setActiveTab}
+            />
+          ) : (
+            <Tabs
+              idPrefix="client-detail"
+              divider={false}
+              items={tabs}
+              value={effectiveTab}
+              onValueChange={setActiveTab}
+            />
+          )}
         </Box4>
 
         <Box5
@@ -696,6 +708,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
           clientId={clientId}
           kind={ledgerModal}
           outstanding={outstanding}
+          clientName={client?.name}
           onClose={() => setLedgerModal(null)}
           onSuccess={refreshAll}
         />

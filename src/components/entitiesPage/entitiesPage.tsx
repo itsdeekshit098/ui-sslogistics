@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { Button } from "@ui/components/button";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { FilterButton } from "@ui/patterns/filterButton";
@@ -15,9 +16,10 @@ import { callApi } from "@/lib/callApi";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
 import { SearchIcon, PencilIcon, Trash2Icon, Building2Icon, UserIcon } from "@ui/icons";
-import { SegmentedControl } from "@ui/components/segmentedControl";
+import { FilterChips } from "@ui/mobile/filterChips";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { PhoneListRow } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
+import { telHref } from "@/lib/format";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { invalidateVehicleOwnersCache } from "@/hooks/useVehicleOwners";
@@ -34,7 +36,7 @@ import {
   type Entity,
 } from "./entitiesPage.types";
 import { entityLine } from "./entitiesPage.utils";
-import { Box2, Box3, Box4, Box5, Box6, EntitiesSearchInput, Stack, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger } from "./entitiesPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, EntitiesSearchInput, Stack, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger, PhoneChips } from "./entitiesPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these, so they shouldn't
 // bloat the initial page chunk that has to load before anything can paint.
@@ -268,6 +270,10 @@ export function EntitiesPage() {
           setFiltersOpen(false);
           handleTabChange(draftTab);
         }}
+        onClear={() => {
+          setFiltersOpen(false);
+          handleTabChange("all");
+        }}
       >
         <FormField label="Type" htmlFor="entity-filter-kind">
           <Select value={draftTab} onValueChange={setDraftTab}>
@@ -286,43 +292,46 @@ export function EntitiesPage() {
       </FilterDrawer>
 
       <Box3 className="ss-panel">
-        {isMobile && activeTab === "all" && (
-          <SegmentedControl
-            aria-label="Show"
-            idPrefix="entities-show"
-            fullWidth
-            value={phoneShow}
-            onValueChange={(key) => setPhoneShow(key as typeof phoneShow)}
-            items={[
-              { key: "all", label: "All", count: fetching ? undefined : entities.length },
-              { key: "INTERNAL", label: "Ours", count: fetching ? undefined : ours },
-              { key: "EXTERNAL", label: "External", count: fetching ? undefined : entities.length - ours },
-            ]}
-          />
-        )}
-        <Box4>
-          <Box5>
-            <EntitiesSearchInput
-              data-testid="entities-search-input"
-              placeholder={isMobile ? "Search name or phone" : "Search by name or phone..."}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              icon={<SearchIcon size={16} />}
-              clearable
-              clearLabel="Clear search"
-              onClear={clearSearch}
-            />
-          </Box5>
+        <PhoneSearch label="Search firms and owners" active={searchQuery !== ""} onCancel={clearSearch}>
+          <Box4>
+            <Box5>
+              <EntitiesSearchInput
+                data-testid="entities-search-input"
+                placeholder={isMobile ? "Search name or phone" : "Search by name or phone..."}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                icon={<SearchIcon size={16} />}
+                clearable
+                clearLabel="Clear search"
+                onClear={clearSearch}
+              />
+            </Box5>
 
-          {!isMobile && <ToolbarActions>
-            {activeTab !== "all" && (
-              <Button variant="ghost" size="sm" onClick={() => handleTabChange("all")}>
-                Clear all
-              </Button>
-            )}
-            <FilterButton onClick={openFilters} showLabel="desktop" count={activeTab === "all" ? 0 : 1} />
-          </ToolbarActions>}
-        </Box4>
+            {!isMobile && <ToolbarActions>
+              {activeTab !== "all" && (
+                <Button variant="ghost" size="sm" onClick={() => handleTabChange("all")}>
+                  Clear all
+                </Button>
+              )}
+              <FilterButton onClick={openFilters} showLabel="desktop" count={activeTab === "all" ? 0 : 1} />
+            </ToolbarActions>}
+          </Box4>
+        </PhoneSearch>
+        {isMobile && activeTab === "all" && (
+          <PhoneChips>
+            <FilterChips
+              label="Show"
+              testIdPrefix="entities-show"
+              value={phoneShow}
+              onChange={(key) => setPhoneShow(key as typeof phoneShow)}
+              items={[
+                { key: "all", label: "All", count: fetching ? undefined : entities.length },
+                { key: "INTERNAL", label: "Ours", count: fetching ? undefined : ours },
+                { key: "EXTERNAL", label: "Outside", count: fetching ? undefined : entities.length - ours },
+              ]}
+            />
+          </PhoneChips>
+        )}
 
         <Box6>
           {error ? (
@@ -354,15 +363,16 @@ export function EntitiesPage() {
                 showActions={canManage}
                 rowActions={rowActions}
                 mobileCard={(e) => (
-                  <PhoneListRow
+                  <ListRow
+                    variant="bare"
                     testId={`entity-row-${e.id}`}
                     icon={e.entity_kind === "FIRM" ? <Building2Icon size={20} /> : <UserIcon size={20} />}
-                    tone={e.relationship === "INTERNAL" ? "neutral" : "done"}
+                    tone={e.relationship === "INTERNAL" ? "primary" : "violet"}
                     title={e.name}
                     lines={[entityLine(e), e.proprietor_name ? `Proprietor: ${e.proprietor_name}` : null]}
-                    badge={{ label: getRelationshipLabel(e.relationship), variant: e.relationship === "INTERNAL" ? "info-subtle" : "secondary" }}
-                    phone={e.phone}
-                    callName={e.name}
+                    badge={{ label: e.relationship === "INTERNAL" ? "Ours" : "Outside", variant: e.relationship === "INTERNAL" ? "info-subtle" : "secondary" }}
+                    callHref={telHref(e.phone)}
+                    callLabel={e.name}
                   />
                 )}
               />

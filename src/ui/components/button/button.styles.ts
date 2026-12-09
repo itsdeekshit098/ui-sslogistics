@@ -1,7 +1,8 @@
 import styled, { css } from "styled-components";
-import { color, control, fontWeight, mix, radius, space } from "../../tokens/tokens";
+import { color, control, fontWeight, mix, phone, phoneType, radius, space } from "../../tokens/tokens";
 import { colorTransition, focusRing, onHover, onPhone, text } from "../../styles/mixins";
 import { Slot } from "../slot";
+import { toneColors } from "../../styles/tone";
 import type { ButtonJustify, ButtonSize, ButtonVariant } from "./button.types";
 
 interface StyleProps {
@@ -83,6 +84,14 @@ const variants: Record<ButtonVariant, ReturnType<typeof css>> = {
     ${onHover(css`
       background-color: ${color.accent};
       color: ${color.accentForeground};
+    `)}
+  `,
+  tonal: css`
+    background-color: ${toneColors.primary.subtle};
+    color: ${toneColors.primary.onSubtle};
+    font-weight: ${fontWeight.semibold};
+    ${onHover(css`
+      background-color: ${mix(color.primary, 16)};
     `)}
   `,
   link: css`
@@ -177,13 +186,54 @@ const buttonStyles = css<StyleProps>`
     `)}
 `;
 
+/* Phones (decision 0030): fully rounded, 44 high by default, 36 small and
+   52 large (the main button of a sheet or form), 15px semibold labels. */
+const phoneSizes: Record<ButtonSize, ReturnType<typeof css>> = {
+  default: css`
+    height: ${phone.btn};
+    padding-inline: ${phone.gapLg};
+  `,
+  sm: css`
+    height: ${phone.btnSm};
+    padding-inline: ${phone.gap};
+    font-size: ${phoneType.secondary.size};
+  `,
+  lg: css`
+    height: ${phone.btnMain};
+    padding-inline: 1.25rem;
+    font-size: ${phoneType.row.size};
+  `,
+  icon: css`
+    height: ${phone.btn};
+    width: ${phone.btn};
+  `,
+};
+
+const phoneButton = css<StyleProps>`
+  ${(p) =>
+    p.$variant !== "link" &&
+    onPhone(css`
+      border-radius: ${phone.radiusPill};
+      font-size: ${phoneType.body.size};
+      font-weight: ${fontWeight.semibold};
+      ${phoneSizes[p.$size]}
+      ${p.$iconOnly &&
+      css`
+        width: ${p.$size === "sm" ? phone.btnSm : p.$size === "lg" ? phone.btnMain : phone.btn};
+        padding-inline: 0;
+      `}
+    `)}
+`;
+
 export const StyledButton = styled.button<StyleProps>`
   ${buttonStyles}
+  ${phoneButton}
 `;
 
 /** The same look on a real link (`href`). */
 export const StyledLinkButton = styled.a<StyleProps>`
   ${buttonStyles}
+  ${phoneButton}
 
   @layer ui {
     ${(p) => p.$variant !== "link" && "text-decoration-line: none;"}
@@ -203,6 +253,7 @@ export const StyledLinkButton = styled.a<StyleProps>`
 /** The same look on whatever element `asChild` hands us (a link, usually). */
 export const StyledSlot = styled(Slot)<StyleProps>`
   ${buttonStyles}
+  ${phoneButton}
 `;
 
 /** Holds `icon` / `trailingIcon` so an icon of any size lines up with the label. */

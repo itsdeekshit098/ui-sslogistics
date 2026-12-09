@@ -299,3 +299,114 @@ export const Paragraph2 = styled(Paragraph)`
 export const StyledEyeIcon = styled(EyeIcon)`
   margin-right: 0.5rem;
 `;
+
+/* One paper's sheet (a phone opens it from a vehicle's Papers tile). */
+export const UploadChoices = styled(Box)`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+`;
+
+export const UploadChoice = styled(Box)<{ $busy: boolean }>`
+  position: relative;
+  display: flex;
+  min-height: 5.5rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+  border-radius: var(--m-radius-control, var(--radius));
+  border: 1px dashed color-mix(in oklab, var(--primary) 45%, var(--border));
+  color: var(--primary-text);
+  font-weight: 600;
+  opacity: ${({ $busy }) => ($busy ? 0.6 : 1)};
+`;
+
+export const DateGrid = styled(Box)`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.625rem;
+`;
+
+/** "Delete this paper": an outlined button in red, at the foot of one paper's sheet. */
+export const DeleteButton = styled(Button)`
+  width: 100%;
+  gap: 0.375rem;
+  color: var(--destructive);
+  border-color: color-mix(in oklab, var(--destructive) 35%, var(--border));
+`;
+
+export const DeleteNote = styled(Paragraph)`
+  margin-top: -0.375rem;
+  text-align: center;
+  font-size: var(--m-text-caption);
+  line-height: var(--m-leading-caption);
+  color: var(--muted-foreground);
+`;
+
+/** One paper on file: a tile saying what kind of file, its name and how long it is valid. */
+export const FileHead = styled(Box)`
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+`;
+
+export const FileTile = styled(Box)<{ $pdf: boolean }>`
+  display: flex;
+  flex: none;
+  width: 3.5rem;
+  height: 4.25rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.125rem;
+  border-radius: var(--m-radius-control);
+  color: ${({ $pdf }) => ($pdf ? "var(--destructive)" : "var(--primary-text)")};
+  background-color: ${({ $pdf }) =>
+    $pdf ? "var(--destructive-subtle)" : "color-mix(in oklab, var(--primary) 12%, var(--card))"};
+`;
+
+export const FileKind = styled(Text)`
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.025rem;
+`;
+
+export const FileText = styled(Box)`
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+`;
+
+export const FileTitle = styled(Text)`
+  font-size: var(--m-text-row);
+  line-height: var(--m-leading-row);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+`;
+
+export const FileLine = styled(Text)`
+  font-size: var(--m-text-secondary);
+  line-height: var(--m-leading-secondary);
+  color: var(--muted-foreground);
+`;
+
+export const FileButtons = styled(Box)`
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+
+  & > button {
+    gap: 0.375rem;
+  }
+`;
+
+export const CardHeading = styled(Heading)`
+  margin-bottom: 0.75rem;
+  font-size: var(--m-text-section);
+  line-height: var(--m-leading-section);
+  font-weight: 600;
+`;

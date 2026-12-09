@@ -4,8 +4,9 @@ import type React from "react";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { PlusIcon } from "../../icons";
+import { Spinner } from "../spinner";
 import { useAccent } from "./accentContext";
-import { BarAction, BarIconButton, BarReason, Corner, Fab, Reason } from "./floatingActionButton.styles";
+import { BarAction, BarCount, BarIconButton, BarReason, BarSlot, Corner, Fab, Reason } from "./floatingActionButton.styles";
 import type { FloatingActionButtonProps, PhoneBarButtonProps } from "./floatingActionButton.types";
 
 /**
@@ -125,20 +126,35 @@ export function FloatingActionButton({
  * record's page). Drawn only while that bar is on screen; elsewhere the page
  * shows the same actions its own way, so this renders nothing.
  */
-export function PhoneBarButton({ label, icon, testId, ref, ...rest }: PhoneBarButtonProps) {
+export function PhoneBarButton({ label, icon, testId, count, loading = false, disabled, ref, ...rest }: PhoneBarButtonProps) {
   const slot = usePhoneBarSlot();
   if (!slot) return null;
   return createPortal(
     <BarIconButton
+      data-ui="bar-icon"
       {...rest}
       ref={ref as React.Ref<HTMLButtonElement>}
       type="button"
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       aria-label={label}
       title={label}
       data-testid={testId}
     >
-      {icon}
+      {loading ? <Spinner size="sm" /> : icon}
+      {count ? <BarCount aria-hidden="true">{count}</BarCount> : null}
     </BarIconButton>,
     slot,
   );
+}
+
+/**
+ * Any small control placed in the phone top bar, beside its title (the
+ * Day / Month switch on Attendance). Drawn only while that bar is on screen;
+ * elsewhere the page shows the control itself, so this renders nothing.
+ */
+export function PhoneBarSlot({ children }: { children: React.ReactNode }) {
+  const slot = usePhoneBarSlot();
+  if (!slot) return null;
+  return createPortal(<BarSlot data-ui="bar-slot">{children}</BarSlot>, slot);
 }

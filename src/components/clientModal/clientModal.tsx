@@ -20,6 +20,8 @@ import { EntityModal } from "@/components/entityModal";
 import { BankAccountModal } from "@/components/bankAccountModal";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
 import { formatBankAccountLabel, type BankAccount } from "@/components/bankAccountsPage/bankAccountsPage.types";
+import { FormCard } from "@ui/components/formCard";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import {
   CLIENT_NOTES_MAX_LENGTH,
@@ -37,6 +39,7 @@ const ClientForm: React.FC<{
   onSuccess: () => void;
 }> = ({ clientToEdit, onClose, onSuccess }) => {
   const { toast } = useOptionalToast();
+  const isMobile = useIsMobile();
   const isEdit = !!clientToEdit;
 
   const [partyKind, setPartyKind] = useState<PartyKind>(clientToEdit?.party_kind ?? "COMPANY");
@@ -135,7 +138,7 @@ const ClientForm: React.FC<{
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{isEdit ? "Edit Client" : "New Client"}</ModalTitle>
+        <ModalTitle>{isMobile ? (isEdit ? "Edit client" : "Add client") : isEdit ? "Edit Client" : "New Client"}</ModalTitle>
         <ModalDescription>
           {isIndividual
             ? "A person who owes us money — overdue rent, or a plain advance. Bills and payments are recorded on their statement from here on."
@@ -145,6 +148,7 @@ const ClientForm: React.FC<{
 
       <ModalBody>
         <StyledFormGrid>
+          <FormCard title="Who">
           {!isEdit && (
             <Stack>
               <Label>Who is this?</Label>
@@ -223,6 +227,9 @@ const ClientForm: React.FC<{
             />
           </FormField>
 
+          </FormCard>
+
+          <FormCard title="Where">
           <FormField label="Location">
             {(control) => (
               <Input
@@ -261,6 +268,9 @@ const ClientForm: React.FC<{
             </FormField>
           )}
 
+          </FormCard>
+
+          <FormCard title="Money">
           <StyledFormField label="Pays into" htmlFor="client-receiving-account">
             <Combobox<BankAccount>
               id="client-receiving-account"
@@ -338,6 +348,9 @@ const ClientForm: React.FC<{
             </>
           )}
 
+          </FormCard>
+
+          <FormCard title="Notes" description="Optional">
           <StyledFormField label="Notes" error={fieldErrors.notes}>
             {(control) => (
               <>
@@ -355,6 +368,7 @@ const ClientForm: React.FC<{
               </>
             )}
           </StyledFormField>
+          </FormCard>
         </StyledFormGrid>
 
         {submitError && (
@@ -366,7 +380,7 @@ const ClientForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update Client" : "Save Client", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: loading ? "Saving..." : isMobile ? "Save client" : isEdit ? "Update Client" : "Save Client", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
 
       <EntityModal

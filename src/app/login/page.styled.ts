@@ -13,7 +13,9 @@ import Image from "next/image";
 export const Row = styled(Box)`
   position: relative;
   display: flex;
-  min-height: 100vh;
+  /* dvh: in the iPhone home-screen app 100vh counts the clock area too, and
+     would push the form down and cut off the page's foot. */
+  min-height: 100dvh;
   align-items: center;
   justify-content: center;
   background-color: var(--card);

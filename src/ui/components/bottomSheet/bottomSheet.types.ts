@@ -7,6 +7,8 @@ export interface BottomSheetProps {
   onClose: () => void;
   /** Optional heading shown beside the close button */
   title?: ReactNode;
+  /** A quiet line under the title. */
+  description?: ReactNode;
   children: ReactNode;
   /** Buttons pinned below the body, always in view ("Close trip"). */
   footer?: ReactNode;

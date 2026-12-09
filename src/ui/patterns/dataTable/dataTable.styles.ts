@@ -6,11 +6,14 @@ import {
   leading,
   mix,
   motion,
+  phone,
+  phoneType,
   radius,
   shadow,
   space,
 } from "../../tokens/tokens";
-import { colorTransition, onDesktop, setLeading, stack, text } from "../../styles/mixins";
+import { colorTransition, onDesktop, phoneText, setLeading, stack, text } from "../../styles/mixins";
+import { toneColors, type Tone } from "../../styles/tone";
 
 type Align = "left" | "center" | "right";
 
@@ -728,27 +731,30 @@ export const EmptyCardText = styled.p`
 
 // ─── Phone action sheet ──────────────────────────────────────────────────────
 
+/** The "⋯" sheet's actions: one white card of rows, each with a tinted icon tile (v2 sheet look). */
 export const SheetMenu = styled.div`
   @layer ui {
     display: flex;
     flex-direction: column;
-    padding-block: ${space[1]};
+    gap: ${space[1]};
+    padding: ${space[2]};
+    border-radius: ${phone.radiusCard};
+    background-color: ${color.card};
   }
 `;
 
 export const MenuItem = styled.button<{ $danger: boolean }>`
   @layer ui {
     display: flex;
-    min-height: ${space[12]};
+    min-height: ${phone.rowMin};
     width: 100%;
     align-items: center;
     gap: ${space[3]};
     border-radius: ${radius.base};
-    padding-inline: ${space[3]};
-    padding-block: ${space[2]};
+    padding-inline: ${space[2]};
+    padding-block: ${space[1.5]};
     text-align: left;
-    font-size: ${fontSize.phoneBody};
-    font-weight: ${fontWeight.medium};
+    ${phoneText(phoneType.row)}
     color: ${(p) => (p.$danger ? color.destructive : color.foreground)};
     ${colorTransition}
 
@@ -757,23 +763,26 @@ export const MenuItem = styled.button<{ $danger: boolean }>`
     }
 
     &:disabled {
-      opacity: 50%;
+      color: ${color.mutedForeground};
     }
   }
 `;
 
-export const MenuIcon = styled.span`
+export const MenuIcon = styled.span<{ $tone: Tone }>`
   @layer ui {
     display: flex;
-    height: ${space[5]};
-    width: ${space[5]};
+    height: ${phone.iconTile};
+    width: ${phone.iconTile};
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
+    border-radius: ${phone.radiusIcon};
+    background-color: ${(p) => toneColors[p.$tone].subtle};
+    color: ${(p) => toneColors[p.$tone].onSubtle};
 
     & svg {
-      height: 1.125rem;
-      width: 1.125rem;
+      height: 1.25rem;
+      width: 1.25rem;
     }
   }
 `;
@@ -793,7 +802,7 @@ export const Block = styled.span`
 export const MenuReason = styled.span`
   @layer ui {
     display: block;
-    ${text("xs")}
+    ${phoneText(phoneType.secondary)}
     font-weight: ${fontWeight.normal};
     color: ${color.mutedForeground};
   }

@@ -7,6 +7,7 @@ import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
 import { Alert } from "@ui/components/alert";
 import { useOptionalToast } from "@ui/components/toast";
 import { FormField } from "@ui/components/formField";
+import { FormCard } from "@ui/components/formCard";
 import React, { useState, useMemo } from "react";
 import { callApi } from "@/lib/callApi";
 import { CreateDieselModalProps } from "./createDieselModal.types";
@@ -33,6 +34,7 @@ import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box2, Box3, Box4, Box5, Box6, ComponentsCreateDieselModalCreateDieselModalButton1, Grid, Row, Row2, Row3, StyledAlertTriangleIcon, StyledModalContent, StyledModalDescription, Text2, Text3 } from "./createDieselModal.styled";
 import { todayInIndia } from "@/lib/dateOnly";
 import { DatePicker } from "@ui/components/datePicker";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 
 const getDefaultFormData = () => ({
   date: todayInIndia(),
@@ -59,6 +61,7 @@ const CreateDieselForm: React.FC<{
   defaultVehicleId?: string;
 }> = ({ onClose, onSuccess, vehicles, defaultVehicleId }) => {
   const vehicleEmptyMessage = useVehicleEmptyMessage();
+  const isMobile = useIsMobile();
   const { toast } = useOptionalToast();
   const [formData, setFormData] = useState(() => ({
     ...getDefaultFormData(),
@@ -181,7 +184,7 @@ const CreateDieselForm: React.FC<{
   return (
     <>
       <ModalHeader>
-        <ModalTitle>New Diesel Entry</ModalTitle>
+        <ModalTitle>{isMobile ? "Add diesel fill" : "New Diesel Entry"}</ModalTitle>
         <StyledModalDescription>
           Record fuel consumption for a vehicle.
         </StyledModalDescription>
@@ -204,6 +207,8 @@ const CreateDieselForm: React.FC<{
 
         {/* Form Fields */}
         <Box4>
+          {/* Phones draw the form as cards; on desktop FormCard adds nothing. */}
+          <FormCard title="When" phoneOrder={2}>
           {/* Date & Time */}
           <Grid>
             <FormField label="Date" required htmlFor="date" error={fieldErrors.date}>
@@ -233,7 +238,9 @@ const CreateDieselForm: React.FC<{
               )}
             </FormField>
           </Grid>
+          </FormCard>
 
+          <FormCard title="Vehicle and driver" phoneOrder={1}>
           {/* Vehicle */}
           <FormField label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId} hint={selectedVehicle ? <>Tank: {selectedVehicle.tank_capacity ?? "—"}L · Exp Km/L:{" "}{selectedVehicle.expected_kml ?? "—"}</> : undefined}>
             <Combobox disabled={loading}
@@ -304,6 +311,9 @@ const CreateDieselForm: React.FC<{
             />
           </FormField>
 
+          </FormCard>
+
+          <FormCard title="Fill" phoneOrder={3}>
           {/* Fill Type & Odometer */}
           <Grid>
             <Box5>
@@ -391,6 +401,9 @@ const CreateDieselForm: React.FC<{
             </Box6>
           )}
 
+          </FormCard>
+
+          <FormCard title="More details" description="Optional" phoneOrder={4}>
           {/* Station */}
           <FormField label="Fuel Station" htmlFor="station">
             {(control) => (
@@ -452,6 +465,7 @@ const CreateDieselForm: React.FC<{
               />
             )}
           </FormField>
+          </FormCard>
         </Box4>
 
         {/* Footer */}
@@ -466,7 +480,7 @@ const CreateDieselForm: React.FC<{
       <ModalFooter
         secondaryAction={{ label: "Cancel", "data-testid": "components-createDieselModal-createDieselModal-button-3" }}
         primaryAction={{
-          label: loading ? "Saving..." : "Save Record",
+          label: loading ? "Saving..." : isMobile ? "Save fill" : "Save Record",
           onClick: handleSubmit,
           icon: <SaveIcon size={16} />,
           loading,

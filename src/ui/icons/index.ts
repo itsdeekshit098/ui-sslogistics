@@ -52,6 +52,7 @@ export {
   MapPinIcon,
   WrenchIcon,
   FileTextIcon,
+  CameraIcon,
   BarChart3Icon,
   ActivityIcon,
   FileXIcon,

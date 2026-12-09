@@ -5,7 +5,9 @@ import { DataTable, type RowAction } from "@ui/patterns/dataTable";
 import { PencilIcon, Trash2Icon, TruckIcon, UserIcon } from "@ui/icons";
 import { describeDeployment } from "@/components/clientsPage/clientsPage.utils";
 import type { ClientContact, ClientDeployment } from "@/components/clientsPage/clientsPage.types";
-import { Inline, PhoneListRow } from "@/components/phoneList";
+import { Inline } from "@/components/phoneList";
+import { ListRow } from "@ui/mobile/listRow";
+import { telHref } from "@/lib/format";
 import { contactRoleLine, deploymentTermsLine, deploymentTitle } from "./clientTabsPhone.utils";
 
 interface TabProps<T> {
@@ -32,14 +34,15 @@ export function ClientContactsPhone({ rows, canManage, onEdit, onRemove }: TabPr
       showActions={canManage}
       rowActions={canManage ? actions((c) => c.name, onEdit, onRemove) : undefined}
       mobileCard={(c) => (
-        <PhoneListRow
+        <ListRow
+          variant="bare"
           testId={`client-contact-${c.id}`}
           icon={<UserIcon size={20} />}
           title={c.name}
           lines={[contactRoleLine(c), c.alt_phone && `Also ${c.alt_phone}`, c.email]}
           badge={c.is_primary ? { label: "Primary", variant: "info-subtle" } : null}
-          phone={c.phone}
-          callName={c.name}
+          callHref={telHref(c.phone)}
+          callLabel={c.name}
         />
       )}
     />
@@ -56,10 +59,11 @@ export function ClientVehiclesPhone({ rows, canManage, onEdit, onRemove }: TabPr
       showActions={canManage}
       rowActions={canManage ? actions(deploymentTitle, onEdit, onRemove) : undefined}
       mobileCard={(d) => (
-        <PhoneListRow
+        <ListRow
+          variant="bare"
           testId={`client-deployment-${d.id}`}
           icon={<TruckIcon size={20} />}
-          tone={d.is_active ? "ok" : "done"}
+          tone={d.is_active ? "success" : "neutral"}
           title={
             d.vehicles?.vehicle_number ? (
               <Inline>

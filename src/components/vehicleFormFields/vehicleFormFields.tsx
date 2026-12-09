@@ -1,6 +1,7 @@
 "use client";
 
 import { FormField } from "@ui/components/formField";
+import { FormCard } from "@ui/components/formCard";
 import React from "react";
 import { todayInIndia } from "@/lib/dateOnly";
 import { DatePicker } from "@ui/components/datePicker";
@@ -55,6 +56,9 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
 
   return (
     <Box2>
+      {/* Phones draw the form as three cards (Vehicle, Fuel and status,
+          Owner); on desktop FormCard adds nothing. */}
+      <FormCard title="Owner" phoneOrder={3}>
       {/* Row: Owner Type + Owner Name */}
       <Grid>
         <FormField label="Owner Type" required htmlFor="owner_type" error={errors.owner_type}>
@@ -126,7 +130,9 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
           )}
         </FormField>
       </Grid>
+      </FormCard>
 
+      <FormCard title="Vehicle" phoneOrder={1}>
       {/* Row 1: Vehicle Number + Vehicle Type */}
       <Grid>
         <FormField label="Vehicle Number" required htmlFor="vehicle_number" error={errors.vehicle_number}>
@@ -348,6 +354,9 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
         </Grid>
       )}
 
+      </FormCard>
+
+      <FormCard title="Fuel and status" phoneOrder={2}>
       {/* Row: Status + Fuel Type */}
       <Grid>
         <FormField label="Status" htmlFor="status">
@@ -429,6 +438,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
           )}
         </FormField>
       </Grid>
+      </FormCard>
     </Box2>
   );
 };

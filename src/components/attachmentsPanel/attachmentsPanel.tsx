@@ -11,6 +11,9 @@ import { Button } from "@ui/components/button";
 import { Spinner } from "@ui/components/spinner";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { Modal } from "@ui/components/modal";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { useFileDownload } from "@/hooks/useFileDownload";
+import { PhoneViewerHead } from "@/components/phoneViewerHead";
 import { UploadCloudIcon, EyeIcon, DownloadIcon, Trash2Icon, FileTextIcon, CheckIcon, XIcon } from "@ui/icons";
 import {
   formatFileSize,
@@ -31,6 +34,8 @@ export function AttachmentsPanel({
   accept,
   layout,
 }: AttachmentsPanelProps) {
+  const isMobile = useIsMobile();
+  const files = useFileDownload();
   const [error, setError] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
@@ -307,10 +312,13 @@ export function AttachmentsPanel({
                 <Row6
                   href={VIEW_URL(a.id, true)}
                   download={a.file_name}
+                  data-download="tracked"
+                  onClick={files.onClick}
+                  aria-busy={files.busy(VIEW_URL(a.id, true)) || undefined}
                   aria-label="Download file"
                   title="Download file"
                 >
-                  <DownloadIcon size={16} />
+                  {files.busy(VIEW_URL(a.id, true)) ? <Spinner size="xs" /> : <DownloadIcon size={16} />}
                 </Row6>
                 {canManage && (
                   <Row7
@@ -348,10 +356,13 @@ export function AttachmentsPanel({
                 <Row6
                   href={VIEW_URL(a.id, true)}
                   download={a.file_name}
+                  data-download="tracked"
+                  onClick={files.onClick}
+                  aria-busy={files.busy(VIEW_URL(a.id, true)) || undefined}
                   aria-label="Download file"
                   title="Download file"
                 >
-                  <DownloadIcon size={16} />
+                  {files.busy(VIEW_URL(a.id, true)) ? <Spinner size="xs" /> : <DownloadIcon size={16} />}
                 </Row6>
                 {canManage && (
                   <Row7
@@ -380,8 +391,17 @@ export function AttachmentsPanel({
       />
 
       {preview && (
-        <Modal open={!!preview} onOpenChange={(open) => !open && setPreview(null)} nested>
+        <Modal open={!!preview} onOpenChange={(open) => !open && setPreview(null)} nested hideCloseButton={isMobile}>
           <StyledModalContent>
+            {isMobile ? (
+              <PhoneViewerHead
+                title={preview.file_name}
+                detail={isImageMime(preview.mime_type) ? "Photo" : "File"}
+                downloadHref={VIEW_URL(preview.id, true)}
+                downloadName={preview.file_name}
+                onClose={() => setPreview(null)}
+              />
+            ) : (
             <Row11>
               <Text4>
                 {preview.file_name}
@@ -389,13 +409,17 @@ export function AttachmentsPanel({
               <StyledAnchor
                 href={VIEW_URL(preview.id, true)}
                 download={preview.file_name}
+                data-download="tracked"
+                onClick={files.onClick}
+                aria-busy={files.busy(VIEW_URL(preview.id, true)) || undefined}
                 aria-label="Download"
               >
-                <StyledButton variant="outline" size="sm" icon={<DownloadIcon size={14} />}>
+                <StyledButton variant="outline" size="sm" loading={files.busy(VIEW_URL(preview.id, true))} icon={<DownloadIcon size={14} />}>
                   <Text5>Download</Text5>
                 </StyledButton>
               </StyledAnchor>
             </Row11>
+            )}
             <Row12>
               {previewLoading && !previewError && (
                 <Row13>

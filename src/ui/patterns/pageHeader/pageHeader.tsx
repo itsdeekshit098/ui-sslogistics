@@ -94,7 +94,7 @@ export function PageHeader({
           phones for list pages, which would take the floating button with it. */}
       {primaryAction && (
         <FloatingActionButton
-          label={primaryAction.label}
+          label={primaryAction.phoneLabel ?? primaryAction.label}
           onClick={primaryAction.onClick}
           icon={primaryAction.icon}
           disabled={primaryAction.disabled}

@@ -39,9 +39,11 @@ test("switching to Owes money shows loading rows, not the old list", async ({ pa
     await route.fallback();
   });
 
-  await page.getByRole("radio", { name: /Owes money/ }).click();
+  // The list filters are chips: a toggle button each, pressed when chosen.
+  const owes = page.getByRole("button", { name: /Owes money/ });
+  await owes.click();
   await expect(row).toHaveCount(0);
 
   answer();
-  await expect(page.getByRole("radio", { name: /Owes money/ })).toBeChecked();
+  await expect(owes).toHaveAttribute("aria-pressed", "true");
 });

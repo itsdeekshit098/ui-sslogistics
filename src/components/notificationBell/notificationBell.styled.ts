@@ -44,10 +44,7 @@ export const Row = styled(Button)<{ $variantGhost?: boolean; $variantGlass?: boo
     border-color: var(--border);
   `}
   ${(p) => (!p.$variantGhost && p.$variantGlass) && css`
-    border-color: color-mix(in srgb, #fff 20%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, #fff 20%, transparent);
-    }
+    border-color: transparent;
   `}
   ${(p) => (!p.$variantGhost && !p.$variantGlass) && css`
     background-color: var(--muted);
@@ -56,10 +53,7 @@ export const Row = styled(Button)<{ $variantGhost?: boolean; $variantGlass?: boo
     background-color: transparent;
   `}
   ${(p) => (!p.$variantGhost && p.$variantGlass) && css`
-    background-color: color-mix(in srgb, #fff 15%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      background-color: color-mix(in oklab, #fff 15%, transparent);
-    }
+    background-color: rgb(255 255 255 / 0.1);
   `}
   padding: 0rem;
   ${(p) => (p.$variantGhost) && css`
@@ -240,7 +234,7 @@ export const Box3 = styled(Box)`
   transition-duration: 100ms;
   animation-name: ss-enter;
   animation-duration: 150ms;
-  animation-fill-mode: both;
+  animation-fill-mode: backwards;
   --tw-enter-opacity: 0;
   --tw-enter-scale: 0.95;
   @media (width < 48rem) {
@@ -443,29 +437,3 @@ export const Paragraph4 = styled(Paragraph)`
 `;
 
 /** On a phone: "Today" / "Earlier" over each group. */
-export const PhoneGroup = styled(Paragraph)`
-  padding: 0.5rem 0.5rem 0.25rem;
-  font-size: 0.8125rem;
-  font-weight: 600;
-  color: var(--muted-foreground);
-`;
-
-export const PhoneItem = styled(ButtonBase)`
-  display: block;
-  width: 100%;
-  padding: 0.625rem 0.5rem;
-  border-radius: var(--radius);
-  text-align: left;
-  &:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: -2px;
-  }
-`;
-
-export const UnreadDot = styled(Text)`
-  display: inline-block;
-  width: 0.5rem;
-  height: 0.5rem;
-  border-radius: 999px;
-  background-color: var(--primary);
-`;

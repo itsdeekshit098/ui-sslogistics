@@ -24,6 +24,14 @@ export const Root = styled.div`
   }
 `;
 
+/** The input and the icons drawn inside it; the icons centre on this box, not on the whole picker. */
+export const FieldBox = styled.div`
+  @layer ui {
+    position: relative;
+    width: 100%;
+  }
+`;
+
 const insideField = css`
   pointer-events: none;
   position: absolute;
@@ -154,6 +162,42 @@ export const Listbox = styled.div.attrs<{ $placement: Placement }>((p) => ({
     ${text("sm")}
     color: ${color.foreground};
     box-shadow: ${shadow.md};
+  }
+`;
+
+/**
+ * The phone list: in the form's flow, straight under its field, so it never
+ * covers the field or its label and scrolls with the sheet. The field is
+ * scrolled to the top of the sheet when it opens, which leaves the room
+ * between it and the keyboard for this list.
+ */
+export const InlineListbox = styled.div`
+  @layer ui {
+    margin-top: ${space[1.5]};
+    max-height: min(15rem, 40dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: ${radius.base};
+    border-width: 1px;
+    border-style: solid;
+    border-color: ${color.popupBorder};
+    background-color: ${color.background};
+    padding: ${space[1]};
+    ${text("sm")}
+    color: ${color.foreground};
+    box-shadow: ${shadow.md};
+    animation: cb-inline-in 140ms ease-out;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+
+    @keyframes cb-inline-in {
+      from {
+        opacity: 0;
+        translate: 0 -0.25rem;
+      }
+    }
   }
 `;
 

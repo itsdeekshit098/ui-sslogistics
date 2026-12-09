@@ -1,24 +1,25 @@
 "use client";
 
-import React, { useState } from "react";
-import { ChevronDownIcon, ChevronRightIcon } from "@ui/icons";
+import React from "react";
+import { PhoneMonthList } from "./attendancePhone";
 import {
   shiftsFor,
   type AttendanceMark,
   type AttendanceMonth,
   type AttendanceMonthDriver,
 } from "./attendancePage.types";
-import { EMPTY_MARK, datesInMonth, isFullDay, markLabel, weekday } from "./attendancePage.utils";
+import { EMPTY_MARK, datesInMonth, markLabel, weekday } from "./attendancePage.utils";
 import type { ShiftCount } from "./attendancePage.types";
-import { Text } from "@ui/components/text";
 import { PlainTableBody, PlainTableHead, PlainTableRow } from "@ui/components/plainTable";
-import { LegendSwatch, type LegendTone, Box2, Box3, Box4, Grid2, Item, Row, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, StyledList, StyledPlainTable, StyledPlainTableCell, StyledPlainTableCell2, StyledPlainTableCell3, StyledPlainTableCell4, StyledPlainTableCell5, StyledPlainTableCell6, StyledPlainTableHeaderCell, StyledPlainTableHeaderCell2, StyledPlainTableHeaderCell3, StyledPlainTableRow, Text10, Text11, Text12, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, Text13, StyledGrid } from "./attendanceMonthView.styled";
+import { Box2, Box3, Row, Row2, Row3, Row4, Row5, Row6, Row7, StyledPlainTable, StyledPlainTableCell, StyledPlainTableCell2, StyledPlainTableCell3, StyledPlainTableCell4, StyledPlainTableCell5, StyledPlainTableCell6, StyledPlainTableHeaderCell, StyledPlainTableHeaderCell2, StyledPlainTableHeaderCell3, StyledPlainTableRow, Text2, Text3, Text4, Text5 } from "./attendanceMonthView.styled";
 
 export interface AttendanceMonthViewProps {
   data: AttendanceMonth;
   isMobile: boolean;
   /** Opens a date in the daily view for marking. */
   onOpenDay: (date: string) => void;
+  /** Phones: opens "shifts per day" from a driver's card. Omitted for roles that may not set it. */
+  onEditShiftCount?: (driver: AttendanceMonthDriver) => void;
 }
 
 const WEEKDAY_INITIALS = ["S", "M", "T", "W", "T", "F", "S"];
@@ -105,10 +106,10 @@ function Legend() {
   );
 }
 
-export function AttendanceMonthView({ data, isMobile, onOpenDay }: AttendanceMonthViewProps) {
+export function AttendanceMonthView({ data, isMobile, onOpenDay, onEditShiftCount }: AttendanceMonthViewProps) {
   const dates = datesInMonth(data.month);
   return isMobile ? (
-    <PhoneMonth data={data} dates={dates} onOpenDay={onOpenDay} />
+    <PhoneMonthList data={data} onOpenDay={onOpenDay} onEditShiftCount={onEditShiftCount} />
   ) : (
     <DesktopRegister data={data} dates={dates} onOpenDay={onOpenDay} />
   );
@@ -213,135 +214,3 @@ function DesktopRegister({ data, dates, onOpenDay }: MonthLayoutProps) {
 }
 
 // ─── Phone: a card per driver with the month as one strip ───
-
-const LEGEND: [LegendTone, string][] = [
-  ["full", "Full day"],
-  ["part", "Part"],
-  ["absent", "Absent"],
-  ["leave", "Leave"],
-  ["holiday", "Holiday"],
-];
-
-function PhoneMonth({ data, dates, onOpenDay }: MonthLayoutProps) {
-  const [openId, setOpenId] = useState<number | null>(null);
-
-  return (
-    <Box4>
-      <Row8>
-        {LEGEND.map(([tone, label]) => (
-          <Row3 key={label}>
-            <LegendSwatch $tone={tone} />
-            {label}
-          </Row3>
-        ))}
-      </Row8>
-
-      <StyledList>
-        {data.drivers.map((driver) => (
-          <PhoneMonthCard
-            key={driver.driver_id}
-            driver={driver}
-            dates={dates}
-            today={data.today}
-            open={openId === driver.driver_id}
-            onToggle={() => setOpenId(openId === driver.driver_id ? null : driver.driver_id)}
-            onOpenDay={onOpenDay}
-          />
-        ))}
-      </StyledList>
-    </Box4>
-  );
-}
-
-function PhoneMonthCard({
-  driver,
-  dates,
-  today,
-  open,
-  onToggle,
-  onOpenDay,
-}: {
-  driver: AttendanceMonthDriver;
-  dates: string[];
-  today: string;
-  open: boolean;
-  onToggle: () => void;
-  onOpenDay: (date: string) => void;
-}) {
-  return (
-    <Item>
-      <Row9
-        type="button"
-        aria-expanded={open}
-        onClick={onToggle}
-      >
-        <Text6>
-          <Text7>{driver.name}</Text7>
-          <Text8>
-            {driver.totals.absent} absent · {driver.totals.leave} leave
-            {driver.totals.holiday > 0 ? ` · ${driver.totals.holiday} holiday` : ""}
-          </Text8>
-        </Text6>
-        <Text9>
-          <Text10>
-            {driver.totals.shifts}
-          </Text10>
-          shifts
-        </Text9>
-        <Text11>
-          {open ? <ChevronDownIcon size={16} /> : <ChevronRightIcon size={16} />}
-        </Text11>
-        {/* The whole month at a glance: one cell per day. */}
-        <StyledGrid
-          $gridTemplateColumns={`repeat(${dates.length}, minmax(0, 1fr))`}
-          aria-hidden="true"
-        >
-          {dates.map((date) => (
-            <Text13
-              key={date}
-              $dateToday={Boolean((date > today))}
-              $notDaysDate={Boolean(!((date > today)) && (!(driver.days[date])))}
-              $statusABSENT={Boolean(!((date > today)) && !(!(driver.days[date])) && ((driver.days[date]).status === "ABSENT"))}
-              $statusLEAVE={Boolean(!((date > today)) && !(!(driver.days[date])) && !((driver.days[date]).status === "ABSENT") && ((driver.days[date]).status === "LEAVE"))}
-              $statusHOLIDAY={Boolean(!((date > today)) && !(!(driver.days[date])) && !((driver.days[date]).status === "ABSENT") && !((driver.days[date]).status === "LEAVE") && ((driver.days[date]).status === "HOLIDAY"))}
-              $driverShiftCount={Boolean(!((date > today)) && !(!(driver.days[date])) && !((driver.days[date]).status === "ABSENT") && !((driver.days[date]).status === "LEAVE") && !((driver.days[date]).status === "HOLIDAY") && ((driver.days[date]).status === "PRESENT" || isFullDay((driver.days[date]), (driver.shift_count))))}
-            />
-          ))}
-        </StyledGrid>
-      </Row9>
-
-      {open && (
-        <Grid2>
-          {WEEKDAY_INITIALS.map((initial, i) => (
-            <Text12 key={i}>
-              {initial}
-            </Text12>
-          ))}
-          {Array.from({ length: weekday(dates[0]) }, (_, i) => (
-            <Text key={`pad-${i}`} />
-          ))}
-          {dates.map((date) => {
-            const mark = driver.days[date] ?? EMPTY_MARK;
-            return (
-              <Stack
-                key={date}
-                $weekdayDate={Boolean(weekday(date) === 0)}
-                $dateToday={Boolean(date === today)}
-              >
-                {Number(date.slice(8))}
-                {date <= today && (
-                  <MarkCell
-                    mark={mark}
-                    label={`${driver.name}, ${Number(date.slice(8))}: ${markLabel(mark, driver.shift_count)}`}
-                    shiftCount={driver.shift_count}
-                    onClick={() => onOpenDay(date)}
-                  />
-                )}
-              </Stack>
-            );
-          })}
-        </Grid2>
-      )}
-    </Item>
-  );
-}

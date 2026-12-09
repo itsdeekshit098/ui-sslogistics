@@ -105,7 +105,7 @@ export const Box7 = styled(Box)`
   transition-duration: 200ms;
   animation-name: ss-enter;
   animation-duration: 150ms;
-  animation-fill-mode: both;
+  animation-fill-mode: backwards;
   --tw-enter-opacity: 0;
   @media (width >= 48rem) {
     :where(& > :not(:last-child)) {

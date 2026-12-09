@@ -1,147 +1,309 @@
 "use client";
 
-import { NotificationBell } from "@/components/notificationBell";
-import { navSections, phoneName } from "@/components/layout/navConfig";
-import { BOTTOM_NAV_ITEMS } from "@/components/layout/mobileBottomNav";
-import { Skeleton } from "@ui/components/skeleton";
-import type { MobileDashboardModule, MobileDashboardProps } from "./mobileDashboard.types";
+import Link from "next/link";
+import { Button } from "@ui/components/button";
+import { Alert } from "@ui/components/alert";
 import {
-  Brand,
-  BrandMark,
-  BrandName,
-  Count,
-  Greeting,
-  Header,
-  HeaderTop,
-  Root,
-  Section,
-  SectionTitle,
-  Sections,
-  SubLine,
-  TileGrid,
-  TileIcon,
-  TileIconBox,
-  TileLabel,
-  TileLink,
-} from "./mobileDashboard.styled";
+  BusIcon,
+  CalendarIcon,
+  FuelIcon,
+  ShieldCheckIcon,
+  LandmarkIcon,
+  ReceiptIcon,
+  RouteIcon,
+  UsersIcon,
+} from "@ui/icons";
+import { HeroBrand, HeroHeader, HeroOverlap } from "@ui/mobile/heroHeader";
+import { ListRow, ListRowSkeleton } from "@ui/mobile/listRow";
+import { SearchLauncher } from "@ui/mobile/searchLauncher";
+import { SectionCard } from "@ui/mobile/sectionCard";
+import { StatTiles, type StatTile } from "@ui/mobile/statTiles";
+import { TileGrid } from "@ui/mobile/tileGrid";
+import { formatCurrency } from "@ui/utils/formatCurrency";
+import { NotificationBell } from "@/components/notificationBell";
+import { CREATE_ITEMS, createItemsFor } from "@/components/layout/createSheet";
+import { useHomeSummary } from "@/hooks/useHomeSummary";
+import { canEdit, isAdmin, type UserRole } from "@/lib/routePermissions";
+import { todayInIndia } from "@/lib/dateOnly";
+import type { MobileDashboardProps } from "./mobileDashboard.types";
+import {
+  needsYouRows,
+  todayTiles,
+  tripDates,
+} from "./mobileDashboard.utils";
+import { Body, BrandMark, Root } from "./mobileDashboard.styled";
 
-const ROLE_LABEL: Record<string, string> = {
-  superadmin: "Super admin",
-  admin: "Admin",
-  staff: "Staff",
-  driver: "Driver",
+/** Home's quick actions: the four everyday forms from the "+" sheet, short-named. */
+const QUICK = [
+  { id: "booking", label: "Book trip" },
+  { id: "attendance", label: "Attendance" },
+  { id: "diesel", label: "Diesel" },
+  { id: "completed", label: "Done trip" },
+];
+
+const TILE_ICON = {
+  trips: RouteIcon,
+  attendance: CalendarIcon,
+  vehicles: BusIcon,
+  papers: ShieldCheckIcon,
+  diesel: FuelIcon,
 };
 
-/** The everyday screens first: the bottom bar's three, then Vehicles. */
-const EVERY_DAY = [...BOTTOM_NAV_ITEMS.map((i) => i.href).filter((h) => h !== "/admin"), "/admin/vehicles"];
-
-function greeting(hour: number): string {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
-/** "Friday, 4 December" in India's time zone. */
-function todayLabel(): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "Asia/Kolkata",
-  }).format(new Date());
-}
-
-function nameFor(href: string, fallback: string): string {
-  const item = navSections.flatMap((s) => s.items).find((i) => i.href === href);
-  return item ? phoneName(item) : fallback;
-}
-
-/** The modules in sections: Every day, then the sidebar's own groups. */
-function groupModules(modules: MobileDashboardModule[]) {
-  const byHref = new Map(modules.filter((m) => m.enabled).map((m) => [m.href, m]));
-  const everyDay = EVERY_DAY.map((h) => byHref.get(h)).filter((m): m is MobileDashboardModule => !!m);
-  const used = new Set(everyDay.map((m) => m.href));
-  const groups = [{ label: "Every day", items: everyDay }];
-  for (const section of navSections) {
-    const items = section.items
-      .map((i) => byHref.get(i.href))
-      .filter((m): m is MobileDashboardModule => !!m && !used.has(m.href));
-    groups.push({ label: section.label, items });
-  }
-  return groups.filter((g) => g.items.length > 0);
-}
+const NEEDS_ICON = {
+  papers: BusIcon,
+  emis: LandmarkIcon,
+  close: RouteIcon,
+  attendance: UsersIcon,
+  driver: UsersIcon,
+};
 
 /**
- * Phone home screen: a navy header (name, notifications, greeting, date and
- * role), then every module the role can open as a tile, in sections, with the
- * everyday ones first. A red count on a tile says how many need attention.
+ * The phone Home: a navy hero (brand, notifications, search), the Today figures on a card over its foot, quick actions, what
+ * needs you today, money (admins) and the next trips. Every figure is the
+ * server's (`/api/home/summary`); modules are on More.
  */
-export function MobileDashboard({ name, role, loading, modules, counts }: MobileDashboardProps) {
-  const displayName = name?.trim();
-  const groups = groupModules(modules);
-  const roleLabel = role ? ROLE_LABEL[role] ?? role : null;
+export function MobileDashboard({ role }: MobileDashboardProps) {
+  const { summary, error, reload } = useHomeSummary();
+  const quick = createItemsFor(CREATE_ITEMS, role as UserRole | null);
+  const quickItems = QUICK.flatMap(({ id, label }) => {
+    const item = quick.find((q) => q.id === id);
+    return item
+      ? [
+          {
+            id,
+            label,
+            icon: <item.icon />,
+            tone: item.tone,
+            href: item.href,
+            testId: `home-quick-${id}`,
+          },
+        ]
+      : [];
+  });
+
+  // The tiles come from the role, so the card has its shape at once; the
+  // figures fill in when the summary arrives.
+  const waiting = !summary && !error;
+  const stats: StatTile[] = todayTiles(
+    role,
+    summary?.today ?? todayInIndia(),
+    summary ?? null,
+  ).map((tile) => {
+    const Icon = TILE_ICON[tile.id];
+    return {
+      id: tile.id,
+      label: tile.label,
+      value: tile.value ?? "",
+      unit: tile.unit,
+      icon: <Icon />,
+      tone: tile.tone,
+      href: tile.href,
+    };
+  });
+  const needs = summary ? needsYouRows(summary.needs_you) : [];
+  const money = summary?.money;
 
   return (
     <Root data-testid="mobile-dashboard">
-      <Header forwardedAs="header">
-        <HeaderTop>
-          <Brand>
-            <BrandMark aria-hidden="true">S</BrandMark>
-            <BrandName>SS Logistics</BrandName>
-          </Brand>
-          <NotificationBell variant="glass" />
-        </HeaderTop>
-        <Greeting level={1}>
-          {greeting(new Date().getHours())}
-          {displayName ? `, ${displayName}` : ""}
-        </Greeting>
-        <SubLine>
-          {todayLabel()}
-          {roleLabel ? ` · ${roleLabel}` : ""}
-        </SubLine>
-      </Header>
+      <HeroHeader
+        overlap
+        brand={
+          <HeroBrand
+            mark={
+              <BrandMark
+                src="/icons/icon-192.png"
+                alt=""
+                width={40}
+                height={40}
+                priority
+              />
+            }
+            name="SS Logistics"
+            subtitle="Sri Srinivasa Enterprises"
+          />
+        }
+        actions={<NotificationBell variant="glass" />}
+      >
+        <SearchLauncher
+          variant="onNavy"
+          placeholder="Search trips, vehicles, people"
+          href="/admin/search"
+          linkAs={Link}
+          testId="home-search"
+        />
+      </HeroHeader>
 
-      <Sections>
-        {loading ? (
-          <Section aria-busy="true" aria-label="Loading modules">
-            <TileGrid>
-              {Array.from({ length: 8 }).map((_, i) => (
-                <Skeleton key={i} width="3rem" height="3rem" borderRadius="0.375rem" center />
-              ))}
-            </TileGrid>
-          </Section>
-        ) : (
-          groups.map((group) => {
-            const id = `home-${group.label.toLowerCase().replace(/\s+/g, "-")}`;
-            return (
-              <Section key={group.label} forwardedAs="section" aria-labelledby={id}>
-                <SectionTitle level={2} id={id}>
-                  {group.label}
-                </SectionTitle>
-                <TileGrid>
-                  {group.items.map((item) => {
-                    const count = counts?.[item.href] ?? 0;
-                    const label = nameFor(item.href, item.title);
-                    return (
-                      <TileLink
-                        key={item.href}
-                        href={item.href}
-                        data-testid={`mobile-dashboard-module-${item.title.toLowerCase().replace(/\s+/g, "-")}`}
-                      >
-                        <TileIconBox>
-                          <TileIcon as={item.icon} size={22} />
-                          {count > 0 && <Count aria-label={`${count} need attention`}>{count}</Count>}
-                        </TileIconBox>
-                        <TileLabel>{label}</TileLabel>
-                      </TileLink>
-                    );
-                  })}
-                </TileGrid>
-              </Section>
-            );
-          })
+      <HeroOverlap>
+        <SectionCard title="Today" variant="raised" testId="home-today">
+          <StatTiles stats={stats} loading={waiting} linkAs={Link} />
+        </SectionCard>
+      </HeroOverlap>
+
+      <Body>
+        {error && !summary && (
+          <Alert
+            tone="danger"
+            action={
+              <Button size="sm" variant="tonal" onClick={reload}>
+                Try again
+              </Button>
+            }
+          >
+            {error}
+          </Alert>
         )}
-      </Sections>
+
+        {quickItems.length > 0 && (
+          <TileGrid
+            items={quickItems}
+            linkAs={Link}
+            aria-label="Quick actions"
+          />
+        )}
+
+        {waiting && (
+          <>
+            <SectionCard
+              title="Needs you today"
+              variant="list"
+              aria-busy="true"
+              testId="home-needs-loading"
+            >
+              <ListRowSkeleton />
+              <ListRowSkeleton />
+              <ListRowSkeleton />
+            </SectionCard>
+            {isAdmin(role) && (
+              <SectionCard title="Money" variant="list" aria-busy="true" testId="home-money-loading">
+                <ListRowSkeleton />
+                <ListRowSkeleton />
+              </SectionCard>
+            )}
+            {canEdit(role) && (
+              <SectionCard title="Coming up" variant="list" aria-busy="true" testId="home-coming-up-loading">
+                <ListRowSkeleton />
+                <ListRowSkeleton />
+              </SectionCard>
+            )}
+          </>
+        )}
+
+        {summary && (
+          <SectionCard
+            title="Needs you today"
+            meta={needs.length > 0 ? String(needs.length) : undefined}
+            variant="list"
+            testId="home-needs"
+          >
+            {needs.length === 0 ? (
+              <ListRow
+                icon={<CalendarIcon />}
+                tone="success"
+                title="Nothing waiting"
+                lines={["You’re all caught up"]}
+              />
+            ) : (
+              needs.map((row) => {
+                const Icon = NEEDS_ICON[row.id];
+                return (
+                  <ListRow
+                    key={row.id}
+                    icon={<Icon />}
+                    tone={row.tone}
+                    title={row.title}
+                    lines={[row.line]}
+                    testId={`home-needs-${row.id}`}
+                    actions={
+                      <Button size="sm" variant="tonal" asChild>
+                        <Link href={row.href}>{row.action}</Link>
+                      </Button>
+                    }
+                  />
+                );
+              })
+            )}
+          </SectionCard>
+        )}
+
+        {money && (
+          <SectionCard
+            title="Money"
+            variant="list"
+            testId="home-money"
+            action={
+              <Button size="sm" variant="ghost" asChild>
+                <Link href="/admin/loans">Loans</Link>
+              </Button>
+            }
+          >
+            <ListRow
+              icon={<ReceiptIcon />}
+              tone="teal"
+              title="Clients owe"
+              lines={[
+                `${money.clients_with_dues} ${money.clients_with_dues === 1 ? "client" : "clients"}`,
+              ]}
+              amount={formatCurrency(money.clients_owe)}
+              href="/admin/clients"
+              linkAs={Link}
+            />
+            <ListRow
+              icon={<LandmarkIcon />}
+              tone="primary"
+              title="Loans left"
+              lines={[
+                money.emis_overdue_amount > 0
+                  ? {
+                      content: `${formatCurrency(money.emis_overdue_amount)} overdue`,
+                      tone: "danger",
+                    }
+                  : `${money.emis_due_this_month} EMIs due this month`,
+              ]}
+              amount={formatCurrency(money.loans_outstanding)}
+              href="/admin/loans"
+              linkAs={Link}
+            />
+          </SectionCard>
+        )}
+
+        {summary?.coming_up && (
+          <SectionCard
+            title="Coming up"
+            variant="list"
+            testId="home-coming-up"
+            action={
+              <Button size="sm" variant="ghost" asChild>
+                <Link href="/admin/trip-bookings">All trips</Link>
+              </Button>
+            }
+          >
+            {summary.coming_up.length === 0 ? (
+              <ListRow
+                icon={<RouteIcon />}
+                title="No trips booked ahead"
+                lines={["New bookings show here"]}
+              />
+            ) : (
+              summary.coming_up.map((trip) => (
+                <ListRow
+                  key={trip.id}
+                  icon={<RouteIcon />}
+                  tone="info"
+                  title={`${trip.from_location} → ${trip.to_location}`}
+                  lines={[
+                    `${tripDates(trip.start_date, trip.end_date)} · ${trip.customer_name}`,
+                    trip.driver_name
+                      ? null
+                      : { content: "No driver yet", tone: "warning" },
+                  ]}
+                  href="/admin/trip-bookings"
+                  linkAs={Link}
+                />
+              ))
+            )}
+          </SectionCard>
+        )}
+      </Body>
     </Root>
   );
 }

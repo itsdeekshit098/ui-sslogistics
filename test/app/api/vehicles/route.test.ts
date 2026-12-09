@@ -675,6 +675,28 @@ describe("GET /api/vehicles — query checks", () => {
     expect(builderOf(supa).range.mock.calls[0]).toEqual([0, 9]);
   });
 
+  it("papers=due keeps vehicles whose FC or insurance ends by the cut-off", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    const supa = okList();
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest("http://localhost/api/vehicles?papers=due"));
+
+    expect(res.status).toBe(200);
+    const [filter] = builderOf(supa).or.mock.calls[0] as [string];
+    expect(filter).toMatch(/^fc_end_date\.lte\.\d{4}-\d{2}-\d{2},insurance_end_date\.lte\.\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("refuses an unknown papers value instead of quietly listing everything", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    okList();
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest("http://localhost/api/vehicles?papers=all"));
+
+    expect(res.status).toBe(400);
+  });
+
   it("caps the page size at 200", async () => {
     requireUserAuth.mockResolvedValue(ADMIN_USER);
     const supa = okList();

@@ -234,7 +234,7 @@ test.describe("Loan detail — payments and reversal", () => {
     await page.getByRole("button", { name: "Show 1 paid EMI" }).click();
     await expect(page.getByTestId("installment-1")).toContainText("Paid");
 
-    await page.getByRole("tab", { name: /Payments/ }).click();
+    await page.getByRole("radio", { name: /Payments/ }).click();
     await page.locator("[data-testid^='payment-']").first().click();
     await page.getByRole("menuitem", { name: "Reverse" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Reverse", exact: true }).click();

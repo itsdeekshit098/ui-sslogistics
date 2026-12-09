@@ -138,3 +138,11 @@ export function formatMonthShort(month: string): string {
     timeZone: "UTC",
   });
 }
+
+/** Under the date on a phone: "Today", "Yesterday" or "3 days ago". */
+export function daysAgoLabel(date: string, today: string): string {
+  const days = Math.round((parseDate(today).getTime() - parseDate(date).getTime()) / 86_400_000);
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return `${days} days ago`;
+}
