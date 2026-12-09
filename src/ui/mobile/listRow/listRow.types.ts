@@ -62,3 +62,9 @@ export interface ListRowProps extends Omit<HTMLAttributes<HTMLDivElement>, "titl
   variant?: "default" | "bare" | "menu";
   testId?: string;
 }
+
+export interface ListRowSkeletonProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
+  /** Short lines under the title (default 1). */
+  lines?: number;
+  variant?: "default" | "bare";
+}

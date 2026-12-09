@@ -158,6 +158,8 @@ export function listenForDownloadLinks() {
       if (event.defaultPrevented || event.button !== 0) return;
       const link = (event.target as Element | null)?.closest?.("a[download]") as HTMLAnchorElement | null;
       if (!link || !link.href || !isIosHomeScreenApp()) return;
+      // A link whose page fetches it itself, with a spinner (`useFileDownload`).
+      if (link.dataset.download === "tracked") return;
       event.preventDefault();
       void (async () => {
         try {

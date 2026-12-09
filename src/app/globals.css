@@ -143,7 +143,7 @@ body:has([data-testid="mobile-dashboard"]) {
     height: 2.875rem !important;
     border-radius: var(--m-radius-control) !important;
   }
-  button[aria-label="Filters"] {
+  button[aria-label="Filters"]:not([data-ui="bar-icon"]) {
     height: 2.875rem !important;
     min-width: 2.875rem;
     border-radius: var(--m-radius-control) !important;

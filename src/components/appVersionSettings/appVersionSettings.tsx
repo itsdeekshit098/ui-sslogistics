@@ -95,7 +95,7 @@ export function AppVersionSettings() {
             testId="app-version-status-banner"
             icon={<SmartphoneIcon size={20} />}
             tone={isOn ? "warning" : "primary"}
-            title="Required app version"
+            title={isMobile ? "Force app update" : "Required app version"}
             lines={[
               isOn
                 ? `Enforced. Builds below ${config?.minAndroidVersionCode} must update before they can be used.`
@@ -125,7 +125,7 @@ export function AppVersionSettings() {
             : "Force update is OFF — no minimum version enforced."}
         </AppVersionStatusBanner>}
 
-        <FormField label={isMobile ? "Minimum version code" : "Minimum Android versionCode"} htmlFor="min-version-code" error={!isValidVersionCode ? "Must be a positive whole number, or blank." : undefined}>
+        <FormField label={isMobile ? "Lowest Android version allowed" : "Minimum Android versionCode"} htmlFor="min-version-code" error={!isValidVersionCode ? "Must be a positive whole number, or blank." : undefined}>
           {(control) => (
             <Input {...control}
               type="number"
@@ -139,7 +139,7 @@ export function AppVersionSettings() {
           )}
         </FormField>
 
-        <FormField label="Message shown to users (optional)" htmlFor="app-version-message">
+        <FormField label={isMobile ? "Message people will see" : "Message shown to users (optional)"} htmlFor="app-version-message">
           {(control) => (
             <Textarea {...control}
               placeholder="A new version is available. Please update to continue."

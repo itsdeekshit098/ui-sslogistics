@@ -104,6 +104,10 @@ test.describe("Salaries page with fully mocked API responses", () => {
     await page.getByRole("button", { name: "Next month" }).click();
     await expect(page.getByText("June 2026", { exact: true })).toBeVisible();
 
+    // On a phone the search is folded behind the magnifier in the top bar.
+    await expect(page.getByTestId("salaries-search-input")).toBeHidden();
+    await page.getByTestId("admin-mobile-topbar").getByRole("button", { name: "Search drivers" }).click();
+    await expect(page.getByTestId("salaries-search-input")).toBeFocused();
     await page.getByTestId("salaries-search-input").fill("coimbatore");
     await expect(visibleDriverName(page, "Meena Iyer")).toBeVisible();
     await expect(visibleDriverName(page, "Ravi Kumar")).toHaveCount(0);

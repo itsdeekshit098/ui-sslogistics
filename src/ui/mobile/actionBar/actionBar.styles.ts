@@ -64,12 +64,14 @@ export const Detail = styled.span`
   }
 `;
 
-export const Buttons = styled.div`
+export const Buttons = styled.div<{ $fill?: boolean }>`
   @layer ui {
     display: flex;
-    flex: none;
+    flex: ${(p) => (p.$fill ? "1" : "none")};
     align-items: center;
     gap: ${phone.gapSm};
+
+    ${(p) => (p.$fill ? "& > * { flex: 1 1 0; min-width: 0; }" : "")}
   }
 `;
 

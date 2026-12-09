@@ -66,6 +66,11 @@ export const Stack = styled(Box)`
   flex-direction: column;
   gap: 1rem;
   margin-top: 1.5rem;
+  /* Phone sheet: the sections are cards on the grey, 12px apart. */
+  @media (max-width: 639.98px) {
+    gap: 0.75rem;
+    margin-top: 0;
+  }
 `;
 
 export const Stack2 = styled(Box)`
@@ -264,6 +269,10 @@ export const StyledModalContent = styled(ModalContent)`
   & > div:has(> [data-ui="modal-title"]) {
     padding-bottom: 0.75rem;
     border-bottom: 1px solid var(--border);
+    /* The phone sheet has no rules between its parts. */
+    @media (max-width: 639.98px) {
+      border-bottom: 0;
+    }
   }
 `;
 
@@ -342,16 +351,6 @@ export const SummaryText = styled(Text)`
 `;
 
 /** On a phone: a heading over each part of the form, with a rule above it. */
-export const PhoneSection = styled(Text)`
-  display: block;
-  margin-top: 0.25rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--foreground);
-`;
-
 /** A figure already known (the advance), as a label and amount on one line. */
 export const PhoneLine = styled(Box)`
   display: flex;
@@ -362,35 +361,32 @@ export const PhoneLine = styled(Box)`
 `;
 
 export const PhoneTotals = styled(Box)`
+  order: 4;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.875rem 1rem;
-  border-radius: var(--m-radius-control);
-  background-color: var(--muted);
-  font-size: 0.875rem;
+  gap: 0.25rem;
+  padding: 1rem;
+  border-radius: var(--m-radius-card);
+  background-color: var(--m-summary-bg);
+  color: var(--m-on-navy);
 `;
 
-export const PhoneTotalRow = styled(Box)<{ $strong?: boolean }>`
+export const PhoneTotalRow = styled(Box)`
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: baseline;
-  gap: 0.75rem;
-  color: var(--muted-foreground);
+  gap: 0.25rem 0.75rem;
+  font-size: var(--m-text-secondary);
+  line-height: var(--m-leading-secondary);
+  color: var(--m-on-navy-muted);
   font-variant-numeric: tabular-nums;
-  ${(p) =>
-    p.$strong &&
-    css`
-      margin-top: 0.25rem;
-      padding-top: 0.625rem;
-      border-top: 1px solid var(--border);
-      font-weight: 600;
-      color: var(--foreground);
-    `}
 `;
 
 export const PhoneProfit = styled(Text)<{ $loss?: boolean }>`
-  font-size: 1.25rem;
+  font-size: var(--m-text-hero);
+  line-height: var(--m-leading-hero);
   font-weight: 700;
-  color: ${(p) => (p.$loss ? "var(--destructive)" : "var(--success)")};
+  font-variant-numeric: tabular-nums;
+  color: var(--m-on-navy);
 `;

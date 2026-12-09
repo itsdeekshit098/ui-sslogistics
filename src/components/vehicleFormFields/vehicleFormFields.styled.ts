@@ -5,11 +5,15 @@ import { Box } from "@ui/components/box";
 import { Text, Paragraph } from "@ui/components/text";
 import { Button } from "@ui/components/button";
 
+/* A column with 1rem between rows. A gap rather than margins, because the
+   phone cards (FormCard) sit between this and the rows and are
+   display: contents on desktop, where a margin on them would do nothing. */
 export const Box2 = styled(Box)`
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(1rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(1rem * calc(1 - var(--tw-space-y-reverse)));
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  @media (max-width: 639.98px) {
+    gap: 0.75rem;
   }
 `;
 

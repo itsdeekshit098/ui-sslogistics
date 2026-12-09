@@ -2,8 +2,8 @@
 
 import { forwardRef } from "react";
 import { Skeleton } from "../../components/skeleton";
-import { AlertCircleIcon } from "../../icons";
-import { Alert, Card, Figure, Label, Stat, StatLabel, Stats, StatValue, Top, Value } from "./summaryCard.styles";
+import { AlertCircleIcon, ChevronRightIcon } from "../../icons";
+import { Alert, AlertButton, Card, Figure, Label, Stat, StatLabel, Stats, StatValue, Top, Value } from "./summaryCard.styles";
 import type { SummaryCardProps } from "./summaryCard.types";
 
 /**
@@ -13,7 +13,7 @@ import type { SummaryCardProps } from "./summaryCard.types";
  * tiles on phones.
  */
 export const SummaryCard = forwardRef<HTMLElement, SummaryCardProps>(function SummaryCard(
-  { label, value, stats = [], alert, action, variant = "navy", loading = false, testId, ...props },
+  { label, value, stats = [], alert, onAlertClick, action, variant = "navy", loading = false, testId, ...props },
   ref,
 ) {
   return (
@@ -37,11 +37,18 @@ export const SummaryCard = forwardRef<HTMLElement, SummaryCardProps>(function Su
           ))}
         </Stats>
       )}
-      {alert && !loading && (
+      {alert && !loading && !onAlertClick && (
         <Alert role="status">
           <AlertCircleIcon size={16} />
           {alert}
         </Alert>
+      )}
+      {alert && !loading && onAlertClick && (
+        <AlertButton onClick={onAlertClick} data-testid={testId ? `${testId}-alert` : undefined}>
+          <AlertCircleIcon size={16} />
+          <span>{alert}</span>
+          <ChevronRightIcon size={16} />
+        </AlertButton>
       )}
     </Card>
   );

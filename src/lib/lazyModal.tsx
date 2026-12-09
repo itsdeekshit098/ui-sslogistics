@@ -6,6 +6,8 @@ import { Spinner } from "@ui/components/spinner";
 
 /** A download that takes longer than this is treated as stuck. */
 const STUCK_AFTER_MS = 15_000;
+/** Below this, the form arrives before "Opening…" would be seen, so nothing is drawn. */
+const SHOW_WAIT_AFTER_MS = 300;
 
 interface ModalLikeProps {
   isOpen?: boolean;
@@ -62,11 +64,13 @@ export function lazyModal<P extends object>(
     const wanted = opensWhen ? opensWhen(props) : isOpen !== false && open !== false;
     const [Component, setComponent] = useState<ComponentType<P> | null>(() => Loaded);
     const [failed, setFailed] = useState(false);
+    const [slow, setSlow] = useState(false);
 
     useEffect(() => {
       if (!wanted || Component) return;
       let current = true;
       const stuck = setTimeout(() => setFailed(true), STUCK_AFTER_MS);
+      const wait = setTimeout(() => setSlow(true), SHOW_WAIT_AFTER_MS);
       start()
         .then(() => {
           if (current) setComponent(() => Loaded);
@@ -74,11 +78,16 @@ export function lazyModal<P extends object>(
         .catch(() => {
           if (current) setFailed(true);
         })
-        .finally(() => clearTimeout(stuck));
+        .finally(() => {
+          clearTimeout(stuck);
+          clearTimeout(wait);
+        });
       return () => {
         current = false;
         clearTimeout(stuck);
+        clearTimeout(wait);
         setFailed(false);
+        setSlow(false);
       };
     }, [wanted, Component]);
 
@@ -102,8 +111,9 @@ export function lazyModal<P extends object>(
         </Modal>
       );
     }
+    if (!slow) return null;
     return (
-      <Modal open size="sm" disableBackdropClose onOpenChange={(next) => !next && close()} title="Opening…">
+      <Modal open standIn size="sm" disableBackdropClose onOpenChange={(next) => !next && close()} title="Opening…">
         <Spinner centered label="Loading…" />
       </Modal>
     );

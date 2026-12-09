@@ -89,6 +89,8 @@ describe("GET /api/home/summary", () => {
         drivers_to_mark: 3,
         vehicles_active: 1,
         vehicles_total: 2,
+        // One vehicle has both papers due: it counts once.
+        vehicles_papers_due: 1,
         diesel_litres_month: 60.3,
       },
       needs_you: {
@@ -149,6 +151,7 @@ describe("GET /api/home/summary", () => {
       drivers_to_mark: null,
       vehicles_active: null,
       vehicles_total: null,
+      vehicles_papers_due: null,
       diesel_litres_month: 60.3,
     });
     expect(Object.values(data.needs_you).every((v) => v === null)).toBe(true);
@@ -181,7 +184,7 @@ describe("home summary rules", () => {
     ).toEqual({ toMark: 3, marked: 2 });
   });
 
-  it("counts each paper once: expired before today, expiring within the window", () => {
+  it("counts each paper once (expired before today, expiring within the window) and each vehicle with one once", () => {
     expect(
       vehicleCounts(
         [
@@ -191,7 +194,7 @@ describe("home summary rules", () => {
         "2026-12-08",
         "2027-01-07",
       ),
-    ).toEqual({ active: 1, total: 2, expiring: 2, expired: 1 });
+    ).toEqual({ active: 1, total: 2, expiring: 2, expired: 1, papersDue: 2 });
   });
 
   it("adds litres without float noise", () => {

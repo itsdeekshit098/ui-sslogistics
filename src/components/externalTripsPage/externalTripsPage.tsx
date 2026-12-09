@@ -460,6 +460,7 @@ export function ExternalTripsPage() {
         open={drawerOpen}
         onClose={() => setDrawerOpen(false)}
         onApply={applyDrawerFilters}
+        onClear={clearAllFilters}
       >
         {/* Trip Type — Radix Select */}
         <Stack3>

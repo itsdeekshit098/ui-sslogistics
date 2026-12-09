@@ -1,19 +1,25 @@
 "use client";
 
-import { CalendarIcon, HandCoinsIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, UndoIcon } from "@ui/icons";
+import { AlertTriangleIcon, CalendarIcon, HandCoinsIcon, ReceiptIcon, UndoIcon } from "@ui/icons";
+import { Button } from "@ui/components/button";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { FactList } from "@ui/mobile/factList";
+import { ListRow } from "@ui/mobile/listRow";
+import { RecordHero } from "@ui/mobile/recordHero";
+import { SectionCard } from "@ui/mobile/sectionCard";
+import { Struck } from "@/components/loanDetailPage/loanDetailPhone.styled";
+import { ActionGrid } from "./fundingDetailPhone.styled";
 import { Badge } from "@ui/components/badge";
-import { FloatingActionButton, PhoneBarButton } from "@ui/components/floatingActionButton";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
-import { Menu } from "@ui/components/menu";
 import { Money } from "@ui/components/money";
 import { Skeleton } from "@ui/components/skeleton";
-import { Tabs, tabPanelProps } from "@ui/components/tabs";
+import { tabPanelProps } from "@ui/components/tabs";
 import { DataTable } from "@ui/patterns/dataTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { StatCard } from "@ui/patterns/statCard";
 import { useState } from "react";
 import { RowsSkeleton } from "@/components/rowsSkeleton";
-import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
+import { formatCurrency, formatDate, formatDayMonth, formatMonth } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
 import {
   getFundingEntryTypeLabel,
@@ -28,24 +34,34 @@ import { ordinal } from "@/components/loanDetailPage/loanDetailPhone.utils";
 import {
   Amount,
   ErrorText,
-  Figure,
   Head,
   HeadRow,
   Hint,
   Label,
   Line,
   Main,
-  Name,
   Page,
   Panel,
   Row,
   Side,
-  Sub,
   TabBody,
   Tiles,
   Title,
 } from "@/components/phoneDetail";
 import { interestMonthBadge, interestMonthLine, rateWords } from "./fundingDetailPhone.utils";
+
+function entryIcon(type: FundingEntryType, reversal: boolean) {
+  if (reversal) return <UndoIcon size={20} />;
+  if (type === "INTEREST_PAID") return <ReceiptIcon size={20} />;
+  if (type === "PRINCIPAL_REPAID") return <UndoIcon size={20} />;
+  return <HandCoinsIcon size={20} />;
+}
+
+function entryTone(type: FundingEntryType): "success" | "primary" | "warning" {
+  if (type === "INTEREST_PAID") return "success";
+  if (type === "PRINCIPAL_REPAID") return "primary";
+  return "warning";
+}
 
 export interface FundingDetailPhoneProps {
   funding: Funding;
@@ -78,7 +94,7 @@ export function FundingDetailPhone({
   onChangeRate,
   onReverse,
 }: FundingDetailPhoneProps) {
-  const [tab, setTab] = useState("interest");
+  const [tab, setTab] = useState("entries");
   const today = todayInIndia();
   const lent = funding.direction === "LENT";
   const open = funding.status === "OPEN";
@@ -86,14 +102,6 @@ export function FundingDetailPhone({
   const rate = rateWords(currentRate, funding.interest_mode);
   const name = lent ? (funding.counterparty?.name ?? "Money lent") : (funding.lenders?.name ?? "Private funding");
 
-  const sub = [
-    `Private funding · ${lent ? "lent" : "borrowed"}${rate ? ` at ${rate}` : ""} since ${formatDate(funding.start_date)}`,
-    funding.borrower ? `in the name of ${funding.borrower.name}` : null,
-    funding.interest_due_day ? `interest on the ${ordinal(funding.interest_due_day)}` : null,
-    funding.settled_on ? `settled on ${formatDate(funding.settled_on)}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
 
   const months = [...computed.monthly_breakdown].reverse();
   const monthColumns: ColumnDef<MonthlyBreakdownRow>[] = [
@@ -127,79 +135,79 @@ export function FundingDetailPhone({
 
   return (
     <Page>
-      {canManage && open && (
-        <>
-          <FloatingActionButton
-            label={lent ? "Receive interest" : "Pay interest"}
-            icon={null}
-            onClick={() => onEntry("INTEREST_PAID", computed.interest_due)}
-            testId="funding-pay-interest"
-          />
-          <Menu
-            label="Funding actions"
-            items={[
-              {
-                key: "repay",
-                label: lent ? "Recover principal" : "Repay principal",
-                icon: <HandCoinsIcon size={18} />,
-                onSelect: () => onEntry("PRINCIPAL_REPAID", computed.principal_outstanding),
-              },
-              {
-                key: "more",
-                label: lent ? "Lend more" : "Borrow more",
-                icon: <PlusIcon size={18} />,
-                onSelect: () => onEntry("PRINCIPAL_TAKEN", null),
-              },
-              { key: "rate", label: "Change rate", icon: <PencilIcon size={18} />, onSelect: onChangeRate },
-            ]}
-            trigger={(props) => <PhoneBarButton {...props} label="More actions" icon={<MoreHorizontalIcon size={22} />} />}
-          />
-        </>
-      )}
-
-      <Head>
-        <HeadRow>
-          <Badge variant="info-subtle">{lent ? "Lent out" : "Borrowed"}</Badge>
-          <Badge variant={open ? "success-subtle" : "secondary"}>{open ? "Open" : "Settled"}</Badge>
-        </HeadRow>
-        <Name level={2}>{name}</Name>
-        <Sub>{sub}</Sub>
-      </Head>
-
       <LoadingOverlay busy={refreshing}>
-        <Panel data-testid="funding-interest-due">
-          <Label>{lent ? "Interest to collect now" : "Interest due now"}</Label>
-          <Figure $alert={computed.interest_due > 0}>
-            <Money value={computed.interest_due} precise />
-          </Figure>
-          <Hint>
-            {formatCurrency(computed.interest_accrued)} accrued since {formatDate(funding.start_date)} ·{" "}
-            {formatCurrency(computed.interest_paid)} {lent ? "received" : "paid"}
-          </Hint>
-        </Panel>
+        <RecordHero
+          testId="funding-head"
+          eyebrow={[lent ? "Lent" : "Borrowed", "private", `since ${formatDate(funding.start_date)}`].join(" · ")}
+          badge={<Badge variant={open ? "success-subtle" : "secondary"}>{open ? "Open" : "Settled"}</Badge>}
+          title={name}
+          subtitle={
+            [
+              funding.borrower ? `in the name of ${funding.borrower.name}` : null,
+              funding.interest_due_day ? `interest on the ${ordinal(funding.interest_due_day)}` : null,
+              funding.settled_on ? `settled on ${formatDate(funding.settled_on)}` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ") || null
+          }
+          tiles={[
+            { id: "left", value: <Money value={computed.principal_outstanding} />, label: "Principal left" },
+            { id: "rate", value: rate ?? "—", label: "Rate now" },
+          ]}
+          note={
+            computed.interest_due > 0.004
+              ? {
+                  icon: <AlertTriangleIcon size={16} />,
+                  content: `Interest ${formatCurrency(computed.interest_due)} ${lent ? "to collect" : "due"}${
+                    funding.interest_due_day ? ` on the ${ordinal(funding.interest_due_day)}` : ""
+                  }`,
+                }
+              : null
+          }
+        />
       </LoadingOverlay>
 
-      <Tiles>
-        <StatCard
-          loading={refreshing}
-          title="Principal left"
-          value={<Money value={computed.principal_outstanding} />}
-          icon={<HandCoinsIcon size={18} />}
-        />
-        <StatCard
-          loading={refreshing}
-          title="Interest a month"
-          value={<Money value={computed.monthly_interest} precise />}
-          icon={<CalendarIcon size={18} />}
-        />
-      </Tiles>
+      {canManage && open && (
+        <ActionGrid>
+          <Button onClick={() => onEntry("INTEREST_PAID", computed.interest_due)} data-testid="funding-pay-interest">
+            {lent ? "Receive interest" : "Pay interest"}
+          </Button>
+          <Button variant="secondary" onClick={() => onEntry("PRINCIPAL_REPAID", computed.principal_outstanding)}>
+            {lent ? "Recover principal" : "Repay principal"}
+          </Button>
+          <Button variant="secondary" onClick={() => onEntry("PRINCIPAL_TAKEN", null)}>
+            {lent ? "Lend more" : "Borrow more"}
+          </Button>
+          <Button variant="secondary" onClick={onChangeRate}>
+            Change rate
+          </Button>
+        </ActionGrid>
+      )}
 
-      <Tabs
-        idPrefix="funding-phone"
+      <SectionCard testId="funding-interest-due">
+        <FactList
+          items={[
+            { id: "accrued", label: "Interest so far", value: <Money value={computed.interest_accrued} precise /> },
+            { id: "paid", label: lent ? "Interest received" : "Interest paid", value: <Money value={computed.interest_paid} precise />, tone: "success" },
+            {
+              id: "due",
+              label: lent ? "Interest to collect now" : "Interest due now",
+              value: <Money value={computed.interest_due} precise />,
+              tone: computed.interest_due > 0.004 ? "warning" : "default",
+            },
+            { id: "month", label: "Interest a month", value: <Money value={computed.monthly_interest} precise /> },
+          ]}
+        />
+      </SectionCard>
+
+      <SegmentedControl
+        aria-label="Show"
+        idPrefix="funding-phone-tab"
+        fullWidth
         items={[
-          { key: "interest", label: "Interest" },
-          { key: "entries", label: "Entries", badge: entries.length },
-          { key: "rates", label: "Rates", badge: rates.length },
+          { key: "entries", label: "Entries", count: entries.length || undefined },
+          { key: "interest", label: "By month" },
+          { key: "rates", label: "Rates" },
         ]}
         value={tab}
         onValueChange={setTab}
@@ -245,21 +253,19 @@ export function FundingDetailPhone({
               rowActions={entryActions}
               emptyMessage="No entries yet."
               mobileCard={(e) => (
-                <Row data-testid={`entry-${e.id}`} $struck={e.is_reversed}>
-                  <Main>
-                    <Title $struck={e.is_reversed}>{getFundingEntryTypeLabel(e.entry_type, funding.direction)}</Title>
-                    <Line>
-                      {[formatDate(e.entry_date), e.reference ?? e.payment_method, e.description].filter(Boolean).join(" · ")}
-                    </Line>
-                  </Main>
-                  <Side>
-                    <Amount $struck={e.is_reversed}>
-                      <Money value={e.amount} />
-                    </Amount>
-                    {e.is_reversal && <Badge variant="outline">Reversal</Badge>}
-                    {e.is_reversed && <Badge variant="secondary">Reversed</Badge>}
-                  </Side>
-                </Row>
+                <ListRow
+                  variant="bare"
+                  testId={`entry-${e.id}`}
+                  icon={entryIcon(e.entry_type, e.is_reversal)}
+                  tone={e.is_reversed || e.is_reversal ? "neutral" : entryTone(e.entry_type)}
+                  title={getFundingEntryTypeLabel(e.entry_type, funding.direction)}
+                  lines={[
+                    [formatDayMonth(e.entry_date), e.reference ?? e.payment_method].filter(Boolean).join(" · "),
+                    e.description ? { content: e.description, clamp: true } : null,
+                  ]}
+                  amount={e.is_reversed ? <Struck><Money value={e.amount} /></Struck> : <Money value={e.amount} />}
+                  badge={e.is_reversal ? { label: "Reversal", variant: "outline" } : e.is_reversed ? { label: "Reversed", variant: "secondary" } : null}
+                />
               )}
             />
           ) : (

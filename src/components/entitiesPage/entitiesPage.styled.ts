@@ -51,7 +51,7 @@ export const Box2 = styled(Box)`
   transition-duration: 200ms;
   animation-name: ss-enter;
   animation-duration: 150ms;
-  animation-fill-mode: both;
+  animation-fill-mode: backwards;
   --tw-enter-opacity: 0;
   @media (width >= 48rem) {
     :where(& > :not(:last-child)) {
@@ -138,3 +138,6 @@ export const ToolbarActions = styled(Box)`
 export const DrawerSelectTrigger = styled(SelectTrigger)`
   width: 100%;
 `;
+
+/** Holds the phone filter chips, so the panel's phone rule (no side padding on its children) leaves the chips' own edge padding alone. */
+export const PhoneChips = styled(Box)``;

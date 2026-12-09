@@ -42,6 +42,12 @@ export interface ModalProps {
    */
   disableBackdropClose?: boolean;
   /**
+   * A placeholder for a dialog still on its way ("Opening…"). On a phone it
+   * fades in rather than rising, and leaves at once when the real dialog
+   * takes its place, so the sheet is seen to rise only once.
+   */
+  standIn?: boolean;
+  /**
    * If true, pressing the Escape key will NOT close the modal.
    */
   disableEscapeClose?: boolean;

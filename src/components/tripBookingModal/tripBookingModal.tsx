@@ -1,5 +1,6 @@
 "use client";
 
+import { FormCard } from "@ui/components/formCard";
 import { driversList as storedDrivers } from "@/store/lists";
 import { phoneDigits } from "@/lib/phone";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
@@ -31,10 +32,9 @@ import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
-import { addDays, todayInIndia } from "@/lib/dateOnly";
+import { todayInIndia } from "@/lib/dateOnly";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { Chip } from "@ui/components/chip";
-import { StyledButton, Grid, Row, Row2, Row3, Stack, Stack3, StyledModalContent, StyledText2, StyledText3, StyledInput, StyledInput2, StyledInput3, StyledInput4, StyledSelectTrigger2, StyledTextarea, StyledError, PhoneChips, PhoneHint, PhonePair, PhoneSectionRow, PhoneSection } from "./tripBookingModal.styled";
+import { StyledButton, Grid, Row, Row2, Row3, Stack, Stack3, StyledModalContent, StyledText2, StyledText3, StyledInput, StyledInput2, StyledInput3, StyledInput4, StyledSelectTrigger2, StyledTextarea, StyledError, PhoneHint, PhonePair } from "./tripBookingModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -249,15 +249,10 @@ const TripBookingForm: React.FC<{
     }
   };
 
-  // A phone gets the form in sections with short labels, chips for the start
-  // day and the vehicle type, and dates and money side by side.
+  // A phone gets the form in sections with short labels, and dates and money
+  // side by side. Start day and vehicle type are plain pickers on every width.
   const label = (desktop: string, phone: string) => (isMobile ? phone : desktop);
   const Pair = isMobile ? PhonePair : Grid;
-  const tomorrow = addDays(today, 1);
-  const setStart = (value: string) => {
-    setFormData((prev) => ({ ...prev, startDate: value }));
-    setFieldErrors((prev) => ({ ...prev, startDate: "" }));
-  };
   const pickType = (nextType: VehicleType) => {
     setFormData((prev) => ({
       ...prev,
@@ -301,7 +296,7 @@ const TripBookingForm: React.FC<{
       <ModalBody>
         <Stack>
           {/* ── Customer ── */}
-          {isMobile && <PhoneSection $first>Customer</PhoneSection>}
+          <FormCard title="Customer" phoneOrder={4}>
           <Grid>
             <FormField label={label("Customer Name", "Name")} required htmlFor="booking-customer-name" error={fieldErrors.customerName}>
               <StyledInput id="booking-customer-name" aria-invalid={Boolean(fieldErrors.customerName) || undefined}
@@ -330,15 +325,11 @@ const TripBookingForm: React.FC<{
               )}
             </FormField>
           </Grid>
+          </FormCard>
 
           {/* ── Route ── */}
           {/* Phones put Swap on the heading line, so From and To sit together. */}
-          {isMobile && (
-            <PhoneSectionRow>
-              <PhoneSection $first>Route</PhoneSection>
-              {swapButton}
-            </PhoneSectionRow>
-          )}
+          <FormCard title="Route" action={isMobile ? swapButton : undefined} phoneOrder={1}>
           <Stack3>
             <FormField label={label("From Location", "From")} required htmlFor="booking-from-location" error={fieldErrors.fromLocation}>
               <StyledInput3 id="booking-from-location" aria-invalid={Boolean(fieldErrors.fromLocation) || undefined}
@@ -364,19 +355,10 @@ const TripBookingForm: React.FC<{
               />
             </FormField>
           </Stack3>
+          </FormCard>
 
           {/* ── Dates ── */}
-          {isMobile && <PhoneSection>Dates</PhoneSection>}
-          {isMobile && (
-            <PhoneChips role="group" aria-label="Start day">
-              <Chip variant="outline" tone={formData.startDate === today ? "primary" : "neutral"} selected={formData.startDate === today} disabled={loading} onClick={() => setStart(today)}>
-                Today
-              </Chip>
-              <Chip variant="outline" tone={formData.startDate === tomorrow ? "primary" : "neutral"} selected={formData.startDate === tomorrow} disabled={loading} onClick={() => setStart(tomorrow)}>
-                Tomorrow
-              </Chip>
-            </PhoneChips>
-          )}
+          <FormCard title="When" phoneOrder={2}>
           <Pair>
             <FormField label={label("Start Date", "Starts")} required htmlFor="booking-start-date" error={fieldErrors.startDate}>
               <>
@@ -414,50 +396,19 @@ const TripBookingForm: React.FC<{
             </FormField>
           </Pair>
           {isMobile && tripDays != null && <PhoneHint>{tripDays === 1 ? "1 day" : `${tripDays} days`}</PhoneHint>}
+          </FormCard>
 
           {/* ── Vehicle Requirement ── */}
-          {isMobile && <PhoneSection>Vehicle</PhoneSection>}
-          {isMobile && (
-            <FormField label="Type" required error={fieldErrors.vehicleType}>
-              <PhoneChips role="group" aria-label="Vehicle type">
-                {VEHICLE_TYPES.map((t) => (
-                  <Chip
-                    key={t.value}
-                    variant="outline"
-                    // Plain until chosen; the chosen one fills in blue.
-                    tone={formData.vehicleType === t.value ? "primary" : "neutral"}
-                    // Marks the chips as the field to fix, so a refused Save scrolls to them.
-                    aria-invalid={Boolean(fieldErrors.vehicleType) || undefined}
-                    selected={formData.vehicleType === t.value}
-                    disabled={loading}
-                    onClick={() => pickType(t.value as VehicleType)}
-                  >
-                    {t.label}
-                  </Chip>
-                ))}
-              </PhoneChips>
-            </FormField>
-          )}
+          <FormCard title="Vehicle" phoneOrder={3}>
           <Grid>
-            {!isMobile && <FormField label="Vehicle Type" required htmlFor="booking-vehicle-type" error={fieldErrors.vehicleType}>
+            <FormField label={label("Vehicle Type", "Type")} required htmlFor="booking-vehicle-type" error={fieldErrors.vehicleType}>
               <Select
                 value={formData.vehicleType ?? ""}
-                onValueChange={(v) => {
-                  const nextType = v as VehicleType;
-                  setFormData((prev) => ({
-                    ...prev,
-                    vehicleType: nextType,
-                    seatingCapacity: SEATING_CAPACITY_TYPES.includes(nextType)
-                      ? prev.seatingCapacity
-                      : "",
-                    vehicleId: "",
-                  }));
-                  setFieldErrors((prev) => ({ ...prev, vehicleType: "" }));
-                }}
+                onValueChange={(v) => pickType(v as VehicleType)}
                 disabled={loading}
               >
                 <StyledSelectTrigger2 id="booking-vehicle-type" aria-invalid={Boolean(fieldErrors.vehicleType) || undefined}>
-                  <SelectValue placeholder="Select vehicle type" />
+                  <SelectValue placeholder={isMobile ? "Choose type" : "Select vehicle type"} />
                 </StyledSelectTrigger2>
                 <SelectContent>
                   {VEHICLE_TYPES.map((t) => (
@@ -467,7 +418,7 @@ const TripBookingForm: React.FC<{
                   ))}
                 </SelectContent>
               </Select>
-            </FormField>}
+            </FormField>
             {showsSeating && (
               <FormField label={label("Seating Capacity", "Seats needed")} error={fieldErrors.seatingCapacity}>
                 {(control) => (
@@ -490,9 +441,11 @@ const TripBookingForm: React.FC<{
               </FormField>
             )}
           </Grid>
+          </FormCard>
 
           {/* ── Assign vehicle (optional) ── */}
-          <FormField label={label("Assigned Vehicle (optional)", "Assign vehicle")} htmlFor="booking-assigned-vehicle">
+          <FormCard title="Assign now" description="You can do this later" phoneOrder={5}>
+          <FormField label={label("Assigned Vehicle (optional)", "Vehicle")} htmlFor="booking-assigned-vehicle">
             <Combobox id="booking-assigned-vehicle"
               disabled={loading}
               options={vehiclesOfType}
@@ -507,7 +460,7 @@ const TripBookingForm: React.FC<{
           </FormField>
 
           {/* ── Driver (optional) ── */}
-          <FormField label={label("Driver (optional)", "Assign driver")} htmlFor="booking-driver">
+          <FormField label={label("Driver (optional)", "Driver")} htmlFor="booking-driver">
             <Combobox id="booking-driver"
               disabled={loading}
               options={driversList}
@@ -541,11 +494,12 @@ const TripBookingForm: React.FC<{
               }
             />
           </FormField>
+          </FormCard>
 
           {/* ── Amounts ── */}
-          {isMobile && <PhoneSection>Money</PhoneSection>}
+          <FormCard title="Price" phoneOrder={6}>
           <Pair>
-            <FormField label={label("Quoted Amount (₹)", "Quoted")} error={fieldErrors.quotedAmount}>
+            <FormField label={label("Quoted Amount (₹)", "Price agreed")} error={fieldErrors.quotedAmount}>
               {(control) => (
                 <MoneyInput {...control}
                   disabled={loading}
@@ -582,8 +536,10 @@ const TripBookingForm: React.FC<{
               )}
             </FormField>
           </Pair>
+          </FormCard>
 
           {/* ── Notes ── */}
+          <FormCard phoneOrder={7}>
           <FormField label="Notes" htmlFor="trip-booking-notes" error={fieldErrors.notes}>
             <>
               <StyledTextarea aria-invalid={Boolean(fieldErrors.notes) || undefined}
@@ -609,6 +565,7 @@ const TripBookingForm: React.FC<{
               </Row3>
             </>
           </FormField>
+          </FormCard>
         </Stack>
 
         {submitError && (
@@ -620,7 +577,7 @@ const TripBookingForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: isMobile ? "Save booking" : isEdit ? "Update Booking" : "Save Booking", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
+        primaryAction={{ label: isMobile ? (isEdit ? "Save booking" : "Book trip") : isEdit ? "Update Booking" : "Save Booking", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
       />
 
       <AddDriverModal

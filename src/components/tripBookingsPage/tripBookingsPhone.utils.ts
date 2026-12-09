@@ -85,3 +85,85 @@ export function balanceDue(b: Pick<TripBookingWithDetails, "quoted_amount" | "ad
 }
 
 export { telHref } from "@/lib/format";
+
+/** "TS10UF2209" → "TS 10 UF 2209": letters and digits apart, as on the plate. */
+export function spacedPlate(number: string): string {
+  return number
+    .replace(/\s+/g, "")
+    .replace(/([A-Za-z])(\d)|(\d)([A-Za-z])/g, (_, a, b, c, d) => (a ? `${a} ${b}` : `${c} ${d}`))
+    .toUpperCase();
+}
+
+/** How many days a trip runs (one when it has no end or ends the day it starts). */
+export function tripDays(start: string, end: string | null): number {
+  return end && end > start ? daysBetween(start, end) : 1;
+}
+
+export type TripTone = "success" | "primary" | "warning" | "neutral" | "danger";
+
+/** The coloured line on a trip card: what is happening next, in words. */
+export function statusLine(
+  b: Pick<TripBookingWithDetails, "status" | "start_date" | "end_date" | "completed_at" | "updated_at">,
+  today: string,
+): { text: string; tone: TripTone } {
+  const phase = tripPhase(b, today);
+  const last = b.end_date && b.end_date > b.start_date ? b.end_date : b.start_date;
+  if (phase === "completed") {
+    const at = (b.completed_at ?? b.updated_at)?.slice(0, 10);
+    return { text: at ? `Closed ${fmt(at, { day: "numeric", month: "short" })}` : "Closed", tone: "neutral" };
+  }
+  if (phase === "cancelled") {
+    const at = b.updated_at?.slice(0, 10);
+    return { text: at ? `Cancelled ${fmt(at, { day: "numeric", month: "short" })}` : "Cancelled", tone: "danger" };
+  }
+  if (phase === "ended") {
+    const ago = daysBetween(last, today) - 1;
+    return { text: ago === 1 ? "Ended yesterday" : `Ended ${ago} days ago`, tone: "warning" };
+  }
+  if (phase === "on_road") {
+    const total = tripDays(b.start_date, b.end_date);
+    if (total === 1) return { text: "On the road now", tone: "success" };
+    return { text: `On the road · day ${daysBetween(b.start_date, today)} of ${total}`, tone: "success" };
+  }
+  const away = daysBetween(today, b.start_date) - 1;
+  return { text: away === 1 ? "Starts tomorrow" : `Starts in ${away} days`, tone: "primary" };
+}
+
+/** Monday of the week a day falls in (weeks run Monday to Sunday). */
+function weekStart(date: string): string {
+  const d = utc(date);
+  const back = (d.getUTCDay() + 6) % 7;
+  return new Date(d.getTime() - back * DAY_MS).toISOString().slice(0, 10);
+}
+
+function monthName(date: string, today: string): string {
+  return fmt(date, date.slice(0, 4) === today.slice(0, 4) ? { month: "long" } : { month: "long", year: "numeric" });
+}
+
+/**
+ * The heading a trip sits under. Upcoming: Today, This week, Next week, then
+ * the month. To close: Ended. Done (and anything else): the month it started.
+ */
+export function groupHeading(date: string, today: string, tab: TripTab | null): string {
+  if (tab === "to_close") return "Ended";
+  if (tab === "upcoming") {
+    if (date <= today) return "Today";
+    const thisWeek = weekStart(today);
+    const week = weekStart(date);
+    if (week === thisWeek) return "This week";
+    if (daysBetween(thisWeek, week) === 8) return "Next week";
+  }
+  return monthName(date, today);
+}
+
+/** Trips under their headings, in the order the server sent them. */
+export function groupTrips<T extends { start_date: string }>(rows: T[], today: string, tab: TripTab | null): { heading: string; rows: T[] }[] {
+  const groups: { heading: string; rows: T[] }[] = [];
+  for (const row of rows) {
+    const heading = groupHeading(row.start_date, today, tab);
+    const last = groups[groups.length - 1];
+    if (last && last.heading === heading) last.rows.push(row);
+    else groups.push({ heading, rows: [row] });
+  }
+  return groups;
+}

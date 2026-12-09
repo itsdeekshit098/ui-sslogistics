@@ -56,12 +56,15 @@ export const ActionBar = forwardRef<HTMLDivElement, ActionBarProps>(function Act
         <>
           {error && <Problem role="alert">{error}</Problem>}
           <Row>
-            <Summary>
-              {summary != null && <Headline>{summary}</Headline>}
-              {detail != null && <Detail>{detail}</Detail>}
-            </Summary>
+            {(summary != null || detail != null) && (
+              <Summary>
+                {summary != null && <Headline>{summary}</Headline>}
+                {detail != null && <Detail>{detail}</Detail>}
+              </Summary>
+            )}
             {(secondary != null || children != null || primary != null) && (
-              <Buttons>
+              // With nothing to say on the left, the buttons share the bar's width.
+              <Buttons $fill={summary == null && detail == null}>
                 {secondary}
                 {children}
                 {primary}

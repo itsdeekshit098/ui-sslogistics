@@ -6,11 +6,9 @@ import { Paragraph } from "@ui/components/text";
 import { ModalContent } from "@ui/components/modal";
 
 export const Box2 = styled(Box)`
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(0.75rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(0.75rem * calc(1 - var(--tw-space-y-reverse)));
-  }
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
 `;
 
 export const Grid = styled(Box)`

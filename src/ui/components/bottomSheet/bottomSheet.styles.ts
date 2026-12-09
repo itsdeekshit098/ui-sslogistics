@@ -1,10 +1,14 @@
 import styled from "styled-components";
-import { enterFrom } from "../../tokens/keyframes";
 import { color, layer, phoneType, radius, shadow, space } from "../../tokens/tokens";
-import { colorTransition, customScrollbar, playOnce } from "../../styles/mixins";
+import { colorTransition, customScrollbar } from "../../styles/mixins";
+import { sheetBackdropMotion, sheetPanelMotion } from "../../styles/sheetMotion";
 
-const fadeIn = enterFrom({ opacity: 0 });
-const slideUp = enterFrom({ y: "100%" });
+/** Holds the backdrop and the sheet; marks them while they slide away. No box of its own. */
+export const Layer = styled.div`
+  @layer ui {
+    display: contents;
+  }
+`;
 
 export const Backdrop = styled.div`
   @layer ui {
@@ -13,7 +17,7 @@ export const Backdrop = styled.div`
     z-index: ${layer.sheetBackdrop};
     background-color: ${color.overlay};
     backdrop-filter: blur(2px);
-    ${playOnce(fadeIn)}
+    ${sheetBackdropMotion()}
   }
 `;
 
@@ -29,19 +33,18 @@ export const Panel = styled.div`
     outline-style: none;
     border-top-left-radius: ${radius.phoneSheet};
     border-top-right-radius: ${radius.phoneSheet};
-    border-top-width: 1px;
-    border-top-style: solid;
-    border-top-color: ${color.border};
-    background-color: ${color.card};
+    /* The page colour, with white cards on it (the v2 sheet look). */
+    background-color: ${color.background};
     color: ${color.cardForeground};
     box-shadow: ${shadow.xl};
     padding-bottom: env(safe-area-inset-bottom);
-    ${playOnce(slideUp)}
+    ${sheetPanelMotion()}
   }
 `;
 
 export const HandleRow = styled.div`
   @layer ui {
+    touch-action: none;
     display: flex;
     justify-content: center;
     padding-block: ${space[2.5]};
@@ -59,16 +62,12 @@ export const Handle = styled.span`
 
 export const Header = styled.div`
   @layer ui {
+    touch-action: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: ${space[3]};
-    border-bottom-width: 1px;
-    border-bottom-style: solid;
-    border-bottom-color: ${color.border};
-    padding-left: ${space[5]};
-    padding-right: ${space[3]};
-    padding-bottom: ${space[2]};
+    padding: 0 ${space[4]} ${space[3]};
   }
 `;
 
@@ -76,6 +75,7 @@ export const Header = styled.div`
 export const Title = styled.div`
   @layer ui {
     min-width: 0;
+    flex: 1;
     font-size: ${phoneType.sheetTitle.size};
     line-height: ${phoneType.sheetTitle.leading};
     font-weight: ${phoneType.sheetTitle.weight};
@@ -84,15 +84,15 @@ export const Title = styled.div`
 
 export const CloseButton = styled.button`
   @layer ui {
-    margin-right: calc(${space[1]} * -1);
     display: flex;
     height: ${space[10]};
     width: ${space[10]};
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    border-radius: ${radius.base};
-    color: ${color.mutedForeground};
+    border-radius: 9999px;
+    background-color: ${color.card};
+    color: ${color.foreground};
     ${colorTransition}
 
     @media (hover: hover) {
@@ -116,7 +116,6 @@ export const Body = styled.div`
     overflow-y: auto;
     overscroll-behavior: contain;
     padding-inline: ${space[4]};
-    padding-top: ${space[2]};
     padding-bottom: ${space[4]};
     ${customScrollbar}
   }
@@ -130,9 +129,17 @@ export const Footer = styled.div`
     flex-shrink: 0;
     align-items: center;
     gap: ${space[2.5]};
-    border-top-width: 1px;
-    border-top-style: solid;
-    border-top-color: ${color.border};
     padding: ${space[3]} ${space[4]};
+  }
+`;
+
+/** A quiet line under the title ("Medchal · 98480 11001"). */
+export const Description = styled.div`
+  @layer ui {
+    margin-top: ${space[0.5]};
+    font-size: ${phoneType.secondary.size};
+    line-height: ${phoneType.secondary.leading};
+    font-weight: 400;
+    color: ${color.mutedForeground};
   }
 `;

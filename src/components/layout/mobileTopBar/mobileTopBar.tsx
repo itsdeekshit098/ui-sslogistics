@@ -3,9 +3,10 @@
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeftIcon } from "@ui/icons";
 import { PHONE_BAR_ACTIONS_ID } from "@ui/components/floatingActionButton";
+import { BOTTOM_NAV_ITEMS } from "../mobileBottomNav/mobileBottomNav.constants";
 import { matchNavItem, phoneName } from "../navConfig";
 import type { MobileTopBarProps } from "./mobileTopBar.types";
-import { Actions, BackButton, Bar, BackLabel, BarHeading, Title } from "./mobileTopBar.styled";
+import { Actions, BackButton, Bar, BarHeading, BarSub, BarTitles, Title } from "./mobileTopBar.styled";
 
 /** Phone pages that are not in the sidebar, and their titles. */
 const PHONE_ONLY_PAGES: Record<string, string> = {
@@ -13,12 +14,16 @@ const PHONE_ONLY_PAGES: Record<string, string> = {
   "/admin/notifications": "Notifications",
 };
 
+const TAB_HREFS = new Set<string>(BOTTOM_NAV_ITEMS.map((item) => item.href));
+
 /**
- * Phone top bar. On a list page: the page name, with the page's main action
- * on the right ("+ New booking", placed there by the page's
- * FloatingActionButton). On a detail page: a back button and the short name
- * of the list it came from; the record's full name is the page's own heading,
- * where it can wrap. Navigation between modules is the bottom bar.
+ * Phone top bar, three shapes (v2 design):
+ * - a bottom-bar tab (Trips, Attendance): a large title, the page's main
+ *   action as a solid pill and any icon button as a white circle before it;
+ * - a module opened from More (Vehicles, Loans, …): a back chevron, an 18px
+ *   title (and a quiet line under it), the main action as a soft "+ Add" pill;
+ * - a record (a vehicle, a loan): a back chevron and the record's actions;
+ *   the record's own name is the page's heading, where it can wrap.
  */
 export function MobileTopBar({ className, path, pending = false }: MobileTopBarProps) {
   const currentPath = usePathname();
@@ -27,31 +32,36 @@ export function MobileTopBar({ className, path, pending = false }: MobileTopBarP
   const match = matchNavItem(pathname);
   const extra = PHONE_ONLY_PAGES[pathname];
   const name = extra ?? (match ? phoneName(match.item) : "Home");
-  // A phone-only page (Search, Notifications) is reached from Home, so it
-  // has a way back like a record page.
-  const isDetail = !!extra || !!match?.isDetail;
+  const isRecord = !extra && !!match?.isDetail;
+  const isTab = !extra && !isRecord && TAB_HREFS.has(match?.item.href ?? "/admin");
+  const shape = isTab ? "tab" : isRecord ? "record" : "module";
+  const title = extra ?? match?.item.phoneTitle ?? name;
+  const sub = !extra && !isRecord ? match?.item.phoneSub : undefined;
 
   const handleBack = () => {
     // A deep link opened fresh has no in-app history to go back to.
     if (window.history.length > 1) router.back();
-    else router.push(extra ? "/admin" : (match?.item.href ?? "/admin"));
+    else router.push(isRecord ? (match?.item.href ?? "/admin") : "/admin");
   };
 
   return (
-    <Bar forwardedAs="header" className={className} $detail={isDetail} data-testid="admin-mobile-topbar">
-      {isDetail && (
-        <BackButton type="button" onClick={handleBack} aria-label={extra ? "Back" : `Back to ${name}`}>
+    <Bar forwardedAs="header" className={className} $shape={shape} data-shape={shape} data-testid="admin-mobile-topbar">
+      {!isTab && (
+        <BackButton type="button" onClick={handleBack} aria-label={isRecord ? `Back to ${name}` : "Back"}>
           <ChevronLeftIcon size={24} />
         </BackButton>
       )}
-      {extra ? (
-        <BarHeading level={1}>{name}</BarHeading>
-      ) : isDetail ? (
-        <BackLabel aria-hidden="true">{name}</BackLabel>
-      ) : (
+      {isTab ? (
         <Title level={1}>{name}</Title>
+      ) : isRecord ? (
+        <BarTitles aria-hidden="true" />
+      ) : (
+        <BarTitles>
+          <BarHeading level={1}>{title}</BarHeading>
+          {sub && <BarSub>{sub}</BarSub>}
+        </BarTitles>
       )}
-      <Actions id={PHONE_BAR_ACTIONS_ID} $hidden={pending} />
+      <Actions id={PHONE_BAR_ACTIONS_ID} $hidden={pending} $shape={shape} />
     </Bar>
   );
 }

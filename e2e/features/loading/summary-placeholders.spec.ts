@@ -55,12 +55,13 @@ for (const [screen, viewport] of SCREENS) {
     test("attendance: first load, then another day", async ({ page }) => {
       const held = await hold(page, /\/api\/driver-attendance(\?|$)/);
       await page.goto("/admin/attendance");
-      const rollCall = page.getByTestId("attendance-roll-call");
-      await expect(rollCall).toHaveAttribute("aria-busy", "true");
+      await expect(page.getByTestId("attendance-roll-call")).toHaveAttribute("aria-busy", "true");
       await expect(page.getByTestId("rows-skeleton")).toBeVisible();
 
       await expect.poll(() => held.length).toBe(1);
       await answer(held[0], attendanceDay("2026-07-10"));
+      // Once loaded, a phone shows its day card in place of the counts strip.
+      const rollCall = page.getByTestId(screen === "phone" ? "attendance-day-card" : "attendance-roll-call");
       await expect(rollCall).toHaveAttribute("aria-busy", "false");
       await expect(rollCall.locator(placeholders)).toHaveCount(0);
 
@@ -101,10 +102,10 @@ for (const [screen, viewport] of SCREENS) {
     });
 
     for (const [name, path, api, testId, cards] of [
-      // A phone shows four loan tiles: the count due this month is in the EMI calendar.
-      ["loans", "/admin/loans", /\/api\/loans\?/, "loans-summary", screen === "phone" ? 4 : 5],
-      // A phone shows two client tiles: what is owed and how many owe it.
-      ["clients", "/admin/clients", /\/api\/clients\?/, "clients-summary", screen === "phone" ? 2 : 4],
+      // A phone shows the navy card: still to repay, then EMI a month and how many are due this month.
+      ["loans", "/admin/loans", /\/api\/loans\?/, "loans-summary", screen === "phone" ? 3 : 5],
+      // A phone shows the navy card: what is owed, then clients, active and advance held.
+      ["clients", "/admin/clients", /\/api\/clients\?/, "clients-summary", screen === "phone" ? 4 : 4],
     ] as const) {
       test(`${name}: summary cards while loading`, async ({ page }) => {
         await hold(page, api);

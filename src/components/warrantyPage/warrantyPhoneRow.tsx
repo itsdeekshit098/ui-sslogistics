@@ -1,31 +1,28 @@
 "use client";
 
-import { NumberPlate } from "@ui/components/numberPlate";
-import { formatCurrency } from "@/lib/format";
-import { Inline, PartIcon } from "@/components/phoneList";
+import { Money } from "@ui/components/money";
+import { PackageIcon } from "@ui/icons";
 import { ListRow } from "@ui/mobile/listRow";
+import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
 import type { WarrantyItem } from "./warrantyPage.types";
 import { coverLine, warrantyBadge } from "./warrantyPhoneRow.utils";
 
-/** One part under warranty on a phone: the part, its vehicle, who sold it for how much, and how long it is covered. */
+/** One part under warranty on a phone: the part, its vehicle and seller, how long it is covered, what it cost. */
 export function WarrantyPhoneRow({ item, today }: { item: WarrantyItem; today: string }) {
-  const tone = item.warranty_status === "expired" ? "danger" : item.warranty_status === "expiring_soon" ? "warning" : "neutral";
+  const tone = item.warranty_status === "expired" ? "danger" : item.warranty_status === "expiring_soon" ? "warning" : "success";
+  const plate = item.vehicles?.vehicle_number ? spacedPlate(item.vehicles.vehicle_number) : null;
   return (
     <ListRow
       variant="bare"
       testId={`warranty-row-${item.id}`}
-      icon={<PartIcon text={item.part_name} />}
+      icon={<PackageIcon size={20} />}
       tone={tone}
       title={item.part_name}
       lines={[
-        item.vehicles?.vehicle_number ? (
-          <Inline>
-            <NumberPlate>{item.vehicles.vehicle_number}</NumberPlate>
-          </Inline>
-        ) : null,
-        [item.vendors?.name, formatCurrency(item.cost)].filter(Boolean).join(" · "),
-        coverLine(item, today),
+        [plate, item.vendors?.name].filter(Boolean).join(" · "),
+        { content: coverLine(item, today), tone: tone === "success" ? "muted" : tone },
       ]}
+      amount={<Money value={item.cost} />}
       badge={warrantyBadge(item, today)}
     />
   );

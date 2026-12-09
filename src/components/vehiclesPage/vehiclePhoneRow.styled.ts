@@ -27,3 +27,18 @@ export const Line = styled(Paragraph)`
   color: var(--muted-foreground);
   overflow-wrap: anywhere;
 `;
+
+/** The number, with the status beside it when the vehicle is not running. */
+export const TitleLine = styled(Box)`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+`;
+
+/** The number plate reads as one unit: it never breaks across lines. */
+export const Plate = styled(Box)`
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.01em;
+`;

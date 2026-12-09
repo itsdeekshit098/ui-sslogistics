@@ -2,18 +2,17 @@
 
 import { useState } from "react";
 import type { DieselRecordWithVehicle } from "@/app/admin/diesel-records/dieselRecords.types";
-import { dayHeading, shortDay } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
-import { formatCurrency } from "@/lib/format";
+import { dayHeading, shortDay, spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { formatCurrency, formatCurrencyPrecise } from "@/lib/format";
+import { ListRow } from "@ui/mobile/listRow";
 import { BottomSheet } from "@ui/components/bottomSheet";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
 import { NumberPlate } from "@ui/components/numberPlate";
 import { Skeleton } from "@ui/components/skeleton";
-import { Text } from "@ui/components/text";
-import { AlertTriangleIcon, PencilIcon, Trash2Icon } from "@ui/icons";
+import { AlertTriangleIcon, FuelIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { fillDateTime, groupByFillDay, mileageTone } from "./dieselPhoneList.utils";
 import {
-  Amount,
   DayLabel,
   Detail,
   DetailGrid,
@@ -22,17 +21,15 @@ import {
   Group,
   Hint,
   Main,
-  Mileage,
   Note,
   Right,
   Row,
-  RowButton,
   Rows,
   SheetHead,
   SheetTitle,
   SkeletonRow,
+  SpokenOnly,
   Sub,
-  Top,
   Warning,
 } from "./dieselPhoneList.styled";
 
@@ -48,12 +45,6 @@ export interface DieselPhoneListProps {
   onPickVehicle: (vehicleId: number) => void;
 }
 
-const kmPerLitre = (r: DieselRecordWithVehicle) => {
-  const tone = mileageTone(r);
-  if (tone === "open") return "Cycle open";
-  if (tone === "none" || r.kml == null) return "";
-  return `${r.kml} km/L${tone === "low" ? " · low" : ""}`;
-};
 
 /**
  * Diesel fills on a phone: one compact row each under its day, with the
@@ -77,31 +68,35 @@ export function DieselPhoneList({ records, today, allVehicles, canManage, getWar
               const tone = mileageTone(r);
               return (
                 <Row key={r.id}>
-                  <RowButton type="button" onClick={() => setOpenId(r.id)} data-testid={`diesel-row-${r.id}`}>
-                    <Main>
-                      <Top>
-                        {allVehicles && r.vehicles?.vehicle_number ? (
-                          <NumberPlate>{r.vehicles.vehicle_number}</NumberPlate>
-                        ) : (
-                          <Text>{time}</Text>
-                        )}
-                      </Top>
-                      <Sub>
-                        {r.fuel_litres} L {r.fill_type} · {r.driver_name}
-                        {allVehicles ? ` · ${time}` : ""}
-                      </Sub>
-                      {warnings.map((w) => (
-                        <Warning key={w}>
-                          <AlertTriangleIcon size={13} />
-                          {w}
-                        </Warning>
-                      ))}
-                    </Main>
-                    <Right>
-                      <Amount>{formatCurrency(r.amount)}</Amount>
-                      {kmPerLitre(r) && <Mileage $tone={tone}>{kmPerLitre(r)}</Mileage>}
-                    </Right>
-                  </RowButton>
+                  <ListRow
+                    testId={`diesel-row-${r.id}`}
+                    onClick={() => setOpenId(r.id)}
+                    chevron={false}
+                    icon={<FuelIcon size={20} />}
+                    tone="orange"
+                    title={allVehicles && r.vehicles?.vehicle_number ? spacedPlate(r.vehicles.vehicle_number) : time}
+                    lines={[
+                      `${r.driver_name} · ${r.fill_type === "full" ? "full" : "part fill"}`,
+                      `${r.fuel_litres} L × ${formatCurrencyPrecise(r.price_per_l)}`,
+                      ...warnings.map((w) => ({ content: w, tone: "danger" as const })),
+                    ]}
+                    amount={formatCurrency(r.amount)}
+                    badge={
+                      tone === "open" || r.fill_type !== "full"
+                        ? { label: "Not full", variant: "secondary" }
+                        : r.kml != null
+                          ? {
+                              label: (
+                                <>
+                                  {r.kml} km/L
+                                  {tone === "low" && <SpokenOnly> · low</SpokenOnly>}
+                                </>
+                              ),
+                              variant: tone === "low" ? "destructive-subtle" : "success-subtle",
+                            }
+                          : null
+                    }
+                  />
                 </Row>
               );
             })}

@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { Button } from "@ui/components/button";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Chip } from "@ui/components/chip";
 import { Input } from "@ui/components/input";
 import { SearchIcon } from "@ui/icons";
@@ -11,7 +10,7 @@ import { ListRow } from "@ui/mobile/listRow";
 import { SectionCard } from "@ui/mobile/sectionCard";
 import { useAuth } from "@/context/AuthContext";
 import type { UserRole } from "@/lib/routePermissions";
-import type { SearchScopeId } from "./searchPage.constants";
+import { SEARCH_SCOPES, type SearchScopeId } from "./searchPage.constants";
 import { scopesFor, searchHref } from "./searchPage.utils";
 import { Note, Page, Scopes, SearchRow } from "./searchPage.styled";
 
@@ -25,7 +24,11 @@ export function SearchPage() {
   const { userRole } = useAuth();
   const scopes = scopesFor(userRole as UserRole | null);
   const [query, setQuery] = useState("");
-  const [scopeId, setScopeId] = useState<SearchScopeId | null>(null);
+  // A list's own search button opens this screen with that list picked (`?in=trips`).
+  const wanted = useSearchParams()?.get("in") ?? null;
+  const [scopeId, setScopeId] = useState<SearchScopeId | null>(
+    SEARCH_SCOPES.some((s) => s.id === wanted) ? (wanted as SearchScopeId) : null,
+  );
   const scope = scopes.find((s) => s.id === scopeId) ?? scopes[0];
 
   const go = (href: string) => {
@@ -53,10 +56,9 @@ export function SearchPage() {
           enterKeyHint="search"
           autoFocus
           data-testid="search-input"
+          // The top bar's back arrow leaves; × only empties the box.
+          clearable
         />
-        <Button type="button" variant="ghost" onClick={() => router.back()}>
-          Cancel
-        </Button>
       </SearchRow>
 
       {scopes.length > 0 && (

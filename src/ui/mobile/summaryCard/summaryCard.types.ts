@@ -17,6 +17,8 @@ export interface SummaryCardProps extends Omit<HTMLAttributes<HTMLElement>, "tit
   stats?: SummaryStat[];
   /** A red-tinted line inside the card for something overdue ("2 EMIs overdue · ₹82,600"). */
   alert?: ReactNode;
+  /** Makes the red line a button (with a chevron) that opens what is overdue. */
+  onAlertClick?: () => void;
   /** At the top right: a small link or button. */
   action?: ReactNode;
   /** `navy` (default) for a module's money head; `plain` is a white card. */

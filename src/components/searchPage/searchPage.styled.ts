@@ -13,7 +13,7 @@ export const Page = styled(Box)`
   gap: ${phone.gapLg};
 `;
 
-/** The field and Cancel on one line. */
+/** The field, full width. */
 export const SearchRow = styled(Form)`
   display: flex;
   align-items: center;

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
-import { ListRow } from "@ui/mobile/listRow";
+import { ListRow, ListRowSkeleton } from "@ui/mobile/listRow";
 import { Badge } from "@ui/components/badge";
 import { styleOf, isInUiLayer } from "@test/uiStyles";
 
@@ -89,5 +89,15 @@ describe("ListRow menu variant", () => {
     );
     const main = container.querySelector("button") as HTMLElement;
     expect(styleOf(main)["min-height"]).toBe("var(--m-row-min)");
+  });
+});
+
+describe("ListRowSkeleton", () => {
+  it("draws a row's shape, hidden from screen readers, with one placeholder per line", () => {
+    const { container } = render(<ListRowSkeleton lines={2} data-testid="row-loading" />);
+    const row = screen.getByTestId("row-loading");
+    expect(row).toHaveAttribute("aria-hidden", "true");
+    expect(row).toHaveAttribute("data-ui", "list-row");
+    expect(container.querySelectorAll("[data-ui='skeleton']")).toHaveLength(4);
   });
 });

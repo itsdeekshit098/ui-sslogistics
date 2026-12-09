@@ -24,6 +24,25 @@ test.describe("phone layout", () => {
     await expect(page.getByTestId("bottom-nav-home")).toHaveAttribute("aria-current", "page");
   });
 
+  test("while the figures load, Home keeps its full shape with placeholders", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/home/summary", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto("/admin");
+    const today = page.getByTestId("home-today");
+    for (const label of ["Trips", "Attendance", "Vehicles", "Insurance / FC"]) await expect(today).toContainText(label);
+    await expect(page.getByTestId("home-needs-loading")).toBeVisible();
+    await expect(page.getByTestId("home-money-loading")).toBeVisible();
+    await expect(page.getByTestId("home-coming-up-loading")).toBeVisible();
+    release();
+    await expect(today).toContainText("4/8");
+    await expect(page.getByTestId("home-needs-loading")).toHaveCount(0);
+    await expect(page.getByTestId("home-needs-emis")).toContainText("1 EMI overdue");
+  });
+
   test("the bottom bar moves between the everyday screens", async ({ page }) => {
     await page.goto("/admin");
     await page.getByTestId("bottom-nav-attendance").click();
@@ -174,7 +193,7 @@ test.describe("phone layout", () => {
   test("the page's main action sits in the top bar", async ({ page }) => {
     await page.goto("/admin/clients");
     const bar = page.getByTestId("admin-mobile-topbar");
-    await expect(bar.getByRole("button", { name: "Add Client" })).toBeVisible();
+    await expect(bar.getByRole("button", { name: "Add", exact: true })).toBeVisible();
   });
 });
 

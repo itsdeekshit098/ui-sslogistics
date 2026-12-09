@@ -397,3 +397,18 @@ export const Text8 = styled(Text)`
   color: var(--muted-foreground);
   white-space: nowrap;
 `;
+
+/** Phones: the status chips and the papers card, under the search. */
+export const PhoneTools = styled(Box)`
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  /* The header's own padding is room enough; search opens in the row above. */
+  &:empty {
+    display: none;
+  }
+  /* With the search open above it, the notice keeps the list's gap from it. */
+  *:has([data-ui="phone-search"][data-open="true"]) + & {
+    margin-top: 0.75rem;
+  }
+`;

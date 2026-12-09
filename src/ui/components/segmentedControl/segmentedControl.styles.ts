@@ -1,7 +1,8 @@
+import type { CSSProperties } from "react";
 import styled, { css } from "styled-components";
 import { color, mix, space } from "../../tokens/tokens";
 import { text } from "../../styles/mixins";
-import { fullWidthTrack, segment, segmentSize, segmentTrack, type SegmentSize } from "../../styles/segment";
+import { fullWidthTrack, segment, segmentSize, segmentThumb, segmentTrack, type SegmentSize } from "../../styles/segment";
 
 export const Track = styled.div<{ $fullWidth?: boolean }>`
   ${segmentTrack}
@@ -42,4 +43,12 @@ export const Count = styled.span<{ $active: boolean }>`
     color: ${(p) => (p.$active ? color.mutedForeground : mix(color.mutedForeground, 70))};
   }
 
+`;
+
+/** The sliding card behind the selected segment (phones only). */
+export const Thumb = styled.span.attrs<{ $x: number; $w: number }>((p) => ({
+  "aria-hidden": true,
+  style: { "--seg-x": `${p.$x}px`, "--seg-w": `${p.$w}px` } as CSSProperties,
+}))`
+  ${segmentThumb}
 `;

@@ -8,6 +8,8 @@ import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
+import { FormCard } from "@ui/components/formCard";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Modal, ModalBody, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "@ui/components/modal";
 import { formatMonth } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
@@ -46,6 +48,7 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
   const [entryDate, setEntryDate] = useState<string | null>(today);
   const [description, setDescription] = useState("");
   const [saving, setSaving] = useState(false);
+  const isMobile = useIsMobile();
   const [error, setError] = useState<string | null>(null);
 
   const save = async () => {
@@ -81,13 +84,16 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
     <Modal open onOpenChange={(open) => !open && !saving && onClose()}>
       <StyledModalContent>
         <ModalHeader>
-          <ModalTitle>Add advance — {driverName}</ModalTitle>
-          <ModalDescription>Against {formatMonth(month)}&apos;s salary</ModalDescription>
+          <ModalTitle>{isMobile ? "Give advance" : `Add advance — ${driverName}`}</ModalTitle>
+          <ModalDescription>
+            {isMobile ? `${driverName} · from ${formatMonth(month)}’s pay` : `Against ${formatMonth(month)}’s salary`}
+          </ModalDescription>
         </ModalHeader>
         <ModalBody>
           <Box2>
+            <FormCard>
             <Grid>
-              <FormField label="Amount (₹)">
+              <FormField label={isMobile ? "Amount" : "Amount (₹)"}>
                 {(control) => (
                   <MoneyInput
                     {...control}
@@ -116,7 +122,7 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
                 )}
               </FormField>
             </Grid>
-            <FormField label="Note (optional)">
+            <FormField label={isMobile ? "Note" : "Note (optional)"}>
               {(control) => (
                 <Input
                   {...control}
@@ -128,6 +134,7 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
                 />
               )}
             </FormField>
+            </FormCard>
             {error && (
               <Paragraph2 role="alert">
                 {error}
@@ -140,7 +147,7 @@ export const AddAdvanceModal: React.FC<AddAdvanceModalProps> = ({
             Cancel
           </Button>
           <Button size="sm" disabled={saving} onClick={save}>
-            {saving ? "Saving…" : "Record advance"}
+            {saving ? "Saving…" : isMobile ? "Save advance" : "Record advance"}
           </Button>
         </ModalFooter>
       </StyledModalContent>

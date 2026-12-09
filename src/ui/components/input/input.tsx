@@ -106,6 +106,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {showClear && (
         <ClearButton
           type="button"
+          data-ui="input-clear"
           aria-label={clearLabel}
           data-testid={clearTestId}
           onClick={() => {

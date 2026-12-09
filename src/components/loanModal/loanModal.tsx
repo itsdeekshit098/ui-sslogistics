@@ -1,5 +1,6 @@
 "use client";
 
+import { FormCard } from "@ui/components/formCard";
 import { bankAccountsList, entitiesList, lendersList } from "@/store/lists";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { vehicleKeywords, vehicleLabel } from "@/lib/vehicleLabel";
@@ -215,7 +216,7 @@ const LoanForm: React.FC<{
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{isEdit ? "Edit Loan" : "New Loan"}</ModalTitle>
+        <ModalTitle>{isMobile ? (isEdit ? "Edit loan" : "Add loan") : isEdit ? "Edit Loan" : "New Loan"}</ModalTitle>
         <ModalDescription>
           {isEdit
             ? "Changing the EMI terms rebuilds the remaining schedule. Installments already paid against are left untouched."
@@ -225,6 +226,7 @@ const LoanForm: React.FC<{
 
       <ModalBody>
         <StyledFormGrid>
+          <FormCard title="Who" phoneOrder={1}>
           <FormField label="Loan Type" required htmlFor="loan-type" error={fieldErrors.loanType}>
             <LookupSelect
               id="loan-type"
@@ -331,6 +333,9 @@ const LoanForm: React.FC<{
             )}
           </FormField>
 
+          </FormCard>
+
+          <FormCard title="Paid from" phoneOrder={4}>
           <FormField label="Auto-debit from" htmlFor="loan-debit-account">
             <Combobox<BankAccount>
               id="loan-debit-account"
@@ -378,6 +383,9 @@ const LoanForm: React.FC<{
             </Select>
           </FormField>
 
+          </FormCard>
+
+          <FormCard title="Amount" phoneOrder={2}>
           <FormField label="Principal Amount (₹)" required error={fieldErrors.principalAmount}>
             {(control) => (
               <MoneyInput
@@ -420,6 +428,9 @@ const LoanForm: React.FC<{
             )}
           </FormField>
 
+          </FormCard>
+
+          <FormCard title="EMI" phoneOrder={3}>
           <FormField label="Start Date" required error={fieldErrors.startDate}>
             {(control) => (
               <DatePicker
@@ -486,6 +497,9 @@ const LoanForm: React.FC<{
             )}
           </FormField>
 
+          </FormCard>
+
+          <FormCard title="More details" description="Optional" phoneOrder={5}>
           <FormField label="Processing Fee (₹)">
             {(control) => (
               <MoneyInput
@@ -531,6 +545,7 @@ const LoanForm: React.FC<{
               </>
             )}
           </StyledFormField>
+          </FormCard>
         </StyledFormGrid>
 
         {submitError && (
@@ -542,7 +557,7 @@ const LoanForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : isEdit ? "Update Loan" : "Save Loan", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: loading ? "Saving..." : isMobile ? "Save loan" : isEdit ? "Update Loan" : "Save Loan", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
 
       <EntityModal

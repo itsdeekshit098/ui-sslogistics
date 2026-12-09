@@ -136,7 +136,7 @@ export const Box4 = styled(Box)`
   transition-duration: 100ms;
   animation-name: ss-enter;
   animation-duration: 150ms;
-  animation-fill-mode: both;
+  animation-fill-mode: backwards;
   --tw-enter-opacity: 0;
   --tw-enter-scale: 0.95;
 `;

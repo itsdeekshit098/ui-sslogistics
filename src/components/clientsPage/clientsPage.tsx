@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { labelFromCode } from "@/lib/format";
 import { Button } from "@ui/components/button";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
@@ -31,11 +32,12 @@ import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { formatDate } from "@/lib/format";
 import type { Client, ClientSummary } from "./clientsPage.types";
 import { getVehicleTypeLabel } from "./clientsPage.utils";
-import { SegmentedControl } from "@ui/components/segmentedControl";
+import { FilterChips } from "@ui/mobile/filterChips";
+import { SummaryCard } from "@ui/mobile/summaryCard";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { todayInIndia } from "@/lib/dateOnly";
 import { ClientPhoneRow } from "./clientPhoneRow";
-import { Box2, Box3, Box4, Box5, ClientsSearchInput, Grid, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledUserIcon, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger } from "./clientsPage.styled";
+import { Box2, Box3, Box4, Box5, ClientsSearchInput, Grid, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledUserIcon, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger, PhoneChips } from "./clientsPage.styled";
 
 const ClientModal = lazyModal(() => import("@/components/clientModal").then((m) => m.ClientModal));
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
@@ -260,7 +262,7 @@ export function ClientsPage() {
         primaryAction={
           canManage
             ? {
-                label: isMobile ? "Add client" : "Add Client",
+                label: isMobile ? "Add" : "Add Client",
                 testId: "clients-add-btn",
                 onClick: () => {
                   setClientToEdit(null);
@@ -272,21 +274,17 @@ export function ClientsPage() {
       />
 
       {isMobile && (summary || fetching) && (
-        <Grid data-testid="clients-summary">
-          <StatCard
-            title="To collect"
-            loading={fetching}
-            value={<Money value={summary?.totalOutstanding ?? 0} />}
-            icon={<HandCoinsIcon size={18} />}
-            tone={summary && summary.totalOutstanding > 0 ? "critical" : "neutral"}
-          />
-          <StatCard
-            title="Clients who owe"
-            loading={fetching}
-            value={summary ? `${summary.clientsWithDues} of ${summary.totalClients}` : undefined}
-            icon={<Building2Icon size={18} />}
-          />
-        </Grid>
+        <SummaryCard
+          testId="clients-summary"
+          loading={fetching}
+          label={summary ? `To collect from ${summary.clientsWithDues === 1 ? "1 client" : `${summary.clientsWithDues} clients`}` : "To collect"}
+          value={<Money value={summary?.totalOutstanding ?? 0} />}
+          stats={[
+            { id: "clients", label: "clients", value: summary?.totalClients ?? 0 },
+            { id: "active", label: "active", value: summary?.activeClients ?? 0 },
+            { id: "advance", label: "advance held", value: <Money value={summary?.totalAdvance ?? 0} /> },
+          ]}
+        />
       )}
 
       {!isMobile && (summary || fetching) && (
@@ -328,7 +326,12 @@ export function ClientsPage() {
         </Grid>
       )}
 
-      <FilterDrawer open={filtersOpen} onClose={() => setFiltersOpen(false)} onApply={() => applyFilters(draft)}>
+      <FilterDrawer
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        onApply={() => applyFilters(draft)}
+        onClear={() => applyFilters({ partyKind: "", hasDues: false })}
+      >
         <FormField label="Client type" htmlFor="client-filter-kind">
           <Select
             value={draft.partyKind || "all"}
@@ -353,13 +356,38 @@ export function ClientsPage() {
       </FilterDrawer>
 
       <Box3 className="ss-panel">
+        <PhoneSearch label="Search clients" active={searchQuery !== ""} onCancel={clearSearch}>
+          <Row3>
+            <Box4>
+              <ClientsSearchInput
+                data-testid="clients-search-input"
+                placeholder={isMobile ? "Search client or GST" : "Search by name, location or GST..."}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                icon={<SearchIcon size={16} />}
+                clearable
+                clearLabel="Clear search"
+                onClear={clearSearch}
+              />
+            </Box4>
+
+            {!isMobile && <ToolbarActions>
+              {activeFilterCount > 0 && (
+                <Button variant="ghost" size="sm" onClick={() => applyFilters({ partyKind: "", hasDues: false })}>
+                  Clear all
+                </Button>
+              )}
+              <FilterButton onClick={openFilters} showLabel="desktop" count={activeFilterCount} />
+            </ToolbarActions>}
+          </Row3>
+        </PhoneSearch>
         {isMobile && (
-          <SegmentedControl
-            aria-label="Show"
-            idPrefix="clients-show"
-            fullWidth
+          <PhoneChips>
+          <FilterChips
+            label="Show"
+            testIdPrefix="clients-show"
             value={inactiveOnly ? "inactive" : hasDues ? "owes" : "all"}
-            onValueChange={(key) => {
+            onChange={(key) => {
               setHasDues(key === "owes");
               setInactiveOnly(key === "inactive");
               setPage(1);
@@ -367,33 +395,11 @@ export function ClientsPage() {
             items={[
               { key: "all", label: "All", count: summary?.totalClients },
               { key: "owes", label: "Owes money", count: summary?.clientsWithDues },
-              { key: "inactive", label: "Inactive" },
+              { key: "inactive", label: "Not active", count: summary ? summary.totalClients - summary.activeClients : undefined },
             ]}
           />
+          </PhoneChips>
         )}
-        <Row3>
-          <Box4>
-            <ClientsSearchInput
-              data-testid="clients-search-input"
-              placeholder={isMobile ? "Search clients" : "Search by name, location or GST..."}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              icon={<SearchIcon size={16} />}
-              clearable
-              clearLabel="Clear search"
-              onClear={clearSearch}
-            />
-          </Box4>
-
-          {!isMobile && <ToolbarActions>
-            {activeFilterCount > 0 && (
-              <Button variant="ghost" size="sm" onClick={() => applyFilters({ partyKind: "", hasDues: false })}>
-                Clear all
-              </Button>
-            )}
-            <FilterButton onClick={openFilters} showLabel="desktop" count={activeFilterCount} />
-          </ToolbarActions>}
-        </Row3>
 
         <Box5>
           {!fetching && clients.length === 0 ? (

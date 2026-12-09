@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { styleOf, isInUiLayer } from "@test/uiStyles";
@@ -98,5 +98,51 @@ describe("SegmentedControl styles", () => {
   it("dims every segment when disabled", () => {
     render(<SegmentedControl items={items} value="all" onValueChange={() => {}} disabled />);
     expect(styleOf(screen.getByRole("radio", { name: "Open" }), { state: ":disabled" }).opacity).toBe("60%");
+  });
+
+  describe("sliding card (phones)", () => {
+    const segs = [
+      { key: "all", label: "All" },
+      { key: "active", label: "Active", count: 3 },
+      { key: "closed", label: "Closed" },
+    ];
+    const widths: Record<string, [number, number]> = { all: [4, 60], active: [64, 90], closed: [154, 70] };
+    let spy: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+        const key = this.id.replace("seg-", "");
+        const [left, width] = widths[key] ?? [0, 230];
+        return { left, width, top: 0, height: 36, right: left + width, bottom: 36, x: left, y: 0, toJSON() {} } as DOMRect;
+      });
+    });
+    afterEach(() => spy.mockRestore());
+
+    it("sits under the selected segment without sliding on first draw", () => {
+      render(<SegmentedControl idPrefix="seg" items={segs} value="active" onValueChange={vi.fn()} />);
+      const track = screen.getByRole("radiogroup");
+      expect(track).toHaveAttribute("data-thumb", "still");
+      const thumb = track.querySelector<HTMLElement>('[aria-hidden="true"]')!;
+      expect(thumb.style.getPropertyValue("--seg-x")).toBe("64px");
+      expect(thumb.style.getPropertyValue("--seg-w")).toBe("90px");
+    });
+
+    it("slides to a newly picked segment", () => {
+      const { rerender } = render(<SegmentedControl idPrefix="seg" items={segs} value="all" onValueChange={vi.fn()} />);
+      rerender(<SegmentedControl idPrefix="seg" items={segs} value="closed" onValueChange={vi.fn()} />);
+      const track = screen.getByRole("radiogroup");
+      expect(track).toHaveAttribute("data-thumb", "on");
+      const thumb = track.querySelector<HTMLElement>('[aria-hidden="true"]')!;
+      expect(thumb.style.getPropertyValue("--seg-x")).toBe("154px");
+      expect(thumb.style.getPropertyValue("--seg-w")).toBe("70px");
+    });
+
+    it("is drawn on phones only, and stops sliding when motion is reduced", () => {
+      render(<SegmentedControl idPrefix="seg" items={segs} value="all" onValueChange={vi.fn()} />);
+      const thumb = screen.getByRole("radiogroup").querySelector<HTMLElement>('[aria-hidden="true"]')!;
+      const css = Array.from(document.querySelectorAll("style")).map((n) => n.textContent).join("");
+      const cls = thumb.className.split(" ").pop()!;
+      expect(css).toMatch(new RegExp(`min-width: ?768px\\)\\{\\.${cls}\\{display: ?none`));
+      expect(css).toContain("prefers-reduced-motion");
+    });
   });
 });

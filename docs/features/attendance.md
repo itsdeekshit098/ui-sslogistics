@@ -45,12 +45,13 @@ Row badges: **Full day**, **Double shift** (more than one shift but not a full d
 
 ### Phone (below 768px)
 
-- **Pinned header:** the date with previous/next arrows (two short lines, "11 Oct" over "Today" or the weekday), a search icon, and the Day / Month switch. Tapping the search icon replaces that row with a search field and "Cancel".
-- Below it, a thin roll-call bar with "N of M marked", then a row of filter chips (All, **Left** instead of "Not marked", A/B/C, Off, Holiday only when someone is on holiday). The chip row scrolls sideways on very narrow screens.
-- **Bulk strip** (amber, admin only, while someone is unmarked): "N left" with **Full day**, **Absent**, **As yesterday**.
-- **Driver cards**, one line each: a round tick (tap = full day; a dash means part of the day), name with a status line ("Full day", "Shifts A + B", "Not marked", "2 shifts"…), then either the shift cells (A B C) or, if marked off, a pill such as "Absent ✕" that clears it when tapped, and a "more" (⋯) button. The more menu opens Absent / Leave / Holiday / Clear and, for admins, the gear for shifts per day.
+- **Top bar:** the large title, the Day / Month switch and a search icon. Tapping the search icon shows a search field with "Cancel".
+- **Day card:** the date ("Tue, 8 Dec" over "Today" or how long ago; tap it for a calendar) with previous/next arrows, a strip of seven days to jump to (today's week ends on today; an older day sits in the middle; no future days), then "N of M marked", "N to go" and a coloured bar of present, absent, leave and not marked.
+- **Filters:** one full-width row with counts: All, Not marked, Off (absent or leave). The shift filters are desktop only.
+- **Bulk card** (amber, admin only, while someone is unmarked): "N not marked yet. Mark them as:" with **Full day**, **As yesterday** and **Absent**; they wrap onto two lines on the narrowest phones.
+- **Driver cards**, two lines each in one card: the initials, the name and a badge with the mark ("Full day", "Shift A", "Not marked", "Absent", "On leave"…), with "2 shifts a day" or "Paid per trip" under the name; below, a bordered group **Full day | A | B | C** (green when on), or **Present** for a per-trip driver, or a wide "Absent · undo" button that clears the mark, then an **Off ▾** button for Absent / Leave / Holiday / Clear and, for admins, shifts per day.
 - **Save:** while there are unsaved marks, a bar is docked just above the bottom bar, full width: "N unsaved changes" over the day on the left, **Discard** (asks "Discard unsaved changes?") and **Save** on the right. It never covers a row: the page grows by its height, and a row tapped near the bottom is scrolled back into view. While saving the button reads "Saving…"; if the save fails, the reason shows inside the bar and the button becomes **Try again**, with the marks kept. Afterwards the bar reads "Saved for Sat, 5 Dec" for about three seconds (Day view only). Unsaved marks stay in the bar on the Month view too.
-- Names and status lines wrap onto a second line rather than ending in "…". The roll-call bar on a phone is a picture only (too thin to tap); the chips below it are the filters. Opening a row's "⋯" menu near the bottom scrolls it into view.
+- Names and status lines wrap onto a second line rather than ending in "…". The coloured bar on a phone is a picture only; the filters below it are what you tap. Opening a row's "⋯" menu near the bottom scrolls it into view.
 - **Monthly (phone):** one card per driver showing "N absent · N leave", the shift total, and the whole month as a strip of coloured cells (dark green full day, light green part day, red absent, amber leave, pale amber holiday). Tap a card to expand a calendar; tap a day to open it for marking. Export is the same button, at the top.
 
 ### Shifts per day (modal, admin only)
@@ -61,14 +62,14 @@ Opened from the gear. Title is the driver's name. Pick **1 (A)**, **2 (A · B)**
 
 **Mark a day (admin)**
 1. Open Attendance (opens on today). Use the arrows, the date label or the picker to choose another day — any past day works, a future day does not.
-2. Tap a driver's Full day / tick, or individual shifts, or Absent / Leave / Holiday. Tapping the same Absent/Leave/Holiday again clears it. Choosing a shift clears Absent/Leave/Holiday; choosing Absent/Leave/Holiday clears shifts.
+2. Tap a driver's Full day, or individual shifts, or Absent / Leave / Holiday. Tapping the same Absent/Leave/Holiday again clears it. Choosing a shift clears Absent/Leave/Holiday; choosing Absent/Leave/Holiday clears shifts.
 3. For many drivers at once use the bulk buttons — they only fill drivers who are **still unmarked**, never overwrite a mark. "Copy yesterday" copies only for drivers who are unmarked today and were marked yesterday, and is disabled when there are none.
 4. Press **Save**. Only the drivers whose marks changed are sent, in one request. The screen then shows what the server actually stored.
 5. If the save fails (for example the connection drops), the error appears in the save bar and your marks stay, so you can retry.
 
 **Leave a day with unsaved marks:** choosing another date (arrows, picker, or opening a day from the register) asks "Discard unsaved changes?" and only moves on if you confirm. Switching between Day and Month does not ask and keeps your unsaved marks.
 
-**Clear a mark:** tap the active status again (desktop), or the pill / Clear in the more menu (phone), then Save. A cleared mark deletes the record — "not marked" means no record.
+**Clear a mark:** tap the active status again (desktop), or the "· undo" button / Clear in the Off menu (phone), then Save. A cleared mark deletes the record — "not marked" means no record.
 
 **Change how many shifts a driver runs:** gear → pick 1/2/3 → pick the starting month → Save. Earlier months keep their old count. If any day from that month is left on a shift they no longer run, read the warning, open each listed day and remove the extra shift.
 

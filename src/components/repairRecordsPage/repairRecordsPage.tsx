@@ -13,7 +13,7 @@ import { callApi, downloadFile } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
-import { Trash2Icon, PencilIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon } from "@ui/icons";
+import { Trash2Icon, PencilIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Card } from "@ui/components/card";
 import { ListTable } from "@ui/patterns/enterpriseTable";
@@ -29,10 +29,11 @@ import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { StatCard } from "@ui/patterns/statCard";
+import { SummaryCard } from "@ui/mobile/summaryCard";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { PhoneBarButton } from "@ui/components/floatingActionButton";
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { Money } from "@ui/components/money";
-import { WrenchIcon } from "@ui/icons";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { RepairPhoneRow } from "./repairPhoneRow";
 import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
@@ -131,6 +132,7 @@ export function RepairRecordsPage() {
   const [deleteTarget, setDeleteTarget] =
     useState<RepairRecordWithVehicle | null>(null);
   const remove = useChangeData();
+  const fix = useChangeData();
 
   // ─── Callbacks for Inline Data Creation ───
   const handleIssueAdded = useCallback(
@@ -297,7 +299,10 @@ export function RepairRecordsPage() {
 
     const result = await downloadFile(`/api/repair-records/export?${params}`, "repair_records.csv");
     if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
-    if (result.ok) {
+    if (result.ok && isMobile) {
+      // A phone says so in a toast rather than pushing the page down for 3 s.
+      toast({ title: "Repair records downloaded", tone: "success" });
+    } else if (result.ok) {
       setSuccessMsg("Download completed successfully.");
       msgTimeoutRef.current = setTimeout(() => setSuccessMsg(null), 3000);
     } else {
@@ -355,6 +360,23 @@ export function RepairRecordsPage() {
 
   const filteredRecords = records;
   const isMobile = useIsMobile();
+  // Open and fixed counts from the last summary not narrowed by status, so a
+  // tab keeps its count while another tab is shown.
+  const [statusCounts, setStatusCounts] = useState({ open: 0, fixed: 0 });
+  useEffect(() => {
+    if (recordsLoading || status) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- copies the summary the server just sent, once per load
+    setStatusCounts({ open: summary.openCount, fixed: summary.closedCount });
+  }, [recordsLoading, status, summary]);
+  const markFixed = async (row: RepairRecordWithVehicle) => {
+    const result = await fix.send("/api/repair-records", { method: "PUT", body: { id: row.id, status: "Closed" } });
+    if (result.ok) {
+      toast({ title: "Marked fixed", tone: "success" });
+      fetchRecords();
+    } else {
+      toast({ title: "Couldn’t mark it fixed", description: result.error, tone: "danger" });
+    }
+  };
   // On a phone Open/Closed is a row of segments above the list, not a drawer field.
   const showStatus = (next: RepairStatus | "") => {
     // Another tab shows loading rows while it loads, not the old tab's rows.
@@ -380,7 +402,7 @@ export function RepairRecordsPage() {
         primaryAction={
           canEdit
             ? {
-                label: vehiclesLoading ? "Loading Vehicles..." : isMobile ? "Add repair" : "Add Repair Record",
+                label: vehiclesLoading ? "Loading Vehicles..." : isMobile ? "Add" : "Add Repair Record",
                 testId: "repair-records-add-btn",
                 onClick: openCreate,
                 disabled: vehiclesLoading || !!error,
@@ -409,28 +431,25 @@ export function RepairRecordsPage() {
           label="Download repairs"
           icon={<DownloadIcon size={20} />}
           onClick={handleDownload}
-          disabled={isDownloading || recordsLoading}
+          loading={isDownloading}
+          disabled={recordsLoading}
           testId="repair-records-export-phone"
         />
       )}
 
-      {/* On a phone: what is still open and what the list has cost, two tiles. */}
+      {/* On a phone: what the repairs in view cost, and how many are open and fixed. */}
       {isMobile && (recordsLoading || summary.totalCount > 0) && (
-        <Grid aria-busy={recordsLoading} data-testid="repair-records-summary">
-          <StatCard
-            title="Open repairs"
-            loading={recordsLoading}
-            value={summary.openCount}
-            icon={<WrenchIcon size={18} />}
-            tone={summary.openCount > 0 ? "warning" : "neutral"}
-          />
-          <StatCard
-            title="Spent"
-            loading={recordsLoading}
-            value={<Money value={summary.totalCost} />}
-            icon={<StyledText>₹</StyledText>}
-          />
-        </Grid>
+        <SummaryCard
+          testId="repair-records-summary"
+          loading={recordsLoading}
+          label={hasActiveFilters || selectedVehicleId ? "Spent on these repairs" : "Spent on repairs"}
+          value={<Money value={summary.totalCost} />}
+          stats={[
+            { id: "open", label: "open now", value: statusCounts.open, tone: statusCounts.open > 0 ? "warning" : "default" },
+            { id: "fixed", label: "fixed", value: statusCounts.fixed },
+            { id: "all", label: "repairs", value: statusCounts.open + statusCounts.fixed },
+          ]}
+        />
       )}
 
       {/* Summary KPI Cards Grid */}
@@ -521,8 +540,8 @@ export function RepairRecordsPage() {
                   onValueChange={(key) => showStatus(key === "all" ? "" : (key as RepairStatus))}
                   items={[
                     { key: "all", label: "All" },
-                    { key: "Open", label: "Open", count: !status && !recordsLoading ? summary.openCount : undefined },
-                    { key: "Closed", label: "Closed" },
+                    { key: "Open", label: "Open", count: statusCounts.open },
+                    { key: "Closed", label: "Fixed", count: statusCounts.fixed },
                   ]}
                 />
               )}
@@ -534,6 +553,12 @@ export function RepairRecordsPage() {
                 )}
               </StyledCardTitle>}
               <Row>
+                <PhoneSearch
+                  label="Search vehicle"
+                  active={selectedVehicleId !== ""}
+                  onCancel={() => handleVehicleChange("")}
+                  testId="repair-records-search-phone"
+                >
                 <Box5>
                   <Combobox
                     id="repairVehicleFilter"
@@ -552,11 +577,20 @@ export function RepairRecordsPage() {
                     disabled={vehiclesLoading}
                   />
                 </Box5>
-                <StyledButton
+                </PhoneSearch>
+                {/* On a phone Filters sits in the top bar, with how many are on. */}
+                <PhoneBarButton
+                  label="Filters"
+                  icon={<SlidersHorizontalIcon size={22} />}
+                  count={activeFilterCount}
+                  onClick={openDrawer}
+                  testId="repair-records-filters-phone"
+                />
+                {!isMobile && <StyledButton
                 onClick={openDrawer}
                 showLabel="desktop"
                 count={activeFilterCount}
-              />
+              />}
                 {!isMobile && <RepairRecordsExportBtn
                   data-testid="repair-records-export-btn"
                   aria-label="Export"
@@ -568,7 +602,7 @@ export function RepairRecordsPage() {
                 >
                   <Text3>Export</Text3>
                 </RepairRecordsExportBtn>}
-                {hasActiveFilters && (
+                {hasActiveFilters && !isMobile && (
                   <StyledButton2
                     variant="ghost"
                     size="sm"
@@ -694,8 +728,20 @@ export function RepairRecordsPage() {
               showActions={canManage}
               rowActions={[
                 {
+                  key: "fix",
+                  label: "Mark fixed",
+                  description: "The work is done; it moves to Fixed",
+                  tone: "success",
+                  icon: <CheckCircleIcon size={14} />,
+                  onClick: (row) => markFixed(row),
+                  hidden: (row) => !canManage || row.status === "Closed",
+                  mobileOnly: true,
+                  testId: (row) => `repair-records-fix-btn-${row.id}`,
+                },
+                {
                   key: "edit",
                   label: "Edit repair record",
+                  description: "Cost, technician, parts and status",
                   icon: <PencilIcon size={14} />,
                   onClick: (row) => openEdit(row),
                   hidden: () => !canManage,
@@ -704,6 +750,7 @@ export function RepairRecordsPage() {
                 {
                   key: "delete",
                   label: "Delete repair record",
+                  description: "Its parts and warranty go with it",
                   icon: <Trash2Icon size={14} />,
                   variant: "danger",
                   onClick: (row) => setDeleteTarget(row),
@@ -736,6 +783,7 @@ export function RepairRecordsPage() {
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
           onApply={applyDrawerFilters}
+          onClear={clearAllFilters}
         >
           <Stack3>
             <StyledLabel>Category</StyledLabel>

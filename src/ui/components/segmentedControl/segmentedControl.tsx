@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useRef, type KeyboardEvent } from "react";
-import { Count, Segment, Track } from "./segmentedControl.styles";
+import { useCallback, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Count, Segment, Thumb, Track } from "./segmentedControl.styles";
 import type { SegmentedControlProps } from "./segmentedControl.types";
 
 /**
@@ -24,6 +24,41 @@ export function SegmentedControl({
   "aria-label": ariaLabel,
 }: SegmentedControlProps) {
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const [thumb, setThumb] = useState<{ x: number; w: number; still: boolean } | null>(null);
+  const lastValue = useRef<string | null>(null);
+
+  // Measure the selected segment so the phone's sliding card can sit under it.
+  // A new value slides; the first placement and a resize land without moving.
+  // Labels and counts change a segment's width, so they re-measure too.
+  const layoutKey = items.map((item) => `${item.key}:${item.count ?? ""}`).join("|");
+  useLayoutEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const place = (still: boolean) => {
+      const node = refs.current[value];
+      if (!node) {
+        setThumb(null);
+        return;
+      }
+      const x = node.getBoundingClientRect().left - track.getBoundingClientRect().left - track.clientLeft;
+      const w = node.getBoundingClientRect().width;
+      setThumb((prev) =>
+        prev && Math.abs(prev.x - x) < 0.5 && Math.abs(prev.w - w) < 0.5 && prev.still === still ? prev : { x, w, still },
+      );
+    };
+    place(lastValue.current === null || lastValue.current === value);
+    lastValue.current = value;
+    if (typeof ResizeObserver === "undefined") return;
+    // The observer reports once as it starts; that is not a resize.
+    let started = false;
+    const observer = new ResizeObserver(() => {
+      if (started) place(true);
+      started = true;
+    });
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, [value, layoutKey]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -58,7 +93,16 @@ export function SegmentedControl({
   );
 
   return (
-    <Track data-ui="segmented-control" role="radiogroup" aria-label={ariaLabel} className={className} $fullWidth={fullWidth}>
+    <Track
+      ref={trackRef}
+      data-ui="segmented-control"
+      data-thumb={thumb && thumb.w > 0 ? (thumb.still ? "still" : "on") : undefined}
+      role="radiogroup"
+      aria-label={ariaLabel}
+      className={className}
+      $fullWidth={fullWidth}
+    >
+      {thumb && <Thumb $x={thumb.x} $w={thumb.w} />}
       {items.map((item, index) => {
         const isActive = item.key === value;
         return (

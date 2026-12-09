@@ -44,7 +44,8 @@ export const techniciansList = createListSlice<Technician>(
 
 /** Technician specialisations. This route answers with the array itself. */
 export const specializationsList = createListSlice<SpecializationOption>("specializations", "/api/specializations", {
-  parse: (data) => (data as SpecializationOption[] | null) ?? [],
+  // Anything but a list reads as empty, so an odd answer never breaks the page.
+  parse: (data) => (Array.isArray(data) ? (data as SpecializationOption[]) : []),
   fallbackError: "Failed to load specialisations",
 });
 

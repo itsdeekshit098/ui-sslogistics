@@ -77,3 +77,25 @@ export function ordinal(n: number): string {
   const suffix = teen ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
   return `${n}${suffix}`;
 }
+
+export type InstallmentLookKind = "late" | "paid" | "partial" | "upcoming" | "off";
+
+/**
+ * How an EMI row looks: red with a warning for one that is late or bounced,
+ * green for paid, amber for part-paid, grey for one still to come or waived.
+ */
+export function installmentKind(installment: Pick<LoanInstallment, "status">): InstallmentLookKind {
+  switch (installment.status) {
+    case "OVERDUE":
+    case "BOUNCED":
+      return "late";
+    case "PAID":
+      return "paid";
+    case "PARTIAL":
+      return "partial";
+    case "WAIVED":
+      return "off";
+    default:
+      return "upcoming";
+  }
+}

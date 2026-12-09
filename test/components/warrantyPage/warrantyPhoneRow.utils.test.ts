@@ -4,10 +4,10 @@ import { coverLine, warrantyBadge } from "@/components/warrantyPage/warrantyPhon
 const TODAY = "2026-12-04";
 
 describe("warranty on a phone", () => {
-  it("says until when a part is covered, or when it ended", () => {
-    expect(coverLine({ warranty_expiry: "2026-12-13", warranty_status: "expiring_soon" }, TODAY)).toBe("covered until 13 Dec");
-    expect(coverLine({ warranty_expiry: "2026-10-30", warranty_status: "expired" }, TODAY)).toBe("ended 30 Oct");
-    expect(coverLine({ warranty_expiry: "2027-03-01", warranty_status: "active" }, TODAY)).toMatch(/2027/);
+  it("says until when a part is covered, when it ends soon, or when it ended", () => {
+    expect(coverLine({ warranty_expiry: "2026-12-13", warranty_status: "expiring_soon" }, TODAY)).toBe("Ends 13 Dec");
+    expect(coverLine({ warranty_expiry: "2026-10-30", warranty_status: "expired" }, TODAY)).toBe("Ended 30 Oct");
+    expect(coverLine({ warranty_expiry: "2027-03-01", warranty_status: "active" }, TODAY)).toMatch(/^Till .*2027/);
   });
 
   it("counts the days left on one ending soon", () => {

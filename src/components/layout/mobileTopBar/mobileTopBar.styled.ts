@@ -7,13 +7,15 @@ import { Heading, Text } from "@ui/components/text";
 import { phoneText } from "@ui/styles/mixins";
 import { phone, phoneType } from "@ui/tokens/tokens";
 
+type Shape = "tab" | "module" | "record";
+
 /*
- * Two shapes (decision 0031): a list page has a large 26/700 title on the
- * page colour with no rule under it; a record page has a back chevron and
- * an 18/600 title on the card colour, ruled off from the page.
+ * Three shapes on the page colour, no rule under them (v2 design): a tab has
+ * a large 26/700 title; a module a back chevron and an 18/600 title; a record
+ * a back chevron and its actions only.
  */
 
-export const Bar = styled(Box)<{ $detail: boolean }>`
+export const Bar = styled(Box)<{ $shape: Shape }>`
   z-index: 35;
   display: flex;
   flex-shrink: 0;
@@ -24,11 +26,10 @@ export const Bar = styled(Box)<{ $detail: boolean }>`
   background-color: var(--background);
 
   ${(p) =>
-    p.$detail &&
+    p.$shape !== "tab" &&
     css`
       padding-left: 0.25rem;
-      border-bottom: 1px solid var(--border);
-      background-color: var(--m-appbar);
+      padding-right: 0.5rem;
     `}
 `;
 
@@ -40,11 +41,23 @@ export const Title = styled(Heading)`
   color: var(--foreground);
 `;
 
-export const BackLabel = styled(Text)`
+export const BarTitles = styled(Box)`
+  display: flex;
   min-width: 0;
   flex: 1;
+  flex-direction: column;
+`;
+
+/** A module's or phone-only page's title beside the back chevron (18/600). */
+export const BarHeading = styled(Heading)`
   ${phoneText(phoneType.barTitle)}
   color: var(--foreground);
+`;
+
+export const BarSub = styled(Text)`
+  ${phoneText(phoneType.small)}
+  font-weight: 400;
+  color: var(--muted-foreground);
 `;
 
 export const BackButton = styled(ButtonBase)`
@@ -66,7 +79,7 @@ export const BackButton = styled(ButtonBase)`
 `;
 
 /** Where the page's main action and any extra bar buttons are placed. */
-export const Actions = styled(Box)<{ $hidden?: boolean }>`
+export const Actions = styled(Box)<{ $hidden?: boolean; $shape: Shape }>`
   display: flex;
   /* Hidden, not removed: the next page's main action portals in here. */
   visibility: ${({ $hidden }) => ($hidden ? "hidden" : "visible")};
@@ -76,12 +89,48 @@ export const Actions = styled(Box)<{ $hidden?: boolean }>`
   &:empty {
     display: none;
   }
-`;
 
-/** A phone-only page's title beside the back chevron (18/600), as a heading. */
-export const BarHeading = styled(Heading)`
-  min-width: 0;
-  flex: 1;
-  ${phoneText(phoneType.barTitle)}
-  color: var(--foreground);
+  /* The page's main action: a pill. Soft blue on a module, solid on a tab. */
+  [data-ui="bar-action"] {
+    order: 2;
+    height: ${phone.btnSm};
+    padding-inline: 0.875rem;
+    border-radius: ${phone.radiusPill};
+    background-color: color-mix(in oklab, var(--primary) 12%, var(--card));
+    color: var(--primary-text);
+    ${phoneText(phoneType.body)}
+    font-weight: 600;
+  }
+
+  ${(p) =>
+    p.$shape === "tab" &&
+    css`
+      [data-ui="bar-action"] {
+        height: ${phone.tap};
+        padding-inline: 1rem;
+        background-color: var(--primary);
+        color: var(--primary-foreground);
+      }
+      /* Icon buttons come first on a tab, as white circles (Search). */
+      [data-ui="bar-icon"] {
+        order: 1;
+        border-radius: 50%;
+        background-color: var(--card);
+        color: var(--foreground);
+      }
+    `}
+
+  ${(p) =>
+    p.$shape === "record" &&
+    css`
+      [data-ui="bar-action"] {
+        height: ${phone.tap};
+        padding-inline: 0.75rem;
+        background-color: transparent;
+        color: var(--primary-text);
+      }
+      [data-ui="bar-icon"] {
+        color: var(--foreground);
+      }
+    `}
 `;

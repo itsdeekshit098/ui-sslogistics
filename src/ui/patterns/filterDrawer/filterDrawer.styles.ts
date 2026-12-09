@@ -1,13 +1,20 @@
 import styled, { css } from "styled-components";
 import { enterFrom } from "../../tokens/keyframes";
-import { color, fontSize, fontWeight, layer, radius, shadow, space } from "../../tokens/tokens";
+import { color, fontSize, fontWeight, layer, phoneType, radius, shadow, space } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
 import { colorTransition, customScrollbar, onDesktop, playOnce } from "../../styles/mixins";
+import { sheetBackdropMotion, sheetPanelMotion } from "../../styles/sheetMotion";
 import { Button } from "../../components/button";
 
 const fadeIn = enterFrom({ opacity: 0 });
 const fromRight = enterFrom({ x: "100%" });
-const fromBottom = enterFrom({ y: "100%" });
+
+/** Holds the backdrop and the drawer; marks them while they slide away on a phone. No box of its own. */
+export const Layer = styled.div`
+  @layer ui {
+    display: contents;
+  }
+`;
 
 export const Backdrop = styled.div`
   @layer ui {
@@ -17,6 +24,9 @@ export const Backdrop = styled.div`
     background-color: ${color.overlay};
     backdrop-filter: blur(2px);
     ${playOnce(fadeIn)}
+    ${media.phone} {
+      ${sheetBackdropMotion()}
+    }
   }
 `;
 
@@ -45,7 +55,7 @@ export const Panel = styled.div`
       ${playOnce(fromRight)}
 
       ${media.phone} {
-        ${playOnce(fromBottom)}
+        ${sheetPanelMotion(true)}
       }
 
       /* Phones: a bottom sheet instead of a side drawer. */
@@ -58,6 +68,20 @@ export const Panel = styled.div`
         border-top: 1px solid ${color.border};
         border-radius: ${radius.phoneSheet} ${radius.phoneSheet} 0 0 !important;
         padding-bottom: env(safe-area-inset-bottom);
+        /* Like every other phone sheet: the page's grey, a drag handle, the
+           fields in a white card, no rules between the parts. */
+        background-color: ${color.background};
+        border-top: 0;
+        &::before {
+          content: "";
+          display: block;
+          flex-shrink: 0;
+          width: 2.5rem;
+          height: 0.25rem;
+          margin: 0.625rem auto 0;
+          border-radius: 9999px;
+          background: ${color.border};
+        }
       }
     }
   }
@@ -71,6 +95,12 @@ export const Header = styled.div`
       justify-content: space-between;
       padding: 1.25rem 1.5rem;
       border-bottom: 1px solid ${color.border};
+      /* On a phone the title strip is where the sheet is pulled down. */
+      ${media.phone} {
+        touch-action: none;
+        padding: 0.75rem 1rem;
+        border-bottom: 0;
+      }
     }
   }
 `;
@@ -81,6 +111,11 @@ export const Title = styled.span`
       font-size: ${fontSize.xl};
       font-weight: ${fontWeight.semibold};
       letter-spacing: -0.01em;
+      ${media.phone} {
+        font-size: ${phoneType.sheetTitle.size};
+        line-height: ${phoneType.sheetTitle.leading};
+        font-weight: ${phoneType.sheetTitle.weight};
+      }
     }
   }
 `;
@@ -108,6 +143,13 @@ export const CloseButton = styled.button`
     height: ${space[8]};
     width: ${space[8]};
   `)}
+
+  /* The same 40px round white × as the other phone sheets. */
+  ${media.phone} {
+    border-radius: 50%;
+    background-color: ${color.card};
+    color: ${color.foreground};
+  }
 `;
 
 export const Body = styled.div`
@@ -120,6 +162,13 @@ export const Body = styled.div`
       flex-direction: column;
       gap: 1.25rem;
       ${customScrollbar}
+      ${media.phone} {
+        flex: 0 1 auto;
+        margin: 0 1rem;
+        padding: 1rem;
+        border-radius: ${radius.phoneCard};
+        background-color: ${color.card};
+      }
     }
   }
 `;
@@ -131,6 +180,10 @@ export const Footer = styled.div`
       gap: 0.75rem;
       padding: 1rem 1.5rem;
       border-top: 1px solid ${color.border};
+      ${media.phone} {
+        padding: 1rem;
+        border-top: 0;
+      }
     }
   }
 `;
@@ -138,5 +191,20 @@ export const Footer = styled.div`
 export const FooterButton = styled(Button)`
   @layer ui {
     flex: 1;
+
+    &[data-ui="filter-drawer-clear"] {
+      display: none;
+    }
+    ${media.phone} {
+      &[data-ui="filter-drawer-close"] {
+        display: none;
+      }
+      &[data-ui="filter-drawer-clear"] {
+        display: inline-flex;
+        /* The white pill other sheets use for their second button. */
+        background-color: ${color.card};
+        border-color: transparent;
+      }
+    }
   }
 `;

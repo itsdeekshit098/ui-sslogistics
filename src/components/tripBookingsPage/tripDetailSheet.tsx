@@ -1,50 +1,48 @@
 "use client";
 
+import Link from "next/link";
 import { getVehicleTypeLabel } from "@/components/vehiclesPage/vehiclesPage.utils";
-import { formatCurrency, formatDate } from "@/lib/format";
+import { formatCurrency, telHref } from "@/lib/format";
 import { Badge, type BadgeProps } from "@ui/components/badge";
 import { BottomSheet } from "@ui/components/bottomSheet";
 import { Button } from "@ui/components/button";
-import { NumberPlate } from "@ui/components/numberPlate";
+import { Anchor } from "@ui/components/anchor";
 import { Text } from "@ui/components/text";
-import { AlertTriangleIcon, ChevronRightIcon, PhoneIcon, UserIcon } from "@ui/icons";
+import { ListRow } from "@ui/mobile/listRow";
+import { BusIcon, CheckIcon } from "@ui/icons";
 import type { TripBookingWithDetails } from "./tripBookingsPage.types";
-import { PHASE_LABEL, balanceDue, dateRange, shortDay, telHref, tripPhase, type TripPhase } from "./tripBookingsPhone.utils";
-import { CallLink, Chip, DueBar, DueFill, RouteArrow } from "./tripBookingsPhone.styled";
+import { PHASE_LABEL, balanceDue, shortDay, spacedPlate, tripDays, tripPhase, type TripPhase } from "./tripBookingsPhone.utils";
+import { Bar, BarFill } from "./tripBookingsPhone.styled";
 import {
   Body,
   CancelLink,
-  Heading,
+  Figure,
+  Head,
   HeadRow,
-  Lead,
-  MoneyFigure,
+  Heading,
   MoneyRow,
   Note,
-  Person,
-  PersonName,
-  PersonSub,
-  PersonText,
-  Section,
-  SectionTitle,
+  Panel,
+  PanelTitle,
   Step,
   StepDot,
   StepLabel,
   StepSub,
   Steps,
   Sub,
-  VehicleRow,
 } from "./tripDetailSheet.styled";
 
 const PHASE_BADGE: Record<TripPhase, BadgeProps["variant"]> = {
   booked: "secondary",
-  on_road: "info-subtle",
+  on_road: "success-subtle",
   ended: "warning-subtle",
-  completed: "success-subtle",
+  completed: "secondary",
   cancelled: "destructive-subtle",
 };
 
-// Paise show when there are any, so the figures on a card add up.
-const rupees = (v: number) => formatCurrency(v);
+const PHASE_WORD: Record<TripPhase, string> = { ...PHASE_LABEL, booked: "Booked", completed: "Closed" };
+
+const TRIP_TYPE: Record<string, string> = { company_oncall: "on-call trip", external_user: "private trip" };
 
 export interface TripDetailSheetProps {
   booking: TripBookingWithDetails | null;
@@ -58,9 +56,9 @@ export interface TripDetailSheetProps {
 }
 
 /**
- * One trip on a phone: where it stands (Booked → On the road → Ends →
- * Closed), who to call, the vehicle and driver, the money, and the next
- * step as the one button at the bottom.
+ * One trip on a phone: where it stands (Booked → On road → Ends → Closed),
+ * the customer, vehicle and driver as one card of rows with call buttons,
+ * the money, the notes, and the next step at the bottom.
  */
 export function TripDetailSheet({ booking: b, today, onClose, canEdit, canManage, onCloseTrip, onEdit, onCancelBooking }: TripDetailSheetProps) {
   if (!b) return null;
@@ -71,168 +69,179 @@ export function TripDetailSheet({ booking: b, today, onClose, canEdit, canManage
   const driverTel = telHref(b.drivers?.phone);
   const booked = b.created_at ? b.created_at.slice(0, 10) : null;
   const end = b.end_date && b.end_date > b.start_date ? b.end_date : b.start_date;
+  const days = tripDays(b.start_date, b.end_date);
+  const closedOn = b.completed_at?.slice(0, 10) ?? null;
   const profit =
     b.status === "completed" && b.amount_received != null && b.total_cost != null ? b.amount_received - b.total_cost : null;
 
-  const steps = [
-    { key: "booked", label: "Booked", sub: booked ? shortDay(booked) : "", state: "done" },
-    {
-      key: "road",
-      label: "On the road",
-      sub: phase === "booked" ? shortDay(b.start_date) : b.start_date === today ? "since today" : `from ${shortDay(b.start_date)}`,
-      state: phase === "booked" ? "todo" : phase === "on_road" ? "now" : "done",
-    },
-    { key: "ends", label: "Ends", sub: shortDay(end), state: phase === "ended" ? "now" : phase === "completed" ? "done" : "todo" },
-    { key: "closed", label: "Closed", sub: "costs and profit", state: phase === "completed" ? "done" : "todo" },
-  ] as const;
+  const steps: { key: string; label: string; sub: string; state: "done" | "now" | "todo" }[] = [
+    { key: "booked", label: "Booked", sub: booked ? shortDay(booked).replace(/^\w+ /, "") : "", state: "done" },
+    { key: "road", label: "On road", sub: shortDay(b.start_date).replace(/^\w+ /, ""), state: phase === "booked" ? "todo" : phase === "on_road" ? "now" : "done" },
+    { key: "ends", label: "Ends", sub: shortDay(end).replace(/^\w+ /, ""), state: phase === "ended" ? "now" : phase === "completed" ? "done" : "todo" },
+    { key: "closed", label: "Closed", sub: closedOn ? shortDay(closedOn).replace(/^\w+ /, "") : "", state: phase === "completed" ? "done" : "todo" },
+  ];
 
+  const callButton = customerTel && open && (
+    <Button variant="secondary" size="lg" fullWidth asChild>
+      <Anchor href={customerTel} aria-label={`Call ${b.customer_name}`}>
+        Call
+      </Anchor>
+    </Button>
+  );
   const footer =
     open && (canEdit || canManage) ? (
       <>
-        {canManage && (
-          <Button variant="outline" size="lg" onClick={() => onEdit(b)} data-testid={`trip-sheet-edit-${b.id}`}>
-            Edit
-          </Button>
-        )}
-        {canEdit && (
+        {callButton}
+        {canEdit && phase === "ended" ? (
           <Button size="lg" fullWidth onClick={() => onCloseTrip(b)} data-testid={`trip-sheet-close-${b.id}`}>
             Close trip
           </Button>
-        )}
+        ) : canManage ? (
+          <Button size="lg" fullWidth onClick={() => onEdit(b)} data-testid={`trip-sheet-edit-${b.id}`}>
+            Edit booking
+          </Button>
+        ) : canEdit ? (
+          <Button size="lg" fullWidth onClick={() => onCloseTrip(b)} data-testid={`trip-sheet-close-${b.id}`}>
+            Close trip
+          </Button>
+        ) : null}
       </>
     ) : phase === "completed" && canManage ? (
-      <Button variant="outline" size="lg" fullWidth onClick={() => onEdit(b)} data-testid={`trip-sheet-edit-${b.id}`}>
+      <Button variant="secondary" size="lg" fullWidth onClick={() => onEdit(b)} data-testid={`trip-sheet-edit-${b.id}`}>
         Edit costs and money
       </Button>
-    ) : undefined;
+    ) : callButton || undefined;
 
   return (
     <BottomSheet open onClose={onClose} title="Trip" footer={footer}>
       <Body data-testid={`trip-sheet-${b.id}`}>
-        <HeadRow>
-          <Badge variant={PHASE_BADGE[phase]}>{PHASE_LABEL[phase]}</Badge>
-          {booked && <Sub>Booked on {formatDate(booked)}</Sub>}
-        </HeadRow>
-        <Heading level={2}>
-          {b.from_location}
-          <RouteArrow as={ChevronRightIcon} size={20} aria-hidden="true" />
-          {b.to_location}
-        </Heading>
-        <Sub>{dateRange(b.start_date, b.end_date)}</Sub>
+        <Head>
+          <HeadRow>
+            <Text>
+              {shortDay(b.start_date)}
+              {end !== b.start_date ? ` – ${shortDay(end)}` : ""} · {days === 1 ? "one day" : `${days} days`}
+            </Text>
+            <Badge variant={PHASE_BADGE[phase]}>{PHASE_WORD[phase]}</Badge>
+          </HeadRow>
+          <Heading level={2}>
+            {b.from_location} → {b.to_location}
+          </Heading>
+          <Sub>
+            {[
+              getVehicleTypeLabel(b.vehicle_type),
+              b.seating_capacity ? `${b.seating_capacity} seats` : null,
+              b.trip_type ? TRIP_TYPE[b.trip_type] : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </Sub>
+        </Head>
 
         {phase !== "cancelled" && (
-          <Steps aria-label="Trip progress">
-            {steps.map((s) => (
-              <Step key={s.key} $state={s.state} aria-current={s.state === "now" ? "step" : undefined}>
-                <StepDot $state={s.state} />
-                <StepLabel>{s.label}</StepLabel>
-                <StepSub>{s.sub}</StepSub>
-              </Step>
-            ))}
-          </Steps>
+          <Panel>
+            <Steps aria-label="Trip progress">
+              {steps.map((s, i) => (
+                <Step
+                  key={s.key}
+                  $state={s.state}
+                  $first={i === 0}
+                  $doneBefore={s.state !== "todo"}
+                  aria-current={s.state === "now" ? "step" : undefined}
+                >
+                  <StepDot $state={s.state}>{s.state === "done" && <CheckIcon size={14} />}</StepDot>
+                  <StepLabel>{s.label}</StepLabel>
+                  {s.sub && <StepSub>{s.sub}</StepSub>}
+                </Step>
+              ))}
+            </Steps>
+          </Panel>
         )}
 
-        <Section>
-          <SectionTitle>Customer</SectionTitle>
-          <Person>
-            <Lead>
-              <UserIcon size={18} />
-            </Lead>
-            <PersonText>
-              <PersonName>{b.customer_name}</PersonName>
-              {b.customer_phone && <PersonSub>{b.customer_phone}</PersonSub>}
-            </PersonText>
-            {customerTel && (
-              <Button variant="outline" size="sm" asChild>
-                <CallLink href={customerTel} aria-label={`Call ${b.customer_name}`}>
-                  <PhoneIcon size={16} />
-                  Call
-                </CallLink>
-              </Button>
-            )}
-          </Person>
-        </Section>
-
-        <Section>
-          <SectionTitle>Vehicle and driver</SectionTitle>
-          <VehicleRow>
-            {b.vehicles?.vehicle_number ? (
-              <NumberPlate>{b.vehicles.vehicle_number}</NumberPlate>
-            ) : open ? (
-              <Chip $warn>
-                <AlertTriangleIcon size={13} />
-                No vehicle yet
-              </Chip>
-            ) : null}
-            <Sub>
-              {b.vehicles ? `${[b.vehicles.company, b.vehicles.model].filter(Boolean).join(" ")} · ` : ""}
-              {getVehicleTypeLabel(b.vehicle_type)}
-              {b.seating_capacity ? ` · ${b.seating_capacity} seats` : ""}
-            </Sub>
-          </VehicleRow>
-          <Person>
-            <Lead>
-              <UserIcon size={18} />
-            </Lead>
-            <PersonText>
-              {b.drivers?.name ? (
-                <>
-                  <PersonName>{b.drivers.name}</PersonName>
-                  <PersonSub>Driver{b.drivers.phone ? ` · ${b.drivers.phone}` : ""}</PersonSub>
-                </>
-              ) : (
-                <PersonName $muted>{open ? "No driver yet" : "No driver"}</PersonName>
-              )}
-            </PersonText>
-            {driverTel ? (
-              <Button variant="ghost" size="icon" asChild>
-                <CallLink href={driverTel} aria-label={`Call ${b.drivers?.name ?? "driver"}`}>
-                  <PhoneIcon size={18} />
-                </CallLink>
-              </Button>
-            ) : open && canManage ? (
-              <Button variant="ghost" size="sm" onClick={() => onEdit(b)}>
-                Assign
-              </Button>
-            ) : null}
-          </Person>
-        </Section>
+        <Panel $flush>
+          <ListRow
+            initials={b.customer_name}
+            tone="violet"
+            title={b.customer_name}
+            lines={[`Customer${b.customer_phone ? ` · ${b.customer_phone}` : ""}`]}
+            callHref={customerTel}
+            callLabel={b.customer_name}
+          />
+          <ListRow
+            icon={<BusIcon size={20} />}
+            tone="primary"
+            title={b.vehicles?.vehicle_number ? spacedPlate(b.vehicles.vehicle_number) : open ? "No vehicle yet" : "No vehicle"}
+            lines={[
+              [b.vehicles ? [b.vehicles.company, b.vehicles.model].filter(Boolean).join(" ") : getVehicleTypeLabel(b.vehicle_type), b.seating_capacity ? `${b.seating_capacity} seats` : null]
+                .filter(Boolean)
+                .join(" · "),
+            ]}
+            href={b.vehicle_id ? `/admin/vehicles/${b.vehicle_id}` : undefined}
+            linkAs={Link}
+          />
+          <ListRow
+            initials={b.drivers?.name ?? undefined}
+            icon={b.drivers?.name ? undefined : <BusIcon size={20} />}
+            tone={b.drivers?.name ? "success" : "warning"}
+            title={b.drivers?.name ?? (open ? "No driver yet" : "No driver")}
+            lines={[b.drivers?.name ? "Driver" : open ? { content: "Assign before the trip", tone: "warning" } : null]}
+            callHref={driverTel}
+            callLabel={b.drivers?.name ?? "driver"}
+            actions={
+              !b.drivers?.name && open && canManage ? (
+                <Button variant="tonal" size="sm" onClick={() => onEdit(b)}>
+                  Assign
+                </Button>
+              ) : undefined
+            }
+          />
+        </Panel>
 
         {profit != null ? (
-          <Section>
-            <SectionTitle>Money</SectionTitle>
+          <Panel>
+            <PanelTitle>Money</PanelTitle>
             <MoneyRow>
               <Text>Received</Text>
-              <Text>{rupees(b.amount_received ?? 0)}</Text>
+              <Text>{formatCurrency(b.amount_received ?? 0)}</Text>
             </MoneyRow>
             <MoneyRow>
               <Text>Costs</Text>
-              <Text>− {rupees(b.total_cost ?? 0)}</Text>
+              <Figure $tone="danger">− {formatCurrency(b.total_cost ?? 0)}</Figure>
             </MoneyRow>
             <MoneyRow $total>
-              <Text>Profit</Text>
-              <MoneyFigure $loss={profit < 0}>{profit < 0 ? `− ${rupees(-profit)}` : rupees(profit)}</MoneyFigure>
+              <Text>{profit < 0 ? "Loss" : "Profit"}</Text>
+              <Figure $tone={profit < 0 ? "danger" : "success"}>
+                {profit < 0 ? `− ${formatCurrency(-profit)}` : `+ ${formatCurrency(profit)}`}
+              </Figure>
             </MoneyRow>
-          </Section>
+          </Panel>
         ) : open && due != null && b.quoted_amount ? (
-          <Section>
+          <Panel>
+            <PanelTitle>Money</PanelTitle>
             <MoneyRow>
-              <Text>To collect</Text>
-              <Text>quoted {rupees(b.quoted_amount)}</Text>
+              <Text>Price agreed</Text>
+              <Text>{formatCurrency(b.quoted_amount)}</Text>
             </MoneyRow>
-            <MoneyFigure $big>{rupees(due)}</MoneyFigure>
-            <DueBar aria-hidden="true">
-              <DueFill $paid={Math.min(1, (b.quoted_amount - due) / b.quoted_amount)} />
-            </DueBar>
-            <Sub>{rupees(b.advance_amount || 0)} advance received</Sub>
-          </Section>
+            <MoneyRow>
+              <Text>Advance received</Text>
+              <Figure $tone={b.advance_amount ? "success" : undefined}>
+                {b.advance_amount ? `− ${formatCurrency(b.advance_amount)}` : "None"}
+              </Figure>
+            </MoneyRow>
+            <MoneyRow $total>
+              <Text>To collect</Text>
+              <Text>{formatCurrency(due)}</Text>
+            </MoneyRow>
+            <Bar aria-hidden="true">
+              <BarFill $paid={Math.min(1, (b.quoted_amount - due) / b.quoted_amount)} />
+            </Bar>
+          </Panel>
         ) : null}
 
         {b.notes && (
-          <Section>
-            <SectionTitle>Notes</SectionTitle>
+          <Panel>
+            <PanelTitle>Notes</PanelTitle>
             <Note>{b.notes}</Note>
-          </Section>
+          </Panel>
         )}
 
         {open && canManage && (

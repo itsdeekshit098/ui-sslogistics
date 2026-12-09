@@ -11,27 +11,38 @@ test.use({ viewport: { width: 390, height: 780 } });
 test("New booking on a phone says what is missing and lines up", async ({ page }) => {
   await installTripsMocks(page);
   await page.goto("/admin/trip-bookings");
-  await page.getByTestId("admin-mobile-topbar").getByRole("button", { name: /New booking/i }).click();
+  await page.getByTestId("admin-mobile-topbar").getByRole("button", { name: /Book/i }).click();
   const sheet = page.getByRole("dialog");
 
-  const save = sheet.getByRole("button", { name: "Save booking" });
+  const save = sheet.getByRole("button", { name: "Book trip" });
   await expect(save).toBeEnabled();
   await save.click();
   await expect(sheet.getByText("Customer name is required")).toBeVisible();
 
-  // Swap is on the Route heading's line, so From and To sit together.
-  const swap = await sheet.getByRole("button", { name: "Swap From and To locations" }).boundingBox();
-  const route = await sheet.getByText("Route", { exact: true }).boundingBox();
+  // Swap is on the Route heading's line, so From and To sit together. Both are
+  // read in one frame, so the sheet rising or scrolling can't move one between reads.
+  const [swap, route] = await sheet.evaluate((el) =>
+    [
+      el.querySelector('[aria-label="Swap From and To locations"]'),
+      Array.from(el.querySelectorAll("*")).find((n) => n.childElementCount === 0 && n.textContent === "Route"),
+    ].map((n) => {
+      const r = n!.getBoundingClientRect();
+      return { y: r.y, height: r.height };
+    }),
+  );
   expect(Math.abs(swap!.y + swap!.height / 2 - (route!.y + route!.height / 2))).toBeLessThan(4);
 
-  // One edge for the fields and the footer buttons: 1.25rem, drawn at 20px
-  // now that phones draw at the browser's size (decision 0030).
+  // The sections are cards on the sheet's 16px edge, with the footer buttons
+  // on the same edge, and the fields 16px inside their card.
   const field = await sheet.locator("#booking-customer-name").boundingBox();
   const cancel = await sheet.getByRole("button", { name: "Cancel" }).boundingBox();
-  expect(field!.x).toBe(20);
-  expect(cancel!.x).toBe(20);
+  expect(cancel!.x).toBe(16);
+  expect(field!.x).toBe(32);
 
-  // A picked chip says so.
-  await sheet.getByRole("button", { name: "Tomorrow" }).click();
-  await expect(sheet.getByRole("button", { name: "Tomorrow" })).toHaveAttribute("aria-pressed", "true");
+  // Vehicle type is a plain dropdown on a phone too, and there are no
+  // Today / Tomorrow shortcuts beside the date pickers.
+  await expect(sheet.getByRole("button", { name: "Tomorrow" })).toHaveCount(0);
+  await sheet.locator("#booking-vehicle-type").click();
+  await page.getByRole("option", { name: "Bus" }).click();
+  await expect(sheet.locator("#booking-vehicle-type")).toContainText("Bus");
 });

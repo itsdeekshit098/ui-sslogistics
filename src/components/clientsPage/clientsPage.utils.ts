@@ -93,3 +93,39 @@ export function clientPaidLine(
   }
   return [client.location?.trim(), when].filter(Boolean).join(" · ");
 }
+
+/** Whole days from one YYYY-MM-DD to another. */
+function daysFrom(from: string, to: string): number {
+  const at = (d: string) => {
+    const [y, m, day] = d.slice(0, 10).split("-").map(Number);
+    return Date.UTC(y, m - 1, day);
+  };
+  return Math.round((at(to) - at(from)) / 86_400_000);
+}
+
+/** How long a client who owes money may go without paying before the row turns red. */
+export const LATE_PAYER_DAYS = 45;
+
+/**
+ * The second line of a client's phone row: "Last paid 12 Oct · 57 days" in red
+ * when they owe and have not paid for a while, amber "No payment yet" when
+ * they owe and never paid, otherwise a quiet "Last paid 14 Nov".
+ */
+export function clientPaymentLine(
+  client: { balance: { last_payment_date: string | null; outstanding: number } },
+  today: string,
+): { content: string; tone: "danger" | "warning" | "muted" } {
+  const owes = client.balance.outstanding > 0.004;
+  const paid = client.balance.last_payment_date;
+  if (!paid) return { content: "No payment yet", tone: owes ? "warning" : "muted" };
+  const date = new Date(`${paid.slice(0, 10)}T00:00:00Z`);
+  const day = date.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    ...(paid.slice(0, 4) === today.slice(0, 4) ? {} : { year: "numeric" }),
+    timeZone: "UTC",
+  });
+  const gap = daysFrom(paid, today);
+  if (owes && gap > LATE_PAYER_DAYS) return { content: `Last paid ${day} · ${gap} days`, tone: "danger" };
+  return { content: `Last paid ${day}`, tone: "muted" };
+}

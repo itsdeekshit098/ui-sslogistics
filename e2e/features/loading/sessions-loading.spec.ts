@@ -20,9 +20,10 @@ for (const [screen, viewport] of [
       }
       await expect(page.getByTestId("sessions-row-skeleton")).toHaveCount(6);
     } else {
-      // A phone shows its two tiles with placeholders for the figures.
-      await expect(page.getByText("Signed in now").filter({ visible: true })).toBeVisible();
-      await expect(page.getByText("Banned").filter({ visible: true })).toBeVisible();
+      // A phone keeps its note and hint, with placeholder rows where the people go.
+      await expect(page.getByText(/Admins can be signed in on 2 devices/)).toBeVisible();
+      await expect(page.getByText(/Tap a person to sign them out/)).toBeVisible();
+      await expect(page.locator('[data-ui="skeleton"]').filter({ visible: true }).first()).toBeVisible();
     }
   });
 }

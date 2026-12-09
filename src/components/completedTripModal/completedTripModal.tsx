@@ -1,5 +1,6 @@
 "use client";
 
+import { FormCard } from "@ui/components/formCard";
 import { driversList as storedDrivers } from "@/store/lists";
 import { phoneDigits } from "@/lib/phone";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
@@ -37,7 +38,7 @@ import { todayInIndia } from "@/lib/dateOnly";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
-import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon, StyledError, StyledHint, Summary, SummaryText , PhoneLine, PhoneProfit, PhoneSection, PhoneTotalRow, PhoneTotals } from "./completedTripModal.styled";
+import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon, StyledError, StyledHint, Summary, SummaryText , PhoneLine, PhoneProfit, PhoneTotalRow, PhoneTotals } from "./completedTripModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -410,7 +411,7 @@ const CompletedTripForm: React.FC<{
   const costsBlock = (
     <>
             {/* ── Cost Items ── */}
-            {isMobile && <PhoneSection>Costs</PhoneSection>}
+            <FormCard title="Costs" description={`Total ${formatCurrency(runningTotal)}`} phoneOrder={3}>
             <StyledBox $plain={isMobile}>
               {!isMobile && <StyledBox2>Cost Breakdown</StyledBox2>}
 
@@ -467,14 +468,17 @@ aria-label={`${item.label || "Cost"} amount`}
                 onClick={addCostItem}
                 icon={<PlusIcon size={14} />}
               >
-                Add Cost Item
+                {isMobile ? "Add a cost" : "Add Cost Item"}
               </StyledButton3>
 
-              <Row7>
-                <Text>Total</Text>
-                <Text>{formatCurrency(runningTotal)}</Text>
-              </Row7>
+              {!isMobile && (
+                <Row7>
+                  <Text>Total</Text>
+                  <Text>{formatCurrency(runningTotal)}</Text>
+                </Row7>
+              )}
             </StyledBox>
+            </FormCard>
     </>
   );
   const deskMoney = (
@@ -516,7 +520,7 @@ aria-label={`${item.label || "Cost"} amount`}
   // button is about to record.
   const phoneMoney = (
     <>
-      <PhoneSection>Money received</PhoneSection>
+      <FormCard title="Money received" phoneOrder={2}>
       {bookingId && (
         <PhoneLine>
           <Text>Advance, received with the booking</Text>
@@ -524,26 +528,23 @@ aria-label={`${item.label || "Cost"} amount`}
         </PhoneLine>
       )}
       {receiptField}
-      <PhoneTotals>
+      </FormCard>
+      {/* The navy card: what this trip made, once every cost is in. */}
+      <PhoneTotals data-ui="phone-card">
         <PhoneTotalRow>
-          <Text>Received</Text>
-          <Text>{formatCurrency(totalReceived)}</Text>
+          <Text>{profit < 0 && costsComplete ? "Loss on this trip" : "Profit on this trip"}</Text>
+          <Text>
+            Got {formatCurrency(totalReceived)} · spent {formatCurrency(totalCost)}
+          </Text>
         </PhoneTotalRow>
-        <PhoneTotalRow>
-          <Text>Costs</Text>
-          <Text>− {formatCurrency(totalCost)}</Text>
-        </PhoneTotalRow>
-        <PhoneTotalRow $strong>
-          <Text>Profit</Text>
-          {costsComplete ? (
-            <PhoneProfit $loss={profit < 0}>
-              {profit < 0 ? "− " : ""}
-              {formatCurrency(Math.abs(profit))}
-            </PhoneProfit>
-          ) : (
-            <Text title="Enter the diesel and driver costs to see the profit">—</Text>
-          )}
-        </PhoneTotalRow>
+        {costsComplete ? (
+          <PhoneProfit $loss={profit < 0}>
+            {profit < 0 ? "− " : "+ "}
+            {formatCurrency(Math.abs(profit))}
+          </PhoneProfit>
+        ) : (
+          <PhoneProfit title="Enter the diesel and driver costs to see the profit">—</PhoneProfit>
+        )}
       </PhoneTotals>
     </>
   );
@@ -581,6 +582,7 @@ aria-label={`${item.label || "Cost"} amount`}
           </Row>
         )}
         <Stack>
+            <FormCard title="Trip" phoneOrder={1}>
             {/* ── Vehicle ── */}
             <FormField label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId}>
               <>
@@ -892,6 +894,7 @@ aria-label={`${item.label || "Cost"} amount`}
             </FormField>
               </>
             )}
+            </FormCard>
 
             {isMobile ? (
               <>

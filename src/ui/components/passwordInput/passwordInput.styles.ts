@@ -2,7 +2,7 @@ import styled, { css } from "styled-components";
 import { Button } from "../button";
 import { Input } from "../input";
 import { color, radius, space } from "../../tokens/tokens";
-import { onHover } from "../../styles/mixins";
+import { onHover, onPhone } from "../../styles/mixins";
 
 export const Root = styled.div`
   @layer ui {
@@ -15,6 +15,20 @@ export const Field = styled(Input)`
   @layer ui {
     padding-right: ${space[10]};
   }
+
+  /*
+   * Phones: Safari masks a password with "●" drawn in the field's own font,
+   * and the app font's "●" is nearly as big as a capital letter. The system
+   * font's dot is the small one iOS uses in its own password fields. Only the
+   * masked text changes; the placeholder and shown text keep the app font.
+   */
+  ${onPhone(css`
+    &[type="password"]:not(:placeholder-shown) {
+      font-family: -apple-system, system-ui, sans-serif;
+      font-weight: 400;
+      letter-spacing: 0.125em;
+    }
+  `)}
 `;
 
 export const Toggle = styled(Button)`

@@ -45,10 +45,10 @@ import { ListRow } from "@ui/mobile/listRow";
 | A labelled field with hint and error (replaces `fieldGroup`/`fieldLabel`) | `FormField` (+ `FormGrid` for columns) |
 | A number / an amount in rupees | `NumberInput`, `MoneyInput` (no `1e20`, ≤ 2 decimals, never silently altered) |
 | A date / a month | `DatePicker`, `MonthPicker` (`YYYY-MM-DD` / `YYYY-MM` strings, no time zones; pass `today`) |
-| One of a list | `Select` (Radix), `Combobox` (searchable; server search, groups, disabled options, highlighted matches), `SegmentedControl` (filters a list), `Tabs` (switches panels; spread `tabPanelProps` on the panel; counts, tones, link tabs, scroll buttons) |
+| One of a list | `Select` (Radix), `Combobox` (searchable; server search, groups, disabled options, highlighted matches), `SegmentedControl` (filters a list; on a phone the selected card slides), `Tabs` (switches panels; spread `tabPanelProps` on the panel; counts, tones, link tabs, scroll buttons) |
 | Yes/no, or one of a few | `Checkbox`, `Switch`, `RadioGroup` |
 | A menu of actions ("⋯") | `Menu` (a bottom sheet on phones) · anchored panels: `Popover` |
-| Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/… and give `ModalFooter` its `primaryAction` and `secondaryAction`), `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip` |
+| Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/… and give `ModalFooter` its `primaryAction` and `secondaryAction`), `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip`. On a phone the first four are sheets that share one motion (`styles/sheetMotion.ts`): they rise, slide away on close and can be pulled down by the top edge |
 | Pick several from a list | `MultiSelect`; for a few visible choices, `CheckboxGroup` |
 | Sections that open and close | `Accordion` / `AccordionItem` |
 | Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` (mounted in the admin layout; a `Modal` with something typed or picked in it asks before a stray click or Escape discards it, and brings the first wrong field into view after a refused save) + `useOptionalToast()` / `useToast()` (transient) |

@@ -109,7 +109,7 @@ export function MaintenanceSettings() {
           {isOn ? "Maintenance mode is ON — the app is blocked for everyone but admins." : "Maintenance mode is OFF — the app is live."}
         </MaintenanceStatusBanner>}
 
-        <FormField label="Message shown to users (optional)" htmlFor="maintenance-message">
+        <FormField label={isMobile ? "Message people will see" : "Message shown to users (optional)"} htmlFor="maintenance-message">
           {(control) => (
             <Textarea {...control}
               placeholder="We're performing scheduled maintenance. Please check back shortly."

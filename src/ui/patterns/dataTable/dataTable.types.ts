@@ -1,3 +1,4 @@
+import type { Tone } from "../../styles/tone";
 import type { RuleSet } from "styled-components";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -55,7 +56,12 @@ export interface RowAction<TData> {
   label: string | ((row: TData) => string);
   icon?: ReactNode | ((row: TData) => ReactNode);
   variant?: "default" | "danger";
-  onClick: (row: TData) => void;
+  /**
+   * Runs the action. One that calls the server can return its promise: on a
+   * phone the action sheet then stays open with a spinner on this item until
+   * it settles, instead of closing on nothing.
+   */
+  onClick: (row: TData) => void | Promise<unknown>;
   /** Conditionally show the action */
   hidden?: (row: TData) => boolean;
   /** Conditionally disable the action */
@@ -75,6 +81,10 @@ export interface RowAction<TData> {
    * table already exposes another way (e.g. inline buttons in a column).
    */
   mobileOnly?: boolean;
+  /** Phones: a line under the label in the actions sheet ("Name, phone, licence, photo"). */
+  description?: string | ((row: TData) => string | null);
+  /** Phones: the tint of the action's icon tile in the sheet. `danger` actions are red by default. */
+  tone?: Tone;
 }
 
 // ─── DataTable Props ─────────────────────────────────────────────────────────

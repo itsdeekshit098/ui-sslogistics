@@ -14,6 +14,20 @@ beforeAll(() => {
 afterEach(cleanup);
 
 describe("ActionBar", () => {
+  it("lets its buttons share the width when there is nothing to say beside them", () => {
+    render(
+      <ActionBar testId="bar">
+        <button type="button">Add diesel</button>
+        <button type="button">Renew insurance</button>
+      </ActionBar>,
+    );
+    const buttons = screen.getByText("Add diesel").parentElement!;
+    // No empty summary column takes the space on the left.
+    expect(buttons.previousElementSibling).toBeNull();
+    const rules = Array.from(document.querySelectorAll("style")).map((s) => s.textContent).join("");
+    expect(rules).toMatch(/flex:\s*1 1 0/);
+  });
+
   it("shows the summary, the error and the buttons in order", () => {
     render(
       <ActionBar

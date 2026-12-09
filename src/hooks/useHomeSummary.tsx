@@ -39,16 +39,30 @@ export function HomeSummaryProvider({ enabled, path, children }: { enabled: bool
   const [reloads, setReloads] = useState(0);
   const loadedAt = useRef(0);
   const forced = useRef(0);
+  const inFlight = useRef(false);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (!enabled) return;
     const force = reloads !== forced.current;
     if (!force && Date.now() - loadedAt.current < FRESH_MS) return;
+    // One request at a time. The effect is not aborted on cleanup: a page
+    // change (or React running the effect twice in development) would cancel
+    // the first request and leave Home on its placeholders for longer.
+    if (inFlight.current) return;
     forced.current = reloads;
-    const controller = new AbortController();
+    inFlight.current = true;
     setState((s) => ({ ...s, loading: true }));
-    void callApi<HomeSummary>("/api/home/summary", { signal: controller.signal }).then((result) => {
-      if (controller.signal.aborted) return;
+    void callApi<HomeSummary>("/api/home/summary").then((result) => {
+      inFlight.current = false;
+      if (!mounted.current) return;
       // A reply without the summary's parts must not take the bar and Home down.
       const usable = result.ok && isHomeSummary(result.data);
       if (usable) loadedAt.current = Date.now();
@@ -60,7 +74,6 @@ export function HomeSummaryProvider({ enabled, path, children }: { enabled: bool
           : { summary: s.summary, error: result.error, loading: false },
       );
     });
-    return () => controller.abort();
   }, [enabled, path, reloads]);
 
   const value: HomeSummaryState = { ...state, reload: () => setReloads((n) => n + 1) };

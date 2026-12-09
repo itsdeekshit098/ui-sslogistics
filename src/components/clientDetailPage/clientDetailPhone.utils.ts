@@ -47,3 +47,12 @@ export function balanceBadge(
   if (outstanding > 0) return { label: "Owes money", variant: "warning-subtle" };
   return { label: "Settled up", variant: "secondary" };
 }
+
+/** Whole days from a YYYY-MM-DD date to today (0 on the day itself). */
+export function daysSince(date: string, today: string): number {
+  const at = (d: string) => {
+    const [y, m, day] = d.slice(0, 10).split("-").map(Number);
+    return Date.UTC(y, m - 1, day);
+  };
+  return Math.max(0, Math.round((at(today) - at(date)) / 86_400_000));
+}

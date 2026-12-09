@@ -1,5 +1,7 @@
 "use client";
 
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
+import { PhoneBarButton } from "@ui/components/floatingActionButton";
 import { labelFromCode } from "@/lib/format";
 import { entitiesList, lendersList } from "@/store/lists";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
@@ -12,7 +14,7 @@ import { useLoadData } from "@/hooks/useLoadData";
 import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { lazyModal } from "@/lib/lazyModal";
 import { useRouter, useSearchParams } from "next/navigation";
-import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, FileTextIcon, SearchIcon } from "@ui/icons";
+import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, FileTextIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Badge } from "@ui/components/badge";
@@ -20,6 +22,8 @@ import { MonthPicker } from "@ui/components/monthPicker";
 import { todayInIndia } from "@/lib/dateOnly";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Tabs, tabPanelProps } from "@ui/components/tabs";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { SummaryCard } from "@ui/mobile/summaryCard";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
@@ -88,9 +92,9 @@ const TABS = [
 /** The same tabs in words short enough to sit side by side at 390px. */
 const PHONE_TABS = [
   { key: "loans", label: "Loans" },
-  { key: "fundings", label: "Fundings" },
-  { key: "lent", label: "Lent out" },
-  { key: "calendar", label: "EMI calendar" },
+  { key: "fundings", label: "Borrowed" },
+  { key: "lent", label: "Lent" },
+  { key: "calendar", label: "Calendar" },
 ];
 
 interface LoanFilterDraft {
@@ -537,6 +541,10 @@ export function LoansPage() {
           setTabFilters(fundingDraft);
           setFundingFiltersOpen(false);
         }}
+        onClear={() => {
+          clearFundingFilters();
+          setFundingFiltersOpen(false);
+        }}
       >
         <FormField label="Status" htmlFor="funding-filter-status">
           <Select
@@ -584,16 +592,26 @@ export function LoansPage() {
           </Select>
         </FormField>
       </FilterDrawer>
-      <Row2>
-        <ToolbarActions>
-          {fundingFilterCount > 0 && (
-            <Button variant="ghost" size="sm" onClick={clearFundingFilters}>
-              Clear all
-            </Button>
-          )}
-          <FilterButton onClick={openFundingFilters} showLabel="desktop" count={fundingFilterCount} />
-        </ToolbarActions>
-      </Row2>
+      {/* On a phone Filters sits in the top bar, with how many are on. */}
+      <PhoneBarButton
+        label="Filters"
+        icon={<SlidersHorizontalIcon size={22} />}
+        count={fundingFilterCount}
+        onClick={openFundingFilters}
+        testId="fundings-filters-phone"
+      />
+      {!isMobile && (
+        <Row2>
+          <ToolbarActions>
+            {fundingFilterCount > 0 && (
+              <Button variant="ghost" size="sm" onClick={clearFundingFilters}>
+                Clear all
+              </Button>
+            )}
+            <FilterButton onClick={openFundingFilters} showLabel="desktop" count={fundingFilterCount} />
+          </ToolbarActions>
+        </Row2>
+      )}
     </>
   );
 
@@ -607,8 +625,9 @@ export function LoansPage() {
         primaryAction={
           canManage
             ? {
-                label:
-                  activeTab === "lent"
+                label: isMobile
+                  ? "Add"
+                  : activeTab === "lent"
                     ? "Lend Money"
                     : activeTab === "fundings"
                       ? "Add Funding"
@@ -628,8 +647,33 @@ export function LoansPage() {
         }
       />
 
-      {/* On a phone the calendar has its own month total; the loan tiles stay on the other tabs. */}
-      {(summary || fetching) && !(isMobile && activeTab === "calendar") && (
+      {/* On a phone: what is left to repay, the month's EMIs, and a red line for what is overdue. The calendar has its own month total. */}
+      {isMobile && (summary || fetching) && activeTab !== "calendar" && (
+        <SummaryCard
+          testId="loans-summary"
+          loading={fetching}
+          label={summary ? `Still to repay · ${summary.activeLoans === 1 ? "1 loan" : `${summary.activeLoans} loans`}` : "Still to repay"}
+          value={<Money value={summary?.totalOutstanding ?? 0} />}
+          stats={[
+            { id: "emi", label: "EMI a month", value: <Money value={summary?.totalMonthlyEmi ?? 0} /> },
+            { id: "due", label: "due this month", value: summary?.dueThisMonth ?? 0 },
+          ]}
+          alert={
+            summary && summary.overdueCount > 0 ? (
+              <>
+                {summary.overdueCount === 1 ? "1 EMI overdue" : `${summary.overdueCount} EMIs overdue`} · <Money value={summary.overdueAmount} />
+              </>
+            ) : null
+          }
+          onAlertClick={() => {
+            setActiveTab("loans");
+            setOverdueOnly(true);
+            setPage(1);
+          }}
+        />
+      )}
+
+      {!isMobile && (summary || fetching) && (
         <Grid data-testid="loans-summary">
           <StatCard
             title={isMobile ? "Outstanding" : "Total Outstanding"}
@@ -690,13 +734,24 @@ export function LoansPage() {
 
       <Box6 className="ss-panel">
         <Box7>
-          <Tabs
-            idPrefix="loans"
-            divider={false}
-            items={isMobile ? PHONE_TABS : TABS}
-            value={activeTab}
-            onValueChange={(tab) => setActiveTab(tab as TabKey)}
-          />
+          {isMobile ? (
+            <SegmentedControl
+              aria-label="Show"
+              idPrefix="loans-tab"
+              fullWidth
+              items={PHONE_TABS}
+              value={activeTab}
+              onValueChange={(tab) => setActiveTab(tab as TabKey)}
+            />
+          ) : (
+            <Tabs
+              idPrefix="loans"
+              divider={false}
+              items={TABS}
+              value={activeTab}
+              onValueChange={(tab) => setActiveTab(tab as TabKey)}
+            />
+          )}
         </Box7>
 
         <Box8
@@ -718,6 +773,7 @@ export function LoansPage() {
                 open={loanFiltersOpen}
                 onClose={() => setLoanFiltersOpen(false)}
                 onApply={() => applyFilters(draft)}
+                onClear={clearFilters}
               >
                 <FormField label="Status" htmlFor="loan-filter-status">
                   <Select
@@ -797,25 +853,37 @@ export function LoansPage() {
                 </FormField>
               </FilterDrawer>
               <Row2>
-                <Box10>
-                  <LoansSearchInput
-                    data-testid="loans-search-input"
-                    placeholder={isMobile ? "Search loans" : "Search by loan number or collateral..."}
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    icon={<SearchIcon size={16} />}
-                    clearable
-                    clearLabel="Clear search"
-                  />
-                </Box10>
-                <ToolbarActions>
-                  {activeFilterCount > 0 && (
-                    <Button variant="ghost" size="sm" onClick={clearFilters}>
-                      Clear all
-                    </Button>
-                  )}
-                  <FilterButton onClick={openFilters} showLabel="desktop" count={activeFilterCount} />
-                </ToolbarActions>
+                <PhoneSearch label="Search loans" active={searchQuery !== ""} onCancel={() => setSearchQuery("")}>
+                  <Box10>
+                    <LoansSearchInput
+                      data-testid="loans-search-input"
+                      placeholder={isMobile ? "Search loans" : "Search by loan number or collateral..."}
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      icon={<SearchIcon size={16} />}
+                      clearable
+                      clearLabel="Clear search"
+                    />
+                  </Box10>
+                </PhoneSearch>
+                {/* On a phone Filters sits in the top bar, with how many are on. */}
+                <PhoneBarButton
+                  label="Filters"
+                  icon={<SlidersHorizontalIcon size={22} />}
+                  count={activeFilterCount}
+                  onClick={openFilters}
+                  testId="loans-filters-phone"
+                />
+                {!isMobile && (
+                  <ToolbarActions>
+                    {activeFilterCount > 0 && (
+                      <Button variant="ghost" size="sm" onClick={clearFilters}>
+                        Clear all
+                      </Button>
+                    )}
+                    <FilterButton onClick={openFilters} showLabel="desktop" count={activeFilterCount} />
+                  </ToolbarActions>
+                )}
               </Row2>
 
               {!fetching && loans.length === 0 ? (

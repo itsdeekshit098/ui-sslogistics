@@ -31,8 +31,12 @@ export const DateLabel = styled(ButtonBase)`
   font-weight: 600;
   color: var(--foreground);
   @media (width < 48rem) {
-    /* As tall as the arrows beside it, so it is as easy to tap. */
-    min-height: 2.25rem;
+    /* As tall as the arrows beside it, so it is as easy to tap; reads left to right. */
+    display: flex;
+    min-height: var(--m-tap);
+    flex-direction: column;
+    justify-content: center;
+    text-align: left;
   }
   @media (width >= 48rem) {
     min-width: 9.5rem;
@@ -228,6 +232,12 @@ export const Row6 = styled(ButtonBase)`
 export const StyledSegmentedControl = styled(SegmentedControl)`
   &>button {
     padding-inline: 0.625rem;
+  }
+  /* Narrow phones: room for the page title beside it. */
+  @media (width < 22.5rem) {
+    &>button {
+      padding-inline: 0.375rem;
+    }
   }
   &>button {
     padding-block: 0.25rem;

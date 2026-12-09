@@ -1,5 +1,7 @@
 "use client";
 
+import { PhoneSearch as CollapsibleSearch } from "@ui/mobile/phoneSearch";
+import { FilterChips } from "@ui/mobile/filterChips";
 import { Button } from "@ui/components/button";
 import { FilterButton } from "@ui/patterns/filterButton";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
@@ -16,7 +18,7 @@ import { Input } from "@ui/components/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui/components/select";
 import { Menu } from "@ui/components/menu";
 import { PhoneBarButton } from "@ui/components/floatingActionButton";
-import { MoreHorizontalIcon, RefreshCwIcon, SearchIcon } from "@ui/icons";
+import { MoreHorizontalIcon, RefreshCwIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { ActivityIcon, Building2Icon, CalendarIcon, FileTextIcon, FuelIcon, HandCoinsIcon, LandmarkIcon, PackageIcon, RouteIcon, SettingsIcon, ShieldIcon, SlidersIcon, Trash2Icon, TruckIcon, UserCogIcon, UserIcon, UsersIcon, WalletIcon, WrenchIcon } from "@ui/icons";
 import { Skeleton } from "@ui/components/skeleton";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
@@ -217,6 +219,7 @@ export default function ActivityLogPage() {
         </Box3>
         {isMobile ? (
           <Row>
+            <CollapsibleSearch label="Search people" active={personSearch !== ""} onCancel={() => setPersonSearch("")}>
             <PhoneSearch
               placeholder="Search person"
               aria-label="Search person"
@@ -228,10 +231,12 @@ export default function ActivityLogPage() {
               clearLabel="Clear search"
               onClear={() => setPersonSearch("")}
             />
-            <FilterButton
-              data-testid="activity-log-filters-btn"
+            </CollapsibleSearch>
+            <PhoneBarButton
+              testId="activity-log-filters-btn"
+              label={activeFilters > 0 ? `Filters, ${activeFilters} on` : "Filters"}
+              icon={<SlidersHorizontalIcon size={22} />}
               count={activeFilters}
-              showLabel="always"
               onClick={() => {
                 setDraft(filters);
                 setFiltersOpen(true);
@@ -248,7 +253,25 @@ export default function ActivityLogPage() {
               trigger={(props) => <PhoneBarButton {...props} label="More actions" icon={<MoreHorizontalIcon size={22} />} />}
             />
           </Row>
-        ) : <Row>
+        ) : null}
+        {isMobile && (
+          <FilterChips
+            label="What happened"
+            testIdPrefix="activity-kind"
+            value={filters.kind || "all"}
+            onChange={(key) => {
+              setFilters((f) => ({ ...f, kind: key === "all" ? "" : key }));
+              setPage(1);
+            }}
+            items={[
+              { key: "all", label: "All" },
+              { key: "create", label: "Added" },
+              { key: "update", label: "Changed" },
+              { key: "delete", label: "Deleted or reversed" },
+            ]}
+          />
+        )}
+        {isMobile ? null : <Row>
           <StyledBadge variant="secondary">
             <StyledActivityIcon size={14} />
             {loading ? "..." : `${total} entries`}
@@ -299,17 +322,27 @@ export default function ActivityLogPage() {
           setPage(1);
           setFiltersOpen(false);
         }}
+        onClear={() => {
+          setDraft(NO_FILTERS);
+          setPersonSearch("");
+          setFilters(NO_FILTERS);
+          setPage(1);
+          setFiltersOpen(false);
+        }}
       >
-        <Button
-          variant="ghost"
-          size="sm"
-          onClick={() => {
-            setDraft(NO_FILTERS);
-            setPersonSearch("");
-          }}
-        >
-          Clear all
-        </Button>
+        {/* On a phone "Clear all" is at the sheet's foot. */}
+        {!isMobile && (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setDraft(NO_FILTERS);
+              setPersonSearch("");
+            }}
+          >
+            Clear all
+          </Button>
+        )}
         <FormField label="Person" htmlFor="log-person">
           <Input
             id="log-person"

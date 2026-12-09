@@ -30,6 +30,7 @@ export const HOME_SUMMARY = {
     drivers_to_mark: 8,
     vehicles_active: 6,
     vehicles_total: 8,
+    vehicles_papers_due: 1,
     diesel_litres_month: 1240,
   },
   needs_you: {

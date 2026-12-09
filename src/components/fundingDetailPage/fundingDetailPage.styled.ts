@@ -95,7 +95,7 @@ export const Box2 = styled(Box)`
   transition-duration: 200ms;
   animation-name: ss-enter;
   animation-duration: 150ms;
-  animation-fill-mode: both;
+  animation-fill-mode: backwards;
   --tw-enter-opacity: 0;
   [data-ui="card-cell"] & {
     max-width: none !important;

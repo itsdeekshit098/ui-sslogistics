@@ -195,10 +195,13 @@ export function TripBookingsPage() {
   useEffect(() => {
     if (!authLoading) {
       const bookingIdParam = searchParams.get("booking_id");
+      // Home's Trips tile opens a tab: ?tab=to_close.
+      const tabParam = searchParams.get("tab");
+      const startTab: TripTab = tabParam === "to_close" || tabParam === "completed" ? tabParam : "upcoming";
       const initial = bookingIdParam
         ? { ...getDefaultTripBookingFilters(), status: "all" as const }
         : isMobile
-          ? filtersForTab("upcoming", getDefaultTripBookingFilters())
+          ? filtersForTab(startTab, getDefaultTripBookingFilters())
           : getDefaultTripBookingFilters();
       // Opened from the phone Search screen: start searched.
       const search = searchParams.get("search");
@@ -489,7 +492,7 @@ export function TripBookingsPage() {
     return (
       <>
       {/* ── Filter Drawer ── */}
-      <FilterDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} onApply={applyDrawerFilters}>
+      <FilterDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} onApply={applyDrawerFilters} onClear={clearAllFilters}>
         <Stack3>
           <StyledLabel>Status</StyledLabel>
           <Select
@@ -656,7 +659,9 @@ export function TripBookingsPage() {
         <PageHeader
           title="Trips"
           primaryAction={
-            canEdit ? { label: "New booking", testId: "trip-bookings-add-btn", onClick: handleAddNew } : undefined
+            canEdit
+              ? { label: "New booking", phoneLabel: "Book", testId: "trip-bookings-add-btn", onClick: handleAddNew }
+              : undefined
           }
         />
         <TripBookingsPhone

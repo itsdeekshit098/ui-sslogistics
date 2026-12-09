@@ -1,21 +1,6 @@
 import type { HomeSummary } from "@/app/api/home/summary/home-summary.types";
 import type { Tone } from "@ui/styles/tone";
-
-export function greeting(hour: number): string {
-  if (hour < 12) return "Good morning";
-  if (hour < 17) return "Good afternoon";
-  return "Good evening";
-}
-
-/** "Tue, 8 Dec" in India's time zone. */
-export function todayLabel(now = new Date()): string {
-  return new Intl.DateTimeFormat("en-IN", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "Asia/Kolkata",
-  }).format(now);
-}
+import { canEdit, isAdmin } from "@/lib/routePermissions";
 
 /** "Dec" for a YYYY-MM-DD date. */
 export function monthShort(date: string): string {
@@ -103,4 +88,50 @@ export function tripDates(start: string, end: string | null): string {
   if (!end || end === start) return fmt(start, true);
   if (start.slice(0, 7) === end.slice(0, 7)) return `${fmt(start, false)}–${fmt(end, true)}`;
   return `${fmt(start, true)} – ${fmt(end, true)}`;
+}
+
+export type TodayTileId = "trips" | "attendance" | "vehicles" | "papers" | "diesel";
+
+/** One Today tile: what it counts and where it goes; `value` is null until the figures arrive. */
+export interface TodayTile {
+  id: TodayTileId;
+  label: string;
+  unit: string;
+  value: string | null;
+  tone: Tone;
+  href: string;
+}
+
+/**
+ * The Today tiles a role gets, known before the figures arrive so the card
+ * keeps its shape while loading (the same rule as the server). Staff and
+ * admins: trips waiting to be closed, vehicles, and vehicles with insurance
+ * or FC due; admins also attendance. Drivers see none of those, so they keep
+ * the month's diesel.
+ */
+export function todayTiles(role: string | null, today: string, summary: Pick<HomeSummary, "today_stats" | "needs_you"> | null): TodayTile[] {
+  const s = summary ? { ...summary.today_stats, trips_to_close: summary.needs_you.trips_to_close } : null;
+  const tiles: TodayTile[] = [];
+  const ops = canEdit(role);
+  if (ops) {
+    tiles.push({ id: "trips", label: "Trips", unit: "to close", value: s ? String(s.trips_to_close ?? 0) : null, tone: "info", href: "/admin/trip-bookings?tab=to_close" });
+  }
+  if (isAdmin(role)) {
+    tiles.push({ id: "attendance", label: "Attendance", unit: "marked", value: s ? `${s.drivers_marked ?? 0}/${s.drivers_to_mark ?? 0}` : null, tone: "violet", href: "/admin/attendance" });
+  }
+  if (ops) {
+    tiles.push({ id: "vehicles", label: "Vehicles", unit: "active", value: s ? `${s.vehicles_active ?? 0}/${s.vehicles_total ?? 0}` : null, tone: "primary", href: "/admin/vehicles" });
+    const due = s?.vehicles_papers_due ?? 0;
+    tiles.push({
+      id: "papers",
+      label: "Insurance / FC",
+      unit: due === 1 ? "vehicle due" : "vehicles due",
+      value: s ? String(due) : null,
+      tone: due > 0 ? "danger" : "success",
+      href: "/admin/vehicles?papers=due",
+    });
+    return tiles;
+  }
+  tiles.push({ id: "diesel", label: `Diesel in ${monthShort(today)}`, unit: "L", value: s ? s.diesel_litres_month.toLocaleString("en-IN") : null, tone: "orange", href: "/admin/diesel-records" });
+  return tiles;
 }

@@ -54,31 +54,34 @@ test.describe("Client lifecycle", () => {
     assertApiCallsAreMocked(mocks);
   });
 
-  test("on a phone: bills and payments from the balance panel, and a tap on an entry reverses it", async ({ page }) => {
+  test("on a phone: bills and payments from the action bar, and a tap on an entry reverses it", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await installClientsMocks(page);
     await page.goto(`/admin/clients/${CLIENT_ID}`);
     const panel = page.getByTestId("client-balance");
+    const actions = page.getByTestId("client-actions");
 
-    await panel.getByRole("button", { name: "Add bill" }).click();
-    await humanFill(page.getByLabel("Amount (₹)"), "25000");
-    await pickDate(page, page.getByLabel("Date", { exact: true }), "2026-08-01");
-    await page.getByRole("dialog").getByRole("button", { name: "Add Bill" }).click();
-    await expect(page.getByRole("heading", { name: "Add Bill" })).toBeHidden();
+    await actions.getByRole("button", { name: "Add bill" }).click();
+    let sheet = page.getByRole("dialog");
+    await humanFill(sheet.getByLabel("Bill amount"), "25000");
+    await pickDate(page, sheet.getByLabel("Date", { exact: true }), "2026-08-01");
+    await sheet.getByRole("button", { name: "Save" }).click();
+    await expect(sheet).toBeHidden();
     await expect(panel.getByText("₹25,000").first()).toBeVisible();
     await expect(page.getByText("Owes money")).toBeVisible();
 
-    await panel.getByRole("button", { name: "Record payment" }).click();
-    await humanFill(page.getByLabel("Amount (₹)"), "10000");
-    await pickDate(page, page.getByLabel("Date", { exact: true }), "2026-08-10");
-    await page.getByRole("dialog").getByRole("button", { name: "Record Payment" }).click();
-    await expect(page.getByRole("heading", { name: "Record Payment" })).toBeHidden();
+    await actions.getByRole("button", { name: "Got payment" }).click();
+    sheet = page.getByRole("dialog");
+    await humanFill(sheet.getByLabel("Amount received"), "10000");
+    await pickDate(page, sheet.getByLabel("Date", { exact: true }), "2026-08-10");
+    await sheet.getByRole("button", { name: "Save" }).click();
+    await expect(sheet).toBeHidden();
     await expect(page.getByText("− ₹10,000")).toBeVisible();
 
     await page.locator("[data-testid^='client-entry-']", { hasText: "Bill" }).click();
     await page.getByRole("menuitem", { name: "Reverse" }).click();
     await page.getByRole("dialog").getByRole("button", { name: "Reverse", exact: true }).click();
-    await expect(panel.getByText("Advance held")).toBeVisible();
+    await expect(panel.getByText(/Advance/).first()).toBeVisible();
     await expect(panel.getByText("₹10,000").first()).toBeVisible();
   });
 

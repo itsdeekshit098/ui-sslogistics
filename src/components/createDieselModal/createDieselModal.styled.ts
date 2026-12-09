@@ -56,11 +56,14 @@ export const StyledAlertTriangleIcon = styled(AlertTriangleIcon)`
   flex-shrink: 0;
 `;
 
+/* A gap, not margins: the phone cards between this and the rows are
+   display: contents on desktop, where a margin would do nothing. */
 export const Box4 = styled(Box)`
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(1rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(1rem * calc(1 - var(--tw-space-y-reverse)));
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  @media (max-width: 639.98px) {
+    gap: 0.75rem;
   }
 `;
 

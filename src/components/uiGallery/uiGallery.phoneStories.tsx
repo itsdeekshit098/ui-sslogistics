@@ -19,12 +19,24 @@ import {
   UsersIcon,
   WalletIcon,
   WrenchIcon,
+  AlertTriangleIcon,
+  FileTextIcon,
 } from "@ui/icons";
+import { Badge } from "@ui/components/badge";
+import { FormCard } from "@ui/components/formCard";
+import { DateTile } from "@ui/mobile/dateTile";
+import { FactList } from "@ui/mobile/factList";
+import { FactTile, FactTiles } from "@ui/mobile/factTiles";
+import { FilterChips } from "@ui/mobile/filterChips";
+import { NoticeCard } from "@ui/mobile/noticeCard";
+import { RecordHero } from "@ui/mobile/recordHero";
 import { ActionBar } from "@ui/mobile/actionBar";
 import { BottomBar } from "@ui/mobile/bottomBar";
 import { HeroBrand, HeroHeader, HeroOverlap } from "@ui/mobile/heroHeader";
 import { IconTile } from "@ui/mobile/iconTile";
 import { ListRow } from "@ui/mobile/listRow";
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
+import { Input } from "@ui/components/input";
 import { SearchLauncher } from "@ui/mobile/searchLauncher";
 import { SectionCard } from "@ui/mobile/sectionCard";
 import { StatTiles } from "@ui/mobile/statTiles";
@@ -330,7 +342,7 @@ const heroHeader: Story = {
   name: "Hero header",
   group: "Phone",
   phone: true,
-  description: "Home's navy header: the brand and the bell, the greeting, the search box, and a card that overlaps its bottom edge.",
+  description: "Home's navy header: the brand and the bell, the search box, and a card that overlaps its bottom edge.",
   controls: heroHeaderControls,
   Preview: ({ args }) => (
     <Bleed>
@@ -386,6 +398,30 @@ const searchLauncher: Story = {
     </PhoneColumn>
   ),
   code: (args) => jsx("SearchLauncher", args, searchLauncherControls, { always: ["placeholder"], extra: ["href=\"/admin/search\"", "linkAs={Link}"] }),
+};
+
+// ── Phone search ─────────────────────────────────────────────────────────
+
+function PhoneSearchPreview() {
+  const [query, setQuery] = useState("ravi");
+  return (
+    <PhoneSearch label="Search drivers" active={query !== ""} onCancel={() => setQuery("")}>
+      <Input placeholder="Search drivers" value={query} onChange={(e) => setQuery(e.target.value)} />
+    </PhoneSearch>
+  );
+}
+
+const phoneSearch: Story = {
+  id: "phone-search",
+  name: "Phone search",
+  group: "Phone",
+  phone: true,
+  description:
+    "A list page's search on a phone. The magnifier sits in the top bar; tapping it opens the field under the bar with Cancel. It stays open while it holds a query and folds away when emptied. Shown here open, with a query (the magnifier needs the page's top bar).",
+  controls: {},
+  Preview: PhoneSearchPreview as Story["Preview"],
+  code: () =>
+    `<PhoneSearch label="Search drivers" active={query !== ""} onCancel={() => setQuery("")}>\n  <Input placeholder="Search drivers" value={query} onChange={…} />\n</PhoneSearch>`,
 };
 
 // ── Summary card ─────────────────────────────────────────────────────────
@@ -509,11 +545,199 @@ const actionBar: Story = {
     jsx("ActionBar", args, actionBarControls, { extra: ["secondary={<Button variant=\"ghost\">Discard</Button>}", "primary={<Button>Save</Button>}"] }),
 };
 
+// ── Record hero ──────────────────────────────────────────────────────────
+
+const recordHeroControls = {
+  eyebrow: { type: "text", default: "Vehicle loan · SF-HYD-7781" },
+  title: { type: "text", default: "Shriram Finance" },
+  subtitle: { type: "text", default: "TS 08 UA 7733 · Sri Srinivasa Enterprises" },
+  tiles: { type: "boolean", default: true },
+  note: { type: "text", default: "EMI 17 of ₹41,300 is overdue." },
+  percent: { type: "number", default: 33, min: 0, max: 100 },
+} as const;
+
+const recordHero: Story = {
+  id: "record-hero",
+  name: "Record hero",
+  group: "Phone",
+  phone: true,
+  description: "The navy head of a record page: what it is, its name or big figure, two figures on tiles, a note and how far along it is.",
+  controls: recordHeroControls,
+  Preview: ({ args }) => (
+    <RecordHero
+      eyebrow={String(args.eyebrow) || undefined}
+      badge={<Badge variant="destructive">1 overdue</Badge>}
+      title={String(args.title) || undefined}
+      subtitle={String(args.subtitle) || undefined}
+      tiles={args.tiles ? [{ id: "left", value: "₹10,78,800", label: "Left to pay" }, { id: "emi", value: "₹41,300", label: "EMI on the 7th" }] : undefined}
+      note={args.note ? { icon: <AlertTriangleIcon size={16} />, content: String(args.note), tone: "danger" } : null}
+      progress={{ percent: Number(args.percent) || 0, start: "16 of 48 EMIs paid", end: "Ends Nov 2029" }}
+    />
+  ),
+  Examples: () => (
+    <PhoneColumn>
+      <RecordHero eyebrow="They owe you" value="₹3,50,250.50" tiles={[{ id: "b", value: "₹4,50,250.50", label: "Billed" }, { id: "p", value: "₹1,00,000", label: "Paid" }]} />
+    </PhoneColumn>
+  ),
+  code: (args) => jsx("RecordHero", args, recordHeroControls, { skip: ["tiles", "note", "percent"], extra: ["tiles={[…]}", "note={{ content: …, tone: \"danger\" }}", "progress={{ percent, start, end }}"] }),
+};
+
+// ── Fact tiles ───────────────────────────────────────────────────────────
+
+const factTilesControls = {
+  tone: { type: "select", options: ["default", "danger", "warning", "success"], default: "danger" },
+  loading: { type: "boolean", default: false },
+} as const;
+
+const factTiles: Story = {
+  id: "fact-tiles",
+  name: "Fact tiles",
+  group: "Phone",
+  phone: true,
+  description: "Two figures to a row under a record's head: a paper's date, mileage, what repairs cost. A tone tints a tile that needs acting on.",
+  controls: factTilesControls,
+  Preview: ({ args }) => (
+    <FactTiles>
+      <FactTile label="Insurance until" value="14 Dec 2026" sub="5 days left" tone={args.tone as "danger"} loading={Boolean(args.loading)} />
+      <FactTile label="FC valid until" value="22 Aug 2027" sub="8 months left" loading={Boolean(args.loading)} />
+      <FactTile label="Mileage" value="3.9 km/L" sub="should be 4.2" loading={Boolean(args.loading)} />
+      <FactTile label="Repairs" value="₹1,84,600" sub="2 jobs" loading={Boolean(args.loading)} />
+    </FactTiles>
+  ),
+  code: (args) => `<FactTiles>\n  <FactTile label="Insurance until" value="14 Dec 2026" sub="5 days left"${args.tone !== "default" ? ` tone="${args.tone}"` : ""} />\n  …\n</FactTiles>`,
+};
+
+// ── Fact list ────────────────────────────────────────────────────────────
+
+const factList: Story = {
+  id: "fact-list",
+  name: "Fact list",
+  group: "Phone",
+  phone: true,
+  description: "Label on the left, value on the right, one line each: a loan's principal and interest, a funding's interest so far.",
+  controls: {},
+  Preview: () => (
+    <FactList
+      items={[
+        { id: "so-far", label: "Interest so far", value: "₹49,350.00" },
+        { id: "paid", label: "Interest paid", value: "₹43,350.00", tone: "success" },
+        { id: "due", label: "Interest due now", value: "₹6,000.00", tone: "warning" },
+        { id: "late", label: "Overdue", value: "₹41,300", tone: "danger" },
+      ]}
+    />
+  ),
+  code: () => `<FactList items={[{ id: "paid", label: "Interest paid", value: "₹43,350.00", tone: "success" }, …]} />`,
+};
+
+// ── Date tile ────────────────────────────────────────────────────────────
+
+const dateTileControls = {
+  date: { type: "text", default: "2026-12-12" },
+  tone: { type: "select", options: ["primary", "success", "warning", "neutral", "danger"], default: "primary" },
+} as const;
+
+const dateTile: Story = {
+  id: "date-tile",
+  name: "Date tile",
+  group: "Phone",
+  phone: true,
+  description: "A trip's day at the start of its card: weekday, day and month, tinted by what the day means.",
+  controls: dateTileControls,
+  Preview: ({ args }) => <DateTile date={String(args.date) || "2026-12-12"} tone={args.tone as Tone} />,
+  Examples: () => (
+    <PhoneRow>
+      <DateTile date="2026-12-08" tone="warning" />
+      <DateTile date="2026-12-09" tone="success" />
+      <DateTile date="2026-12-12" tone="primary" />
+      <DateTile date="2026-11-28" tone="neutral" />
+      <DateTile date="2026-11-20" tone="danger" />
+    </PhoneRow>
+  ),
+  code: (args) => jsx("DateTile", args, dateTileControls, { always: ["date"] }),
+};
+
+// ── Filter chips ─────────────────────────────────────────────────────────
+
+const filterChips: Story = {
+  id: "filter-chips",
+  name: "Filter chips",
+  group: "Phone",
+  phone: true,
+  description: "A row of chips that narrows a list, with counts; the chosen one is filled. For a choice inside a form use a Select.",
+  controls: {},
+  Preview: function FilterChipsPreview() {
+    const [value, setValue] = useState("all");
+    return (
+      <FilterChips
+        label="Show"
+        value={value}
+        onChange={setValue}
+        items={[
+          { key: "all", label: "All", count: 5 },
+          { key: "owes", label: "Owes money", count: 3 },
+          { key: "inactive", label: "Not active", count: 0 },
+        ]}
+      />
+    );
+  },
+  code: () => `<FilterChips label="Show" value={value} onChange={setValue} items={[{ key: "all", label: "All", count: 5 }, …]} />`,
+};
+
+// ── Notice card ──────────────────────────────────────────────────────────
+
+const noticeCardControls = {
+  title: { type: "text", default: "3 papers need attention" },
+  description: { type: "text", default: "1 FC expired · 2 insurance ending" },
+  pressed: { type: "boolean", default: false },
+} as const;
+
+const noticeCard: Story = {
+  id: "notice-card",
+  name: "Notice card",
+  group: "Phone",
+  phone: true,
+  description: "A dark card above a list for something that needs attention. A tap narrows the list to it; pressed shows a × to show all again.",
+  controls: noticeCardControls,
+  Preview: ({ args }) => (
+    <NoticeCard
+      icon={<FileTextIcon size={20} />}
+      title={String(args.title)}
+      description={String(args.description) || undefined}
+      pressed={Boolean(args.pressed)}
+      onClick={() => {}}
+    />
+  ),
+  code: (args) => jsx("NoticeCard", args, noticeCardControls, { always: ["title"], extra: ["icon={<FileTextIcon />}", "onClick={narrow}"] }),
+};
+
+// ── Form card ────────────────────────────────────────────────────────────
+
+const formCardControls = {
+  title: { type: "text", default: "When" },
+  description: { type: "text", default: "" },
+} as const;
+
+const formCard: Story = {
+  id: "form-card",
+  name: "Form card",
+  group: "Phone",
+  phone: true,
+  description: "One white card of fields in a phone form sheet, with its heading. On desktop it is just its fields.",
+  controls: formCardControls,
+  Preview: ({ args }) => (
+    <FormCard title={String(args.title) || undefined} description={String(args.description) || undefined} action={<Button variant="outline" size="sm">Swap</Button>}>
+      <Input aria-label="Starts" placeholder="Select date" />
+    </FormCard>
+  ),
+  code: (args) => jsx("FormCard", args, formCardControls, { children: "…fields…" }),
+};
+
 /** The parts of the phone design, drawn in a phone frame. */
 export const PHONE_STORIES: Story[] = [
   bottomBar,
   heroHeader,
   searchLauncher,
+  phoneSearch,
   statTiles,
   tileGrid,
   sectionCard,
@@ -521,4 +745,11 @@ export const PHONE_STORIES: Story[] = [
   iconTile,
   summaryCard,
   actionBar,
+  recordHero,
+  factTiles,
+  factList,
+  dateTile,
+  filterChips,
+  noticeCard,
+  formCard,
 ];

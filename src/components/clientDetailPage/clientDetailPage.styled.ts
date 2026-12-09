@@ -76,7 +76,7 @@ export const Box2 = styled(Box)`
   transition-duration: 200ms;
   animation-name: ss-enter;
   animation-duration: 150ms;
-  animation-fill-mode: both;
+  animation-fill-mode: backwards;
   --tw-enter-opacity: 0;
   [data-ui="card-cell"] & {
     max-width: none !important;
@@ -120,6 +120,11 @@ export const Box4 = styled(Box)`
   padding: 0.25rem 0.25rem 0;
   @media (width >= 40rem) {
     padding: 0.25rem 0.75rem 0;
+  }
+  /* Phones: the pill switch sits on the page with no line under it. */
+  @media (width < 48rem) {
+    border-bottom-width: 0;
+    padding: 0 0 0.75rem;
   }
 `;
 

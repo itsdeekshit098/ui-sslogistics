@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import { enterFrom } from "../../tokens/keyframes";
-import { color, fontWeight, mix, motion, palette, radius, shadow, space } from "../../tokens/tokens";
+import { color, fontWeight, mix, motion, palette, phone, radius, shadow, space } from "../../tokens/tokens";
 import { onDesktop, playOnce, text } from "../../styles/mixins";
 
 /** Fixed to the bottom-right corner, above the page. Phone widths only. */
@@ -117,10 +117,32 @@ export const BarIconButton = styled.button`
     height: 2.75rem;
     border-radius: ${radius.phoneControl};
     color: ${color.mutedForeground};
+    position: relative;
 
     &:active {
       background-color: ${color.muted};
     }
+  }
+`;
+
+/** A small count on a top-bar icon (how many filters are on). */
+export const BarCount = styled.span`
+  @layer ui {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.125rem;
+    display: inline-flex;
+    min-width: 1.125rem;
+    height: 1.125rem;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0.25rem;
+    border-radius: ${phone.radiusPill};
+    background-color: ${color.primary};
+    color: ${color.primaryForeground};
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1;
   }
 `;
 
@@ -140,5 +162,13 @@ export const BarReason = styled.div`
     color: ${color.background};
     box-shadow: ${shadow.lg};
     ${playOnce(appear)}
+  }
+`;
+
+/** Holds a page's own control in the top bar (a Day / Month switch). */
+export const BarSlot = styled.div`
+  @layer ui {
+    display: inline-flex;
+    align-items: center;
   }
 `;

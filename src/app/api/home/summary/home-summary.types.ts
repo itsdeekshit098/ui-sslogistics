@@ -26,6 +26,8 @@ export interface HomeSummary {
     drivers_to_mark: number | null;
     vehicles_active: number | null;
     vehicles_total: number | null;
+    /** Vehicles whose insurance or FC has ended or ends in the next 30 days (each vehicle once). */
+    vehicles_papers_due: number | null;
     diesel_litres_month: number;
   };
   needs_you: {

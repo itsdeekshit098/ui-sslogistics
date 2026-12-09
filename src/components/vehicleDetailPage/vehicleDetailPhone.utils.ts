@@ -103,3 +103,77 @@ export function vehiclePapers(v: Vehicle): { papers: Paper[]; uploaded: number; 
 export function shortDay(date: string, today: string): string {
   return date.slice(0, 4) === today.slice(0, 4) ? formatDayMonth(date) : formatDate(date);
 }
+
+export type PaperState = "ok" | "due" | "expired" | "missing";
+
+/** Days left at which a paper that is due soon is shown red rather than amber. */
+export const URGENT_DAYS = 7;
+
+export interface PaperTileInfo {
+  /** The `*_url` field, which the document sheet takes. */
+  key: string;
+  name: string;
+  state: PaperState;
+  /** "Uploaded", "Ends 14 Dec", "Till Aug 2027", "Upload". */
+  line: string;
+}
+
+const PAPER_TILES: Array<{ key: keyof Vehicle; name: string; end?: keyof Vehicle; status?: keyof Vehicle }> = [
+  { key: "rc_url", name: "RC" },
+  { key: "insurance_url", name: "Insurance", end: "insurance_end_date", status: "insurance_status" },
+  { key: "fc_url", name: "FC", end: "fc_end_date", status: "fc_status" },
+  { key: "permit_url", name: "Permit" },
+  { key: "pollution_url", name: "Pollution" },
+  { key: "tax_url", name: "Tax" },
+];
+
+/** "Aug 2027" */
+function monthYear(date: string): string {
+  return new Date(`${date.slice(0, 10)}T00:00:00Z`).toLocaleDateString("en-IN", { month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/** The six papers as the vehicle page's grid shows them, and how many need doing. */
+export function paperTiles(v: Vehicle, today: string): { tiles: PaperTileInfo[]; toFix: number } {
+  const tiles = PAPER_TILES.map(({ key, name, end, status }): PaperTileInfo => {
+    const uploaded = Boolean(v[key]);
+    const endDate = end ? (v[end] as string | null | undefined) : null;
+    const st = status ? (v[status] as DocExpiryStatus | null | undefined) : null;
+    if (!uploaded) return { key, name, state: "missing", line: "Upload" };
+    if (st === "expired" && endDate) return { key, name, state: "expired", line: `Ended ${formatDayMonth(endDate)}` };
+    // A week or less left reads as red, like an expired one: it needs doing now.
+    if (st === "expiring_soon" && endDate)
+      return { key, name, state: daysUntil(endDate, today) <= URGENT_DAYS ? "expired" : "due", line: `Ends ${formatDayMonth(endDate)}` };
+    if (endDate) return { key, name, state: "ok", line: `Till ${monthYear(endDate)}` };
+    return { key, name, state: "ok", line: "Uploaded" };
+  });
+  return { tiles, toFix: tiles.filter((t) => t.state !== "ok").length };
+}
+
+/** "Bus · 45 seats · Ashok Leyland Falcon · Diesel" */
+export function vehicleSpecLong(v: Vehicle): string {
+  const fuel = v.fuel_type ? v.fuel_type.charAt(0) + v.fuel_type.slice(1).toLowerCase() : null;
+  return [
+    getVehicleTypeLabel(v.vehicle_type),
+    v.seating_capacity ? `${v.seating_capacity} seats` : null,
+    [v.company, v.model].filter(Boolean).join(" ") || null,
+    fuel,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** "Owned by Sri Srinivasa Enterprises", or the ownership kind when no owner is named. */
+export function ownerLine(v: Vehicle): string | null {
+  if (v.owner_name) return `Owned by ${v.owner_name}`;
+  return v.owner_type ? getOwnerTypeLabel(v.owner_type) : null;
+}
+
+/** "6 days left", "8 months left", "Ended 3 days ago", "Not set". */
+export function timeLeft(end: string | null | undefined, today: string): string {
+  if (!end) return "Not set";
+  const days = daysUntil(end, today);
+  if (days < 0) return `Ended ${-days === 1 ? "yesterday" : `${-days} days ago`}`;
+  if (days === 0) return "Ends today";
+  if (days < 60) return `${days} ${days === 1 ? "day" : "days"} left`;
+  return `${Math.round(days / 30.4)} months left`;
+}

@@ -1,12 +1,16 @@
 "use client";
 
+import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { SlidersHorizontalIcon } from "@ui/icons";
+import { PhoneBarButton } from "@ui/components/floatingActionButton";
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Alert } from "@ui/components/alert";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Button } from "@ui/components/button";
 import { VehicleTypeIcon } from "@/components/vehicleTypeIcon";
 import { Card } from "@ui/components/card";
-import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon, XIcon } from "@ui/icons";
+import { SearchIcon, TruckIcon, FolderOpenIcon, GridIcon, Trash2Icon, PencilIcon, XIcon, FileTextIcon } from "@ui/icons";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { lazyModal } from "@/lib/lazyModal";
@@ -55,10 +59,12 @@ import { ListTable } from "@ui/patterns/enterpriseTable";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { Badge } from "@ui/components/badge";
 import { VehiclePhoneRow } from "./vehiclePhoneRow";
+import { NoticeCard } from "@ui/mobile/noticeCard";
+import { useHomeSummary } from "@/hooks/useHomeSummary";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { Box } from "@ui/components/box";
 import { Input } from "@ui/components/input";
-import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text6, Text7, VehiclesFilterClearBtn, Row7, Stack3, StyledLabel, StyledText, Stack4, Text8 } from "./vehiclesPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text6, Text7, VehiclesFilterClearBtn, Row7, Stack3, StyledLabel, StyledText, Stack4, Text8, PhoneTools } from "./vehiclesPage.styled";
 
 /** Renders one document type's expiry badge + validity date range (used per-column on desktop, stacked on mobile). */
 function DocExpiryCell({
@@ -132,6 +138,15 @@ export function VehiclesPage() {
     Math.max(1, Number(searchParams.get("page")) || 1),
   );
   const [total, setTotal] = useState(0);
+  // Phones: the papers notice narrows the list to vehicles with papers due.
+  // Home's Insurance / FC tile opens it on: ?papers=due.
+  const [papersOnly, setPapersOnly] = useState(() => searchParams.get("papers") === "due");
+  const { summary } = useHomeSummary();
+  const papers = {
+    expired: summary?.needs_you.documents_expired ?? 0,
+    expiring: summary?.needs_you.documents_expiring ?? 0,
+  };
+  const papersDue = papers.expired + papers.expiring;
   const [stats, setStats] = useState({
     total: 0,
     active: 0,
@@ -247,6 +262,7 @@ export function VehiclesPage() {
       overrideFuelType?: string;
       overrideFcStatus?: string;
       overrideInsuranceStatus?: string;
+      overridePapers?: boolean;
     }) => {
       const p = opts?.overridePage ?? page;
       const ps = opts?.overridePageSize ?? pageSize;
@@ -258,6 +274,7 @@ export function VehiclesPage() {
       const ft = opts?.overrideFuelType ?? fuelTypeFilter;
       const fcs = opts?.overrideFcStatus ?? fcStatusFilter;
       const ins = opts?.overrideInsuranceStatus ?? insuranceStatusFilter;
+      const pd = opts?.overridePapers ?? papersOnly;
 
       const requestId = ++requestIdRef.current;
 
@@ -278,6 +295,7 @@ export function VehiclesPage() {
       if (ft) params.set("fuelType", ft);
       if (fcs) params.set("fcStatus", fcs);
       if (ins) params.set("insuranceStatus", ins);
+      if (pd) params.set("papers", "due");
       const result = await callApi<{ data: Vehicle[]; total: number; stats?: typeof stats }>(`/api/vehicles?${params}`);
       if (requestIdRef.current !== requestId) return; // superseded by a newer request
       setLoading(false);
@@ -315,6 +333,7 @@ export function VehiclesPage() {
       fuelTypeFilter,
       fcStatusFilter,
       insuranceStatusFilter,
+      papersOnly,
       syncUrl,
     ],
   );
@@ -408,8 +427,10 @@ export function VehiclesPage() {
       overrideFuelType: "",
       overrideFcStatus: "",
       overrideInsuranceStatus: "",
+      overridePapers: false,
       overridePage: 1,
     });
+    setPapersOnly(false);
   }, [fetchVehicles]);
 
   const handlePageChange = (p: number) => {
@@ -514,7 +535,7 @@ export function VehiclesPage() {
         description="Manage your fleet of buses, cars, and trucks."
         primaryAction={
           canEdit
-            ? { label: "Add Vehicle", testId: "vehicles-add-btn", onClick: () => setIsCreateOpen(true) }
+            ? { label: "Add Vehicle", phoneLabel: "Add", testId: "vehicles-add-btn", onClick: () => setIsCreateOpen(true) }
             : undefined
         }
       />
@@ -535,38 +556,56 @@ export function VehiclesPage() {
               </StyledCardTitle>
             )}
             <Row2>
-              <Box3>
-                <Input
-                  data-testid="vehicles-search-input"
-                  placeholder={isMobile ? "Search vehicle number" : "Search vehicle number..."}
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                  }}
-                  icon={<SearchIcon size={16} />}
-                  clearable
-                  clearLabel="Clear search"
-                  clearTestId="vehicles-search-clear-btn"
-                  onClear={() => {
-                    setSearchQuery("");
-                    fetchVehicles({ overrideSearch: "", overridePage: 1 });
-                  }}
+              <PhoneSearch label="Search vehicles" active={searchQuery !== ""} onCancel={() => { setSearchQuery(""); fetchVehicles({ overrideSearch: "", overridePage: 1 }); }}>
+                <Box3>
+                  <Input
+                    data-testid="vehicles-search-input"
+                    placeholder={isMobile ? "Search vehicle number" : "Search vehicle number..."}
+                    value={searchQuery}
+                    onChange={(e) => {
+                      setSearchQuery(e.target.value);
+                    }}
+                    icon={<SearchIcon size={16} />}
+                    clearable
+                    clearLabel="Clear search"
+                    clearTestId="vehicles-search-clear-btn"
+                    onClear={() => {
+                      setSearchQuery("");
+                      fetchVehicles({ overrideSearch: "", overridePage: 1 });
+                    }}
+                  />
+                </Box3>
+              </PhoneSearch>
+              {!isMobile && (
+                <StyledButton
+                  onClick={openDrawer}
+                  showLabel="desktop"
+                  count={
+                    (typeFilter !== "all" ? 1 : 0) +
+                    (statusFilter !== "" ? 1 : 0) +
+                    (ownerTypeFilter !== "" ? 1 : 0) +
+                    (ownerNameFilter !== "" ? 1 : 0) +
+                    (fuelTypeFilter !== "" ? 1 : 0) +
+                    (fcStatusFilter !== "" ? 1 : 0) +
+                    (insuranceStatusFilter !== "" ? 1 : 0)
+                  }
                 />
-              </Box3>
-              <StyledButton
-                onClick={openDrawer}
-                showLabel="desktop"
-                count={
-                  (typeFilter !== "all" ? 1 : 0) +
+              )}
+              <PhoneBarButton
+                label="Filters"
+                icon={<SlidersHorizontalIcon size={22} />}
+                count={(typeFilter !== "all" ? 1 : 0) +
                   (statusFilter !== "" ? 1 : 0) +
                   (ownerTypeFilter !== "" ? 1 : 0) +
                   (ownerNameFilter !== "" ? 1 : 0) +
                   (fuelTypeFilter !== "" ? 1 : 0) +
                   (fcStatusFilter !== "" ? 1 : 0) +
-                  (insuranceStatusFilter !== "" ? 1 : 0)
-                }
+                  (insuranceStatusFilter !== "" ? 1 : 0)}
+                onClick={openDrawer}
+                testId="vehicles-filters-phone"
               />
-              {hasActiveFilters && (
+              {/* On a phone the Filters count says filters are on, and the sheet clears them. */}
+              {hasActiveFilters && !isMobile && (
                 <VehiclesFilterClearBtn
                   data-testid="vehicles-filter-clear-btn"
                   variant="ghost"
@@ -579,6 +618,34 @@ export function VehiclesPage() {
               )}
             </Row2>
           </Stack>
+          {isMobile && (
+            <PhoneTools>
+              {(papersDue > 0 || papersOnly) && (
+                <NoticeCard
+                  testId="vehicles-papers-notice"
+                  icon={<FileTextIcon size={20} />}
+                  title={`${papersDue} ${papersDue === 1 ? "paper needs" : "papers need"} attention`}
+                  description={
+                    papersOnly
+                      ? "Showing only these · tap to show all"
+                      : [
+                          papers.expired ? `${papers.expired} expired` : null,
+                          papers.expiring ? `${papers.expiring} ending soon` : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" · ")
+                  }
+                  pressed={papersOnly}
+                  onClick={() => {
+                    const next = !papersOnly;
+                    setPapersOnly(next);
+                    setPage(1);
+                    fetchVehicles({ overridePapers: next, overridePage: 1 });
+                  }}
+                />
+              )}
+            </PhoneTools>
+          )}
         </StyledCardHeader>
         <StyledCardContent>
 
@@ -606,12 +673,14 @@ export function VehiclesPage() {
                 key: "vehicle_number",
                 header: "Vehicle No.",
                 width: 140,
+                // Also the title of the row's action sheet: spaced as the plate is.
                 cell: (row) => (
                   <Text6>
-                    <Highlight
-                      text={row.vehicle_number}
-                      query={debouncedQuery}
-                    />
+                    {debouncedQuery ? (
+                      <Highlight text={row.vehicle_number} query={debouncedQuery} />
+                    ) : (
+                      spacedPlate(row.vehicle_number)
+                    )}
                   </Text6>
                 ),
               },
@@ -1049,6 +1118,10 @@ export function VehiclesPage() {
         open={isDrawerOpen}
         onClose={() => setIsDrawerOpen(false)}
         onApply={applyDrawerFilters}
+        onClear={() => {
+          resetFilters();
+          setIsDrawerOpen(false);
+        }}
       >
         <Stack3>
           <StyledLabel>Type of Vehicle</StyledLabel>

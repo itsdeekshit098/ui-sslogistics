@@ -2,6 +2,7 @@ import type { BadgeProps } from "@ui/components/badge";
 import type { Vehicle } from "./vehiclesPage.types";
 import { formatDayMonth as dayMonth } from "@/lib/format";
 import { getOwnerTypeLabel, getVehicleTypeLabel } from "./vehiclesPage.utils";
+import { daysUntil, URGENT_DAYS } from "@/components/vehicleDetailPage/vehicleDetailPhone.utils";
 
 
 interface Doc {
@@ -49,4 +50,44 @@ export function vehicleStateLine(v: Vehicle): string {
   }
   parts.push(v.last_service_date ? `serviced ${dayMonth(v.last_service_date)}` : "no service yet");
   return parts.join(" · ");
+}
+
+/**
+ * "Bus · 45 seats · Falcon" — what the vehicle is, as the phone list shows it.
+ * A model already said by the type ("Traveller" on a Tempo Traveller) is left out.
+ */
+export function vehicleSpecLine(v: Vehicle): string {
+  const type = getVehicleTypeLabel(v.vehicle_type);
+  const model = v.model || v.company || null;
+  const repeats = !!model && !!type && type.toLowerCase().includes(model.trim().toLowerCase());
+  return [type, v.seating_capacity ? `${v.seating_capacity} seats` : null, repeats ? null : model]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * The paper that needs doing, coloured by how urgent it is. Nothing when the
+ * papers are fine: a quiet row means all is well. "No paper dates yet" when
+ * none were entered, since that is a gap to fill.
+ */
+export function vehiclePapersLine(v: Vehicle, today: string): { content: string; tone: "danger" | "warning" | "muted" } | null {
+  const doc = urgentDoc(v);
+  if (!doc) return { content: "No paper dates yet", tone: "muted" };
+  // A week or less left is red, like an expired paper.
+  if (doc.status === "expired") return { content: `${doc.name} expired ${dayMonth(doc.end!)}`, tone: "danger" };
+  if (doc.status === "expiring_soon")
+    return { content: `${doc.name} ends ${dayMonth(doc.end!)}`, tone: daysUntil(doc.end!, today) <= URGENT_DAYS ? "danger" : "warning" };
+  return null;
+}
+
+/** The status beside a vehicle's number on a phone row: only when it is not running. */
+export function vehicleRowStatus(v: Vehicle): { label: string; variant: NonNullable<BadgeProps["variant"]> } | null {
+  return v.status === "Active" ? null : vehicleStatusBadge(v);
+}
+
+/** The status badge on the right: running, in the workshop, or standing. */
+export function vehicleStatusBadge(v: Vehicle): { label: string; variant: NonNullable<BadgeProps["variant"]> } {
+  if (v.status === "Maintenance") return { label: "Maintenance", variant: "warning-subtle" };
+  if (v.status === "Active") return { label: "Active", variant: "success-subtle" };
+  return { label: v.status, variant: "secondary" };
 }

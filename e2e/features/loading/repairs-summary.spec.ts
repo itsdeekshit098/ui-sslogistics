@@ -19,9 +19,9 @@ for (const [screen, viewport] of [
 
     await page.goto("/admin/repair-records");
     const cards = page.getByTestId("repair-records-summary");
-    // A phone shows two tiles (open repairs and what was spent), a desktop three.
+    // A phone shows the navy card: what was spent, then open, fixed and all repairs; a desktop three tiles.
     await expect(cards.getByText(screen === "phone" ? "Spent" : "Total Cost")).toBeVisible();
-    await expect(cards.locator('[data-ui="skeleton"]')).toHaveCount(screen === "phone" ? 2 : 6);
+    await expect(cards.locator('[data-ui="skeleton"]')).toHaveCount(screen === "phone" ? 4 : 6);
 
     await expect.poll(() => held.length).toBe(1);
     await held[0].fulfill({

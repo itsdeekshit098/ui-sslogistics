@@ -1,5 +1,6 @@
 "use client";
 
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { bankAccountsList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
 import { TruncatedText } from "@ui/components/truncatedText";
@@ -174,26 +175,28 @@ export function BankAccountsPage() {
         description="Our own accounts, so a loan can record which one its EMI mandate debits from."
         primaryAction={
           canEdit
-            ? { label: isMobile ? "Add account" : "Add Account", testId: "bank-accounts-add-btn", onClick: handleAddNew }
+            ? { label: isMobile ? "Add" : "Add Account", testId: "bank-accounts-add-btn", onClick: handleAddNew }
             : undefined
         }
       />
 
       <Box3 className="ss-panel">
-        <Box4>
-          <Box5>
-            <BankAccountsSearchInput
-              data-testid="bank-accounts-search-input"
-              placeholder={isMobile ? "Search bank or number" : "Search by bank, nickname or number..."}
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              icon={<SearchIcon size={16} />}
-              clearable
-              clearLabel="Clear search"
-              onClear={clearSearch}
-            />
-          </Box5>
-        </Box4>
+        <PhoneSearch label="Search bank accounts" active={searchQuery !== ""} onCancel={clearSearch}>
+          <Box4>
+            <Box5>
+              <BankAccountsSearchInput
+                data-testid="bank-accounts-search-input"
+                placeholder={isMobile ? "Search bank or number" : "Search by bank, nickname or number..."}
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                icon={<SearchIcon size={16} />}
+                clearable
+                clearLabel="Clear search"
+                onClear={clearSearch}
+              />
+            </Box5>
+          </Box4>
+        </PhoneSearch>
 
         <Box6>
           {error ? (
@@ -230,19 +233,13 @@ export function BankAccountsPage() {
                       variant="bare"
                       testId={`bank-account-row-${a.id}`}
                       icon={<LandmarkIcon size={20} />}
-                      tone={a.is_active ? "primary" : "neutral"}
-                      title={a.nickname?.trim() || a.bank_name}
+                      tone={a.is_active ? "teal" : "neutral"}
+                      title={`${a.nickname?.trim() || a.bank_name} ··${a.account_number.slice(-4)}`}
                       lines={[
-                        `${a.nickname?.trim() ? `${a.bank_name} · ` : ""}${getAccountTypeLabel(a.account_type)} ••${a.account_number.slice(-4)}`,
-                        a.entities?.name,
+                        [a.nickname?.trim() ? a.bank_name : null, a.entities?.name, a.is_active ? null : "not active"].filter(Boolean).join(" · "),
+                        loans > 0 ? `Auto debit for ${loans === 1 ? "1 loan" : `${loans} loans`}` : null,
                       ]}
-                      badge={
-                        !a.is_active
-                          ? { label: "Inactive", variant: "secondary" }
-                          : loans > 0
-                            ? { label: loans === 1 ? "1 loan" : `${loans} loans`, variant: "secondary" }
-                            : null
-                      }
+                      badge={{ label: getAccountTypeLabel(a.account_type), variant: "secondary" }}
                     />
                   );
                 }}

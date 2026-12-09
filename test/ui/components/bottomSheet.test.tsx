@@ -83,7 +83,8 @@ describe("BottomSheet styles", () => {
     expect(css.bottom).toBe("0");
     expect(css["max-height"]).toBe("92dvh");
     expect(css["border-top-left-radius"]).toBe("var(--m-radius-sheet)");
-    expect(css["background-color"]).toBe("var(--card)");
+    // v2: the sheet is the page's grey; its parts sit on it in white cards.
+    expect(css["background-color"]).toBe("var(--background)");
     const backdrop = document.querySelector('[data-ui="bottom-sheet-backdrop"]')!;
     expect(styleOf(backdrop)["background-color"]).toBe("var(--overlay-background)");
     expect(Number(styleOf(backdrop)["z-index"])).toBeLessThan(Number(css["z-index"]));
@@ -98,11 +99,14 @@ describe("BottomSheet styles", () => {
 });
 
 describe("BottomSheet close button", () => {
-  it("pulls 4px into the header's right padding with a valid negative margin", async () => {
-    // Regression: `-var(--space-1)` is invalid CSS and was silently dropped,
-    // moving the close icon 4px.
+  it("is the 40px round white × every phone sheet has, on the header's edge", async () => {
     render(<BottomSheet open onClose={() => {}} title="Sheet">x</BottomSheet>);
     const close = await screen.findByRole("button", { name: "Close" });
-    expect(styleOf(close)["margin-right"]).toBe("calc(var(--space-1) * -1)");
+    const css = styleOf(close);
+    expect(css.height).toBe("var(--space-10)");
+    expect(css.width).toBe("var(--space-10)");
+    expect(css["border-radius"]).toBe("9999px");
+    expect(css["background-color"]).toBe("var(--card)");
+    expect(css["margin-right"]).toBeUndefined();
   });
 });

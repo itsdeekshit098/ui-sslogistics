@@ -8,6 +8,12 @@ export const List = styled.div`
     flex-direction: column;
     min-width: 12rem;
     padding-block: ${space[0.5]};
+    /* In a phone's bottom sheet: one white card on the sheet's page colour. */
+    [data-ui="bottom-sheet"] & {
+      padding: ${space[2]};
+      border-radius: var(--m-radius-card);
+      background-color: ${color.card};
+    }
   }
 `;
 

@@ -24,22 +24,31 @@ interface VehicleDocs {
   fc_end_date: string | null;
 }
 
-/** Active vehicles, all vehicles, and insurance/FC papers expiring (next 30 days) or expired. */
+/**
+ * Active vehicles, all vehicles, insurance/FC papers expiring (next 30 days)
+ * or expired, and how many vehicles have at least one such paper.
+ */
 export function vehicleCounts(vehicles: VehicleDocs[], today: string, cutoff: string) {
   let expiring = 0;
   let expired = 0;
+  let papersDue = 0;
   for (const v of vehicles) {
+    let due = false;
     for (const date of [v.insurance_end_date, v.fc_end_date]) {
       const status = computeExpiryStatus(date, today, cutoff);
       if (status === "expired") expired += 1;
       else if (status === "expiring_soon") expiring += 1;
+      else continue;
+      due = true;
     }
+    if (due) papersDue += 1;
   }
   return {
     active: vehicles.filter((v) => v.status === "Active").length,
     total: vehicles.length,
     expiring,
     expired,
+    papersDue,
   };
 }
 

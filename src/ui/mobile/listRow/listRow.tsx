@@ -6,6 +6,7 @@ import { ChevronRightIcon, PhoneIcon } from "../../icons";
 import { IconTile } from "../iconTile";
 import { Actions, Amount, Aside, Body, Call, Chevron, Line, Main, Root, Side, Title } from "./listRow.styles";
 import type { ListRowLine, ListRowProps } from "./listRow.types";
+import { keepParts } from "../../utils/keepParts";
 
 function isLine(line: ListRowLine | ReactNode): line is ListRowLine {
   return typeof line === "object" && line !== null && !isValidElement(line) && "content" in line;
@@ -78,7 +79,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
             $tone={l.tone ?? "muted"}
             $clamp={!!l.clamp}
           >
-            {l.content}
+            {l.clamp ? l.content : keepParts(l.content)}
           </Line>
         ))}
       </Body>

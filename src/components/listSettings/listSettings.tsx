@@ -12,6 +12,8 @@ import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Badge } from "@ui/components/badge";
 import { Tabs, tabPanelProps } from "@ui/components/tabs";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui/components/select";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Card, CardDescription, CardHeader } from "@ui/components/card";
 import type { LookupOption } from "@/components/lookupSelect";
 import { Box2, Box3, Box4, Row, Row2, Row3, Row4, Row5, StyledButton, StyledCardContent, StyledList, Text2, LoadingRows } from "./listSettings.styled";
@@ -30,6 +32,7 @@ const CATEGORIES = [
 ];
 
 export function ListSettings() {
+  const isMobile = useIsMobile();
   const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].key);
   // include_inactive so switched-off options remain manageable here, even
   // though the pickers elsewhere hide them.
@@ -130,15 +133,31 @@ export function ListSettings() {
       </CardHeader>
 
       <StyledCardContent>
-        <Tabs
-          idPrefix="lists"
-          items={CATEGORIES}
-          value={activeCategory}
-          onValueChange={setActiveCategory}
-        />
+        {/* Five lists don't fit a phone's width as tabs: there it is a picker. */}
+        {isMobile ? (
+          <Select value={activeCategory} onValueChange={setActiveCategory}>
+            <SelectTrigger aria-label="List" data-testid="lists-picker">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {CATEGORIES.map((c) => (
+                <SelectItem key={c.key} value={c.key}>
+                  {c.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <Tabs
+            idPrefix="lists"
+            items={CATEGORIES}
+            value={activeCategory}
+            onValueChange={setActiveCategory}
+          />
+        )}
 
         <Box2
-          {...tabPanelProps(activeCategory, "lists")}
+          {...(isMobile ? {} : tabPanelProps(activeCategory, "lists"))}
         >
           <Row2>
             <Input

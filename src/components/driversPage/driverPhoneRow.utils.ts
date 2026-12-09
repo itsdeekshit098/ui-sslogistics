@@ -42,3 +42,28 @@ export function driverFactsLine(driver: Pick<Driver, "place" | "dl_number">, mar
   const facts = [driver.place, special ?? (driver.dl_number ? `DL ${driver.dl_number}` : null)].filter(Boolean);
   return facts.length ? facts.join(" · ") : null;
 }
+
+/** "98480 11001": a ten-digit Indian mobile number split as people say it. */
+export function spacedPhone(phone: string | null | undefined): string | null {
+  if (!phone) return null;
+  const digits = phone.replace(/\D/g, "");
+  const local = digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+  return local.length === 10 ? `${local.slice(0, 5)} ${local.slice(5)}` : phone;
+}
+
+/** "Medchal · 98480 11001" */
+export function driverPlaceLine(driver: Pick<Driver, "place" | "phone">): string | null {
+  const parts = [driver.place, spacedPhone(driver.phone)].filter(Boolean);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+/** How the driver is paid and how many shifts they run: "Monthly · 3 shifts", "Paid per trip", "Not active". */
+export function driverPayLine(
+  driver: Pick<Driver, "is_active">,
+  mark: Pick<AttendanceDayDriver, "pay_type" | "shift_count"> | undefined,
+): { content: string; tone: "muted" | "primary" } | null {
+  if (!driver.is_active) return { content: "Not active", tone: "muted" };
+  if (!mark) return null;
+  if (mark.pay_type === "PER_TRIP") return { content: "Paid per trip", tone: "primary" };
+  return { content: `Monthly · ${mark.shift_count} ${mark.shift_count === 1 ? "shift" : "shifts"}`, tone: "muted" };
+}

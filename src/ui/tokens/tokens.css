@@ -229,6 +229,11 @@
   --m-text-tertiary: #7a849c;
   --m-tile-soft: #f6f8fb;
   --m-seg-track: #e7ebf1;
+  /* The selected segment's card, which slides between segments on a phone */
+  --m-seg-thumb: var(--card);
+  --m-seg-thumb-edge: transparent;
+  --m-seg-thumb-shadow: 0 1px 3px rgb(11 21 51 / 0.12);
+  --m-seg-slide: 260ms;
   --m-unread: #f97316;
 
   /* The bottom bar: a floating navy pill with a raised "+" */
@@ -496,7 +501,10 @@
     --m-nav-shadow: 0 14px 30px rgb(0 0 0 / 0.5);
     --m-fab-shadow: 0 10px 22px rgb(0 0 0 / 0.5);
     --m-tile-soft: #273449;
-    --m-seg-track: #0f172a;
+    --m-seg-track: rgb(148 163 184 / 0.14);
+    --m-seg-thumb: #334155;
+    --m-seg-thumb-edge: rgb(255 255 255 / 0.1);
+    --m-seg-thumb-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
     --m-text-tertiary: #94a3b8;
     --m-raised-shadow: none;
   }
@@ -522,7 +530,10 @@
     --m-nav-shadow: 0 14px 30px rgb(0 0 0 / 0.5);
     --m-fab-shadow: 0 10px 22px rgb(0 0 0 / 0.5);
     --m-tile-soft: #273449;
-    --m-seg-track: #0f172a;
+    --m-seg-track: rgb(148 163 184 / 0.14);
+    --m-seg-thumb: #334155;
+    --m-seg-thumb-edge: rgb(255 255 255 / 0.1);
+    --m-seg-thumb-shadow: 0 1px 2px rgb(0 0 0 / 0.45);
     --m-text-tertiary: #94a3b8;
     --m-raised-shadow: none;
   }

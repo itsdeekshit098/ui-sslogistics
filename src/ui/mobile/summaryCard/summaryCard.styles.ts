@@ -120,3 +120,24 @@ export const Alert = styled.p`
     overflow-wrap: anywhere;
   }
 `;
+
+/** The red line as a button, when it opens what is overdue. */
+export const AlertButton = styled(Alert).attrs({ as: "button", type: "button" })`
+  @layer ui {
+    width: 100%;
+    border: 0;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+
+    & > span {
+      flex: 1;
+    }
+
+    &:focus-visible {
+      outline: 2px solid ${color.ring};
+      outline-offset: 2px;
+    }
+  }
+`;

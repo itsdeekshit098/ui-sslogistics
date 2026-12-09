@@ -27,8 +27,10 @@ describe("SalaryPhoneSummary", () => {
     } as SalarySheet;
     render(<SalaryPhoneSummary sheet={sheet} />);
     const summary = screen.getByTestId("salaries-summary");
-    expect(within(summary).getByText("Salaries and trip pay").nextSibling?.textContent).toBe("₹36,000");
-    expect(within(summary).getByText("Absence cuts").nextSibling?.textContent).toBe("− ₹2,000");
-    expect(within(summary).getByText("Advances and deductions").nextSibling?.textContent).toBe("− ₹1,500");
+    // Each tile is its figure over a short label.
+    const tile = (label: string) => within(summary).getByText(label).parentElement?.textContent?.replace(label, "");
+    expect(tile("salary + trips")).toBe("₹36,000");
+    expect(tile("absences")).toBe("− ₹2,000");
+    expect(tile("advances")).toBe("− ₹1,500");
   });
 });

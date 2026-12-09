@@ -21,6 +21,11 @@ import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { AttendanceDayList } from "./attendanceDayList";
 import { AttendanceMonthView } from "./attendanceMonthView";
 import { AttendanceRollCall } from "./attendanceRollCall";
+import { PhoneBulkCard, PhoneDayCard, PhoneFilterChips, PhoneMonthHead } from "./attendancePhone";
+import { DaySub, DayTitle, PhoneExport, Root as PhoneRoot } from "./attendancePhone.styled";
+import { PhoneBarSlot } from "@ui/components/floatingActionButton";
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
+import { Spinner } from "@ui/components/spinner";
 import {
   SHIFTS,
   type AttendanceDay,
@@ -28,10 +33,12 @@ import {
   type AttendanceMark,
   type AttendanceMonth,
   type SaveAttendancePayload,
+  type ShiftCount,
 } from "./attendancePage.types";
 import {
   fullDayFor,
   addMonths,
+  daysAgoLabel,
   formatDayLabel,
   formatMonthShort,
   formatWeekday,
@@ -42,7 +49,7 @@ import {
 } from "./attendancePage.utils";
 import { Calendar } from "@ui/components/datePicker";
 import { Popover } from "@ui/components/popover";
-import { DateLabel, AttendanceMonthInput, AttendanceSaveBar2, AttendanceSearchInput, Box10, Box11, Box4, Box5, Box6, Box7, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Pressable, Row, Row10, Row11, Row12, Row13, Row3, Row4, Row5, Row6, Row7, Row8, Row9, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, StyledStepper } from "./attendancePage.styled";
+import { DateLabel, AttendanceMonthInput, AttendanceSaveBar2, AttendanceSearchInput, Box10, Box11, Box4, Box5, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Row, Row10, Row11, Row12, Row13, Row3, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text7, Text8, StyledStepper } from "./attendancePage.styled";
 
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
@@ -99,10 +106,11 @@ export function AttendancePage() {
   const [search, setSearch] = useState("");
   // Phones keep the search field folded behind an icon so the pinned header
   // stays short; desktop always shows it.
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [shiftCountDriver, setShiftCountDriver] = useState<AttendanceDay["drivers"][number] | null>(
-    null,
-  );
+  const [shiftCountDriver, setShiftCountDriver] = useState<{
+    driver_id: number;
+    name: string;
+    shift_count: ShiftCount;
+  } | null>(null);
 
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -495,6 +503,57 @@ export function AttendancePage() {
     </StyledStepper>
   );
 
+  const fillFullDay = () =>
+    fillUnmarked((d) =>
+      d.pay_type === "PER_TRIP" ? { shifts: [], status: "PRESENT" } : fullDayFor(d.shift_count),
+    );
+  const fillAbsent = () => fillUnmarked(() => ({ shifts: [], status: "ABSENT" }));
+  const fillYesterday = () =>
+    fillUnmarked((d) => (d.previous && isMarked(d.previous) ? d.previous : null));
+
+  // Phones: one full-width row of filters with counts; shift filters stay on desktop.
+  const phoneChips = [
+    { key: "all" as AttendanceFilter, label: "All", count: counts.total as number | undefined },
+    { key: "unmarked" as AttendanceFilter, label: "Not marked", count: counts.unmarked as number | undefined },
+    { key: "off" as AttendanceFilter, label: "Off", count: (counts.absent + counts.leave) as number | undefined },
+  ].map((item) => (dayLoading ? { ...item, count: undefined } : item));
+
+  const phoneDateControl = (
+    <>
+      <DateLabel
+        type="button"
+        ref={isMobile ? setDateAnchor : undefined}
+        data-testid="attendance-date-input"
+        aria-label={`Choose date, ${formatDayLabel(day.date)} selected`}
+        aria-haspopup="dialog"
+        aria-expanded={calendarOpen}
+        disabled={saving}
+        onClick={() => setCalendarOpen((open) => !open)}
+      >
+        <DayTitle>{formatDayLabel(day.date)}</DayTitle>
+        <DaySub $today={isToday}>{daysAgoLabel(day.date, today)}</DaySub>
+      </DateLabel>
+      <Popover
+        open={isMobile && calendarOpen && !saving}
+        onOpenChange={setCalendarOpen}
+        anchor={dateAnchor}
+        width={288}
+        minRoom={320}
+      >
+        <Calendar
+          value={day.date}
+          today={today}
+          max={today}
+          autoFocus
+          onSelect={(date) => {
+            setCalendarOpen(false);
+            goToDate(date);
+          }}
+        />
+      </Popover>
+    </>
+  );
+
   const bulkActions = day.editable && counts.unmarked > 0 && (
     <>
       <Button
@@ -581,7 +640,12 @@ export function AttendancePage() {
     />
   ) : (
     <LoadingOverlay busy={monthLoading}>
-      <AttendanceMonthView data={visibleMonth} isMobile={isMobile} onOpenDay={goToDate} />
+      <AttendanceMonthView
+        data={visibleMonth}
+        isMobile={isMobile}
+        onOpenDay={goToDate}
+        onEditShiftCount={canSetShifts ? setShiftCountDriver : undefined}
+      />
     </LoadingOverlay>
   );
 
@@ -589,12 +653,10 @@ export function AttendancePage() {
     <Box4>
       <AttendanceSearchInput
         data-testid="attendance-search-input"
-        placeholder="Search driver or place..."
+        placeholder={isMobile ? "Search driver or place" : "Search driver or place..."}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         disabled={saving}
-        // Phones open the field from the search icon, so focus goes with it.
-        autoFocus={isMobile}
         icon={<SearchIcon size={16} />}
         clearable
         clearLabel="Clear search"
@@ -611,6 +673,7 @@ export function AttendancePage() {
         saving || exporting || monthLoading || !monthData || monthData.drivers.length === 0
       }
       onClick={() => exportMonth(activeMonth)}
+      loading={exporting}
       icon={<DownloadIcon size={16} />}
     >
       {exporting ? "Preparing…" : "Export for wages"}
@@ -622,108 +685,94 @@ export function AttendancePage() {
       <PageHeader title="Attendance" description="Who drove which shift, day by day." />
 
       {isMobile ? (
-        <Box6>
-          {/* Pinned while the list scrolls: where you are, how far along,
-              and the counts — which are also the filter. */}
-          {/* -top-4 / -mt-4: the scrolling <main> has 1rem of padding, and a
-              sticky child is held inside that padding — at top-0 the list
-              showed through a 16px gap above this bar. */}
-          <Box7>
-            {/* Search opens in place of this row rather than adding one
-                below it, so the header keeps its height and the list
-                doesn't jump. */}
-            {searchOpen ? (
-              <Row3>
-                {searchField}
-                <Pressable
-                  type="button"
-                  disabled={saving}
-                  onClick={() => {
-                    setSearch("");
-                    setSearchOpen(false);
-                  }}
-                >
-                  Cancel
-                </Pressable>
-              </Row3>
-            ) : (
-              <Row4>
-                {view === "day" ? dateStepper : monthStepper}
-                <Row5>
-                  <Row6
-                    type="button"
-                    aria-label="Search drivers"
-                    disabled={saving}
-                    onClick={() => setSearchOpen(true)}
-                  >
-                    <SearchIcon size={18} />
-                  </Row6>
-                  <StyledSegmentedControl
-                    idPrefix="attendance-view"
-                    items={[
-                      { key: "day", label: "Day" },
-                      { key: "month", label: "Month" },
-                    ]}
-                    value={view}
-                    onValueChange={changeView}
-                    disabled={saving}
-                  />
-                </Row5>
-              </Row4>
-            )}
-
-            {view === "day" && (
-              <>
-                <AttendanceRollCall
-                  compact
-                  loading={dayLoading}
-                  counts={counts}
-                  filter={filter}
-                  onFilter={setFilter}
-                  disabled={saving}
-                />
-                {/* The same control as Day / Month, stretched edge to edge. Cells
-                    share the row evenly while they fit; the seventh chip
-                    (Holiday, only on a day someone is off) can push past
-                    a narrow screen, so the row scrolls rather than
-                    squeezing a label into its neighbour. */}
-                <Row7
-                  idPrefix="attendance-filter"
-                  items={chips}
-                  value={filter}
-                  onValueChange={(key) => setFilter(key as AttendanceFilter)}
-                  disabled={saving}
-                />
-              </>
-            )}
-          </Box7>
+        <PhoneRoot>
+          <PhoneBarSlot>
+            <StyledSegmentedControl
+              idPrefix="attendance-view"
+              items={[
+                { key: "day", label: "Day" },
+                { key: "month", label: "Month" },
+              ]}
+              value={view}
+              onValueChange={changeView}
+              disabled={saving}
+            />
+          </PhoneBarSlot>
+          <PhoneSearch
+            label="Search drivers"
+            active={search !== ""}
+            onCancel={() => setSearch("")}
+            disabled={saving}
+            testId="attendance-search-phone"
+          >
+            {searchField}
+          </PhoneSearch>
 
           {view === "day" ? (
-            <LoadingOverlay busy={dayLoading}>
-              <Box6>
-                {dayError && <Paragraph3>{dayError}</Paragraph3>}
-                {readOnlyNote}
-                {bulkActions && (
-                  <Row8>
-                    <Text6>{counts.unmarked} left</Text6>
-                    {bulkActions}
-                  </Row8>
-                )}
-                {dayBody}
-              </Box6>
-            </LoadingOverlay>
+            <>
+              <PhoneDayCard
+                dateControl={phoneDateControl}
+                date={day.date}
+                today={today}
+                onPick={goToDate}
+                onPrevious={() => goToDate(addDays(day.date, -1))}
+                onNext={() => goToDate(addDays(day.date, 1))}
+                nextDisabled={isToday}
+                disabled={saving}
+                counts={counts}
+                loading={dayLoading}
+              />
+              <PhoneFilterChips
+                items={phoneChips}
+                value={filter}
+                onChange={setFilter}
+                disabled={saving}
+              />
+              <LoadingOverlay busy={dayLoading}>
+                <PhoneRoot>
+                  {dayError && <Paragraph3>{dayError}</Paragraph3>}
+                  {readOnlyNote}
+                  {day.editable && counts.unmarked > 0 && (
+                    <PhoneBulkCard
+                      unmarked={counts.unmarked}
+                      disabled={saving}
+                      yesterdayDisabled={copyableFromYesterday === 0}
+                      onFullDay={fillFullDay}
+                      onAbsent={fillAbsent}
+                      onYesterday={fillYesterday}
+                    />
+                  )}
+                  {dayBody}
+                </PhoneRoot>
+              </LoadingOverlay>
+            </>
           ) : (
-            <Box6>
-              {exportButton && (
-                <Row9>
-                  {exportError && <Text7>{exportError}</Text7>}
-                  {exportButton}
-                </Row9>
-              )}
+            <PhoneRoot>
+              <PhoneMonthHead
+                label={formatMonth(activeMonth)}
+                onPrevious={() => openMonth(addMonths(activeMonth, -1))}
+                onNext={() => openMonth(addMonths(activeMonth, 1))}
+                nextDisabled={activeMonth >= today.slice(0, 7)}
+                disabled={saving}
+                action={
+                  canExport && (
+                    <PhoneExport
+                      type="button"
+                      data-testid="attendance-export-btn"
+                      disabled={saving || exporting || monthLoading || !monthData || monthData.drivers.length === 0}
+                      onClick={() => exportMonth(activeMonth)}
+                    >
+                      {exporting ? <Spinner size="sm" /> : <DownloadIcon size={18} />}
+                      {exporting ? "Preparing…" : "Export for wages"}
+                    </PhoneExport>
+                  )
+                }
+              />
+              {exportError && <Text7>{exportError}</Text7>}
               {monthBody}
-            </Box6>
+            </PhoneRoot>
           )}
-        </Box6>
+        </PhoneRoot>
       ) : (
         <>
           {view === "day" && (
@@ -898,7 +947,7 @@ export function AttendancePage() {
 
       <ShiftCountModal
         driver={shiftCountDriver}
-        month={day.date.slice(0, 7)}
+        month={view === "month" ? activeMonth : day.date.slice(0, 7)}
         onClose={() => setShiftCountDriver(null)}
         onSaved={() => {
           // The count changes what a full day is, so both views are stale.

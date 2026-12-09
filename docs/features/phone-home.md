@@ -10,7 +10,7 @@ What a person sees first on a phone (below 768px): today's figures and the work 
 |---|---|---|---|
 | Bottom bar | Home, Trips, "+", Attendance, More | Same | Home, "+", Attendance, More (no Trips page) |
 | Add new ("+") | All eight | Book a trip, Record a completed trip, Add diesel fill, Log a repair | Add diesel fill |
-| Today figures | Trips on road, attendance marked, vehicles active, diesel this month | No attendance figure (only admins mark) | Diesel this month |
+| Today figures | Trips to close, attendance marked, vehicles active, vehicles with insurance or FC due | No attendance figure (only admins mark) | Diesel this month |
 | Needs you today | Papers, EMIs, trips to close, drivers not marked, trips with no driver | No EMIs, no attendance | Nothing |
 | Money and Coming up | Both | Coming up only | Neither |
 | Search | Trips, Vehicles, Drivers, Clients, Loans | Trips, Vehicles, Drivers | No lists to search |
@@ -23,7 +23,7 @@ The server decides every figure; a figure a role may not see comes back as `null
 
 **Add new.** "+" opens a sheet of eight rows, each with what the form asks for: Book a trip, Record a completed trip, Mark attendance, Add diesel fill, Log a repair, Client payment or bill, EMI payment, Salary advance. Booking, a completed trip, a diesel fill and a repair open their form at once; the others open the page that holds the form.
 
-**Home.** A navy header with the SS logo, the bell, the date and role, "Good morning, <first name>" and a search box. Under it, the Today card overlaps the header: four figure tiles that open their module. Then four quick actions (Book trip, Attendance, Diesel, Done trip), Needs you today (one row per kind of waiting work, with a button: Renew, Pay, Close, Mark, Assign, or "Nothing waiting"), Money (what clients owe, loans left and what is overdue) and Coming up (the next three trips, with "No driver yet" where none is set).
+**Home.** A navy header with the SS logo, the bell and a search box (no greeting, date or role). Under it, the Today card overlaps the header: four figure tiles that open their module. Trips counts the trips waiting to be closed and opens Trips on To close; Insurance / FC counts the vehicles with either paper ended or ending in the next 30 days (red while any are, green at none) and opens Vehicles showing only those. Then four quick actions (Book trip, Attendance, Diesel, Done trip), Needs you today (one row per kind of waiting work, with a button: Renew, Pay, Close, Mark, Assign, or "Nothing waiting"), Money (what clients owe, loans left and what is overdue) and Coming up (the next three trips, with "No driver yet" where none is set).
 
 **More.** A large "More" title, the person (initials, name, role, email), then every module as tiles in Operations, Money and Admin, as on the desktop sidebar and for the same roles, with red counts. Then install, the theme (Auto, Light, Dark), sign out and the version line.
 
@@ -44,6 +44,7 @@ The server decides every figure; a figure a role may not see comes back as `null
 - "Trips to close" counts confirmed trips that started before today, exactly as the Trips screen's To close tab does.
 - "Papers due" are insurance and FC ending in the next 30 days (India's date); "expired" ones ended before today.
 - Attendance counts only active, monthly-paid drivers; per-trip drivers are never "not marked".
+- While the figures load, Home is already whole: the role's Today tiles with grey placeholders for the numbers, and placeholder rows in each section the role will see. Nothing jumps in later.
 - If the figures fail to load, Home says so with Try again; the bar and More then show no counts.
 
 ## Where it lives

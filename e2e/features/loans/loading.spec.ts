@@ -88,7 +88,7 @@ test("on a phone the calendar is a month grid; tapping a date narrows the list t
   await page.clock.setFixedTime(new Date("2026-12-04T06:30:00Z"));
   const held = await holdCalendar(page);
   await page.goto("/admin/loans");
-  await page.getByRole("tab", { name: "EMI calendar" }).click();
+  await page.getByRole("radio", { name: "Calendar" }).click();
   await expect(page.getByTestId("loans-calendar-loading")).toBeVisible();
 
   await expect.poll(() => held.size).toBe(1);

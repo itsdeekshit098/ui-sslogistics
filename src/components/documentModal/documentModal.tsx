@@ -2,16 +2,29 @@ import { useState } from "react";
 import { DatePicker } from "@ui/components/datePicker";
 import { todayInIndia } from "@/lib/dateOnly";
 import { callApi } from "@/lib/callApi";
-import { Modal, ModalDescription, ModalHeader, ModalTitle } from "@ui/components/modal";
+import { Modal, ModalBody, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "@ui/components/modal";
+import { Alert } from "@ui/components/alert";
+import { Button } from "@ui/components/button";
+import { FormCard } from "@ui/components/formCard";
+import { FormField } from "@ui/components/formField";
+import { ListRow } from "@ui/mobile/listRow";
+import { CameraIcon, EyeIcon, FileTextIcon, UploadCloudIcon } from "@ui/icons";
+import { formatDate } from "@/lib/format";
+import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
 import { Trash2Icon } from "@ui/icons";
 import { DocumentModalProps } from "./documentModal.types";
 import { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import { Skeleton } from "@ui/components/skeleton";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
-import { DocumentPreviewModal } from "@/components/documentPreviewModal";
+import { DocumentPreviewModal, vehicleDocumentUrl } from "@/components/documentPreviewModal";
+import { PhoneDownloadLink } from "@/components/phoneViewerHead";
 import { Box } from "@ui/components/box";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { getVehicleTypeLabel } from "@/components/vehiclesPage/vehiclesPage.utils";
+import { daysUntil } from "@/components/vehicleDetailPage/vehicleDetailPhone.utils";
+import { PapersPhone } from "./papersPhone";
 import { Text } from "@ui/components/text";
-import { Box2, Box3, Box4, ComponentsDocumentModalDocumentModalButton1, ComponentsDocumentModalDocumentModalButton2, Grid, Paragraph2, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, StyledFileInput, StyledModalContent, StyledUploadCloudIcon, Text2, StyledEyeIcon } from "./documentModal.styled";
+import { Box2, Box3, Box4, ComponentsDocumentModalDocumentModalButton1, ComponentsDocumentModalDocumentModalButton2, Grid, Paragraph2, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, StyledFileInput, StyledModalContent, StyledUploadCloudIcon, Text2, StyledEyeIcon, UploadChoices, UploadChoice, DateGrid, DeleteButton, DeleteNote, FileHead, FileTile, FileKind, FileText, FileTitle, FileLine, FileButtons, CardHeading } from "./documentModal.styled";
 
 interface DocumentApiResponse {
   error?: string;
@@ -28,6 +41,7 @@ export function DocumentModal({
   onClose,
   vehicle,
   onUpdate,
+  only,
 }: DocumentModalProps) {
   const [loadingFields, setLoadingFields] = useState<string[]>([]);
   const [localVehicle, setLocalVehicle] = useState<Vehicle | null>(vehicle);
@@ -36,6 +50,18 @@ export function DocumentModal({
     filePath: string;
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const isMobile = useIsMobile();
+  /** On a phone, the paper picked from the Papers sheet, opened in its own sheet. */
+  const [picked, setPicked] = useState<string | null>(null);
+  if (!isOpen && picked) setPicked(null);
+  /** On one paper's sheet, the upload view of a paper already on file (Renew, Replace file). */
+  const [renewing, setRenewing] = useState(false);
+  const shownKey = only ?? picked;
+  const [renewingFor, setRenewingFor] = useState(shownKey);
+  if (renewingFor !== shownKey) {
+    setRenewingFor(shownKey);
+    setRenewing(false);
+  }
 
   /** State for the in-app document preview modal. */
   const [previewFile, setPreviewFile] = useState<{
@@ -59,20 +85,22 @@ export function DocumentModal({
     {
       key: "fc_url",
       label: "Fitness Certificate (FC)",
+      short: "FC",
       dateFields: { start: "fc_start_date", end: "fc_end_date" } as const,
     },
     {
       key: "insurance_url",
       label: "Insurance",
+      short: "insurance",
       dateFields: {
         start: "insurance_start_date",
         end: "insurance_end_date",
       } as const,
     },
-    { key: "rc_url", label: "Registration (RC)" },
-    { key: "permit_url", label: "Permit" },
-    { key: "pollution_url", label: "Pollution (PUC)" },
-    { key: "tax_url", label: "Road Tax" },
+    { key: "rc_url", label: "Registration (RC)", short: "RC", dateFields: undefined },
+    { key: "permit_url", label: "Permit", short: "permit", dateFields: undefined },
+    { key: "pollution_url", label: "Pollution (PUC)", short: "pollution certificate", dateFields: undefined },
+    { key: "tax_url", label: "Road Tax", short: "road tax", dateFields: undefined },
   ];
 
   const handleDateChange = async (field: string, value: string) => {
@@ -169,6 +197,7 @@ export function DocumentModal({
     }
 
     onUpdate(documentType, resData.filePath); // Pass updated file path to parent
+    setRenewing(false);
   };
 
   const executeDelete = async () => {
@@ -216,6 +245,259 @@ export function DocumentModal({
   };
 
   if (!localVehicle) return null;
+
+  const deleteConfirm = (
+      <ConfirmModal
+        isOpen={!!deleteDocTarget}
+        onClose={() =>
+          (!deleteDocTarget || !loadingFields.includes(deleteDocTarget.key)) &&
+          setDeleteDocTarget(null)
+        }
+        onConfirm={executeDelete}
+        title="Delete Document"
+        description="Are you sure you want to delete this document? This action cannot be undone."
+        confirmText="Delete"
+        isLoading={
+          !!deleteDocTarget && loadingFields.includes(deleteDocTarget.key)
+        }
+      />
+  );
+
+  const singleKey = only ?? (isMobile ? picked : null);
+  const single = singleKey ? docTypes.find((d) => d.key === singleKey) : undefined;
+  // Opened from the Papers sheet, Done goes back to it rather than closing both.
+  const closeSingle = only ? onClose : () => setPicked(null);
+  if (single) {
+    const filePath = localVehicle[single.key as keyof Vehicle] as string | undefined;
+    const isLoading = loadingFields.includes(single.key);
+    const dateValue = (field: string) => (localVehicle[field as keyof Vehicle] as string | undefined) ?? null;
+    const end = single.dateFields ? dateValue(single.dateFields.end) : null;
+    const fileName = filePath?.split("/").pop() ?? "";
+    const isPdf = /\.pdf$/i.test(fileName);
+    const status = single.key === "fc_url" ? localVehicle.fc_status : single.key === "insurance_url" ? localVehicle.insurance_status : null;
+    const left = end ? daysUntil(end, todayInIndia()) : null;
+    const due = Boolean(filePath && end && left !== null && (status === "expired" || status === "expiring_soon"));
+    // A paper on file shows itself first; Renew or Replace file opens the upload.
+    const uploading = !filePath || renewing;
+
+    const dates = single.dateFields && (
+      <DateGrid>
+        {(["start", "end"] as const).map((which) => (
+          <FormField key={which} label={which === "start" ? "Starts" : "Ends"} htmlFor={`doc-${which}`}>
+            {(control) => (
+              <DatePicker
+                {...control}
+                value={dateValue(single.dateFields![which])}
+                disabled={!filePath}
+                today={todayInIndia()}
+                min={MIN_DATE}
+                max={MAX_DATE}
+                clearable
+                onValueChange={(value) => handleDateChange(single.dateFields![which], value ?? "")}
+              />
+            )}
+          </FormField>
+        ))}
+      </DateGrid>
+    );
+
+    return (
+      <Modal open={isOpen} onOpenChange={closeSingle}>
+        <ModalContent data-testid="document-sheet">
+          <ModalHeader>
+            <ModalTitle>{filePath && renewing ? `New ${single.short}` : single.label}</ModalTitle>
+            <ModalDescription>{spacedPlate(localVehicle.vehicle_number)}</ModalDescription>
+          </ModalHeader>
+          <ModalBody>
+            {errorMsg && (
+              <Alert tone="danger" size="sm">
+                {errorMsg}
+              </Alert>
+            )}
+            {due && !renewing && end && left !== null && (
+              <Alert tone={status === "expired" || left <= 7 ? "danger" : "warning"} size="sm">
+                <Text as="strong">
+                  {left < 0 ? `Ended ${-left === 1 ? "yesterday" : `${-left} days ago`}` : left === 0 ? "Ends today" : `Ends in ${left} ${left === 1 ? "day" : "days"}`}
+                </Text>
+                , on {formatDate(end)}. Renew it to add the new one and its dates.
+              </Alert>
+            )}
+
+            {filePath && !renewing && (
+              <FormCard>
+                <FileHead>
+                  <FileTile $pdf={isPdf}>
+                    <FileTextIcon size={22} />
+                    <FileKind>{isPdf ? "PDF" : "IMG"}</FileKind>
+                  </FileTile>
+                  <FileText>
+                    <FileTitle>{fileName}</FileTitle>
+                    <FileLine>{end ? `Valid until ${formatDate(end)}` : "Uploaded"}</FileLine>
+                  </FileText>
+                  <PhoneDownloadLink
+                    href={vehicleDocumentUrl(filePath, true)}
+                    label={`Download ${single.label}`}
+                    testId="document-sheet-download"
+                  />
+                </FileHead>
+                <FileButtons>
+                  <Button variant="tonal" onClick={() => handleView(filePath, single.label)}>
+                    <EyeIcon size={18} />
+                    View
+                  </Button>
+                  <Button variant="outline" onClick={() => setRenewing(true)} data-testid="document-sheet-replace">
+                    <UploadCloudIcon size={18} />
+                    Replace file
+                  </Button>
+                </FileButtons>
+              </FormCard>
+            )}
+
+            {filePath && !renewing && single.dateFields && (
+              <FormCard>
+                <CardHeading level={2}>Valid</CardHeading>
+                {dates}
+                <Paragraph2>Saved as soon as you pick a date.</Paragraph2>
+              </FormCard>
+            )}
+
+            {uploading && filePath && (
+              <FormCard>
+                <ListRow
+                  variant="bare"
+                  icon={<FileTextIcon size={20} />}
+                  tone="danger"
+                  title={fileName}
+                  lines={[end ? `Current · ends ${formatDate(end)}` : "Current"]}
+                  actions={
+                    <Button size="sm" variant="secondary" onClick={() => handleView(filePath, single.label)}>
+                      View
+                    </Button>
+                  }
+                />
+              </FormCard>
+            )}
+            {uploading && (
+              <FormCard>
+                <UploadChoices>
+                  <UploadChoice $busy={isLoading}>
+                    <StyledFileInput
+                      accept="image/*"
+                      capture="environment"
+                      aria-label={`Take a photo of the ${single.short}`}
+                      onChange={(e) => handleUpload(e, single.key)}
+                      disabled={isLoading}
+                    />
+                    <CameraIcon size={20} />
+                    Take photo
+                  </UploadChoice>
+                  <UploadChoice $busy={isLoading}>
+                    <StyledFileInput
+                      accept=".pdf,.png,.jpg,.jpeg"
+                      aria-label={`Choose a file for the ${single.short}`}
+                      onChange={(e) => handleUpload(e, single.key)}
+                      disabled={isLoading}
+                    />
+                    <FileTextIcon size={20} />
+                    {isLoading ? "Uploading…" : "Choose file"}
+                  </UploadChoice>
+                </UploadChoices>
+                {dates}
+                {single.dateFields && (
+                  <Paragraph2>
+                    {filePath
+                      ? "It shows as due 30 days before it ends. Each change is saved at once."
+                      : "Upload the document to set its dates."}
+                  </Paragraph2>
+                )}
+              </FormCard>
+            )}
+
+            {filePath && !renewing && (
+              <>
+                <DeleteButton
+                  variant="outline"
+                  onClick={() => setDeleteDocTarget({ key: single.key, filePath })}
+                  disabled={isLoading}
+                  data-testid="document-sheet-delete"
+                >
+                  <Trash2Icon size={16} />
+                  Delete this paper
+                </DeleteButton>
+                <DeleteNote>
+                  {single.dateFields ? "Its dates are cleared too. " : ""}We ask before deleting.
+                </DeleteNote>
+              </>
+            )}
+          </ModalBody>
+          <ModalFooter>
+            {renewing && filePath ? (
+              <Button variant="secondary" onClick={() => setRenewing(false)} disabled={isLoading}>
+                Cancel
+              </Button>
+            ) : (
+              <Button variant={filePath && single.dateFields ? "secondary" : "default"} onClick={closeSingle} disabled={isLoading}>
+                Done
+              </Button>
+            )}
+            {filePath && !renewing && single.dateFields && (
+              <Button onClick={() => setRenewing(true)} data-testid="document-sheet-renew">
+                Renew
+              </Button>
+            )}
+          </ModalFooter>
+        </ModalContent>
+        {deleteConfirm}
+        {previewFile && (
+          <DocumentPreviewModal
+            isOpen={!!previewFile}
+            onClose={() => setPreviewFile(null)}
+            filePath={previewFile.path}
+            label={previewFile.label}
+          />
+        )}
+      </Modal>
+    );
+  }
+
+  if (isMobile) {
+    return (
+      <Modal open={isOpen} onOpenChange={onClose}>
+        <ModalContent data-testid="papers-sheet">
+          <ModalHeader>
+            <ModalTitle>Papers</ModalTitle>
+            <ModalDescription>
+              {[spacedPlate(localVehicle.vehicle_number), getVehicleTypeLabel(localVehicle.vehicle_type)].filter(Boolean).join(" · ")}
+            </ModalDescription>
+          </ModalHeader>
+          <ModalBody>
+            {errorMsg && (
+              <Alert tone="danger" size="sm">
+                {errorMsg}
+              </Alert>
+            )}
+            <PapersPhone
+              vehicle={localVehicle}
+              today={todayInIndia()}
+              busy={(key) => loadingFields.includes(key)}
+              onView={handleView}
+              onOpen={setPicked}
+              onDelete={(key, filePath) => setDeleteDocTarget({ key, filePath })}
+            />
+          </ModalBody>
+        </ModalContent>
+        {deleteConfirm}
+        {previewFile && (
+          <DocumentPreviewModal
+            isOpen={!!previewFile}
+            onClose={() => setPreviewFile(null)}
+            filePath={previewFile.path}
+            label={previewFile.label}
+          />
+        )}
+      </Modal>
+    );
+  }
 
   return (
     <Modal open={isOpen} onOpenChange={onClose}>
@@ -354,20 +636,7 @@ export function DocumentModal({
         </Box2>
       </StyledModalContent>
 
-      <ConfirmModal
-        isOpen={!!deleteDocTarget}
-        onClose={() =>
-          (!deleteDocTarget || !loadingFields.includes(deleteDocTarget.key)) &&
-          setDeleteDocTarget(null)
-        }
-        onConfirm={executeDelete}
-        title="Delete Document"
-        description="Are you sure you want to delete this document? This action cannot be undone."
-        confirmText="Delete"
-        isLoading={
-          !!deleteDocTarget && loadingFields.includes(deleteDocTarget.key)
-        }
-      />
+{deleteConfirm}
 
       {/* In-app document preview — renders via server-side proxy, never exposes Supabase URLs */}
       {previewFile && (

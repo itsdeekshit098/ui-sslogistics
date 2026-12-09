@@ -97,6 +97,7 @@ export async function GET() {
         drivers_to_mark: attendance ? attendance.toMark : null,
         vehicles_active: fleet ? fleet.active : null,
         vehicles_total: fleet ? fleet.total : null,
+        vehicles_papers_due: fleet ? fleet.papersDue : null,
         diesel_litres_month: sumLitres(diesel.data ?? []),
       },
       needs_you: {

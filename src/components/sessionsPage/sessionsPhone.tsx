@@ -1,13 +1,14 @@
 "use client";
 
+import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { useState } from "react";
 import { DataTable, type RowAction } from "@ui/patterns/dataTable";
-import { StatCard } from "@ui/patterns/statCard";
-import { KeyRoundIcon, LockIcon, LogOutIcon, MonitorIcon, SearchIcon, ShieldCheckIcon, ShieldOffIcon, SmartphoneIcon } from "@ui/icons";
-import { Hint, Tiles } from "@/components/phoneDetail";
+import { Alert } from "@ui/components/alert";
+import { KeyRoundIcon, LogOutIcon, SearchIcon, ShieldCheckIcon, ShieldOffIcon } from "@ui/icons";
+import { Hint } from "@/components/phoneDetail";
 import { ListRow } from "@ui/mobile/listRow";
 import type { SessionUser } from "./sessionsPage.types";
-import { onPhoneOnly, sessionLine } from "./sessionsPhone.utils";
+import { sessionLine } from "./sessionsPhone.utils";
 import { Search, Stack } from "./sessionsPhone.styled";
 
 type Action = "ban" | "unban" | "revoke" | "resetPassword";
@@ -53,22 +54,12 @@ export function SessionsPhone({ users, loading, onAction }: SessionsPhoneProps) 
 
   return (
     <Stack>
-      <Tiles>
-        <StatCard
-          title="Signed in now"
-          loading={loading}
-          value={users.filter((u) => !u.isBanned && u.sessions.length > 0).length}
-          icon={<LockIcon size={18} />}
-        />
-        <StatCard
-          title="Banned"
-          loading={loading}
-          value={users.filter((u) => u.isBanned).length}
-          icon={<ShieldOffIcon size={18} />}
-        />
-      </Tiles>
+      <Alert tone="info" icon={<ShieldCheckIcon size={18} />} data-testid="sessions-rule">
+        Admins can be signed in on 2 devices, everyone else on 1. A new sign-in ends the oldest one.
+      </Alert>
+      <PhoneSearch label="Search people" active={query !== ""} onCancel={() => setQuery("")}>
       <Search
-        placeholder="Search name or email"
+        placeholder="Search user"
         aria-label="Search name or email"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
@@ -77,6 +68,7 @@ export function SessionsPhone({ users, loading, onAction }: SessionsPhoneProps) 
         clearLabel="Clear search"
         onClear={() => setQuery("")}
       />
+      </PhoneSearch>
       <DataTable<SessionUser>
         columns={[{ key: "name", header: "Person", cell: (u) => u.displayName || u.email }]}
         data={shown}
@@ -88,15 +80,15 @@ export function SessionsPhone({ users, loading, onAction }: SessionsPhoneProps) 
           <ListRow
             variant="bare"
             testId={`session-user-${u.id}`}
-            icon={onPhoneOnly(u) ? <SmartphoneIcon size={20} /> : <MonitorIcon size={20} />}
-            tone={u.isBanned ? "danger" : u.sessions.length > 0 ? "primary" : "neutral"}
+            initials={u.displayName || u.email}
+            tone={u.isBanned ? "neutral" : u.sessions.length > 0 ? "primary" : "neutral"}
             title={u.displayName || u.email}
             lines={[sessionLine(u, now)]}
             badge={
               u.isBanned
-                ? { label: "Banned", variant: "destructive-subtle" }
+                ? { label: "Blocked", variant: "destructive-subtle" }
                 : u.sessions.length > 0
-                  ? { label: "Signed in", variant: "success-subtle" }
+                  ? { label: "Active", variant: "success-subtle" }
                   : { label: "Signed out", variant: "secondary" }
             }
           />

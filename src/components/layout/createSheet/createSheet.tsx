@@ -1,5 +1,7 @@
 "use client";
 
+import { SheetCard } from "./createSheet.styled";
+
 import Link from "next/link";
 import { BottomSheet } from "@ui/components/bottomSheet";
 import { ListRow } from "@ui/mobile/listRow";
@@ -19,6 +21,7 @@ export function CreateSheet({ open, onClose }: CreateSheetProps) {
   const items = createItemsFor(CREATE_ITEMS, userRole as UserRole | null);
   return (
     <BottomSheet open={open} onClose={onClose} title="Add new">
+      <SheetCard>
       {items.map(({ id, label, hint, href, icon: Icon, tone }) => (
         <ListRow
           key={id}
@@ -34,6 +37,7 @@ export function CreateSheet({ open, onClose }: CreateSheetProps) {
           testId={`create-sheet-${id}`}
         />
       ))}
+      </SheetCard>
     </BottomSheet>
   );
 }
