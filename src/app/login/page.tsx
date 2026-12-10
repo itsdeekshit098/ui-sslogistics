@@ -24,7 +24,7 @@ function LoginForm() {
       return "You were signed out due to inactivity. Please sign in again.";
     }
     if (reason === "session_expired") {
-      return "Your session ended because this account was signed in on another device. Please sign in again.";
+      return "Your session ended, perhaps because this account was signed in on another device. Please sign in again.";
     }
     return null;
   });

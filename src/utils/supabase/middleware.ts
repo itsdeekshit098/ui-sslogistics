@@ -120,9 +120,14 @@ export async function updateSession(request: NextRequest) {
           { status: 401 },
         );
       }
-      // Not logged in -> Redirect to /login
+      // Not logged in -> Redirect to /login. A leftover sign-in cookie means
+      // the session expired or was ended elsewhere, so sign-in says so.
       const url = request.nextUrl.clone();
       url.pathname = "/login";
+      url.search = "";
+      if (request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"))) {
+        url.searchParams.set("reason", "session_expired");
+      }
       return NextResponse.redirect(url);
     }
 

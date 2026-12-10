@@ -1,0 +1,39 @@
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+
+const getCachedUser = vi.fn();
+vi.mock("@supabase/ssr", () => ({ createServerClient: () => ({}) }));
+vi.mock("@/utils/supabase/userCache", () => ({ getCachedUser: (...a: unknown[]) => getCachedUser(...a) }));
+vi.mock("@/lib/systemSettings", () => ({
+  getMaintenanceStatus: async () => ({ maintenanceMode: false, message: null }),
+}));
+
+import { updateSession } from "@/utils/supabase/middleware";
+
+beforeEach(() => {
+  process.env.NEXT_PUBLIC_SUPABASE_URL = "http://supabase.test";
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY = "anon";
+  getCachedUser.mockReset();
+  getCachedUser.mockResolvedValue(null);
+});
+
+function open(path: string, cookie?: string) {
+  const req = new NextRequest(`http://localhost${path}`, cookie ? { headers: { cookie } } : undefined);
+  return updateSession(req);
+}
+
+describe("a signed-out visit to an admin page", () => {
+  it("goes to sign-in saying the session ended when an old sign-in cookie is left", async () => {
+    const res = await open("/admin/vehicles?tab=all", "sb-abc-auth-token=stale");
+    const to = new URL(res.headers.get("location")!);
+    expect(to.pathname).toBe("/login");
+    expect(to.search).toBe("?reason=session_expired");
+  });
+
+  it("goes to plain sign-in for someone who was never signed in", async () => {
+    const res = await open("/admin/vehicles?tab=all");
+    const to = new URL(res.headers.get("location")!);
+    expect(to.pathname).toBe("/login");
+    expect(to.search).toBe("");
+  });
+});

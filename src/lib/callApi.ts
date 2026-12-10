@@ -41,6 +41,21 @@ export interface CallApiOptions {
   fallbackError?: string;
 }
 
+/**
+ * Sent on `window` the first time an API call answers 401 `SESSION_INVALID`
+ * (the session expired or was ended elsewhere while the page was open).
+ * `AuthProvider` listens, so the admin area leaves for sign-in at once and
+ * smoothly, instead of each screen first drawing its own error.
+ */
+export const SESSION_ENDED_EVENT = "ss:session-ended";
+
+/** Tells the app the session is gone, for a 401 `SESSION_INVALID` from any route but sign-in's own. */
+function noteSessionEnded(url: string, status: number, code: unknown) {
+  if (status !== 401 || code !== "SESSION_INVALID" || typeof window === "undefined") return;
+  if (new URL(url, window.location.href).pathname.startsWith("/api/auth/")) return;
+  window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+}
+
 /** The `fetch` settings for a body: JSON for an object, as-is for a file upload. */
 function bodySettings(body: unknown): RequestInit {
   if (body === undefined) return {};
@@ -78,6 +93,7 @@ export async function callApi<T>(url: string, options: CallApiOptions = {}): Pro
   if (res.ok && (json === null || json.success)) {
     return { ok: true, data: json?.data as T, status: res.status, message: json?.message };
   }
+  noteSessionEnded(url, res.status, json?.code);
   return {
     ok: false,
     error: json?.error || fallbackError,
@@ -110,6 +126,7 @@ export async function downloadFile(
   }
   if (!res.ok) {
     const json = await res.json().catch(() => null);
+    noteSessionEnded(url, res.status, json?.code);
     return { ok: false, error: json?.error || fallbackError, status: res.status, code: json?.code };
   }
 

@@ -29,7 +29,10 @@ for (const path of PAGES) {
     });
     page.on("pageerror", (err) => errors.push(`pageerror: ${err.message}`));
 
-    const response = await page.goto(path, { waitUntil: "networkidle" });
+    // Not "networkidle": on the dev server, code loading and prefetch can keep
+    // the network busy under load (vehicle-owners, a redirect, timed out that
+    // way). The heading below is the real sign the page drew.
+    const response = await page.goto(path, { waitUntil: "load" });
     expect(response?.ok(), `${path} responded ${response?.status()}`).toBeTruthy();
 
     // Every one of these pages renders a top-level heading or page title once
