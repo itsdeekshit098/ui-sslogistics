@@ -44,6 +44,18 @@ beforeEach(() => {
   logActivity.mockReset();
 });
 
+describe("GET /api/repair-records with a bad id", () => {
+  it.each(["vehicle_id=abc", "vehicle_id=1.5", "technician_id=abc"])("answers 400, not 500, for %s", async (query) => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({});
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest(`http://localhost/api/repair-records?${query}`));
+
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("GET /api/repair-records", () => {
   it("rejects when requireUserAuth fails", async () => {
     requireUserAuth.mockRejectedValue(forbiddenError());
@@ -400,6 +412,7 @@ describe("DELETE /api/repair-records", () => {
         { data: { id: 1, vehicle_id: 1, category: "electrical", issues: ["Battery"], status: "Open", cost: 1000 }, error: null },
         { error: null },
       ],
+      repair_parts: [{ data: [], error: null }],
     });
     const { DELETE } = await importRoute();
 
@@ -409,5 +422,22 @@ describe("DELETE /api/repair-records", () => {
     expect(logActivity).toHaveBeenCalledWith(
       expect.objectContaining({ action: "DELETE_REPAIR_RECORD", recordId: 1 }),
     );
+  });
+
+  it("deletes the record's parts with it", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({
+      repair_records: [
+        { data: { id: 1, vehicle_id: 1, category: "electrical", issues: ["Battery"], status: "Open", cost: 1000 }, error: null },
+        { error: null },
+      ],
+      repair_parts: [{ data: [{ id: 7 }], error: null }, { error: null }],
+    });
+    const { DELETE } = await importRoute();
+
+    const res = await DELETE(new NextRequest("http://localhost/api/repair-records?id=1"));
+
+    expect(res.status).toBe(200);
+    expect(supa.callCount("repair_parts")).toBe(2);
   });
 });

@@ -509,6 +509,26 @@ describe("Modal after a refused save", () => {
     expect(scrolled).toHaveBeenCalled();
   });
 
+  it("picks the field highest on screen when the sheet reorders its sections", async () => {
+    render(
+      <Modal open onOpenChange={vi.fn()}>
+        <ModalContent>
+          <ModalTitle>Entry</ModalTitle>
+          <input aria-label="Owner" aria-invalid="true" />
+          <input aria-label="Number" aria-invalid="true" />
+          <ModalFooter>
+            <button type="button">Save</button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>,
+    );
+    const at = (top: number) => () => ({ top }) as DOMRect;
+    screen.getByLabelText("Owner").getBoundingClientRect = at(600);
+    screen.getByLabelText("Number").getBoundingClientRect = at(100);
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await vi.waitFor(() => expect(screen.getByLabelText("Number")).toHaveFocus());
+  });
+
   it("scrolls to a wrong search dropdown without opening it", async () => {
     const scrolled = vi.fn();
     render(

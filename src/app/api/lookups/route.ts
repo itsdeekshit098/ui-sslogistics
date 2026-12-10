@@ -96,7 +96,10 @@ export async function POST(req: Request) {
     // An explicit value is accepted (seeds and scripts use it); the UI only
     // sends a label and lets us derive one.
     const rawValue = typeof body.value === "string" ? body.value.trim() : "";
-    const value = rawValue ? slugifyValue(rawValue) : slugifyValue(label);
+    const slug = rawValue ? slugifyValue(rawValue) : slugifyValue(label);
+    // A bank is stored on the account and shown as it stands, so its value is
+    // its name, as the seeded banks are.
+    const value = slug && category === "bank_name" ? label : slug;
 
     if (!value) {
       return apiError("Label must contain at least one letter or number", 400);

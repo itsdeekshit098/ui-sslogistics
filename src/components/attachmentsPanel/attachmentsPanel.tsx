@@ -12,9 +12,11 @@ import { Spinner } from "@ui/components/spinner";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { Modal } from "@ui/components/modal";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { prepareUpload } from "@/lib/prepareUpload";
 import { useFileDownload } from "@/hooks/useFileDownload";
 import { PhoneViewerHead } from "@/components/phoneViewerHead";
-import { UploadCloudIcon, EyeIcon, DownloadIcon, Trash2Icon, FileTextIcon, CheckIcon, XIcon } from "@ui/icons";
+import { StyledFileInput as ChoiceInput, UploadChoice, UploadChoices } from "@/components/documentModal/documentModal.styled";
+import { UploadCloudIcon, CameraIcon, EyeIcon, DownloadIcon, Trash2Icon, FileTextIcon, CheckIcon, XIcon } from "@ui/icons";
 import {
   formatFileSize,
   isImageMime,
@@ -22,7 +24,7 @@ import {
   type AttachmentsPanelProps,
 } from "./attachmentsPanel.types";
 import { Paragraph } from "@ui/components/text";
-import { Box3, Box4, Box5, Grid, Paragraph2, Paragraph3, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAnchor, StyledButton, StyledEmptyState, StyledFileInput, StyledFileTextIcon, StyledImage, Text2, Text3, Text4, Text5, StyledModalContent, StyledFrame2, StyledImage22 } from "./attachmentsPanel.styled";
+import { Box3, Box4, Box5, Grid, Paragraph2, Paragraph3, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAnchor, StyledButton, StyledEmptyState, StyledFileInput, StyledFileTextIcon, StyledImage, Text2, Text3, Text4, Text5, StyledModalContent, StyledFrame2, StyledImage22, Hint } from "./attachmentsPanel.styled";
 
 const VIEW_URL = (id: number, download = false) =>
   `/api/attachments/view?id=${id}${download ? "&download=true" : ""}`;
@@ -48,6 +50,10 @@ export function AttachmentsPanel({
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [zipping, setZipping] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // On a phone a list of papers is added to as a vehicle paper is: camera or file.
+  const phoneChoices = isMobile && layout === "list" && canManage;
+  // Some computers do not count HEIC as "image/*", so it is named too.
+  const picks = accept?.includes("image/*") ? `${accept},.heic,.heif` : accept;
 
   const list = useLoadData<{ data: Attachment[] }>(
     `/api/attachments?owner_type=${ownerType}&owner_id=${ownerId}`,
@@ -72,7 +78,8 @@ export function AttachmentsPanel({
     setError(null);
     // One file at a time; the first one that fails stops the rest.
     let failure: string | null = null;
-    for (const file of Array.from(files)) {
+    for (const picked of Array.from(files)) {
+      const file = await prepareUpload(picked);
       if (file.size > 10 * 1024 * 1024) {
         failure = `"${file.name}" exceeds the 10 MB limit`;
         break;
@@ -95,7 +102,8 @@ export function AttachmentsPanel({
     if (failure) setError(failure);
     else reload();
     setUploading(false);
-    if (fileInputRef.current) fileInputRef.current.value = "";
+    // So that picking the same file again still counts as a change.
+    e.target.value = "";
   };
 
   const exitSelectMode = () => {
@@ -173,7 +181,37 @@ export function AttachmentsPanel({
           </Alert>
         )}
 
-      {(canManage || (layout === "grid" && attachments.length > 0)) && (
+      {phoneChoices && (
+        <>
+          <UploadChoices>
+            <UploadChoice $busy={uploading}>
+              <ChoiceInput
+                accept="image/*"
+                capture="environment"
+                aria-label="Take a photo"
+                onChange={handleUpload}
+                disabled={uploading}
+              />
+              <CameraIcon size={20} />
+              Take photo
+            </UploadChoice>
+            <UploadChoice $busy={uploading}>
+              <ChoiceInput
+                accept={picks}
+                multiple
+                aria-label="Choose files"
+                onChange={handleUpload}
+                disabled={uploading}
+              />
+              <FileTextIcon size={20} />
+              {uploading ? "Uploading…" : "Choose file"}
+            </UploadChoice>
+          </UploadChoices>
+          <Hint>Photos, PDF or text files, up to 10 MB each.</Hint>
+        </>
+      )}
+
+      {!phoneChoices && (canManage || (layout === "grid" && attachments.length > 0)) && (
         <Row>
           {canManage && (
             <Box3
@@ -181,7 +219,7 @@ export function AttachmentsPanel({
             >
               <StyledFileInput
                 ref={fileInputRef}
-                accept={accept}
+                accept={picks}
                 multiple
                 onChange={handleUpload}
                 disabled={uploading}
@@ -248,7 +286,7 @@ export function AttachmentsPanel({
       ) : loadError ? (
         <ErrorState title="Couldn't load files" description={loadError} onRetry={reload} />
       ) : attachments.length === 0 ? (
-        <StyledEmptyState
+        phoneChoices ? null : <StyledEmptyState
           icon={layout === "grid" ? UploadCloudIcon : FileTextIcon}
           title={layout === "grid" ? "Add your first photo" : "Nothing uploaded yet"}
           description={

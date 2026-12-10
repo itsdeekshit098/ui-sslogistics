@@ -64,10 +64,10 @@ export function validateVehicleText(body: Record<string, unknown>): Response | n
 }
 
 /** Allowed range for each number field, and whether it must be whole. */
-const NUMBER_LIMITS: Record<string, { max: number; whole: boolean; label: string }> = {
-  seating_capacity: { max: 100, whole: true, label: "Seating Capacity" },
-  expected_kml: { max: 100, whole: false, label: "Expected Km/L" },
-  tank_capacity: { max: 2000, whole: false, label: "Tank Capacity" },
+const NUMBER_LIMITS: Record<string, { min: number; max: number; whole: boolean; label: string }> = {
+  seating_capacity: { min: 1, max: 100, whole: true, label: "Seating Capacity" },
+  expected_kml: { min: 0, max: 100, whole: false, label: "Expected Km/L" },
+  tank_capacity: { min: 0, max: 2000, whole: false, label: "Tank Capacity" },
 };
 
 /**
@@ -76,7 +76,7 @@ const NUMBER_LIMITS: Record<string, { max: number; whole: boolean; label: string
  * fractions of a seat and 1e20 are refused. Empty or absent fields are skipped.
  */
 export function validateVehicleNumbers(body: Record<string, unknown>): Response | null {
-  for (const [key, { max, whole, label }] of Object.entries(NUMBER_LIMITS)) {
+  for (const [key, { min, max, whole, label }] of Object.entries(NUMBER_LIMITS)) {
     const value = body[key];
     if (value === null || value === undefined || value === "") continue;
 
@@ -89,8 +89,8 @@ export function validateVehicleNumbers(body: Record<string, unknown>): Response 
       return apiError(`${label} must be a number`, 400);
     }
 
-    if (!Number.isFinite(n) || n < 0 || n > max) {
-      return apiError(`${label} must be between 0 and ${max}`, 400);
+    if (!Number.isFinite(n) || n < min || n > max) {
+      return apiError(`${label} must be between ${min} and ${max}`, 400);
     }
     if (whole && !Number.isInteger(n)) {
       return apiError(`${label} must be a whole number`, 400);

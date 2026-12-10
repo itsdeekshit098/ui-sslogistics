@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import { color, layer, phoneType, radius, shadow, space } from "../../tokens/tokens";
+import { color, layer, phoneType, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { colorTransition, customScrollbar } from "../../styles/mixins";
 import { sheetBackdropMotion, sheetPanelMotion } from "../../styles/sheetMotion";
 
@@ -15,6 +15,9 @@ export const Backdrop = styled.div`
     position: fixed;
     inset: 0;
     z-index: ${layer.sheetBackdrop};
+    &[data-over-modal] {
+      z-index: ${zIndex.modalNestedOverlay};
+    }
     background-color: ${color.overlay};
     backdrop-filter: blur(2px);
     ${sheetBackdropMotion()}
@@ -27,6 +30,9 @@ export const Panel = styled.div`
     inset-inline: 0;
     bottom: 0;
     z-index: ${layer.sheet};
+    &[data-over-modal] {
+      z-index: ${zIndex.modalNestedOverlay};
+    }
     display: flex;
     max-height: 92dvh;
     flex-direction: column;

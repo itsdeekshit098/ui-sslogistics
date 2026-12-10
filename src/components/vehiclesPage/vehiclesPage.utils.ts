@@ -221,6 +221,8 @@ export function validateVehicleForm(
       !Number.isFinite(formData.seating_capacity)
     ) {
       errors.seating_capacity = "Seating Capacity is required";
+    } else if (!Number.isInteger(formData.seating_capacity) || formData.seating_capacity < 1 || formData.seating_capacity > 100) {
+      errors.seating_capacity = "Seating Capacity must be between 1 and 100";
     }
   }
 

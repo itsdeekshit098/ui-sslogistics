@@ -1,3 +1,4 @@
+import { prepareUpload } from "@/lib/prepareUpload";
 import { useState } from "react";
 import { DatePicker } from "@ui/components/datePicker";
 import { todayInIndia } from "@/lib/dateOnly";
@@ -151,17 +152,19 @@ export function DocumentModal({
     documentType: string,
   ) => {
     if (!e.target.files || e.target.files.length === 0 || !vehicle) return;
-    const file = e.target.files[0];
-
+    const input = e.target;
     setErrorMsg(null);
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setErrorMsg(`Upload failed: "${file.name}" exceeds the 10 MB limit`);
-      e.target.value = "";
-      return;
-    }
     setLoadingFields((prev) =>
       prev.includes(documentType) ? prev : [...prev, documentType],
     );
+    const file = await prepareUpload(e.target.files[0]);
+
+    if (file.size > MAX_UPLOAD_BYTES) {
+      setErrorMsg(`Upload failed: "${file.name}" exceeds the 10 MB limit`);
+      input.value = "";
+      setLoadingFields((prev) => prev.filter((key) => key !== documentType));
+      return;
+    }
 
     const formData = new FormData();
     formData.append("file", file);
@@ -393,7 +396,7 @@ export function DocumentModal({
                   </UploadChoice>
                   <UploadChoice $busy={isLoading}>
                     <StyledFileInput
-                      accept=".pdf,.png,.jpg,.jpeg"
+                      accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif"
                       aria-label={`Choose a file for the ${single.short}`}
                       onChange={(e) => handleUpload(e, single.key)}
                       disabled={isLoading}
@@ -570,7 +573,7 @@ export function DocumentModal({
                     <Box>
                       <Stack2>
                         <StyledFileInput
-                          accept=".pdf,.png,.jpg,.jpeg"
+                          accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif"
                           onChange={(e) => handleUpload(e, doc.key)}
                           disabled={isLoading}
                         />

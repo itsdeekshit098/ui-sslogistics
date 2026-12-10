@@ -111,6 +111,11 @@ export const Text2 = styled(Text)<{ $optionIsActive?: boolean }>`
     color: var(--muted-foreground);
     text-decoration-line: line-through;
   `}
+  /* A phone shows the whole name on as many lines as it needs, never "…". */
+  @media (width < 48rem) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 `;
 
 export const Row5 = styled(Box)`

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { XIcon } from "../../icons";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
@@ -13,7 +13,8 @@ import type { BottomSheetProps } from "./bottomSheet.types";
 /**
  * Panel that slides up from the bottom edge — the phone-native replacement
  * for a centered dialog. Sits below --z-modal-overlay (50) so a confirm
- * Modal opened from inside it (e.g. sign-out) stacks on top.
+ * Modal opened from inside it (e.g. sign-out) stacks on top. One opened while
+ * a Modal is already up (a row's "⋯" in a form or paper sheet) sits above it.
  */
 /** The sheet slides on screens where it is drawn: phones. */
 const SHEET_QUERY = media.phone.replace("@media ", "");
@@ -27,6 +28,13 @@ export function BottomSheet({ open, onClose, title, description, children, foote
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setMounted(true);
   }, []);
+
+  // Read once as it opens: a dialog opened from the sheet later must still cover it.
+  const [overModal, setOverModal] = useState(false);
+  useLayoutEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (open) setOverModal(Boolean(document.querySelector('[data-ui="modal-content"]')));
+  }, [open]);
 
   useEscapeKey(onClose, open);
 
@@ -48,9 +56,10 @@ export function BottomSheet({ open, onClose, title, description, children, foote
 
   const node = (
     <>
-      <Backdrop data-ui="bottom-sheet-backdrop" aria-hidden="true" onClick={onClose} />
+      <Backdrop data-ui="bottom-sheet-backdrop" data-over-modal={overModal || undefined} aria-hidden="true" onClick={onClose} />
       <Panel
         data-ui="bottom-sheet"
+        data-over-modal={overModal || undefined}
         ref={panelRef}
         role="dialog"
         aria-modal="true"

@@ -37,6 +37,10 @@ export async function GET(req: Request) {
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
 
+    if (vehicleId && parseId(vehicleId) === null) {
+      return apiError("Invalid vehicle_id", 400);
+    }
+
     let query = supabaseAdmin
       .from("diesel_records")
       .select(

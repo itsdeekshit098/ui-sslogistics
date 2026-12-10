@@ -691,11 +691,30 @@ describe("DELETE /api/clients", () => {
     expect(body.error).toMatch(/has 2 entries/);
   });
 
+  it("keeps a client whose entries are all reversed, since the rows are still history", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      clients: [{ data: { id: 1, name: "Acme" }, error: null }],
+      // The view counts nothing once every entry is part of a reversed pair.
+      client_balances: [{ data: { outstanding: 0, entry_count: 0 }, error: null }],
+      client_ledger_entries: [{ data: null, error: null, count: 4 }],
+    });
+    const { DELETE } = await importRoute();
+
+    const res = await DELETE(new NextRequest("http://localhost/api/clients?id=1"));
+    const body = await res.json();
+
+    expect(res.status).toBe(400);
+    expect(body.error).toMatch(/has 4 entries/);
+    expect(logActivity).not.toHaveBeenCalled();
+  });
+
   it("names the contacts and vehicle assignments that block a delete, and deletes nothing", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       clients: [{ data: { id: 1, name: "Acme" }, error: null }],
       client_balances: [{ data: null, error: null }],
+      client_ledger_entries: [{ data: null, error: null, count: 0 }],
       client_contacts: [{ data: null, error: null, count: 2 }],
       client_deployments: [{ data: null, error: null, count: 1 }],
     });
@@ -714,6 +733,7 @@ describe("DELETE /api/clients", () => {
     mockSupabaseAdmin({
       clients: [{ data: { id: 1, name: "Acme" }, error: null }, { error: null }],
       client_balances: [{ data: null, error: null }],
+      client_ledger_entries: [{ data: null, error: null, count: 0 }],
       client_contacts: [{ data: null, error: null, count: 0 }],
       client_deployments: [{ data: null, error: null, count: 0 }],
     });

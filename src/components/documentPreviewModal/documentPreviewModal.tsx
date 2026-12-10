@@ -20,7 +20,8 @@ export function vehicleDocumentUrl(filePath: string, download = false): string {
 /** Check whether a file path represents an image (vs. PDF/other). */
 function isImageFile(filePath: string): boolean {
   const ext = filePath.split(".").pop()?.toLowerCase();
-  return ["jpg", "jpeg", "png", "gif", "webp"].includes(ext || "");
+  // HEIC only draws in Safari; elsewhere the image fails and says to download it.
+  return ["jpg", "jpeg", "png", "gif", "webp", "heic", "heif"].includes(ext || "");
 }
 
 /**
@@ -109,7 +110,11 @@ export function DocumentPreviewModal({
           {/* Error state */}
           {hasError && (
             <Stack2>
-              <Paragraph>Failed to load the document.</Paragraph>
+              <Paragraph>
+                {/\.hei[cf]$/i.test(filePath)
+                  ? "This browser can't show HEIC photos. Download it to open it."
+                  : "Failed to load the document."}
+              </Paragraph>
               <Button variant="outline" size="sm" onClick={() => onClose()}>
                 Close
               </Button>

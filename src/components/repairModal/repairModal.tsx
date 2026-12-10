@@ -63,15 +63,17 @@ function createPartKey(): string {
 }
 
 function createBlankPart(): PartFormRow {
+  const bought = todayInIndia();
   return {
     _key: createPartKey(),
     part_name: "",
     vendor_id: "",
     cost: "",
-    purchase_date: todayInIndia(),
+    purchase_date: bought,
     warranty_duration: "12",
     warranty_duration_unit: "months",
-    warranty_expiry: "",
+    // Shown from the start: the date and length above are already filled in.
+    warranty_expiry: computeExpiryDate(bought, "12", "months"),
     notes: "",
   };
 }
@@ -645,7 +647,10 @@ const RepairForm: React.FC<{
           {/* ── Sub-issues (Combobox) ── */}
           {formData.category && (
             <Stack2>
-              <StyledLabel htmlFor="repair-issues">{isMobile ? "Problems" : "Specific Issues"}</StyledLabel>
+              <StyledLabel htmlFor="repair-issues">
+                {isMobile ? "Problems" : "Specific Issues"}
+                <StyledText>*</StyledText>
+              </StyledLabel>
               <Combobox
                 id="repair-issues"
                 placeholder={
@@ -675,6 +680,7 @@ const RepairForm: React.FC<{
                 getOptionValue={(opt) => opt.id}
                 disabled={!formData.category}
                 emptyMessage="No matching issues found."
+                invalid={Boolean(fieldErrors.issues)}
                 footer={
                   <StyledBox3
                     onPointerDown={(e) => {

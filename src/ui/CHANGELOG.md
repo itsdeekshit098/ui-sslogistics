@@ -2,6 +2,12 @@
 
 Changes to `src/ui`, newest first. What a user sees is in [docs/CHANGELOG.md](../../docs/CHANGELOG.md); how to use the library is in [docs/ui/README.md](../../docs/ui/README.md).
 
+## 2026-12-10 — Review fixes
+
+- **Fixed:** after a refused save, a `Modal` scrolls to the highest invalid field on screen, not the first in the markup (a phone sheet may reorder its sections).
+- **Fixed:** on a phone, a `BottomSheet` or `Menu` opened from inside a `Modal` sits above it, not behind.
+- **Changed:** on a phone, a long `Select` value wraps and the field grows, instead of being cut off with "…".
+
 ## 2026-12-06 — Phone sheets and bars
 
 - **Changed:** on a phone, an outline `Button` has no fill of its own (it takes the colour of the sheet or card it sits on), so a sheet's Cancel is no longer a dark block in dark mode.

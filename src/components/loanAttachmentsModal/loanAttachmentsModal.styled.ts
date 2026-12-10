@@ -4,12 +4,12 @@ import styled from "styled-components";
 import { ModalHeader, ModalBody, ModalContent } from "@ui/components/modal";
 
 export const StyledModalHeader = styled(ModalHeader)`
-  border-bottom-style: var(--tw-border-style);
-  border-bottom-width: 1px;
-  border-color: var(--border);
   padding-inline: 1.25rem !important;
   padding-block: 1rem !important;
   @media (width >= 40rem) {
+    border-bottom-style: var(--tw-border-style);
+    border-bottom-width: 1px;
+    border-color: var(--border);
     padding-inline: 1.5rem !important;
   }
 `;

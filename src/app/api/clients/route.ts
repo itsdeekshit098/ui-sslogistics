@@ -565,6 +565,20 @@ export async function DELETE(req: Request) {
       );
     }
 
+    // The balance view leaves out reversed pairs, but they are still history the
+    // FK cascade would erase, so count the rows themselves.
+    const { count: rowCount, error: rowErr } = await supabaseAdmin
+      .from("client_ledger_entries")
+      .select("id", { count: "exact", head: true })
+      .eq("client_id", id);
+    if (rowErr) return serverError(rowErr);
+    if (rowCount) {
+      return apiError(
+        `Cannot delete "${client.name}" because their statement has ${rowCount} ${rowCount === 1 ? "entry" : "entries"}. Mark them inactive instead.`,
+        400,
+      );
+    }
+
     // Contacts and vehicle assignments would be removed with the client by the
     // FK cascade; say what is attached instead of deleting it silently.
     const [{ count: contactCount }, { count: deploymentCount }] = await Promise.all([
