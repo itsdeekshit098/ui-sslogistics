@@ -152,7 +152,7 @@ const AddLookupOptionModal: React.FC<AddLookupOptionModalProps> = ({
                 autoFocus
                 disabled={saving}
                 value={label}
-                placeholder={`e.g. Machinery Loan`}
+                placeholder={`New ${addLabel}`}
                 onChange={(e) => {
                   setLabel(e.target.value);
                   setError(null);

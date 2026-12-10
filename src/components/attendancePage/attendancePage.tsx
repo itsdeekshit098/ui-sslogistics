@@ -23,6 +23,12 @@ import { AttendanceMonthView } from "./attendanceMonthView";
 import { AttendanceRollCall } from "./attendanceRollCall";
 import { PhoneBulkCard, PhoneDayCard, PhoneFilterChips, PhoneMonthHead } from "./attendancePhone";
 import { DaySub, DayTitle, PhoneExport, Root as PhoneRoot } from "./attendancePhone.styled";
+import {
+  PhoneDayCardSkeleton,
+  PhoneDayListSkeleton,
+  PhoneFiltersSkeleton,
+  PhoneMonthListSkeleton,
+} from "./attendancePhoneSkeleton";
 import { PhoneBarSlot } from "@ui/components/floatingActionButton";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { Spinner } from "@ui/components/spinner";
@@ -368,6 +374,33 @@ export function AttendancePage() {
 
   // First load: the page's own shape, with placeholders where the counts go.
   if (authLoading || (dayLoading && !day)) {
+    if (isMobile) {
+      return (
+        <Box5>
+          <PageHeader title="Attendance" description="Who drove which shift, day by day." />
+          <PhoneRoot>
+            <PhoneBarSlot>
+              <StyledSegmentedControl
+                idPrefix="attendance-view"
+                items={[
+                  { key: "day", label: "Day" },
+                  { key: "month", label: "Month" },
+                ]}
+                value="day"
+                onValueChange={() => {}}
+                disabled
+              />
+            </PhoneBarSlot>
+            <PhoneSearch label="Search drivers" active={false} onCancel={() => {}} disabled>
+              {null}
+            </PhoneSearch>
+            <PhoneDayCardSkeleton />
+            <PhoneFiltersSkeleton />
+            <PhoneDayListSkeleton />
+          </PhoneRoot>
+        </Box5>
+      );
+    }
     return (
       <Box5>
         <PageHeader title="Attendance" description="Who drove which shift, day by day." />
@@ -628,8 +661,8 @@ export function AttendancePage() {
       description={monthError}
       onRetry={() => fetchMonth(activeMonth)}
     />
-  ) : !monthData ? (
-    <RowsSkeleton />
+  ) : !monthData || (isMobile && monthLoading) ? (
+    isMobile ? <PhoneMonthListSkeleton /> : <RowsSkeleton />
   ) : !visibleMonth || visibleMonth.drivers.length === 0 ? (
     <EmptyState
       title={query ? "No drivers found" : "Nothing marked"}
@@ -728,7 +761,9 @@ export function AttendancePage() {
                 onChange={setFilter}
                 disabled={saving}
               />
-              <LoadingOverlay busy={dayLoading}>
+              {dayLoading ? (
+                <PhoneDayListSkeleton />
+              ) : (
                 <PhoneRoot>
                   {dayError && <Paragraph3>{dayError}</Paragraph3>}
                   {readOnlyNote}
@@ -744,7 +779,7 @@ export function AttendancePage() {
                   )}
                   {dayBody}
                 </PhoneRoot>
-              </LoadingOverlay>
+              )}
             </>
           ) : (
             <PhoneRoot>

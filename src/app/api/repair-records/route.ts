@@ -280,6 +280,13 @@ export async function GET(req: Request) {
       Math.max(1, Number(searchParams.get("pageSize")) || 10),
     );
 
+    if (vehicleId && parseId(vehicleId) === null) {
+      return apiError("Invalid vehicle_id", 400);
+    }
+    if (technicianId && parseId(technicianId) === null) {
+      return apiError("Invalid technician_id", 400);
+    }
+
     // ── Summary via DB aggregate ──
     let summary: Record<string, number> | undefined;
 
@@ -730,6 +737,17 @@ export async function DELETE(req: Request) {
       return serverError(recordErr);
     }
 
+    // The record's parts go with it, as the confirm dialog says. Read them first:
+    // a database whose link is "set null" would otherwise leave them in Warranty.
+    const { data: parts, error: partsErr } = await supabaseAdmin
+      .from("repair_parts")
+      .select("id")
+      .eq("repair_record_id", Number(id));
+
+    if (partsErr) {
+      return serverError(partsErr);
+    }
+
     const { error: deleteErr } = await supabaseAdmin
       .from("repair_records")
       .delete()
@@ -737,6 +755,15 @@ export async function DELETE(req: Request) {
 
     if (deleteErr) {
       return serverError(deleteErr);
+    }
+
+    // After the record, so a refused delete loses nothing.
+    const partIds = (parts ?? []).map((p) => p.id);
+    if (partIds.length > 0) {
+      const { error: partDeleteErr } = await supabaseAdmin.from("repair_parts").delete().in("id", partIds);
+      if (partDeleteErr) {
+        logger.error("Failed to delete a removed repair's parts", { error: partDeleteErr.message, repairRecordId: Number(id) });
+      }
     }
 
     // ── after(): audit log ──

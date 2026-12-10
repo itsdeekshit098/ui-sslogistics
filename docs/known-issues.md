@@ -4,6 +4,7 @@ Bugs and gaps that are **confirmed but not yet fixed**, so they are not rediscov
 
 | Area | Issue | Where | How it was found | Severity |
 |---|---|---|---|---|
+| Uploads | The screens allow 10 MB, but the host refuses a request over about 4.5 MB. Web photos are now shrunk first; a PDF, text or Excel file over that, and any large photo from the Flutter app, still fails on the live site. | `src/app/api/attachments/route.ts`, `src/app/api/vehicles/documents/route.ts`, the app's upload sheets | Upload review, 10 Dec 2026; the limit is from the host's documentation, not tried live | Medium — upload fails |
 | Diesel | Deleting a fill leaves the next record's `prev_odo` and `distance` pointing at the deleted one. | `src/app/api/diesel-records/route.ts` DELETE | Code review, 30 Nov 2026 | Medium — wrong figures |
 | Dependencies | `npm audit` still reports high and moderate issues (`ws`, `firebase-admin` chain and others). The critical ones are fixed. | `package.json` | Upgrade, 30 Nov 2026 | Low to medium |
 | Vehicles | The edit form warns in the console when a vehicle has no company or model (`value` is null). | `src/components/vehicleFormFields/vehicleFormFields.tsx` | Live check, 30 Nov 2026 | Low — console only |
@@ -35,3 +36,11 @@ Bugs and gaps that are **confirmed but not yet fixed**, so they are not rediscov
 | Mobile app | Salary actions inside the driver sheet show no "saved" message (the web does). | `../mobile_sslogistics/lib/features/salaries/widgets/salary_driver_sheet.dart` | Code comparison, Nov 2026 | Low — the sheet updates |
 | Mobile app | In the repairs filter and the parts editor, a technician or part-name list that fails to load just looks empty. | `../mobile_sslogistics/lib/features/repairs/widgets/` | Code review of loading states, Nov 2026 | Low |
 | Trips | `POST /api/external-trips` still accepts a standalone trip (no booking), but the Trips page lists only bookings, so such a row is saved and then shown nowhere. Neither the web nor the app calls it for new trips (they use `/api/trip-bookings/complete`). Either refuse it, or have it create the completed booking. | `src/app/api/external-trips/route.ts` | Seeding fresh dev data, 2 Dec 2026 | Low — only a hand-made request |
+| Phone, messages | A "saved" toast sits over an action sheet opened right after it, hiding one of the choices until it goes. | toast position, `src/ui` | Live review, 10 Dec 2026 | Low — a few seconds |
+| Phone, entry forms | Add bill, Got payment, Change rate and the other one-amount forms show their message at the foot but do not mark the empty field. | `ledgerEntryModal.tsx`, `rateChangeModal.tsx`, `fundingEntryModal.tsx`, `loanPaymentModal.tsx` | Live review, 10 Dec 2026 | Low — the message is visible |
+| Phone, filter switches | The segmented filter buttons are 30px tall, under the usual 44px touch size. | `SegmentedControl` | Live review, 10 Dec 2026 | Low — design question |
+| Record pages | A loan or vehicle that does not exist offers only Try Again, with no way back on a phone besides the bottom bar. | loan and vehicle detail error states | Live review, 10 Dec 2026 | Low |
+| Activity log | Expanded details show stored codes ("CAR") rather than their names. | activity log details | Live review, 10 Dec 2026 | Low — look only |
+| Phone, contact form | A badly written email is refused with a message at the foot only; the Email field is not marked. | `contactModal.tsx` | Live review, 10 Dec 2026 | Low — the message is visible |
+| Trips | Cancelling a booking shows no confirmation message. | trip booking cancel | Live review, 10 Dec 2026 | Low |
+| Number plates | While a list is searched, the plate loses its spacing ("TS09UB4521") in the row and its sheet title; the Vehicle photos sheet always shows it unspaced. | `src/components/vehiclesPage/vehiclesPage.tsx`, vehicle images modal | Live review, 10 Dec 2026 | Low — look only |

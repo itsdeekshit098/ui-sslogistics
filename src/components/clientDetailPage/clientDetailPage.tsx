@@ -454,8 +454,9 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
               <EmptyState
                 title="Nothing on the statement yet"
                 description="Add a bill or record a payment to start this client's account."
-                actionLabel={canManage && client.is_active ? "Add Bill" : undefined}
-                onAction={canManage && client.is_active ? () => setLedgerModal("BILL") : undefined}
+                // A phone has Add bill in the bar at the foot of the page.
+                actionLabel={canManage && client.is_active && !isMobile ? "Add Bill" : undefined}
+                onAction={canManage && client.is_active && !isMobile ? () => setLedgerModal("BILL") : undefined}
                 icon={ReceiptIcon}
               />
             ) : (

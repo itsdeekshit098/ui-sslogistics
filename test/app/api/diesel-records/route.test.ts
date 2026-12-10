@@ -50,6 +50,18 @@ describe("GET /api/diesel-records", () => {
   });
 });
 
+describe("GET /api/diesel-records with a bad vehicle_id", () => {
+  it.each(["abc", "1.5", "-1"])("answers 400, not 500, for %s", async (id) => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({});
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest(`http://localhost/api/diesel-records?vehicle_id=${id}`));
+
+    expect(res.status).toBe(400);
+  });
+});
+
 describe("POST /api/diesel-records", () => {
   it("rejects when requireUserAuth fails", async () => {
     requireUserAuth.mockRejectedValue(forbiddenError());

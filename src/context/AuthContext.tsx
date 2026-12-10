@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { callApi } from "@/lib/callApi";
+import { callApi, SESSION_ENDED_EVENT } from "@/lib/callApi";
 
 interface AuthUser {
   id: string;
@@ -72,8 +72,18 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
 
+    // Any API call that finds the session gone signs the page out at once,
+    // rather than waiting for the next tab switch while screens show errors.
+    const handleSessionEnded = () => {
+      setUser(null);
+      setUserRole(null);
+      setLoading(false);
+    };
+    window.addEventListener(SESSION_ENDED_EVENT, handleSessionEnded);
+
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener(SESSION_ENDED_EVENT, handleSessionEnded);
     };
   }, [fetchSession]);
 

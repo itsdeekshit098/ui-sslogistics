@@ -16,7 +16,7 @@ Opened from the iPhone home screen (0028), iOS 26/27 drew a frosted blur over th
 
 ## Decision
 
-`StatusTint` is always mounted at the top of the page. Its colour is `--m-status-tint`: the top bar's colour, or navy on Home (whose hero is navy).
+`StatusTint` is always mounted at the top of the page. Its colour is `--m-status-tint`: the top bar's colour, or navy on Home (whose hero is navy). The admin pages' phone top bar sits on the page colour, so there it is `var(--background)` (amended 9 Dec 2026: it was the card colour, which drew a lighter band over the clock on every page but Home).
 
 ## Consequences
 
@@ -25,4 +25,4 @@ Opened from the iPhone home screen (0028), iOS 26/27 drew a frosted blur over th
 
 ## Where it shows up
 
-`src/app/layout.tsx`, `src/app/layout.styled.ts`, the `body:has([data-testid="mobile-dashboard"])` rule in `src/app/globals.css`.
+`src/app/layout.tsx`, `src/app/layout.styled.ts`, the `body:has([data-testid="admin-mobile-topbar"])` and `body:has([data-testid="mobile-dashboard"])` rules in `src/app/globals.css`.

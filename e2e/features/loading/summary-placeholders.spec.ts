@@ -55,7 +55,10 @@ for (const [screen, viewport] of SCREENS) {
     test("attendance: first load, then another day", async ({ page }) => {
       const held = await hold(page, /\/api\/driver-attendance(\?|$)/);
       await page.goto("/admin/attendance");
-      await expect(page.getByTestId("attendance-roll-call")).toHaveAttribute("aria-busy", "true");
+      // A phone draws its own day card and driver rows as placeholders.
+      await expect(
+        page.getByTestId(screen === "phone" ? "attendance-day-card" : "attendance-roll-call"),
+      ).toHaveAttribute("aria-busy", "true");
       await expect(page.getByTestId("rows-skeleton")).toBeVisible();
 
       await expect.poll(() => held.length).toBe(1);
@@ -68,6 +71,7 @@ for (const [screen, viewport] of SCREENS) {
       await page.getByRole("button", { name: "Previous day" }).click();
       await expect(rollCall).toHaveAttribute("aria-busy", "true");
       await expect(rollCall.locator(placeholders).first()).toBeVisible();
+      if (screen === "phone") await expect(page.getByTestId("rows-skeleton")).toBeVisible();
 
       await expect.poll(() => held.length).toBe(2);
       await answer(held[1], attendanceDay("2026-07-09"));

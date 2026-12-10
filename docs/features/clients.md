@@ -32,7 +32,7 @@ A client is who our vehicles run for, and what they owe. Each has a **statement*
 4. **Reverse an entry** — a new row cancels the original; once only; a reversal cannot be reversed.
 5. **Contacts** — name, role, designation, phone (10-digit mobile), email; one can be primary, which replaces the previous primary.
 6. **Vehicles** — either one of our vehicles (its spec is copied) or a declared bucket ("2 buses, 40-seater"), with an optional monthly rate and dates.
-7. **Delete** — only when the account is settled and the statement has no entries. It is also refused while the client has contacts or vehicle assignments, and the message says what is attached. Otherwise it says to mark the client inactive.
+7. **Delete** — only when the account is settled and the statement has no entries (reversed ones count too). It is also refused while the client has contacts or vehicle assignments, and the message says what is attached. Otherwise it says to mark the client inactive.
 
 ## Rules the user can notice
 

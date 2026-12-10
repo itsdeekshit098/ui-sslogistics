@@ -150,3 +150,11 @@ describe.each<Phone>(["iphone", "android"])("Download in the home-screen app on 
     await expectOutcome(phone, "driver_attendance_2026-12.csv", "blob");
   });
 });
+
+describe("a HEIC paper", () => {
+  it("is shown as a photo, and says to download it where the browser can't draw it", () => {
+    render(<DocumentPreviewModal isOpen onClose={() => {}} filePath="1/rc_url.heic" label="RC" />);
+    fireEvent.error(screen.getByAltText("RC"));
+    expect(screen.getByText(/can't show HEIC photos/)).toBeInTheDocument();
+  });
+});

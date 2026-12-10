@@ -2,6 +2,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, waitFor, act, cleanup } from "@testing-library/react";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
+import { SESSION_ENDED_EVENT } from "@/lib/callApi";
 
 function Consumer() {
   const { user, userRole, loading } = useAuth();
@@ -21,6 +22,28 @@ afterEach(() => {
 });
 
 describe("AuthProvider", () => {
+  it("signs out at once when an API call finds the session ended", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ success: true, data: { id: "1", email: "a@b.com", role: "admin", displayName: "A" } }),
+      }),
+    );
+    render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("role").textContent).toBe("admin"));
+
+    act(() => {
+      window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
+    });
+    expect(screen.getByTestId("role").textContent).toBe("none");
+    expect(screen.getByTestId("email").textContent).toBe("none");
+  });
+
   it("fetches the session on mount and exposes the user/role", async () => {
     vi.stubGlobal(
       "fetch",

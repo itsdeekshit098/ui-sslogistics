@@ -15,6 +15,11 @@ export const Grid = styled(Box)`
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
+
+  /* Side by side, a phone has no room for the whole date ("10 Dec 2…"). */
+  @media (width < 48rem) {
+    grid-template-columns: minmax(0, 1fr);
+  }
 `;
 
 export const Paragraph2 = styled(Paragraph)`

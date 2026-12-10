@@ -118,6 +118,17 @@ export default function AdminLayout({
     );
   }
 
+  // Signed out while inside (expired, ended on another device, or the idle
+  // timer): one calm screen while sign-in loads, instead of the shell
+  // redrawing for nobody and each screen showing its own error.
+  if (!user) {
+    return (
+      <AdminBoot role="status" aria-label="Signing you out" data-testid="admin-signing-out">
+        <Spinner size="lg" centered label="Signing you out…" />
+      </AdminBoot>
+    );
+  }
+
   // The UI library's phone frames draw one part alone, at a phone's width:
   // no sidebar, top bar or bottom bar around it.
   if (pathname?.startsWith("/admin/ui-library/frame")) {

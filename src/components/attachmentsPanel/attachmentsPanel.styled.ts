@@ -127,6 +127,11 @@ export const Text3 = styled(Text)`
   text-align: center;
   font-size: 0.75rem;
   line-height: var(--tw-leading, calc(1 / 0.75));
+  /* No "…" on a phone: a long file name wraps. */
+  @media (width < 48rem) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 `;
 
 export const Pressable = styled(ButtonBase)<{ $isSelected?: boolean }>`
@@ -363,6 +368,11 @@ export const Paragraph2 = styled(Paragraph)`
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   --tw-font-weight: 500;
   font-weight: 500;
+  /* No "…" on a phone: a long file name wraps. */
+  @media (width < 48rem) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
 `;
 
 export const Paragraph3 = styled(Paragraph)`
@@ -452,6 +462,11 @@ export const Text4 = styled(Text)`
     font-size: 1.0625rem;
     line-height: 1.3;
     font-weight: 600;
+  }
+  /* No "…" on a phone: a long file name wraps. */
+  @media (width < 48rem) {
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 `;
 
@@ -570,4 +585,10 @@ export const StyledFrame2 = styled(StyledFrame)<{ $previewLoadingInline?: boolea
   ${(p) => (!p.$previewLoadingInline) && css`
     display: block;
   `}
+`;
+
+export const Hint = styled(Paragraph)`
+  text-align: center;
+  font-size: 0.75rem;
+  color: var(--muted-foreground);
 `;

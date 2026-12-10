@@ -1,3 +1,4 @@
+import { parseId } from "@/app/api/loans/loans.utils";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth } from "@/lib/auth";
 import { apiError, handleApiError, serverError } from "@/lib/apiResponse";
@@ -19,6 +20,13 @@ export async function GET(req: Request) {
     const technicianId = searchParams.get("technician_id");
     const status = searchParams.get("status");
 
+    if (vehicleId && parseId(vehicleId) === null) {
+      return apiError("Invalid vehicle_id", 400);
+    }
+    if (technicianId && parseId(technicianId) === null) {
+      return apiError("Invalid technician_id", 400);
+    }
+
     // ── Unpaginated data query ──
     let query = supabaseAdmin
       .from("repair_records")
@@ -29,11 +37,7 @@ export async function GET(req: Request) {
       .order("id", { ascending: false });
 
     if (vehicleId) {
-      const vehicleIdNum = Number(vehicleId);
-      if (!Number.isFinite(vehicleIdNum)) {
-        return apiError("Invalid vehicle_id", 400);
-      }
-      query = query.eq("vehicle_id", vehicleIdNum);
+      query = query.eq("vehicle_id", Number(vehicleId));
     }
     if (fromDate) {
       query = query.gte("repair_date", fromDate);
@@ -44,7 +48,7 @@ export async function GET(req: Request) {
     if (category && VALID_CATEGORIES.includes(category as RepairCategory)) {
       query = query.eq("category", category);
     }
-    if (technicianId && Number.isFinite(Number(technicianId))) {
+    if (technicianId) {
       query = query.eq("technician_id", Number(technicianId));
     }
     if (status) {

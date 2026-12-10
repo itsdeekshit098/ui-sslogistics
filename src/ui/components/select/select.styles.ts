@@ -92,9 +92,16 @@ export const Trigger = styled(SelectPrimitive.Trigger)<{ $fieldSize?: FieldSize 
     }
   }
 
-  /* Phones fill the field with the card colour, like Input and the Flutter app. */
+  /* Phones fill the field with the card colour, like Input and the Flutter app.
+     A long value wraps and the field grows, since a phone cuts nothing off. */
   ${onPhone(css`
     background-color: ${color.card};
+    height: auto;
+    min-height: ${control.heightLg};
+
+    & > span {
+      -webkit-line-clamp: unset;
+    }
   `)}
 
   ${onDesktop(css`

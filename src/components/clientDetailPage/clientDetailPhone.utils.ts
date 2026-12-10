@@ -11,7 +11,9 @@ const TYPE_TITLES: Record<string, string> = {
 /** "Bill INV-1042", "Payment", "Opening balance". */
 export function entryTitle(entry: LedgerEntry): string {
   const base = TYPE_TITLES[entry.entry_type] ?? entry.entry_type;
-  if (entry.is_reversal) return `Reversal of ${base.toLowerCase()}`;
+  // The server stores a reversal as an adjustment, whatever it cancels, so
+  // naming that type would call a reversed payment an "adjustment".
+  if (entry.is_reversal) return entry.entry_type === "ADJUSTMENT" ? "Reversal" : `Reversal of ${base.toLowerCase()}`;
   return entry.invoice_no ? `${base} ${entry.invoice_no}` : base;
 }
 

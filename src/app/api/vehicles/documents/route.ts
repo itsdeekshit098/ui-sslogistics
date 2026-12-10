@@ -1,3 +1,4 @@
+import { uploadMimeType } from "@/lib/uploadMime";
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth } from "@/lib/auth";
@@ -81,7 +82,8 @@ export async function POST(req: Request) {
     }
 
     // Validate file MIME type; the extension comes from it, not from the file name.
-    const fileExtension = extensionForMime(file.type);
+    const mimeType = uploadMimeType(file);
+    const fileExtension = extensionForMime(mimeType);
     if (!fileExtension) {
       return apiError(
         "Invalid file type. Allowed: JPEG, PNG, GIF, WebP, HEIC, PDF, Excel",
@@ -100,7 +102,7 @@ export async function POST(req: Request) {
     const { error: uploadError } = await supabaseAdmin.storage
       .from(BUCKET_NAME)
       .upload(filePath, buffer, {
-        contentType: file.type,
+        contentType: mimeType,
         upsert: true,
       });
 

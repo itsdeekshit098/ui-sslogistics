@@ -36,10 +36,11 @@ describe("UI library page", () => {
     }
   });
 
-  it("renders every component with its default options", () => {
-    render(<UiGallery />);
-    for (const story of STORIES) {
-      fireEvent.click(screen.getByTestId(`ui-gallery-item-${story.id}`));
+  // One case per page, so a busy machine times each page and not the whole library.
+  it.each(STORIES.map((story) => [story.id, story] as const))(
+    "renders %s with its default options",
+    (_id, story) => {
+      render(<UiGallery initialId={story.id} />);
       expect(screen.getByRole("heading", { level: 1, name: story.name })).toBeInTheDocument();
       // A Phone part is drawn only in a phone frame; the rest on the stage.
       if (story.group === "Phone") {
@@ -47,8 +48,16 @@ describe("UI library page", () => {
       } else {
         expect(screen.getByTestId("ui-gallery-stage")).toBeInTheDocument();
       }
-    }
-  }, 20_000); // opens every page in turn, so it grows with the library
+    },
+    20_000,
+  );
+
+  it("opens a page from the list", () => {
+    render(<UiGallery initialId="button" />);
+    const other = STORIES.find((story) => story.id === "money")!;
+    fireEvent.click(screen.getByTestId(`ui-gallery-item-${other.id}`));
+    expect(screen.getByRole("heading", { level: 1, name: other.name })).toBeInTheDocument();
+  });
 
   it("changing an option changes the component and its code", () => {
     render(<UiGallery initialId="button" />);

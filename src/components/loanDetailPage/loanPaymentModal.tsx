@@ -43,7 +43,7 @@ const TITLES: Record<PaymentType, { title: string; description: string }> = {
   },
   FORECLOSURE: {
     title: "Record Foreclosure",
-    description: "A lump sum closing the loan ahead of its schedule.",
+    description: "A lump sum paid to end the loan early. It does not change the loan’s status.",
   },
   CHARGE: {
     title: "Record Charge",

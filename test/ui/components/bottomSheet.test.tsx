@@ -110,3 +110,21 @@ describe("BottomSheet close button", () => {
     expect(css["margin-right"]).toBeUndefined();
   });
 });
+
+describe("BottomSheet over a modal", () => {
+  it("is raised above the modal it was opened from, and not otherwise", async () => {
+    const { rerender } = render(<BottomSheet open onClose={() => {}} title="Alone">x</BottomSheet>);
+    expect(await screen.findByRole("dialog")).not.toHaveAttribute("data-over-modal");
+
+    const ui = (open: boolean) => (
+      <>
+        <div data-ui="modal-content" />
+        <BottomSheet open={open} onClose={() => {}} title="Menu">x</BottomSheet>
+      </>
+    );
+    rerender(ui(false));
+    rerender(ui(true));
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveAttribute("data-over-modal"));
+    expect(document.querySelector('[data-ui="bottom-sheet-backdrop"]')).toHaveAttribute("data-over-modal");
+  });
+});

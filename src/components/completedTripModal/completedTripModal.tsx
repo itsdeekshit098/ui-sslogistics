@@ -30,7 +30,7 @@ import { Input } from "@ui/components/input";
 import { AddDriverModal } from "@/components/addDriverModal";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { SegmentedControl } from "@ui/components/segmentedControl";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui/components/select";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
@@ -556,7 +556,7 @@ aria-label={`${item.label || "Cost"} amount`}
     <>
       <ModalHeader>
         <ModalTitle>
-          {isMobile && bookingId && !isEdit ? "Close trip" : editsBooking ? "Edit Completed Trip" : isEdit ? "Edit Trip" : bookingId ? "Complete Trip Booking" : unifiedTrip ? "Record Completed Trip" : "New External Trip"}
+          {isMobile && bookingId && !isEdit ? "Close trip" : editsBooking ? "Edit Completed Trip" : isEdit ? "Edit Trip" : bookingId ? "Complete Trip Booking" : unifiedTrip ? (isMobile ? "Record a completed trip" : "Record Completed Trip") : "New External Trip"}
         </ModalTitle>
         {!(isMobile && bookingId && !isEdit) && <ModalDescription>
           {isEdit
@@ -626,20 +626,23 @@ aria-label={`${item.label || "Cost"} amount`}
                     : "—"}
                 </Row>
               ) : isMobile ? (
-                <SegmentedControl
-                  aria-label="Trip type"
-                  idPrefix="trip-type"
-                  fullWidth
+                // A choice in a phone form is a picker, not a switch.
+                <Select
                   value={formData.tripType ?? ""}
                   onValueChange={(key) => {
                     setFormData((prev) => ({ ...prev, tripType: key as TripType }));
                     setFieldErrors((prev) => ({ ...prev, tripType: "" }));
                   }}
-                  items={[
-                    { key: "external_user", label: "External customer" },
-                    { key: "company_oncall", label: "Company on-call" },
-                  ]}
-                />
+                  disabled={loading}
+                >
+                  <SelectTrigger aria-label="Trip type" data-testid="completed-trip-type" aria-invalid={Boolean(fieldErrors.tripType) || undefined}>
+                    <SelectValue placeholder="Choose trip type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="external_user">External customer</SelectItem>
+                    <SelectItem value="company_oncall">Company on-call</SelectItem>
+                  </SelectContent>
+                </Select>
               ) : (
                 <Grid>
                   {(
@@ -920,7 +923,7 @@ aria-label={`${item.label || "Cost"} amount`}
       {/* ── Footer ── */}
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: isMobile && bookingId && !isEdit ? closeLabel : isEdit ? "Update Trip" : unifiedTrip ? "Record Completed Trip" : "Save Trip", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
+        primaryAction={{ label: isMobile && bookingId && !isEdit ? closeLabel : isEdit ? "Update Trip" : unifiedTrip ? (isMobile ? "Save trip" : "Record Completed Trip") : "Save Trip", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
       />
 
       {/* ── Stacked Add Driver Modal ── */}

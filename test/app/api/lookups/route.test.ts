@@ -186,6 +186,24 @@ describe("POST /api/lookups", () => {
     );
   });
 
+  it("saves a new bank's value as its name, since accounts show it as stored", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      lookup_options: [
+        { data: { id: 3, category: "bank_name", value: "Karur Vysya Bank", label: "Karur Vysya Bank" }, error: null },
+      ],
+    });
+    const { POST } = await importRoute();
+
+    await POST(
+      jsonRequest("http://localhost/api/lookups", "POST", { category: "bank_name", label: " Karur Vysya Bank " }),
+    );
+
+    expect(logActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ details: expect.objectContaining({ value: "Karur Vysya Bank" }) }),
+    );
+  });
+
   it("uses an explicitly supplied value instead of deriving one, and honors sort_order", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({

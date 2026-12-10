@@ -366,7 +366,11 @@ export const ModalContent: FC<ModalContentProps> = ({ children, ...rest }) => {
   // errors are drawn, and so it wins over a summary message scrolling itself.
   const revealFirstError = () => {
     setTimeout(() => {
-      const wrong = contentRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
+      // The topmost one on screen, which is not always first in the markup: a
+      // phone sheet may put a form's sections in its own order.
+      const top = (el: Element) => el.getBoundingClientRect().top;
+      const wrong = [...(contentRef.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"]') ?? [])]
+        .sort((a, b) => top(a) - top(b))[0];
       wrong?.scrollIntoView?.({ block: "center" });
       // A search dropdown opens its list on focus, which would cover the form.
       if (wrong?.getAttribute("role") !== "combobox") wrong?.focus?.({ preventScroll: true });

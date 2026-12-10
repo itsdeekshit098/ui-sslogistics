@@ -18,6 +18,7 @@ describe("entryTitle", () => {
     expect(entryTitle(entry({ entry_type: "PAYMENT", direction: "CREDIT" }))).toBe("Payment");
     expect(entryTitle(entry({ entry_type: "OPENING" }))).toBe("Opening balance");
     expect(entryTitle(entry({ is_reversal: true, direction: "CREDIT" }))).toBe("Reversal of bill");
+    expect(entryTitle(entry({ is_reversal: true, entry_type: "ADJUSTMENT" }))).toBe("Reversal");
   });
 });
 

@@ -1,3 +1,4 @@
+import { uploadMimeType } from "@/lib/uploadMime";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { randomUUID } from "crypto";
 import { after } from "next/server";
@@ -134,7 +135,8 @@ export async function POST(req: Request) {
     if (file.size > MAX_FILE_SIZE) {
       return apiError("File exceeds maximum size of 10 MB", 400);
     }
-    if (!ALLOWED_MIME_TYPES[ownerType].includes(file.type)) {
+    const mimeType = uploadMimeType(file);
+    if (!ALLOWED_MIME_TYPES[ownerType].includes(mimeType)) {
       return apiError(
         ownerType === "vehicle"
           ? "Invalid file type. Allowed: JPEG, PNG, GIF, WebP, HEIC"
@@ -162,7 +164,7 @@ export async function POST(req: Request) {
     const buffer = await file.arrayBuffer();
     const { error: uploadError } = await supabaseAdmin.storage
       .from(BUCKET_NAME)
-      .upload(storagePath, buffer, { contentType: file.type, upsert: false });
+      .upload(storagePath, buffer, { contentType: mimeType, upsert: false });
 
     if (uploadError) return serverError(uploadError);
 
@@ -173,7 +175,7 @@ export async function POST(req: Request) {
           [OWNER_COLUMN[ownerType]]: ownerId,
           storage_path: storagePath,
           file_name: file.name,
-          mime_type: file.type,
+          mime_type: mimeType,
           size_bytes: file.size,
           uploaded_by: authUser.id,
         },

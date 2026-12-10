@@ -113,7 +113,7 @@ export function MobileDrawer({ open, onClose, counts: givenCounts }: MobileDrawe
               currentId={activeHref}
               items={section.items.map((item) => ({
                 id: item.href,
-                label: phoneName(item),
+                label: item.phoneTitle ?? phoneName(item),
                 icon: <item.icon />,
                 tone: item.tone ?? "primary",
                 href: item.href,
