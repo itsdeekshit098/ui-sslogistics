@@ -521,3 +521,33 @@ export const PhoneExport = styled(ButtonBase)`
     opacity: 0.5;
   }
 `;
+
+// ─── Loading placeholders, in the shape of the parts above ───
+
+/** A placeholder name and note beside the avatar. */
+export const SkeletonLines = styled(Box)`
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.375rem;
+`;
+
+/** A placeholder day in the week strip: its name over its number. */
+export const SkeletonWeekDay = styled(Box)`
+  display: flex;
+  min-height: 3.25rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.375rem;
+`;
+
+/** A placeholder arrow, the size of the day card's step buttons. */
+export const SkeletonStep = styled(Box)`
+  display: inline-flex;
+  height: var(--m-tap);
+  width: var(--m-tap);
+  align-items: center;
+  justify-content: center;
+`;

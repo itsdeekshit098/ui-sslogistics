@@ -320,32 +320,49 @@ const CreateDieselForm: React.FC<{
               <Label>
                 Fill Type <Text2>*</Text2>
               </Label>
-              <Row3>
-                <ComponentsCreateDieselModalCreateDieselModalButton1
-                  data-testid="components-createDieselModal-createDieselModal-button-1"
-                  type="button"
+              {isMobile ? (
+                // A choice in a phone form is a picker, not a pair of buttons.
+                <Select
+                  value={formData.fillType}
+                  onValueChange={(v) => setFormData((prev) => ({ ...prev, fillType: v as FillType }))}
                   disabled={loading}
-                  variant={formData.fillType === "full" ? "default" : "outline"}
-                  onClick={() =>
-                    setFormData((prev) => ({ ...prev, fillType: "full" }))
-                  }
                 >
-                  Full Fill
-                </ComponentsCreateDieselModalCreateDieselModalButton1>
-                <ComponentsCreateDieselModalCreateDieselModalButton1
-                  data-testid="components-createDieselModal-createDieselModal-button-2"
-                  type="button"
-                  disabled={loading}
-                  variant={
-                    formData.fillType === "partial" ? "default" : "outline"
-                  }
-                  onClick={() =>
-                    setFormData((prev) => ({ ...prev, fillType: "partial" }))
-                  }
-                >
-                  Partial Fill
-                </ComponentsCreateDieselModalCreateDieselModalButton1>
-              </Row3>
+                  <SelectTrigger aria-label="Fill type" data-testid="diesel-fill-type">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="full">Full tank</SelectItem>
+                    <SelectItem value="partial">Part fill</SelectItem>
+                  </SelectContent>
+                </Select>
+              ) : (
+                <Row3>
+                  <ComponentsCreateDieselModalCreateDieselModalButton1
+                    data-testid="components-createDieselModal-createDieselModal-button-1"
+                    type="button"
+                    disabled={loading}
+                    variant={formData.fillType === "full" ? "default" : "outline"}
+                    onClick={() =>
+                      setFormData((prev) => ({ ...prev, fillType: "full" }))
+                    }
+                  >
+                    Full Fill
+                  </ComponentsCreateDieselModalCreateDieselModalButton1>
+                  <ComponentsCreateDieselModalCreateDieselModalButton1
+                    data-testid="components-createDieselModal-createDieselModal-button-2"
+                    type="button"
+                    disabled={loading}
+                    variant={
+                      formData.fillType === "partial" ? "default" : "outline"
+                    }
+                    onClick={() =>
+                      setFormData((prev) => ({ ...prev, fillType: "partial" }))
+                    }
+                  >
+                    Partial Fill
+                  </ComponentsCreateDieselModalCreateDieselModalButton1>
+                </Row3>
+              )}
             </Box5>
             <FormField label="Current Odometer (km)" required htmlFor="currentOdo" error={fieldErrors.currentOdo}>
               {(control) => (

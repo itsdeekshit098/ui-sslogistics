@@ -26,7 +26,7 @@ import { Combobox } from "@ui/components/combobox";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Textarea } from "@ui/components/textarea";
-import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui/components/select";
 import { Spinner } from "@ui/components/spinner";
 import { AddTechnicianModal } from "@/components/addTechnicianModal";
 import { AddVendorModal } from "@/components/addVendorModal";
@@ -588,6 +588,21 @@ const RepairForm: React.FC<{
                   {formData.category}
                 </StyledText3>
               </Row>
+            ) : isMobile ? (
+              // A choice in a phone form is a picker, not cards.
+              <Select
+                value={formData.category ?? ""}
+                onValueChange={(v) => handleCategorySelect(v as RepairCategory)}
+                disabled={loading}
+              >
+                <SelectTrigger aria-label="Kind" data-testid="repair-kind" aria-invalid={Boolean(fieldErrors.category) || undefined}>
+                  <SelectValue placeholder="Choose kind" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="electrical">Electrical: battery, lights, wiring</SelectItem>
+                  <SelectItem value="mechanical">Mechanical: engine, brakes, clutch</SelectItem>
+                </SelectContent>
+              </Select>
             ) : (
               <Grid>
                 {/* Electrical */}
@@ -598,7 +613,7 @@ const RepairForm: React.FC<{
                   <Box>
                     <StyledBox>Electrical</StyledBox>
                     <StyledBox2>
-                      Battery, lights, wiring…
+                      Battery, lights, wiring
                     </StyledBox2>
                   </Box>
                   <StyledZapIcon size={20} />
@@ -612,7 +627,7 @@ const RepairForm: React.FC<{
                   <Box>
                     <StyledBox>Mechanical</StyledBox>
                     <StyledBox2>
-                      Engine, brakes, clutch…
+                      Engine, brakes, clutch
                     </StyledBox2>
                   </Box>
                   <StyledSettingsIcon
@@ -757,7 +772,7 @@ const RepairForm: React.FC<{
                   t.name,
                   ...(t.specializations || []),
                 ]}
-                placeholder="Search technician..."
+                placeholder={isMobile ? "Search mechanic" : "Search technician..."}
                 emptyMessage={listEmptyMessage(techniciansFailed, "No technicians found.")}
                 invalid={Boolean(fieldErrors.technicianId)}
                 footer={

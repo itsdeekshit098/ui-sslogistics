@@ -283,13 +283,16 @@ export function TechniciansPage() {
             />
           ) : !fetching && technicians.length === 0 ? (
             <EmptyState
-              title="No technicians found"
+              // A phone calls them mechanics, as its top bar and More do.
+              title={isMobile ? (debouncedSearch ? "No mechanics found" : "No mechanics yet") : "No technicians found"}
               description={
                 debouncedSearch
                   ? "Try adjusting your search query."
-                  : "Get started by adding your first technician."
+                  : isMobile
+                    ? "Add the mechanics who repair your vehicles."
+                    : "Get started by adding your first technician."
               }
-              actionLabel={debouncedSearch ? "Clear Search" : "Add Technician"}
+              actionLabel={debouncedSearch ? "Clear Search" : isMobile ? "Add mechanic" : "Add Technician"}
               onAction={
                 debouncedSearch
                   ? clearSearch

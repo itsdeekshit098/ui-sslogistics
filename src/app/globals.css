@@ -31,10 +31,15 @@
 
 /* The colour iOS paints behind the clock in the iPhone home-screen app
    (StatusTint in app/layout.styled.ts): the colour of the page's top bar, so
-   the clock area and the bar read as one: the card colour, which is also the
+   the clock area and the bar read as one: by default the card colour, the
    top of sign-in, the public site and Version. Home's header is navy. */
 :root {
   --m-status-tint: var(--m-appbar);
+}
+/* The admin pages' phone top bar sits on the page colour (v2), so the clock
+   area takes it too and the top reads as one, as Home's hero does. */
+body:has([data-testid="admin-mobile-topbar"]) {
+  --m-status-tint: var(--background);
 }
 body:has([data-testid="mobile-dashboard"]) {
   --m-status-tint: var(--m-navy);

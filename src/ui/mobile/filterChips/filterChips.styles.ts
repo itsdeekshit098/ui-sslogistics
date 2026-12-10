@@ -38,6 +38,13 @@ export const Chip = styled.button<{ $on: boolean }>`
         border-color: ${phone.navy};
         background-color: ${phone.navy};
         color: ${phone.onNavy};
+        /* Navy is the dark page's own colour, so there the chip takes the
+           primary colour to stand out. */
+        &:is(.dark *) {
+          border-color: var(--primary);
+          background-color: var(--primary);
+          color: var(--primary-foreground);
+        }
       `}
     &:disabled {
       cursor: default;
