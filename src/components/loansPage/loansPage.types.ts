@@ -147,6 +147,8 @@ export interface LoanSummary {
   overdueCount: number;
   overdueAmount: number;
   activeLoans: number;
+  /** Closed and foreclosed loans together. */
+  closedLoans?: number;
   openFundings: number;
   fundingPrincipalOutstanding: number;
 }

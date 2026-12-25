@@ -4,10 +4,11 @@ import { useOpenFromLink } from "@/hooks/useOpenFromLink";
 import { getVehicleTypeLabel } from "@/components/vehiclesPage/vehiclesPage.utils";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { callApi } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useSearchParams } from "next/navigation";
 import { TruncatedText } from "@ui/components/truncatedText";
-import { PencilIcon, XIcon, CheckCircleIcon, ClockIcon, SearchIcon } from "@ui/icons";
+import { PencilIcon, XIcon, CheckCircleIcon, ClockIcon, RouteIcon, SearchIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import {
@@ -39,7 +40,7 @@ import { Input } from "@ui/components/input";
 import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledDatePicker, StyledSelectTrigger, Text2, Text3, Text4, Sub, Text7, Row4, Row5, Stack2, Stack3, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
 import { todayInIndia } from "@/lib/dateOnly";
 import { TripBookingsPhone } from "./tripBookingsPhone";
-import { previousDay, type TripTab } from "./tripBookingsPhone.utils";
+import { cancelBookingWords, previousDay, type TripTab } from "./tripBookingsPhone.utils";
 import { formatDate } from "@/lib/format";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
@@ -47,6 +48,7 @@ import { formatDate } from "@/lib/format";
 // (including the skeleton) can paint.
 const TripBookingModal = lazyModal(() => import("../tripBookingModal").then((m) => m.TripBookingModal));
 const CompletedTripModal = lazyModal(() => import("../completedTripModal").then((m) => m.CompletedTripModal));
+const AssignDriverSheet = lazyModal(() => import("../assignDriverSheet").then((m) => m.AssignDriverSheet));
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 function todayStr(): string {
@@ -128,7 +130,9 @@ export function TripBookingsPage() {
   const [completeTarget, setCompleteTarget] = useState<TripBookingWithDetails | null>(null);
   const [showDirectComplete, setShowDirectComplete] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<TripBookingWithDetails | null>(null);
+  const [assignTarget, setAssignTarget] = useState<TripBookingWithDetails | null>(null);
   const cancel = useChangeData();
+  const saved = useSavedToast();
 
   const buildApiUrl = useCallback(
     (f: TripBookingFilters, includeSummary = true) => {
@@ -301,6 +305,7 @@ export function TripBookingsPage() {
       fallbackError: "Failed to cancel booking",
     });
     if (!result.ok) return;
+    saved("Booking cancelled");
     await fetchBookings(filters);
     setCancelTarget(null);
   };
@@ -638,6 +643,7 @@ export function TripBookingsPage() {
         confirmText="Cancel Booking"
         isLoading={cancel.loading}
         error={cancel.error}
+        phone={cancelTarget && { ...cancelBookingWords(cancelTarget), icon: <RouteIcon size={20} />, tone: "warning" }}
       />
       </>
     );
@@ -696,9 +702,13 @@ export function TripBookingsPage() {
           onRecordUnbooked={() => setShowDirectComplete(true)}
           onCloseTrip={(b) => setCompleteTarget(b)}
           onEdit={handleEdit}
+          onAssignDriver={setAssignTarget}
           onCancelBooking={(b) => setCancelTarget(b)}
         />
         {renderOverlays()}
+        {assignTarget && (
+          <AssignDriverSheet trip={assignTarget} today={todayStr()} onClose={() => setAssignTarget(null)} onSaved={handleSuccess} />
+        )}
       </Box7>
     );
   }

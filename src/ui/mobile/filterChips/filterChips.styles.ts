@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import { phone, phoneType } from "../../tokens/tokens";
-import { phoneText } from "../../styles/mixins";
+import { phoneText, tapArea } from "../../styles/mixins";
 
 export const Row = styled.div`
   @layer ui {
@@ -18,6 +18,7 @@ export const Row = styled.div`
 `;
 
 export const Chip = styled.button<{ $on: boolean }>`
+  ${tapArea}
   @layer ui {
     flex: none;
     display: inline-flex;

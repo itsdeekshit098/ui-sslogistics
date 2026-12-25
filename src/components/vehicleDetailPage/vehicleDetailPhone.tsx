@@ -11,13 +11,13 @@ import { SegmentedControl } from "@ui/components/segmentedControl";
 import { Button } from "@ui/components/button";
 import { ActionBar } from "@ui/mobile/actionBar";
 import { FactTile, FactTiles } from "@ui/mobile/factTiles";
-import { AlertTriangleIcon, CheckIcon, FuelIcon, LandmarkIcon, RouteIcon, UploadCloudIcon } from "@ui/icons";
+import { FuelIcon, LandmarkIcon, RouteIcon } from "@ui/icons";
 import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { Head, HeadRow, Page, Panel, TabBody } from "@/components/phoneDetail";
 import { PartIcon } from "@/components/phoneList";
 import { ListRow } from "@ui/mobile/listRow";
 import { repairTitle } from "@/components/repairRecordsPage/repairPhoneRow";
-import { formatCurrency, formatDate, labelFromCode } from "@/lib/format";
+import { formatCurrency, labelFromCode } from "@/lib/format";
 import { spacedPlate, tripDays } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
 import { vehicleStatusBadge } from "@/components/vehiclesPage/vehiclePhoneRow.utils";
 import { todayInIndia } from "@/lib/dateOnly";
@@ -26,9 +26,9 @@ import type { DieselRecord } from "@/app/admin/diesel-records/dieselRecords.type
 import type { RepairRecordWithVehicle } from "@/components/repairRecordsPage/repairRecordsPage.types";
 import type { Loan } from "@/components/loansPage/loansPage.types";
 import type { TripBookingWithDetails } from "@/components/tripBookingsPage/tripBookingsPage.types";
-import { daysUntil, ownerLine, paperTiles, shortDay, timeLeft, URGENT_DAYS, vehicleSpecLong } from "./vehicleDetailPhone.utils";
-import type { Vehicle as VehicleRecord } from "@/components/vehiclesPage/vehiclesPage.types";
-import { Card, CardHead, CardLinks, SeeAll, CardTitle, Empty, OkMark, Owner, PaperGrid, PaperLine, PaperName, PaperTile, Plate, RowLink, Rows, Spec, ToFix } from "./vehicleDetailPhone.styled";
+import { ownerLine, shortDay, vehicleSpecLong } from "./vehicleDetailPhone.utils";
+import { PapersCard } from "./papersCard";
+import { Empty, Owner, Plate, RowLink, Rows, Spec } from "./vehicleDetailPhone.styled";
 
 /** "18 Dec", or "15–16 Nov" for a trip over more than one day. */
 function tripDates(start: string, end: string | null, today: string): string {
@@ -52,8 +52,12 @@ export interface VehicleDetailPhoneProps {
   onEdit?: () => void;
   /** Opens one paper's sheet (its `*_url` key). Omitted for roles that may not upload. */
   onOpenPaper?: (key: string) => void;
+  /** Opens one paper's upload, to renew it or add it. Omitted for roles that may not upload. */
+  onUploadPaper?: (key: string) => void;
   /** Opens all six papers in one sheet ("See all"). Omitted for roles that may not upload. */
   onOpenPapers?: () => void;
+  /** Opens the repair form for this vehicle. Omitted for roles that may not add one. */
+  onLogRepair?: () => void;
   /** Opens the diesel form for this vehicle. Omitted for roles that may not add one. */
   onAddDiesel?: () => void;
 }
@@ -90,9 +94,8 @@ function TabList<T extends { id: number }>({
 }
 
 /**
- * One vehicle on a phone (the v2 design): its plate and what it is, four
- * tiles (insurance, FC, mileage, repairs this year), the six papers as tiles
- * that open their sheet, then its trips, diesel, repairs and loan one tab at
+ * One vehicle on a phone (the v2 design): its plate and what it is, two
+ * tiles (mileage, repairs), the Papers card, then its trips, diesel, repairs and loan one tab at
  * a time, and the two things most often done next at the foot.
  */
 export function VehicleDetailPhone({
@@ -105,29 +108,16 @@ export function VehicleDetailPhone({
   seesMoney,
   onEdit,
   onOpenPaper,
+  onUploadPaper,
   onOpenPapers,
+  onLogRepair,
   onAddDiesel,
 }: VehicleDetailPhoneProps) {
   const today = todayInIndia();
   const [tab, setTab] = useState("trips");
   const lastKml = diesel.data?.data?.find((r) => r.kml != null)?.kml;
   const repairSummary = repairs.data?.summary;
-  const papers = v ? paperTiles(v, today) : null;
   const id = v?.id;
-  const insuranceDays = v?.insurance_end_date ? daysUntil(v.insurance_end_date, today) : null;
-  const fcDays = v?.fc_end_date ? daysUntil(v.fc_end_date, today) : null;
-  const tileTone = (status: VehicleRecord["fc_status"], days: number | null) =>
-    status === "expired" || (days !== null && days <= URGENT_DAYS) ? "danger" : status === "expiring_soon" ? "warning" : "default";
-  // The paper to renew first: the one ending sooner among those due.
-  const renew =
-    v && onOpenPaper
-      ? [
-          { key: "insurance_url", label: "Renew insurance", status: v.insurance_status, days: insuranceDays },
-          { key: "fc_url", label: "Renew FC", status: v.fc_status, days: fcDays },
-        ]
-          .filter((p) => p.status === "expired" || p.status === "expiring_soon")
-          .sort((a, b) => (a.days ?? 0) - (b.days ?? 0))[0]
-      : undefined;
 
   const tabs = [
     { key: "trips", label: "Trips" },
@@ -151,22 +141,6 @@ export function VehicleDetailPhone({
 
       <FactTiles>
         <FactTile
-          label="Insurance until"
-          loading={loading}
-          value={v?.insurance_end_date ? formatDate(v.insurance_end_date) : "Not set"}
-          sub={timeLeft(v?.insurance_end_date, today)}
-          tone={tileTone(v?.insurance_status, insuranceDays)}
-          testId="vehicle-tile-insurance"
-        />
-        <FactTile
-          label="FC valid until"
-          loading={loading}
-          value={v?.fc_end_date ? formatDate(v.fc_end_date) : "Not set"}
-          sub={timeLeft(v?.fc_end_date, today)}
-          tone={tileTone(v?.fc_status, fcDays)}
-          testId="vehicle-tile-fc"
-        />
-        <FactTile
           label="Mileage"
           loading={loading || diesel.loading}
           value={lastKml != null ? `${lastKml} km/L` : "—"}
@@ -186,48 +160,7 @@ export function VehicleDetailPhone({
         />
       </FactTiles>
 
-      {papers && (
-        <Card data-testid="vehicle-papers">
-          <CardHead>
-            <CardTitle level={2}>Papers</CardTitle>
-            <CardLinks>
-              <ToFix $none={papers.toFix === 0}>{papers.toFix === 0 ? "All in order" : `${papers.toFix} to fix`}</ToFix>
-              {onOpenPapers && (
-                <SeeAll variant="link" onClick={onOpenPapers} data-testid="vehicle-papers-all">
-                  See all
-                </SeeAll>
-              )}
-            </CardLinks>
-          </CardHead>
-          <PaperGrid>
-            {papers.tiles.map((p) => (
-              <PaperTile
-                key={p.key}
-                type="button"
-                $state={p.state}
-                disabled={!onOpenPaper}
-                data-testid={`vehicle-paper-${p.key}`}
-                aria-label={`${p.name}: ${p.line}`}
-                onClick={() => onOpenPaper?.(p.key)}
-              >
-                <PaperName>
-                  {p.name}
-                  {p.state === "ok" ? (
-                    <OkMark>
-                      <CheckIcon size={16} />
-                    </OkMark>
-                  ) : p.state === "missing" ? (
-                    <UploadCloudIcon size={16} />
-                  ) : (
-                    <AlertTriangleIcon size={16} />
-                  )}
-                </PaperName>
-                <PaperLine $state={p.state}>{p.line}</PaperLine>
-              </PaperTile>
-            ))}
-          </PaperGrid>
-        </Card>
-      )}
+      {v && <PapersCard vehicle={v} onOpenPaper={onOpenPaper} onUploadPaper={onUploadPaper} onOpenPapers={onOpenPapers} />}
 
       <SegmentedControl idPrefix="vehicle-phone" items={tabs} value={tab} onValueChange={setTab} />
       <TabBody {...tabPanelProps(tab, "vehicle-phone")}>
@@ -323,16 +256,16 @@ export function VehicleDetailPhone({
         )}
       </TabBody>
 
-      {v && (onAddDiesel || renew) && (
+      {v && (onLogRepair || onAddDiesel) && (
         <ActionBar testId="vehicle-actions">
-          {onAddDiesel && (
-            <Button variant="secondary" onClick={onAddDiesel}>
-              Add diesel
+          {onLogRepair && (
+            <Button variant="secondary" onClick={onLogRepair} data-testid="vehicle-log-repair">
+              Log repair
             </Button>
           )}
-          {renew && (
-            <Button onClick={() => onOpenPaper?.(renew.key)} data-testid="vehicle-renew">
-              {renew.label}
+          {onAddDiesel && (
+            <Button onClick={onAddDiesel} data-testid="vehicle-add-diesel">
+              Add diesel
             </Button>
           )}
         </ActionBar>

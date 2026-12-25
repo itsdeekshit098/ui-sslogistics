@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
+import { ownDriver } from "@/lib/driverLogin";
 import { apiSuccess, apiError, handleApiError, readJsonObject, serverError } from "@/lib/apiResponse";
 import type {
   AttendanceMark,
@@ -21,22 +22,28 @@ const MAX_ENTRIES = 500;
 // ─── GET ───
 // ?date=YYYY-MM-DD → one day, every driver (defaults to today in IST)
 // ?month=YYYY-MM   → the month register with per-driver totals
-// Every role may read; only admins may change anything (see PUT).
+// Staff and admins read everyone; a driver reads only their own row, and none
+// at all while their login isn't linked to a driver (decision 0040). Only
+// admins may change anything (see PUT).
+
+/** No driver has this id, so a login that isn't linked reads an empty day or month. */
+const NOBODY = 0;
 
 export async function GET(req: Request) {
   try {
     const user = await requireUserAuth();
+    const only = user.role === "driver" ? ((await ownDriver(user.id))?.id ?? NOBODY) : undefined;
     const { searchParams } = new URL(req.url);
 
     const month = searchParams.get("month");
     if (month !== null) {
       if (!isValidMonth(month)) return apiError("Invalid month (expected YYYY-MM)", 400);
-      return apiSuccess(await loadMonth(month));
+      return apiSuccess(await loadMonth(month, only));
     }
 
     const date = searchParams.get("date") ?? todayInIndia();
     if (!isValidDate(date)) return apiError("Invalid date (expected YYYY-MM-DD)", 400);
-    return apiSuccess(await loadDay(user, date));
+    return apiSuccess(await loadDay(user, date, only));
   } catch (err: unknown) {
     return handleApiError(err);
   }

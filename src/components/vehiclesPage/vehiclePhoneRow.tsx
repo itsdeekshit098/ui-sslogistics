@@ -4,7 +4,6 @@ import { createElement } from "react";
 import { Badge } from "@ui/components/badge";
 import { Highlight } from "@ui/components/highlight";
 import { ListRow } from "@ui/mobile/listRow";
-import { todayInIndia } from "@/lib/dateOnly";
 import { vehicleTypeIcon } from "@/components/vehicleTypeIcon";
 import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
 import type { Vehicle } from "./vehiclesPage.types";
@@ -15,7 +14,7 @@ import { Plate, TitleLine } from "./vehiclePhoneRow.styled";
  * One vehicle in the phone list: the number, what it is, and only what needs
  * a look. A running vehicle with its papers in order is two quiet lines; a
  * vehicle in repair or standing says so beside its number, and a paper that has
- * ended or ends soon gets a red or amber line. The status filter lives in
+ * ended gets a red line, one that ends soon a yellow one. The status filter lives in
  * Filters, so the row does not repeat "Active" on every vehicle.
  */
 export function VehiclePhoneRow({ vehicle: v, query }: { vehicle: Vehicle; query: string }) {
@@ -36,7 +35,7 @@ export function VehiclePhoneRow({ vehicle: v, query }: { vehicle: Vehicle; query
           )}
         </TitleLine>
       }
-      lines={[vehicleSpecLine(v), vehiclePapersLine(v, todayInIndia())]}
+      lines={[vehicleSpecLine(v), vehiclePapersLine(v)]}
     />
   );
 }

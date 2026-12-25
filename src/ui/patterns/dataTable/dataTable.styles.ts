@@ -12,7 +12,7 @@ import {
   shadow,
   space,
 } from "../../tokens/tokens";
-import { colorTransition, onDesktop, phoneText, setLeading, stack, text } from "../../styles/mixins";
+import { colorTransition, onDesktop, phoneText, setLeading, stack, text, tapArea } from "../../styles/mixins";
 import { toneColors, type Tone } from "../../styles/tone";
 
 type Align = "left" | "center" | "right";
@@ -472,6 +472,7 @@ export const Side = styled.div`
 `;
 
 export const MenuButton = styled.button`
+  ${tapArea}
   @layer ui {
     margin-right: calc(${space[2]} * -1);
     margin-top: calc(${space[1.5]} * -1);

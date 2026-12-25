@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { datedPapers, otherPapers, papersSummary, termUsed, timeLeftLong } from "@/components/documentModal/papersPhone.utils";
+import { datedPapers, otherPapers, papersSummary, termUsed, timeLeftLong, deletePaperWords } from "@/components/documentModal/papersPhone.utils";
 import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 
 const TODAY = "2026-12-09";
@@ -10,6 +10,9 @@ const base = {
   status: "Active",
   rc_url: "vehicles/rc.pdf",
   permit_url: "vehicles/permit.pdf",
+  permit_start_date: "2026-07-01",
+  permit_end_date: "2027-06-30",
+  permit_status: "active",
   tax_url: "vehicles/tax.jpg",
   insurance_url: "vehicles/ins/insurance-2025.pdf",
   insurance_start_date: "2025-12-15",
@@ -24,13 +27,14 @@ const base = {
 describe("papersSummary", () => {
   it("counts a paper days from its end as ending soon, not ended", () => {
     const s = papersSummary(base);
-    expect(s.states).toEqual(["ok", "due", "ok", "ok", "missing", "ok"]);
+    // RC, FC, insurance, permit, pollution, road tax (a file with no dates is fine).
+    expect(s.states).toEqual(["ok", "ok", "due", "ok", "missing", "ok"]);
     expect([s.ok, s.due, s.expired, s.missing, s.toFix]).toEqual([4, 1, 0, 1, 2]);
   });
 
   it("counts a dated paper with no file as missing, whatever its dates", () => {
     const s = papersSummary({ ...base, fc_url: undefined, fc_status: "expired" } as Vehicle);
-    expect(s.states[2]).toBe("missing");
+    expect(s.states[1]).toBe("missing");
   });
 });
 
@@ -58,9 +62,12 @@ describe("termUsed", () => {
 
 describe("datedPapers", () => {
   it("puts the paper to renew first, with its badge and time left", () => {
-    const [first, second] = datedPapers(base, TODAY);
+    const papers = datedPapers(base, TODAY);
+    expect(papers.map((p) => p.key)).toEqual(["insurance_url", "pollution_url", "tax_url", "permit_url", "fc_url"]);
+    const [first] = papers;
     expect(first).toMatchObject({ key: "insurance_url", state: "due", badge: "Ends in 5 days", file: "insurance-2025.pdf", left: "5 days left" });
-    expect(second).toMatchObject({ key: "fc_url", state: "ok", badge: "Valid" });
+    expect(papers[2]).toMatchObject({ name: "Road tax", state: "undated", badge: "No dates" });
+    expect(papers[3]).toMatchObject({ name: "Permit", state: "ok", badge: "Valid", left: "7 mo left" });
   });
 
   it("says so when a paper has no file or no dates", () => {
@@ -76,7 +83,25 @@ describe("datedPapers", () => {
 });
 
 describe("otherPapers", () => {
-  it("lists the four undated papers with their file names", () => {
-    expect(otherPapers(base).map((p) => p.file)).toEqual(["rc.pdf", "permit.pdf", null, "tax.jpg"]);
+  it("lists only the RC, which has no end date", () => {
+    expect(otherPapers(base)).toEqual([{ key: "rc_url", name: "Registration (RC)", file: "rc.pdf" }]);
+  });
+});
+
+describe("deletePaperWords", () => {
+  it("names the file, its end date and what the vehicle is left without", () => {
+    expect(deletePaperWords({ key: "insurance_url", label: "Insurance", end: "2026-12-14", dated: true }, "vehicles/ins/insurance-2025.pdf", "TS09UB4521")).toEqual({
+      title: "Delete this paper?",
+      name: "Insurance",
+      lines: ["insurance-2025.pdf · ends 14 Dec 2026"],
+      text: "The file and its dates are removed, and TS 09 UB 4521 shows as having no insurance paper. You can’t undo this.",
+      confirmText: "Delete paper",
+    });
+  });
+
+  it("does not speak of dates for the RC", () => {
+    const words = deletePaperWords({ key: "rc_url", label: "Registration (RC)", end: null, dated: false }, "vehicles/rc.pdf", "TS09UB4521");
+    expect(words.lines).toEqual(["rc.pdf"]);
+    expect(words.text).toBe("The file is removed, and TS 09 UB 4521 shows as having no RC. You can’t undo this.");
   });
 });

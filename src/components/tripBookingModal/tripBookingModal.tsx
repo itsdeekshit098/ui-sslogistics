@@ -5,11 +5,13 @@ import { driversList as storedDrivers } from "@/store/lists";
 import { phoneDigits } from "@/lib/phone";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
-import { useOptionalToast } from "@ui/components/toast";
+import { useSavedToast } from "@/hooks/useSavedToast";
+import { DateRangeField } from "@ui/mobile/dateRangeField";
+import { rangeCount } from "@ui/mobile/rangeCalendar";
 import { Text } from "@ui/components/text";
 import { FormField } from "@ui/components/formField";
 import React, { useState } from "react";
-import { callApi, type ApiResult } from "@/lib/callApi";
+import { callApi } from "@/lib/callApi";
 import { ArrowUpDownIcon, SaveIcon, UserPlusIcon } from "@ui/icons";
 import type { TripBookingModalProps } from "./tripBookingModal.types";
 import {
@@ -19,6 +21,7 @@ import {
 import type {
   TripBookingFormData,
   TripBookingWithDetails,
+  TripClash,
 } from "../tripBookingsPage/tripBookingsPage.types";
 import { VEHICLE_TYPES, SEATING_CAPACITY_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
 import type { VehicleType } from "@/components/vehiclesPage/vehiclesPage.types";
@@ -27,6 +30,7 @@ import type { Driver } from "@/components/driversPage/driversPage.types";
 import { Combobox } from "@ui/components/combobox";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { AddDriverModal } from "@/components/addDriverModal";
+import { BookingClash, bookAnywayBody, clashesOf, whoIsBusy } from "@/components/bookingClash";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { DatePicker } from "@ui/components/datePicker";
@@ -48,7 +52,7 @@ const TripBookingForm: React.FC<{
   vehicles: VehicleSummary[];
 }> = ({ mode, record, onClose, onSuccess, vehicles }) => {
   const vehicleEmptyMessage = useVehicleEmptyMessage("No matching vehicles found.");
-  const { toast } = useOptionalToast();
+  const saved = useSavedToast();
   const isEdit = mode === "edit";
 
   // Drivers for the picker. A failed load just leaves it empty.
@@ -82,6 +86,8 @@ const TripBookingForm: React.FC<{
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // Trips the chosen vehicle or driver already has on these days, from the server.
+  const [clashes, setClashes] = useState<TripClash[]>([]);
 
   const swapLocations = () => {
     setFormData((prev) => ({
@@ -173,7 +179,28 @@ const TripBookingForm: React.FC<{
   const endBeforeStart = Boolean(formData.startDate && formData.endDate && formData.endDate < formData.startDate);
   const endDateError = endBeforeStart ? "End date can't be before the start date" : fieldErrors.endDate;
 
-  const handleSubmit = async () => {
+  /** The booking as the server takes it. An edit sends null to clear a field; a new one leaves it out. */
+  const bookingBody = () => {
+    const none = isEdit ? null : undefined;
+    return {
+      ...(isEdit && record ? { id: record.id } : {}),
+      customer_name: formData.customerName.trim(),
+      customer_phone: formData.customerPhone.trim() || none,
+      from_location: formData.fromLocation.trim(),
+      to_location: formData.toLocation.trim(),
+      start_date: formData.startDate,
+      end_date: formData.endDate || none,
+      vehicle_type: formData.vehicleType,
+      seating_capacity: showsSeating && formData.seatingCapacity ? Number(formData.seatingCapacity) : none,
+      vehicle_id: formData.vehicleId ? Number(formData.vehicleId) : none,
+      driver_id: formData.driverId ? Number(formData.driverId) : none,
+      quoted_amount: formData.quotedAmount.trim() !== "" ? Number(formData.quotedAmount) : none,
+      advance_amount: isEdit || formData.advanceAmount.trim() ? Number(formData.advanceAmount || 0) : undefined,
+      notes: formData.notes.trim() || none,
+    };
+  };
+
+  const handleSubmit = async (bookAnyway = false) => {
     const errors = collectErrors();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -183,70 +210,37 @@ const TripBookingForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    let result: ApiResult<unknown>;
-
-    if (isEdit && record) {
-      result = await callApi("/api/trip-bookings", {
-        method: "PUT",
-        body: {
-          id: record.id,
-          customer_name: formData.customerName.trim(),
-          customer_phone: formData.customerPhone.trim() || undefined,
-          from_location: formData.fromLocation.trim(),
-          to_location: formData.toLocation.trim(),
-          start_date: formData.startDate,
-          end_date: formData.endDate || null,
-          vehicle_type: formData.vehicleType,
-          seating_capacity:
-            showsSeating && formData.seatingCapacity
-              ? Number(formData.seatingCapacity)
-              : null,
-          vehicle_id: formData.vehicleId ? Number(formData.vehicleId) : null,
-          driver_id: formData.driverId ? Number(formData.driverId) : null,
-          quoted_amount:
-            formData.quotedAmount.trim() !== "" ? Number(formData.quotedAmount) : null,
-          advance_amount: Number(formData.advanceAmount || 0),
-          notes: formData.notes.trim() || undefined,
-        },
-        fallbackError: "Failed to save booking",
-      });
-    } else {
-      result = await callApi("/api/trip-bookings", {
-        method: "POST",
-        body: {
-          customer_name: formData.customerName.trim(),
-          customer_phone: formData.customerPhone.trim() || undefined,
-          from_location: formData.fromLocation.trim(),
-          to_location: formData.toLocation.trim(),
-          start_date: formData.startDate,
-          end_date: formData.endDate || undefined,
-          vehicle_type: formData.vehicleType,
-          seating_capacity:
-            showsSeating && formData.seatingCapacity
-              ? Number(formData.seatingCapacity)
-              : undefined,
-          vehicle_id: formData.vehicleId ? Number(formData.vehicleId) : undefined,
-          driver_id: formData.driverId ? Number(formData.driverId) : undefined,
-          quoted_amount:
-            formData.quotedAmount.trim() !== "" ? Number(formData.quotedAmount) : undefined,
-          advance_amount: formData.advanceAmount.trim()
-            ? Number(formData.advanceAmount)
-            : undefined,
-          notes: formData.notes.trim() || undefined,
-        },
-        fallbackError: "Failed to save booking",
-      });
-    }
+    const result = await callApi("/api/trip-bookings", {
+      method: isEdit ? "PUT" : "POST",
+      body: { ...bookingBody(), ...(bookAnyway ? bookAnywayBody(clashes) : {}) },
+      fallbackError: "Failed to save booking",
+    });
 
     if (result.ok) {
-      toast({ title: "Booking saved", tone: "success" });
+      saved(isEdit ? "Booking saved" : "Trip booked", "Booking saved");
       await onSuccess();
       setLoading(false);
       onClose();
     } else {
-      setSubmitError(result.error);
+      // Not a failure when there are any: the server is asking whether to book twice.
+      const inTheWay = clashesOf(result);
+      setClashes(inTheWay);
+      if (inTheWay.length === 0) setSubmitError(result.error);
       setLoading(false);
     }
+  };
+
+  /** Back to the form with whichever is busy cleared, and its picker open (the vehicle's first when both are). */
+  const chooseAnother = () => {
+    const busy = whoIsBusy(clashes);
+    setClashes([]);
+    setFormData((prev) => ({ ...prev, ...(busy.vehicle ? { vehicleId: "" } : {}), ...(busy.driver ? { driverId: "" } : {}) }));
+    // After the dialog has gone and given focus back.
+    setTimeout(() => {
+      const picker = document.getElementById(busy.vehicle ? "booking-assigned-vehicle" : "booking-driver");
+      picker?.scrollIntoView({ block: "center" });
+      picker?.focus();
+    }, 50);
   };
 
   // A phone gets the form in sections with short labels, and dates and money
@@ -262,10 +256,8 @@ const TripBookingForm: React.FC<{
     }));
     setFieldErrors((prev) => ({ ...prev, vehicleType: "" }));
   };
-  const tripDays =
-    formData.startDate && formData.endDate && formData.endDate >= formData.startDate
-      ? Math.round((Date.parse(formData.endDate) - Date.parse(formData.startDate)) / 86_400_000) + 1
-      : null;
+  // The last day of the trip: the first when none is given.
+  const lastDay = formData.endDate && formData.endDate > formData.startDate ? formData.endDate : formData.startDate;
 
   const swapButton = (
     <Row2
@@ -359,8 +351,33 @@ const TripBookingForm: React.FC<{
 
           {/* ── Dates ── */}
           <FormCard title="When" phoneOrder={2}>
-          <Pair>
-            <FormField label={label("Start Date", "Starts")} required htmlFor="booking-start-date" error={fieldErrors.startDate}>
+          {isMobile ? (
+            <FormField label="Trip dates" required htmlFor="booking-dates" error={fieldErrors.startDate || endDateError}>
+              <>
+                <DateRangeField
+                  id="booking-dates"
+                  testId="booking-dates"
+                  title="When is the trip?"
+                  disabled={loading}
+                  today={today}
+                  value={formData.startDate ? { start: formData.startDate, end: lastDay } : null}
+                  onValueChange={({ start, end }) => {
+                    // A one-day trip keeps no last day, as it always has.
+                    setFormData((prev) => ({ ...prev, startDate: start, endDate: end === start ? "" : end }));
+                    setFieldErrors((prev) => ({ ...prev, startDate: "", endDate: "" }));
+                  }}
+                  invalid={!!fieldErrors.startDate || !!endDateError}
+                />
+                {!fieldErrors.startDate && isPastStartDate && (
+                  <StyledText2>
+                    This date is in the past — double check before saving.
+                  </StyledText2>
+                )}
+              </>
+            </FormField>
+          ) : (
+          <Grid>
+            <FormField label="Start Date" required htmlFor="booking-start-date" error={fieldErrors.startDate}>
               <>
                 <DatePicker id="booking-start-date"
                   disabled={loading}
@@ -379,7 +396,7 @@ const TripBookingForm: React.FC<{
                 )}
               </>
             </FormField>
-            <FormField label={label("End Date", "Ends")} error={endDateError}>
+            <FormField label="End Date" error={endDateError}>
               {(control) => (
                 <DatePicker {...control}
                   disabled={loading}
@@ -394,8 +411,9 @@ const TripBookingForm: React.FC<{
                 />
               )}
             </FormField>
-          </Pair>
-          {isMobile && tripDays != null && <PhoneHint>{tripDays === 1 ? "1 day" : `${tripDays} days`}</PhoneHint>}
+          </Grid>
+          )}
+          {isMobile && formData.startDate && <PhoneHint>{rangeCount({ start: formData.startDate, end: lastDay })}</PhoneHint>}
           </FormCard>
 
           {/* ── Vehicle Requirement ── */}
@@ -577,7 +595,7 @@ const TripBookingForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: isMobile ? (isEdit ? "Save booking" : "Book trip") : isEdit ? "Update Booking" : "Save Booking", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
+        primaryAction={{ label: isMobile ? (isEdit ? "Save booking" : "Book trip") : isEdit ? "Update Booking" : "Save Booking", onClick: () => void handleSubmit(), icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
       />
 
       <AddDriverModal
@@ -585,6 +603,16 @@ const TripBookingForm: React.FC<{
         onClose={() => setShowAddDriver(false)}
         onSuccess={handleDriverAdded}
         mode="nested"
+      />
+
+      <BookingClash
+        clashes={clashes}
+        startDate={formData.startDate}
+        endDate={formData.endDate || null}
+        saving={loading}
+        onClose={() => setClashes([])}
+        onChooseAnother={chooseAnother}
+        onBookAnyway={() => void handleSubmit(true)}
       />
     </>
   );

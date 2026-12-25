@@ -100,6 +100,10 @@ const LABELS: Record<string, string> = {
   UPDATE_TRIP_BOOKING: "Updated trip",
   DELETE_TRIP_BOOKING: "Deleted trip",
   REVOKE_SESSIONS: "Signed a user out",
+  CREATE_DRIVER_LOGIN: "Made a driver's app login",
+  LINK_DRIVER_LOGIN: "Linked a driver's app login",
+  RESET_DRIVER_LOGIN: "Made a new password for a driver",
+  REMOVE_DRIVER_LOGIN: "Removed a driver's app login",
   ENABLE_MAINTENANCE_MODE: "Turned on maintenance mode",
   DISABLE_MAINTENANCE_MODE: "Turned off maintenance mode",
   SET_MIN_APP_VERSION: "Set minimum app version",
@@ -180,7 +184,7 @@ export type ActionArea =
 /** Which part of the system an action belongs to; it picks the icon. */
 export function actionArea(action: string, tableName: string): ActionArea {
   if (action.endsWith("_DOCUMENT") || action.endsWith("_ATTACHMENT")) return "document";
-  if (["BAN_USER", "UNBAN_USER", "REVOKE_SESSIONS", "RESET_PASSWORD"].includes(action)) return "account";
+  if (["BAN_USER", "UNBAN_USER", "REVOKE_SESSIONS", "RESET_PASSWORD"].includes(action) || action.endsWith("_DRIVER_LOGIN")) return "account";
   const table = tableName.toLowerCase();
   const byTable: [string, ActionArea][] = [
     ["diesel", "diesel"],

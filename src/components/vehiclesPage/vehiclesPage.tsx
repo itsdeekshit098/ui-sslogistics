@@ -16,6 +16,7 @@ import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { lazyModal } from "@/lib/lazyModal";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { callApi } from "@/lib/callApi";
+import { DATED_PAPERS, isPaperDateField, type PaperFilter } from "@/lib/datedPapers";
 import { useAuth } from "@/context/AuthContext";
 import { useAppDispatch } from "@/store/hooks";
 import { clearVehicles } from "@/store/vehiclesSlice";
@@ -59,6 +60,7 @@ import { ListTable } from "@ui/patterns/enterpriseTable";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { Badge } from "@ui/components/badge";
 import { VehiclePhoneRow } from "./vehiclePhoneRow";
+import { urgentDoc } from "./vehiclePhoneRow.utils";
 import { NoticeCard } from "@ui/mobile/noticeCard";
 import { useHomeSummary } from "@/hooks/useHomeSummary";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
@@ -112,6 +114,31 @@ function ExpiryStack({
       <Text8>{end ? formatDocDate(end) : "No end date"}</Text8>
     </Stack4>
   );
+}
+
+/** Permit, pollution and road tax in one column: whichever needs looking at first. */
+const OTHER_PAPERS = DATED_PAPERS.filter((p) => p.key !== "fc" && p.key !== "insurance");
+
+function NextPaper({ vehicle }: { vehicle: Vehicle }) {
+  const doc = urgentDoc(vehicle, OTHER_PAPERS);
+  if (!doc) return <Text2>—</Text2>;
+  const label = doc.status === "expired" ? "expired" : doc.status === "expiring_soon" ? "expiring soon" : "valid";
+  return (
+    <Stack4 title={OTHER_PAPERS.map((p) => `${p.name}: ${vehicle[p.end] ? formatDocDate(vehicle[p.end]!) : "no end date"}`).join("\n")}>
+      <Badge variant={getDocExpiryBadgeVariant(doc.status) ?? "outline"}>{`${doc.name} ${label}`}</Badge>
+      <Text8>{formatDocDate(doc.end!)}</Text8>
+    </Stack4>
+  );
+}
+
+/** A status to show for each paper, by its query parameter; empty means all. */
+type PaperFilters = Partial<Record<PaperFilter, string>>;
+
+const paperFiltersFrom = (params: { get(name: string): string | null }): PaperFilters =>
+  Object.fromEntries(DATED_PAPERS.map((p) => [p.filter, params.get(p.filter) || ""]));
+
+function setPaperParams(params: URLSearchParams, filters: PaperFilters) {
+  for (const { filter } of DATED_PAPERS) if (filters[filter]) params.set(filter, filters[filter]);
 }
 
 export function VehiclesPage() {
@@ -174,34 +201,28 @@ export function VehiclesPage() {
   const [fuelTypeFilter, setFuelTypeFilter] = useState<string>(
     searchParams.get("fuelType") || "",
   );
-  const [fcStatusFilter, setFcStatusFilter] = useState<string>(
-    searchParams.get("fcStatus") || "",
-  );
-  const [insuranceStatusFilter, setInsuranceStatusFilter] = useState<string>(
-    searchParams.get("insuranceStatus") || "",
-  );
+  const [paperFilters, setPaperFilters] = useState<PaperFilters>(() => paperFiltersFrom(searchParams));
   const [drawerFilters, setDrawerFilters] = useState<{
     type: VehicleType | "all";
     status: string;
     ownerType: string;
     ownerName: string;
     fuelType: string;
-    fcStatus: string;
-    insuranceStatus: string;
+    papers: PaperFilters;
   }>({
     type: (searchParams.get("type") as VehicleType | "all") || "all",
     status: searchParams.get("status") || "",
     ownerType: searchParams.get("ownerType") || "",
     ownerName: searchParams.get("ownerName") || "",
     fuelType: searchParams.get("fuelType") || "",
-    fcStatus: searchParams.get("fcStatus") || "",
-    insuranceStatus: searchParams.get("insuranceStatus") || "",
+    papers: paperFilters,
   });
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const { owners } = useVehicleOwners();
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const paperFilterCount = Object.values(paperFilters).filter(Boolean).length;
   const hasActiveFilters =
     searchQuery !== "" ||
     typeFilter !== "all" ||
@@ -209,8 +230,7 @@ export function VehiclesPage() {
     ownerTypeFilter !== "" ||
     ownerNameFilter !== "" ||
     fuelTypeFilter !== "" ||
-    fcStatusFilter !== "" ||
-    insuranceStatusFilter !== "";
+    paperFilterCount > 0;
 
   // ─── URL sync ───
   const syncUrl = useCallback(
@@ -223,8 +243,7 @@ export function VehiclesPage() {
       ownerType: string,
       ownerName: string,
       fuelType: string,
-      fcStatus: string,
-      insuranceStatus: string,
+      paperStatuses: PaperFilters,
     ) => {
       const params = new URLSearchParams();
       if (p > 1) params.set("page", String(p));
@@ -235,8 +254,7 @@ export function VehiclesPage() {
       if (ownerType) params.set("ownerType", ownerType);
       if (ownerName) params.set("ownerName", ownerName);
       if (fuelType) params.set("fuelType", fuelType);
-      if (fcStatus) params.set("fcStatus", fcStatus);
-      if (insuranceStatus) params.set("insuranceStatus", insuranceStatus);
+      setPaperParams(params, paperStatuses);
       const qs = params.toString();
       router.replace(`/admin/vehicles${qs ? `?${qs}` : ""}`, {
         scroll: false,
@@ -260,8 +278,7 @@ export function VehiclesPage() {
       overrideOwnerType?: string;
       overrideOwnerName?: string;
       overrideFuelType?: string;
-      overrideFcStatus?: string;
-      overrideInsuranceStatus?: string;
+      overridePaperStatuses?: PaperFilters;
       overridePapers?: boolean;
     }) => {
       const p = opts?.overridePage ?? page;
@@ -272,8 +289,7 @@ export function VehiclesPage() {
       const ot = opts?.overrideOwnerType ?? ownerTypeFilter;
       const on = opts?.overrideOwnerName ?? ownerNameFilter;
       const ft = opts?.overrideFuelType ?? fuelTypeFilter;
-      const fcs = opts?.overrideFcStatus ?? fcStatusFilter;
-      const ins = opts?.overrideInsuranceStatus ?? insuranceStatusFilter;
+      const pfs = opts?.overridePaperStatuses ?? paperFilters;
       const pd = opts?.overridePapers ?? papersOnly;
 
       const requestId = ++requestIdRef.current;
@@ -281,7 +297,7 @@ export function VehiclesPage() {
       setLoading(true);
       setFetchError(null);
       // Optimistic URL sync
-      syncUrl(p, ps, search, type, st, ot, on, ft, fcs, ins);
+      syncUrl(p, ps, search, type, st, ot, on, ft, pfs);
 
       const params = new URLSearchParams({
         page: String(p),
@@ -293,8 +309,7 @@ export function VehiclesPage() {
       if (ot) params.set("ownerType", ot);
       if (on) params.set("ownerName", on);
       if (ft) params.set("fuelType", ft);
-      if (fcs) params.set("fcStatus", fcs);
-      if (ins) params.set("insuranceStatus", ins);
+      setPaperParams(params, pfs);
       if (pd) params.set("papers", "due");
       const result = await callApi<{ data: Vehicle[]; total: number; stats?: typeof stats }>(`/api/vehicles?${params}`);
       if (requestIdRef.current !== requestId) return; // superseded by a newer request
@@ -319,8 +334,7 @@ export function VehiclesPage() {
       setOwnerTypeFilter(ot);
       setOwnerNameFilter(on);
       setFuelTypeFilter(ft);
-      setFcStatusFilter(fcs);
-      setInsuranceStatusFilter(ins);
+      setPaperFilters(pfs);
     },
     [
       page,
@@ -331,8 +345,7 @@ export function VehiclesPage() {
       ownerTypeFilter,
       ownerNameFilter,
       fuelTypeFilter,
-      fcStatusFilter,
-      insuranceStatusFilter,
+      paperFilters,
       papersOnly,
       syncUrl,
     ],
@@ -370,8 +383,7 @@ export function VehiclesPage() {
       ownerType: ownerTypeFilter,
       ownerName: ownerNameFilter,
       fuelType: fuelTypeFilter,
-      fcStatus: fcStatusFilter,
-      insuranceStatus: insuranceStatusFilter,
+      papers: paperFilters,
     });
     setIsDrawerOpen(true);
   };
@@ -382,8 +394,7 @@ export function VehiclesPage() {
     setOwnerTypeFilter(drawerFilters.ownerType);
     setOwnerNameFilter(drawerFilters.ownerName);
     setFuelTypeFilter(drawerFilters.fuelType);
-    setFcStatusFilter(drawerFilters.fcStatus);
-    setInsuranceStatusFilter(drawerFilters.insuranceStatus);
+    setPaperFilters(drawerFilters.papers);
     setPage(1);
     setIsDrawerOpen(false);
     fetchVehicles({
@@ -392,8 +403,7 @@ export function VehiclesPage() {
       overrideOwnerType: drawerFilters.ownerType,
       overrideOwnerName: drawerFilters.ownerName,
       overrideFuelType: drawerFilters.fuelType,
-      overrideFcStatus: drawerFilters.fcStatus,
-      overrideInsuranceStatus: drawerFilters.insuranceStatus,
+      overridePaperStatuses: drawerFilters.papers,
       overridePage: 1,
     });
   };
@@ -405,16 +415,14 @@ export function VehiclesPage() {
     setOwnerTypeFilter("");
     setOwnerNameFilter("");
     setFuelTypeFilter("");
-    setFcStatusFilter("");
-    setInsuranceStatusFilter("");
+    setPaperFilters({});
     setDrawerFilters({
       type: "all",
       status: "",
       ownerType: "",
       ownerName: "",
       fuelType: "",
-      fcStatus: "",
-      insuranceStatus: "",
+      papers: {},
     });
     setIsDrawerOpen(false);
     setPage(1);
@@ -425,8 +433,7 @@ export function VehiclesPage() {
       overrideOwnerType: "",
       overrideOwnerName: "",
       overrideFuelType: "",
-      overrideFcStatus: "",
-      overrideInsuranceStatus: "",
+      overridePaperStatuses: {},
       overridePapers: false,
       overridePage: 1,
     });
@@ -586,8 +593,7 @@ export function VehiclesPage() {
                     (ownerTypeFilter !== "" ? 1 : 0) +
                     (ownerNameFilter !== "" ? 1 : 0) +
                     (fuelTypeFilter !== "" ? 1 : 0) +
-                    (fcStatusFilter !== "" ? 1 : 0) +
-                    (insuranceStatusFilter !== "" ? 1 : 0)
+                    paperFilterCount
                   }
                 />
               )}
@@ -599,8 +605,7 @@ export function VehiclesPage() {
                   (ownerTypeFilter !== "" ? 1 : 0) +
                   (ownerNameFilter !== "" ? 1 : 0) +
                   (fuelTypeFilter !== "" ? 1 : 0) +
-                  (fcStatusFilter !== "" ? 1 : 0) +
-                  (insuranceStatusFilter !== "" ? 1 : 0)}
+                  paperFilterCount}
                 onClick={openDrawer}
                 testId="vehicles-filters-phone"
               />
@@ -784,32 +789,14 @@ export function VehiclesPage() {
                 width: 130,
                 cell: (row) => (row.last_service_date ? formatDocDate(row.last_service_date) : "N/A"),
               },
-              {
-                key: "fc_status",
-                header: "FC",
+              ...DATED_PAPERS.map((p) => ({
+                key: p.status,
+                header: p.name,
                 width: 290,
-                cell: (row) => (
-                  <DocExpiryCell
-                    label="FC"
-                    status={row.fc_status}
-                    start={row.fc_start_date}
-                    end={row.fc_end_date}
-                  />
+                cell: (row: Vehicle) => (
+                  <DocExpiryCell label={p.name} status={row[p.status]} start={row[p.start]} end={row[p.end]} />
                 ),
-              },
-              {
-                key: "insurance_status",
-                header: "Insurance",
-                width: 290,
-                cell: (row) => (
-                  <DocExpiryCell
-                    label="Insurance"
-                    status={row.insurance_status}
-                    start={row.insurance_start_date}
-                    end={row.insurance_end_date}
-                  />
-                ),
-              },
+              })),
             ] : [
               {
                 key: "vehicle_number",
@@ -866,6 +853,11 @@ export function VehiclesPage() {
                 key: "insurance_status",
                 header: "Insurance expiry",
                 cell: (row) => <ExpiryStack status={row.insurance_status} start={row.insurance_start_date} end={row.insurance_end_date} />,
+              },
+              {
+                key: "other_papers",
+                header: "Other papers",
+                cell: (row) => <NextPaper vehicle={row} />,
               },
               {
                 key: "owner_name",
@@ -1068,13 +1060,9 @@ export function VehiclesPage() {
         onClose={() => setIsDocOpen(false)}
         vehicle={docVehicle}
         onUpdate={(documentType, newUrl) => {
-          // fc_status/insurance_status are computed server-side from these
-          // date columns — a local patch can't refresh them, so refetch.
-          const isExpiryDateField =
-            documentType === "fc_start_date" ||
-            documentType === "fc_end_date" ||
-            documentType === "insurance_start_date" ||
-            documentType === "insurance_end_date";
+          // A paper's status is computed server-side from its date columns:
+          // a local patch can't refresh it, so refetch.
+          const isExpiryDateField = !!documentType && isPaperDateField(documentType);
 
           if (documentType && docVehicle) {
             const value = newUrl || null;
@@ -1196,53 +1184,31 @@ export function VehiclesPage() {
           </Select>
         </Stack3>
 
-        <Stack3>
-          <StyledLabel>FC Status</StyledLabel>
-          <Select
-            value={drawerFilters.fcStatus || "all"}
-            onValueChange={(v) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                fcStatus: v === "all" ? "" : v,
-              }))
-            }
-          >
-            <StyledSelectTrigger>
-              <SelectValue placeholder="All" />
-            </StyledSelectTrigger>
-            <SelectContent>
-              {DOC_EXPIRY_STATUS_OPTIONS.map((o) => (
-                <SelectItem key={o.value || "all"} value={o.value || "all"}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Stack3>
-
-        <Stack3>
-          <StyledLabel>Insurance Status</StyledLabel>
-          <Select
-            value={drawerFilters.insuranceStatus || "all"}
-            onValueChange={(v) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                insuranceStatus: v === "all" ? "" : v,
-              }))
-            }
-          >
-            <StyledSelectTrigger>
-              <SelectValue placeholder="All" />
-            </StyledSelectTrigger>
-            <SelectContent>
-              {DOC_EXPIRY_STATUS_OPTIONS.map((o) => (
-                <SelectItem key={o.value || "all"} value={o.value || "all"}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Stack3>
+        {DATED_PAPERS.map((paper) => (
+          <Stack3 key={paper.key}>
+            <StyledLabel>{`${paper.name} Status`}</StyledLabel>
+            <Select
+              value={drawerFilters.papers[paper.filter] || "all"}
+              onValueChange={(v) =>
+                setDrawerFilters((p) => ({
+                  ...p,
+                  papers: { ...p.papers, [paper.filter]: v === "all" ? "" : v },
+                }))
+              }
+            >
+              <StyledSelectTrigger>
+                <SelectValue placeholder="All" />
+              </StyledSelectTrigger>
+              <SelectContent>
+                {DOC_EXPIRY_STATUS_OPTIONS.map((o) => (
+                  <SelectItem key={o.value || "all"} value={o.value || "all"}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Stack3>
+        ))}
 
         <Stack3>
           <StyledLabel>Owner Type</StyledLabel>

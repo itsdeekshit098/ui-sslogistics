@@ -61,3 +61,12 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0031](0031-phone-bar-with-add-new-and-home-summary.md) | Phone bar: Home, Trips, "+", Attendance, More; Home from one summary call | Accepted | 2026-12-08 |
 | [0032](0032-phone-search-opens-a-list.md) | Phone search opens one list already searched; no cross-module search yet | Accepted | 2026-12-08 |
 | [0033](0033-phone-parts-in-src-ui-mobile.md) | Phone-only parts live in `src/ui/mobile` (amends 0009) | Accepted | 2026-12-08 |
+| [0034](0034-a-short-payment-is-owed-to-the-driver.md) | A month settled short is added to the next month's pay | Accepted | 2026-12-23 |
+| [0035](0035-a-drivers-phone-home.md) | A driver has their own phone Home and bar, showing the fleet and not the person | Accepted | 2026-12-23 |
+| [0036](0036-phone-more-groups.md) | More on a phone has its own groups: Vehicles, People, Money, Admin | Accepted | 2026-12-23 |
+| [0037](0037-staff-may-save-paper-dates.md) | Staff may save a paper's dates, and nothing else about a vehicle | Accepted | 2026-12-23 |
+| [0038](0038-double-booking-asks-first.md) | A vehicle already on a trip those days: ask, don't refuse | Accepted | 2026-12-23 |
+| [0039](0039-every-paper-but-the-rc-has-dates.md) | Every paper but the RC has dates, from one shared list | Accepted | 2026-12-24 |
+| [0040](0040-driver-logins-show-their-own-things.md) | A driver's login is linked to their name, and shows only what is theirs | Accepted | 2026-12-24 |
+| [0041](0041-phone-says-undo.md) | A phone says Undo where the website says Reverse | Accepted | 2026-12-25 |
+| [0042](0042-a-busy-driver-is-asked-about-too.md) | A driver already on a trip those days: ask, together with the vehicle | Accepted | 2026-12-25 |

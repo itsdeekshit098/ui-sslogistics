@@ -79,8 +79,8 @@ test.describe("Client lifecycle", () => {
     await expect(page.getByText("− ₹10,000")).toBeVisible();
 
     await page.locator("[data-testid^='client-entry-']", { hasText: "Bill" }).click();
-    await page.getByRole("menuitem", { name: "Reverse" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Reverse", exact: true }).click();
+    await page.getByRole("menuitem", { name: "Undo" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Undo (bill|payment)$/ }).click();
     await expect(panel.getByText(/Advance/).first()).toBeVisible();
     await expect(panel.getByText("₹10,000").first()).toBeVisible();
   });

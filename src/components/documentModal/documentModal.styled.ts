@@ -1,5 +1,6 @@
 "use client";
 
+import { toneColors } from "@ui/styles/tone";
 import styled from "styled-components";
 import { Box } from "@ui/components/box";
 import { ModalContent } from "@ui/components/modal";
@@ -324,24 +325,16 @@ export const UploadChoice = styled(Box)<{ $busy: boolean }>`
 
 export const DateGrid = styled(Box)`
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Side by side where a whole date fits, else one under the other. */
+  grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr));
   gap: 0.625rem;
 `;
 
-/** "Delete this paper": an outlined button in red, at the foot of one paper's sheet. */
+/** Plain red words, not a second big button; it still asks first. */
 export const DeleteButton = styled(Button)`
-  width: 100%;
-  gap: 0.375rem;
-  color: var(--destructive);
-  border-color: color-mix(in oklab, var(--destructive) 35%, var(--border));
-`;
-
-export const DeleteNote = styled(Paragraph)`
-  margin-top: -0.375rem;
-  text-align: center;
-  font-size: var(--m-text-caption);
-  line-height: var(--m-leading-caption);
-  color: var(--muted-foreground);
+  align-self: center;
+  min-height: var(--m-tap);
+  color: var(--destructive-subtle-foreground);
 `;
 
 /** One paper on file: a tile saying what kind of file, its name and how long it is valid. */
@@ -351,7 +344,7 @@ export const FileHead = styled(Box)`
   gap: 0.75rem;
 `;
 
-export const FileTile = styled(Box)<{ $pdf: boolean }>`
+export const FileTile = styled(Box)<{ $tone: "danger" | "warning" | "primary" }>`
   display: flex;
   flex: none;
   width: 3.5rem;
@@ -361,9 +354,8 @@ export const FileTile = styled(Box)<{ $pdf: boolean }>`
   justify-content: center;
   gap: 0.125rem;
   border-radius: var(--m-radius-control);
-  color: ${({ $pdf }) => ($pdf ? "var(--destructive)" : "var(--primary-text)")};
-  background-color: ${({ $pdf }) =>
-    $pdf ? "var(--destructive-subtle)" : "color-mix(in oklab, var(--primary) 12%, var(--card))"};
+  color: ${({ $tone }) => toneColors[$tone].onSubtle};
+  background-color: ${({ $tone }) => toneColors[$tone].subtle};
 `;
 
 export const FileKind = styled(Text)`

@@ -7,15 +7,15 @@ import { logger } from "@/lib/logger";
 import { addMonths, todayInIndia } from "@/lib/dateOnly";
 import { isValidMonth } from "../../../driver-attendance/driver-attendance.utils";
 import { isMonthSettled, loadDriverSalary } from "../../driver-salaries.data";
-import { moneyMessage, moneyProblem } from "../../driver-salaries.utils";
+import { moneyMessage, moneyProblem, roundToPaise } from "../../driver-salaries.utils";
 import { SALARY_DESCRIPTION_MAX_LENGTH } from "@/components/salariesPage/salariesPage.types";
 
 // Closes out a driver's month: records what was actually paid, and — when
 // that differs from the computed net pay — carries the gap into next
-// month's sheet as an ordinary advance (overpaid) or deduction (underpaid).
-// The pay rule itself (computePay) is untouched; the carry-forward is just
-// another driver_salary_entries row, tagged with settlement_id so the sheet
-// can label it instead of it reading as a fresh manual entry.
+// month: an overpayment comes off next month's pay, a shortfall is added to it.
+// The carry-forward is a driver_salary_entries row tagged with settlement_id.
+// A shortfall is stored as a DEDUCTION, but that tag makes it money owed to
+// the driver (isShortfallOwed in driver-salaries.utils.ts, decision 0034).
 //
 // One settlement per driver per month (enforced by a unique index) — undo
 // via the unsettle route rather than settling twice.
@@ -99,7 +99,7 @@ export async function POST(
       );
     }
     const netPayComputed = detail.row.net_pay;
-    const gap = amountPaid - netPayComputed; // > 0 overpaid, < 0 underpaid
+    const gap = roundToPaise(amountPaid - netPayComputed); // > 0 overpaid, < 0 underpaid
 
     // All-or-nothing: the settlement, its carry-forward entry (if any) and
     // the link between them go through one database function (sql/50), so a
@@ -245,7 +245,7 @@ export async function POST(
         ? "Month settled"
         : gap > 0
           ? "Month settled — overpayment carried to next month"
-          : "Month settled — shortfall carried to next month",
+          : "Month settled — shortfall added to next month's pay",
       201,
     );
   } catch (err: unknown) {

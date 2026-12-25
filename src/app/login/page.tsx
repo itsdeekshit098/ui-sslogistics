@@ -10,7 +10,7 @@ import { EyeIcon, EyeOffIcon } from "@ui/icons";
 import { AnimatePresence } from "framer-motion";
 import { Input } from "@ui/components/input";
 import { MotionBox } from "@ui/components/motion";
-import { AppLoginLink1, Box2, Box3, Box4, Paragraph2, Row, StyledArrowLeftIcon, StyledButton2, StyledForm, StyledSpinner, StyledImage } from "./page.styled";
+import { AppLoginLink1, Box2, Box3, Box4, ForgotNote, Paragraph2, Row, StyledArrowLeftIcon, StyledButton2, StyledForm, StyledSpinner, StyledImage } from "./page.styled";
 
 function LoginForm() {
   const router = useRouter();
@@ -126,6 +126,7 @@ function LoginForm() {
             {isLoading ? "Signing in..." : "Sign in to Operations Portal"}
           </StyledButton2>
         </StyledForm>
+        <ForgotNote>Forgot your password? Ask an admin to reset it.</ForgotNote>
       </Box2>
     </Row>
   );

@@ -52,6 +52,7 @@ export interface TripDetailSheetProps {
   canManage: boolean;
   onCloseTrip: (b: TripBookingWithDetails) => void;
   onEdit: (b: TripBookingWithDetails) => void;
+  onAssignDriver: (b: TripBookingWithDetails) => void;
   onCancelBooking: (b: TripBookingWithDetails) => void;
 }
 
@@ -60,7 +61,7 @@ export interface TripDetailSheetProps {
  * the customer, vehicle and driver as one card of rows with call buttons,
  * the money, the notes, and the next step at the bottom.
  */
-export function TripDetailSheet({ booking: b, today, onClose, canEdit, canManage, onCloseTrip, onEdit, onCancelBooking }: TripDetailSheetProps) {
+export function TripDetailSheet({ booking: b, today, onClose, canEdit, canManage, onCloseTrip, onEdit, onAssignDriver, onCancelBooking }: TripDetailSheetProps) {
   if (!b) return null;
   const phase = tripPhase(b, today);
   const open = phase === "booked" || phase === "on_road" || phase === "ended";
@@ -188,7 +189,7 @@ export function TripDetailSheet({ booking: b, today, onClose, canEdit, canManage
             callLabel={b.drivers?.name ?? "driver"}
             actions={
               !b.drivers?.name && open && canManage ? (
-                <Button variant="tonal" size="sm" onClick={() => onEdit(b)}>
+                <Button variant="tonal" size="sm" onClick={() => onAssignDriver(b)}>
                   Assign
                 </Button>
               ) : undefined

@@ -89,15 +89,17 @@ test.describe("Funding detail — entries, reversal, rate change", () => {
     await expect(page.getByTestId("funding-interest-due")).toBeVisible();
 
     await page.getByTestId("funding-pay-interest").click();
-    await expect(page.getByRole("heading", { name: "Pay Interest" })).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Record" }).click();
-    await expect(page.getByRole("heading", { name: "Pay Interest" })).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Pay interest" })).toBeVisible();
+    await page.getByRole("dialog").getByRole("button", { name: "Save interest" }).click();
+    await expect(page.getByRole("heading", { name: "Pay interest" })).toBeHidden();
 
     await page.getByRole("radio", { name: /Entries/ }).click();
     await page.locator("[data-testid^='entry-']", { hasText: "Paid interest" }).click();
-    await page.getByRole("menuitem", { name: "Reverse" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Reverse", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Reverse Entry" })).toBeHidden();
+    await page.getByRole("menuitem", { name: "Undo entry" }).click();
+    const undo = page.getByRole("dialog", { name: "Undo this entry?" });
+    await expect(undo).toContainText("goes back to interest left to pay. The entry stays in the list, crossed out.");
+    await undo.getByRole("button", { name: "Undo entry" }).click();
+    await expect(undo).toBeHidden();
 
     // On a phone the record's four actions are buttons under its head.
     await page.getByRole("button", { name: "Change rate" }).click();

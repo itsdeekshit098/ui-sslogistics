@@ -86,22 +86,19 @@ From `.claude/rules/live-testing.md`. Start one with `/test-module <name>`.
 - [ ] EMI auto-settle script (`scripts/check-loan-emis.js`)
 - [ ] Flutter app
 
-### Staff and driver roles, still untested
-- [ ] Drivers
-- [ ] Attendance and salaries
-- [ ] Fundings
-- [ ] Clients (also the statement documents panel and the vehicle-linked deployment form)
+### Staff role (checked live on 23 Dec 2026)
+- [ ] Clients, as an admin: the statement documents panel and the vehicle-linked deployment form
 
 ## 3. Known issues to fix
 
 The full list is in [known-issues.md](known-issues.md). Delete a row there when it is fixed. The two from the vehicle review:
 
-- [ ] Stats tiles ignore the FC and insurance filters (needs a new `sql/NN`, applied by hand)
-- [ ] `GET /api/vehicles` returns every column (check the Flutter `FleetVehicle` fields first)
+- [ ] Stats tiles ignore the paper filters (FC, insurance, permit, pollution, road tax) (needs a new `sql/NN`, applied by hand)
+- [ ] `GET /api/vehicles` returns every column to staff and admins (drivers get the picker's only)
 
 From the whole-app review (30 Nov 2026), not fixed yet; details in [known-issues.md](known-issues.md):
 
-- [ ] Reversed auto-settled EMI is paid again the next night
+- [x] Reversed auto-settled EMI is paid again the next night *(fixed 23 Dec 2026; the job itself has not been run since)*
 - [ ] Backup misses uploaded files
 - [ ] Vehicle document routes trust the client's path
 - [ ] Diesel delete leaves the next record's distance wrong
@@ -120,7 +117,7 @@ where relnamespace = 'public'::regnamespace and relkind = 'r' order by 2, 1;
 
 - [x] Live test (29 Nov): [0020](decisions/0020-completed-trips-and-service-dates.md)
 - [ ] Loans: [0006](decisions/0006-open-loan-product-questions.md)
-- [ ] Driver visibility and the mobile similar-name flow: [0008](decisions/0008-driver-visibility-and-mobile-similar-name.md)
+- [x] Driver visibility and the mobile similar-name flow: [0008](decisions/0008-driver-visibility-and-mobile-similar-name.md)
 - [ ] Fundings: [0010](decisions/0010-open-funding-product-questions.md)
 
 ## 5. Optional improvements
@@ -133,5 +130,9 @@ Not bugs. Do only if wanted.
 ## 6. Release
 
 - [ ] Apply `sql/54_keep_payments_when_installment_is_removed.sql` in Supabase
+- [ ] Apply `sql/55_foreclosure_closes_loan.sql` to production before the web is deployed (applied to the dev project 23 Dec 2026): without it Foreclose and reversing a foreclosure are refused (nothing is saved)
+- [ ] Apply `sql/56_permit_pollution_tax_dates.sql` to production before the web is deployed (in the dev project since 24 Dec 2026): until then permit, pollution and road tax dates are refused with a message, and FC and insurance go on working
+- [ ] Apply `sql/57_driver_logins.sql` to production before the web is deployed: without it every driver login counts as not linked (no attendance, no adding fills)
+- [ ] After the deploy, open Drivers → App login for each driver who already has a login, enter their email and press **Link this login**
 - [ ] Check that every hand-applied `sql/` file is in the database (including `sql/53` and `sql/54`)
 - [ ] Push the branch and open a pull request

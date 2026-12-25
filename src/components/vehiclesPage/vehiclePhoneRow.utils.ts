@@ -1,12 +1,12 @@
 import type { BadgeProps } from "@ui/components/badge";
+import { DATED_PAPERS, type PaperInfo } from "@/lib/datedPapers";
 import type { Vehicle } from "./vehiclesPage.types";
 import { formatDayMonth as dayMonth } from "@/lib/format";
 import { getOwnerTypeLabel, getVehicleTypeLabel } from "./vehiclesPage.utils";
-import { daysUntil, URGENT_DAYS } from "@/components/vehicleDetailPage/vehicleDetailPhone.utils";
 
 
 interface Doc {
-  name: "FC" | "Insurance";
+  name: PaperInfo["name"];
   status: Vehicle["fc_status"];
   end: string | null | undefined;
 }
@@ -14,11 +14,8 @@ interface Doc {
 const RANK = { expired: 0, expiring_soon: 1, active: 2 } as const;
 
 /** The document that needs looking at first: expired before expiring, then the nearer end date. */
-export function urgentDoc(v: Vehicle): Doc | null {
-  const docs: Doc[] = [
-    { name: "FC", status: v.fc_status, end: v.fc_end_date },
-    { name: "Insurance", status: v.insurance_status, end: v.insurance_end_date },
-  ];
+export function urgentDoc(v: Vehicle, papers: readonly PaperInfo[] = DATED_PAPERS): Doc | null {
+  const docs: Doc[] = papers.map((p) => ({ name: p.name, status: v[p.status], end: v[p.end] }));
   const known = docs.filter((d) => d.status && d.end);
   if (known.length === 0) return null;
   return known.sort((a, b) => RANK[a.status!] - RANK[b.status!] || a.end!.localeCompare(b.end!))[0];
@@ -66,17 +63,17 @@ export function vehicleSpecLine(v: Vehicle): string {
 }
 
 /**
- * The paper that needs doing, coloured by how urgent it is. Nothing when the
+ * The paper that needs doing, red once it has ended, yellow while it ends soon. Nothing when the
  * papers are fine: a quiet row means all is well. "No paper dates yet" when
  * none were entered, since that is a gap to fill.
  */
-export function vehiclePapersLine(v: Vehicle, today: string): { content: string; tone: "danger" | "warning" | "muted" } | null {
+export function vehiclePapersLine(v: Vehicle): { content: string; tone: "danger" | "warning" | "muted" } | null {
   const doc = urgentDoc(v);
   if (!doc) return { content: "No paper dates yet", tone: "muted" };
-  // A week or less left is red, like an expired paper.
+  // Red has ended, yellow ends soon, however few days are left.
   if (doc.status === "expired") return { content: `${doc.name} expired ${dayMonth(doc.end!)}`, tone: "danger" };
   if (doc.status === "expiring_soon")
-    return { content: `${doc.name} ends ${dayMonth(doc.end!)}`, tone: daysUntil(doc.end!, today) <= URGENT_DAYS ? "danger" : "warning" };
+    return { content: `${doc.name} ends ${dayMonth(doc.end!)}`, tone: "warning" };
   return null;
 }
 

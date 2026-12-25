@@ -9,9 +9,11 @@ import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { ListRow } from "@ui/mobile/listRow";
 import { SectionCard } from "@ui/mobile/sectionCard";
 import { todayInIndia } from "@/lib/dateOnly";
+import { useAuth } from "@/context/AuthContext";
+import { canEdit } from "@/lib/routePermissions";
 import { useNotifications, type NotificationItem } from "@/hooks/useNotifications";
 import { KIND_ICON } from "@/components/notificationBell/notificationKindIcon";
-import { KIND_TONE, notificationKind, notificationWhen } from "@/components/notificationBell/notificationPhone.utils";
+import { notificationKind, notificationTone, notificationWhen } from "@/components/notificationBell/notificationPhone.utils";
 import { splitNotifications } from "./notificationsPage.utils";
 import { Page, UnreadDot } from "./notificationsPage.styled";
 
@@ -22,6 +24,7 @@ import { Page, UnreadDot } from "./notificationsPage.styled";
  */
 export function NotificationsPage() {
   const router = useRouter();
+  const { userRole } = useAuth();
   const { notifications, unreadCount, status, refresh, markRead, markAllRead } = useNotifications();
   const today = todayInIndia();
   const { fresh, earlier } = splitNotifications(notifications);
@@ -37,7 +40,7 @@ export function NotificationsPage() {
       <ListRow
         key={n.id}
         icon={KIND_ICON[kind]}
-        tone={KIND_TONE[kind]}
+        tone={notificationTone(n)}
         title={n.title}
         lines={[n.body, notificationWhen(n.created_at, today)]}
         aside={n.read_at ? undefined : <UnreadDot aria-label="Unread" />}
@@ -52,7 +55,7 @@ export function NotificationsPage() {
     if (status === "failed") {
       return <ErrorState title="Couldn’t load notifications" description="Check the connection and try again." onRetry={() => void refresh()} />;
     }
-    return <EmptyState icon={BellIcon} title="No notifications yet" description="EMIs, papers and trips that need you show here." />;
+    return <EmptyState icon={BellIcon} title="No notifications yet" description={canEdit(userRole) ? "EMIs, papers and trips that need you show here." : "Messages for you show here."} />;
   }
 
   return (

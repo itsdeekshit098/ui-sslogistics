@@ -3,7 +3,7 @@ import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { supabaseAdmin } from "@/lib/supabase";
-import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
+import { requireAdminAuth, requireStrictAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { normalizeName } from "@/lib/normalizeName";
 
@@ -70,7 +70,7 @@ const TEXT_LIMITS = { name: 200 };
 
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    await requireAdminAuth();
 
     const { searchParams } = new URL(req.url);
     const ownerType = searchParams.get("owner_type")?.trim() ?? "";

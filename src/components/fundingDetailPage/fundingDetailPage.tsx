@@ -4,6 +4,7 @@ import { css } from "styled-components";
 import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { lazyModal } from "@/lib/lazyModal";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { HandCoinsIcon, ReceiptIcon, CheckCircleIcon, PencilIcon, PlusIcon, UndoIcon } from "@ui/icons";
@@ -23,7 +24,8 @@ import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { ErrorState } from "@ui/patterns/errorState";
 import { FundingEntryModal } from "./fundingEntryModal";
 import { RateChangeModal } from "./rateChangeModal";
-import { FundingDetailPhone, FundingDetailPhoneSkeleton } from "./fundingDetailPhone";
+import { entryIcon, entryTone, FundingDetailPhone, FundingDetailPhoneSkeleton } from "./fundingDetailPhone";
+import { rateWords, undoEntryWords } from "./fundingDetailPhone.utils";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import {
   getFundingEntryTypeLabel,
@@ -94,6 +96,7 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
 
   const [reverseTarget, setReverseTarget] = useState<FundingEntry | null>(null);
   const reverse = useChangeData();
+  const saved = useSavedToast();
 
   const handleReverse = async () => {
     if (!reverseTarget) return;
@@ -103,6 +106,7 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
       fallbackError: "Failed to reverse",
     });
     if (!result.ok) return;
+    saved("Entry undone");
     setReverseTarget(null);
     fetchFunding();
   };
@@ -283,6 +287,13 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
           entryType={entryModal.type}
           direction={funding.direction}
           suggestedAmount={entryModal.suggested}
+          partyName={(funding.direction === "LENT" ? funding.counterparty?.name : funding.lenders?.name) ?? "Private funding"}
+          position={{
+            interestDue: computed.interest_due,
+            principalLeft: computed.principal_outstanding,
+            rate: rateWords(currentRate, funding.interest_mode),
+            fixed: funding.interest_mode === "FIXED",
+          }}
           onClose={() => setEntryModal(null)}
           onSuccess={() => void fetchFunding()}
         />
@@ -308,6 +319,13 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
         confirmText="Reverse"
         isLoading={reverse.loading}
         error={reverse.error}
+        phone={
+          reverseTarget && {
+            ...undoEntryWords(reverseTarget, funding),
+            icon: entryIcon(reverseTarget.entry_type, false),
+            tone: entryTone(reverseTarget.entry_type),
+          }
+        }
       />
     </>
   );

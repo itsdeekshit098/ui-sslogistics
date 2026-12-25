@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { homeCounts, monthShort, needsYouRows, todayTiles, tripDates } from "@/components/mobileDashboard/mobileDashboard.utils";
+import { dayLine, driverMonthFigures, greeting, homeCounts, monthLong, needsYouRows, todayTiles, tripDates } from "@/components/mobileDashboard/mobileDashboard.utils";
+import type { AttendanceMonthDriver } from "@/components/attendancePage/attendancePage.types";
 
 const NONE = {
   trips_to_close: 0,
@@ -30,6 +31,11 @@ describe("Home's Needs you today", () => {
     expect(row).toMatchObject({ title: "1 paper expired", tone: "danger" });
     expect(row.line).toContain("2 more due");
   });
+
+  it("does not say expired papers are still to end", () => {
+    expect(needsYouRows({ ...NONE, documents_expired: 4 })[0].line).toBe("Past the end date");
+    expect(needsYouRows({ ...NONE, documents_expiring: 4 })[0].line).toBe("Ending in the next 30 days");
+  });
 });
 
 describe("red counts", () => {
@@ -49,7 +55,17 @@ describe("dates and words", () => {
   });
 
   it("names the month", () => {
-    expect(monthShort("2026-12-08")).toBe("Dec");
+    expect(monthLong("2026-12-08")).toBe("December");
+    expect(dayLine("2026-12-08")).toBe("Tue, 8 Dec");
+    expect(dayLine("2027-01-01")).toBe("Fri, 1 Jan");
+  });
+
+  it("greets by first name, and never by an email address", () => {
+    expect(greeting("Srinivas Goud")).toBe("Hi, Srinivas");
+    expect(greeting("  Ravi ")).toBe("Hi, Ravi");
+    expect(greeting("driver@example.test")).toBe("Hi");
+    expect(greeting("")).toBe("Hi");
+    expect(greeting(null)).toBe("Hi");
   });
 });
 
@@ -67,26 +83,38 @@ describe("Home's Today tiles", () => {
   const NEEDS = { trips_to_close: 4, drivers_unmarked: 2, bookings_without_driver: 0, documents_expiring: 1, documents_expired: 2, emis_overdue: 0 };
 
   it("gives each role its tiles before the figures arrive, with no values yet", () => {
-    expect(todayTiles("admin", "2026-12-08", null).map((t) => t.id)).toEqual(["trips", "attendance", "vehicles", "papers"]);
-    expect(todayTiles("staff", "2026-12-08", null).map((t) => t.id)).toEqual(["trips", "vehicles", "papers"]);
-    expect(todayTiles("driver", "2026-12-08", null).map((t) => t.id)).toEqual(["diesel"]);
-    expect(todayTiles("admin", "2026-12-08", null).every((t) => t.value === null)).toBe(true);
+    expect(todayTiles("admin", null).map((t) => t.id)).toEqual(["trips", "attendance", "vehicles", "papers"]);
+    expect(todayTiles("staff", null).map((t) => t.id)).toEqual(["trips", "vehicles", "papers"]);
+    expect(todayTiles("driver", null).map((t) => t.id)).toEqual([]);
+    expect(todayTiles("admin", null).every((t) => t.value === null)).toBe(true);
   });
 
   it("says one vehicle, and turns calm when no papers are due", () => {
-    const one = todayTiles("staff", "2026-12-08", { today_stats: { ...STATS, vehicles_papers_due: 1 }, needs_you: NEEDS });
+    const one = todayTiles("staff", { today_stats: { ...STATS, vehicles_papers_due: 1 }, needs_you: NEEDS });
     expect(one[2]).toMatchObject({ unit: "vehicle due", tone: "danger" });
-    const none = todayTiles("staff", "2026-12-08", { today_stats: { ...STATS, vehicles_papers_due: 0 }, needs_you: NEEDS });
+    const none = todayTiles("staff", { today_stats: { ...STATS, vehicles_papers_due: 0 }, needs_you: NEEDS });
     expect(none[2]).toMatchObject({ value: "0", tone: "success" });
   });
 
   it("fills in the server's figures once they arrive", () => {
-    const tiles = todayTiles("superadmin", "2026-12-08", { today_stats: STATS, needs_you: NEEDS });
+    const tiles = todayTiles("superadmin", { today_stats: STATS, needs_you: NEEDS });
     expect(tiles.map((t) => t.value)).toEqual(["4", "3/5", "7/8", "2"]);
     expect(tiles[0].unit).toBe("to close");
     expect(tiles[0].href).toBe("/admin/trip-bookings?tab=to_close");
-    expect(tiles[3]).toMatchObject({ label: "Insurance / FC", unit: "vehicles due", tone: "danger", href: "/admin/vehicles?papers=due" });
-    const driver = todayTiles("driver", "2026-12-08", { today_stats: STATS, needs_you: NEEDS });
-    expect(driver.map((t) => [t.label, t.value])).toEqual([["Diesel in Dec", "1,250"]]);
+    expect(tiles[3]).toMatchObject({ label: "Papers", unit: "vehicles due", tone: "danger", href: "/admin/vehicles?papers=due" });
+  });
+});
+
+describe("a driver's month so far", () => {
+  const driver = (pay_type: string) =>
+    ({ pay_type, totals: { days_present: 14, full_days: 12, absent: 1, leave: 2 } }) as unknown as AttendanceMonthDriver;
+
+  it("counts full days, or days worked for someone paid per trip", () => {
+    expect(driverMonthFigures(driver("MONTHLY")).map((f) => [f.label, f.value])).toEqual([["full days", 12], ["absent", 1], ["leave", 2]]);
+    expect(driverMonthFigures(driver("PER_TRIP"))[0]).toEqual({ label: "days worked", value: 14 });
+  });
+
+  it("has no values before they arrive", () => {
+    expect(driverMonthFigures(undefined).every((f) => f.value === null)).toBe(true);
   });
 });

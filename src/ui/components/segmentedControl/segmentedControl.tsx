@@ -125,7 +125,11 @@ export function SegmentedControl({
           >
             {item.icon}
             {item.label}
-            {item.count != null && <Count $active={isActive}>{item.count}</Count>}
+            {item.count != null && (
+              <Count $active={isActive} $warning={item.countTone === "warning"}>
+                {item.count}
+              </Count>
+            )}
           </Segment>
         );
       })}

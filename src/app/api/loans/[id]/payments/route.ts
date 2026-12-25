@@ -4,9 +4,12 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { apiError, apiSuccess, handleApiError, readJsonObject, serverError } from "@/lib/apiResponse";
 import { todayInIndia } from "@/lib/dateOnly";
 import { logActivity } from "@/lib/activityLog";
+import { logger } from "@/lib/logger";
 import {
+  FORECLOSURE_NOT_SET_UP,
   INSTALLMENT_MANUAL_STATUSES,
   PAYMENT_TYPES,
+  isMissingFunction,
   isValidDateString,
   moneyMessage,
   moneyProblem,
@@ -16,7 +19,10 @@ import {
 
 // Records what actually happened against a loan: an EMI settled, a prepayment,
 // a foreclosure, a bounce charge. Append-only — nothing here is ever edited or
-// deleted, corrections go through the reverse endpoint.
+// deleted, corrections go through the reverse endpoint. A foreclosure also
+// closes the loan, in the same database transaction (sql/55).
+
+const LOAN_NOT_ACTIVE = "This loan is not active, so it can't be foreclosed";
 
 export async function POST(
   req: Request,
@@ -49,6 +55,13 @@ export async function POST(
         `Invalid payment type. Allowed values: ${PAYMENT_TYPES.join(", ")}`,
         400,
       );
+    }
+
+    // Foreclosing ends the loan, so there has to be a running one to end. The
+    // database function checks again under a lock, which is what stops a double tap.
+    const isForeclosure = paymentType === "FORECLOSURE";
+    if (isForeclosure && loan.status !== "ACTIVE") {
+      return apiError(LOAN_NOT_ACTIVE, 409);
     }
 
     const amountProblem = moneyProblem(body.amount);
@@ -161,13 +174,36 @@ export async function POST(
       created_by: authUser.id,
     };
 
-    const { data: payment, error } = await supabaseAdmin
-      .from("loan_payments")
-      .insert([insertPayload])
-      .select("*")
-      .single();
+    const { data: payment, error } = isForeclosure
+      ? await supabaseAdmin.rpc("foreclose_loan", {
+          p_loan_id: loanId,
+          p_installment_id: installmentId,
+          p_amount: amount,
+          p_paid_on: paidOn,
+          p_payment_method: paymentMethod.value,
+          p_reference: reference.value,
+          p_notes: notes.value,
+          p_user: authUser.id,
+        })
+      : await supabaseAdmin
+          .from("loan_payments")
+          .insert([insertPayload])
+          .select("*")
+          .single();
 
-    if (error) return serverError(error);
+    if (error) {
+      if (isForeclosure && error.message?.includes("loan_not_active")) {
+        return apiError(LOAN_NOT_ACTIVE, 409);
+      }
+      if (isForeclosure && error.message?.includes("loan_not_found")) {
+        return apiError("Loan not found", 404);
+      }
+      if (isForeclosure && isMissingFunction(error)) {
+        logger.error("foreclose_loan is missing: apply sql/55", { loanId });
+        return apiError(FORECLOSURE_NOT_SET_UP, 503);
+      }
+      return serverError(error);
+    }
 
     after(async () => {
       await logActivity({
@@ -179,9 +215,27 @@ export async function POST(
         recordId: payment.id,
         details: { loan_id: loanId, payment_type: paymentType, amount, paid_on: paidOn },
       });
+      if (isForeclosure) {
+        await logActivity({
+          action: "UPDATE_LOAN",
+          userId: authUser.id,
+          userEmail: authUser.email,
+          userDisplayName: authUser.displayName,
+          tableName: "loans",
+          recordId: loanId,
+          details: {
+            changes: { status: "FORECLOSED", closed_on: paidOn },
+            payment_id: payment.id,
+          },
+        });
+      }
     });
 
-    return apiSuccess({ payment }, "Payment recorded", 201);
+    return apiSuccess(
+      { payment },
+      isForeclosure ? "Payment recorded and loan closed" : "Payment recorded",
+      201,
+    );
   } catch (err: unknown) {
     return handleApiError(err);
   }

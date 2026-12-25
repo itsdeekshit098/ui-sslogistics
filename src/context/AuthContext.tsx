@@ -32,26 +32,48 @@ const AuthContext = createContext<AuthContextType>({
  */
 const STALE_THRESHOLD_MS = 15 * 1000; // 15 seconds
 
+/** Waits before asking again when a page opens and the first check gets no answer. */
+const FIRST_CHECK_RETRY_MS = [1000, 3000];
+
+const NO_ANSWER = "no-answer";
+
+/**
+ * Who is signed in: the user, null when the server says nobody (401), or
+ * NO_ANSWER. No network, a timeout or a server error says nothing about the
+ * session. A page that is just opening has no user to keep, so it asks again
+ * a couple of times before giving up.
+ */
+async function askForSession(alreadySignedIn: () => boolean): Promise<AuthUser | null | typeof NO_ANSWER> {
+  for (let attempt = 0; ; attempt++) {
+    const result = await callApi<AuthUser | null>("/api/auth/session");
+    if (result.ok) return result.data ?? null;
+    if (result.status === 401) return null;
+    if (alreadySignedIn() || attempt >= FIRST_CHECK_RETRY_MS.length) return NO_ANSWER;
+    await new Promise((resolve) => setTimeout(resolve, FIRST_CHECK_RETRY_MS[attempt]));
+  }
+}
+
 export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const lastFetchedAt = useRef(0);
+  const signedIn = useRef(false);
 
   // State is set in the callback, once the answer arrives, so the effect
-  // below can start it. Any failure, including no network, counts as signed out.
+  // below can start it. With no answer, someone already signed in stays signed
+  // in, and the next return to the tab asks again.
   const fetchSession = useCallback(
     () =>
-      callApi<AuthUser | null>("/api/auth/session").then((result) => {
-        if (result.ok && result.data) {
-          setUser(result.data);
-          setUserRole(result.data.role || null);
-        } else {
-          setUser(null);
-          setUserRole(null);
+      askForSession(() => signedIn.current).then((answer) => {
+        if (answer !== NO_ANSWER || !signedIn.current) {
+          const found = answer === NO_ANSWER ? null : answer;
+          signedIn.current = found !== null;
+          setUser(found);
+          setUserRole(found?.role || null);
+          lastFetchedAt.current = Date.now();
         }
         setLoading(false);
-        lastFetchedAt.current = Date.now();
       }),
     [],
   );
@@ -75,6 +97,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // Any API call that finds the session gone signs the page out at once,
     // rather than waiting for the next tab switch while screens show errors.
     const handleSessionEnded = () => {
+      signedIn.current = false;
       setUser(null);
       setUserRole(null);
       setLoading(false);

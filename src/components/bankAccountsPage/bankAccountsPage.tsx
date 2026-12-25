@@ -1,5 +1,6 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { bankAccountsList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
@@ -268,6 +269,17 @@ export function BankAccountsPage() {
         confirmText="Delete"
         isLoading={remove.loading}
         error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords("account", {
+              name: `${deleteTarget.nickname?.trim() || deleteTarget.bank_name} ··${deleteTarget.account_number.slice(-4)}`,
+              lines: [[deleteTarget.nickname?.trim() ? deleteTarget.bank_name : null, deleteTarget.entities?.name].filter(Boolean).join(" · ")],
+              text: "Only possible while no loan or client uses it. Otherwise mark it not active.",
+            }),
+            icon: <LandmarkIcon size={20} />,
+            tone: "teal",
+          }
+        }
       />
     </Box2>
   );

@@ -4,6 +4,8 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
+import { DATED_PAPERS } from "@/lib/datedPapers";
+import { isMissingPaperDates } from "../paper-dates.utils";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { documentStoragePath, extensionForMime, isSafeStoragePath } from "./documents.utils";
 
@@ -33,12 +35,7 @@ function isValidDocumentType(
  * file makes those dates meaningless (they'd otherwise keep showing an
  * expiry countdown for a document that no longer exists), so clear them too.
  */
-const DOCUMENT_DATE_COLUMNS: Partial<
-  Record<(typeof VALID_DOCUMENT_TYPES)[number], [string, string]>
-> = {
-  insurance_url: ["insurance_start_date", "insurance_end_date"],
-  fc_url: ["fc_start_date", "fc_end_date"],
-};
+const documentDates = (documentType: string) => DATED_PAPERS.find((p) => p.url === documentType);
 
 /**
  * The vehicle a request names, with the path currently stored for this document type.
@@ -193,18 +190,13 @@ export async function DELETE(req: Request) {
     }
 
     const updatePayload: Record<string, unknown> = { [documentType]: null };
-    const dateColumns = DOCUMENT_DATE_COLUMNS[documentType];
-    if (dateColumns) {
-      const [startCol, endCol] = dateColumns;
-      updatePayload[startCol] = null;
-      updatePayload[endCol] = null;
-    }
     updatePayload.updated_by = authUser.id;
+    const dated = documentDates(documentType);
+    const save = (values: Record<string, unknown>) => supabaseAdmin.from("vehicles").update(values).eq("id", vehicleId);
 
-    const { error: dbError } = await supabaseAdmin
-      .from("vehicles")
-      .update(updatePayload)
-      .eq("id", vehicleId);
+    let { error: dbError } = await save(dated ? { ...updatePayload, [dated.start]: null, [dated.end]: null } : updatePayload);
+    // Before sql/56 is applied there are no dates to clear, and the file is already gone.
+    if (isMissingPaperDates(dbError)) ({ error: dbError } = await save(updatePayload));
 
     if (dbError) {
       return serverError(dbError);

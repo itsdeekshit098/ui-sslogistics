@@ -190,6 +190,7 @@ describe("GET /api/loans", () => {
       loans: [
         { data: [], error: null, count: 0 }, // paginated list
         { data: [{ id: 1, emi_amount: 45000 }], error: null }, // active loans for summary
+        { data: null, error: null, count: 4 }, // closed and foreclosed
       ],
       loan_balances: [{ data: [], error: null }],
       fundings: [{ data: [{ id: 9 }], count: 1, error: null }],
@@ -209,9 +210,10 @@ describe("GET /api/loans", () => {
         activeLoans: 1,
         openFundings: 1,
         fundingPrincipalOutstanding: 12000,
+        closedLoans: 4,
       }),
     );
-    expect(supa.callCount("loans")).toBe(2);
+    expect(supa.callCount("loans")).toBe(3);
   });
 
   it("applies every list filter and escapes special characters in search", async () => {
@@ -847,6 +849,24 @@ describe("DELETE /api/loans", () => {
     const res = await DELETE(new NextRequest("http://localhost/api/loans?id=10"));
 
     expect(res.status).toBe(404);
+  });
+
+  it.each([
+    ["the funding count fails", { fundings: [{ count: null, error: { message: "timeout" } }] }],
+    ["the payment count fails", { fundings: [{ count: 0, error: null }], loan_payments: [{ count: null, error: { message: "timeout" } }] }],
+    ["the payment count is missing", { fundings: [{ count: 0, error: null }], loan_payments: [{ count: null, error: null }] }],
+  ])("deletes nothing when %s", async (_name, tables) => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({
+      loans: [{ data: { id: 10, loan_type: "Term Loan", loan_number: "L-1" }, error: null }, { error: null }],
+      ...tables,
+    });
+    const { DELETE } = await importRoute();
+
+    const res = await DELETE(new NextRequest("http://localhost/api/loans?id=10"));
+
+    expect(res.status).toBe(500);
+    expect(supa.callCount("loans")).toBe(1); // the lookup only, never the delete
   });
 
   it("blocks deletion while a private funding is still linked", async () => {

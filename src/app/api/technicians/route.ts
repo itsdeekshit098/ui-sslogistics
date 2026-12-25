@@ -3,7 +3,7 @@ import { parseId } from "@/app/api/loans/loans.utils";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { supabaseAdmin } from "@/lib/supabase";
 import { likeOrPattern } from "@/lib/escapeLike";
-import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
+import { requireAdminAuth, requireStrictAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { after } from "next/server";
 import type { CreateTechnicianPayload } from "@/components/techniciansPage";
@@ -18,7 +18,8 @@ const isSkillList = (value: unknown): boolean =>
 
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    // Not drivers: phone numbers of people outside the company, and no driver screen reads it.
+    await requireAdminAuth();
 
     const { searchParams } = new URL(req.url);
     const includeInactive = searchParams.get("include_inactive") === "true";

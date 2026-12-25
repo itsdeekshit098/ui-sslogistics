@@ -1,5 +1,6 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { Button } from "@ui/components/button";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
@@ -400,6 +401,17 @@ export function EntitiesPage() {
         confirmText="Delete"
         isLoading={remove.loading}
         error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords(deleteTarget.entity_kind === "FIRM" ? "firm" : "owner", {
+              name: deleteTarget.name,
+              lines: [entityLine(deleteTarget)],
+              text: "Only possible while no vehicle, loan, client or bank account uses this name.",
+            }),
+            icon: deleteTarget.entity_kind === "FIRM" ? <Building2Icon size={20} /> : <UserIcon size={20} />,
+            tone: deleteTarget.relationship === "INTERNAL" ? "primary" : "violet",
+          }
+        }
       />
     </Box2>
   );

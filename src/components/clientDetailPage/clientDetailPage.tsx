@@ -5,9 +5,13 @@ import { css } from "styled-components";
 import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
+import { useSavedToast } from "@/hooks/useSavedToast";
+import { useOptionalToast } from "@ui/components/toast";
+import { useRouter } from "next/navigation";
+import { deleteWords } from "@/lib/confirmWords";
 import { lazyModal } from "@/lib/lazyModal";
 import { TruncatedText } from "@ui/components/truncatedText";
-import { PencilIcon, Trash2Icon, UndoIcon, ReceiptIcon, HandCoinsIcon, CheckCircleIcon, PhoneIcon, TruckIcon, PlusIcon } from "@ui/icons";
+import { Building2Icon, PencilIcon, Trash2Icon, UndoIcon, ReceiptIcon, HandCoinsIcon, CheckCircleIcon, PhoneIcon, TruckIcon, PlusIcon, UserIcon, FileTextIcon, WalletIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
@@ -31,11 +35,12 @@ import { LedgerEntryModal } from "./ledgerEntryModal";
 import { ContactModal } from "./contactModal";
 import { DeploymentModal } from "./deploymentModal";
 import { ClientDetailPhoneHead, ClientDetailPhoneSkeleton, ClientEntryPhoneRow } from "./clientDetailPhone";
-import { entryTitle } from "./clientDetailPhone.utils";
+import { entryTitle, removeContactWords, removeDeploymentWords, undoClientEntryWords } from "./clientDetailPhone.utils";
 import { Hint } from "@/components/phoneDetail";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { todayInIndia } from "@/lib/dateOnly";
 import type { RowAction } from "@ui/patterns/dataTable";
+import type { ConfirmPhoneView } from "@ui/patterns/confirmModal";
 import type {
   Client,
   ClientBalance,
@@ -50,6 +55,7 @@ import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
 import { Text } from "@ui/components/text";
 import { Box10, Box11, Box2, Box3, Box4, Box5, Box7, Box8, Box9, Grid, Grid2, Paragraph2, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, StyledAnchor, StyledAnchor2, StyledButton, StyledModalBody, StyledModalHeader, Text2, Text3, Text4, Text5, StyledModalContent, StyledFileTextIcon, StyledError } from "./clientDetailPage.styled";
 
+const ClientModal = lazyModal(() => import("@/components/clientModal").then((m) => m.ClientModal));
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 const ALL_TABS = [
@@ -91,6 +97,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
     contacts: ClientContact[];
     deployments: ClientDeployment[];
     fleet_mix: Record<string, number>;
+    delete_block?: string | null;
   }>(authLoading ? null : `/api/clients/${clientId}`, { fallbackError: "Failed to load client" });
   const client = clientData.data?.client ?? null;
   const balance = clientData.data?.balance ?? null;
@@ -124,12 +131,18 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
   const [attachmentsEntry, setAttachmentsEntry] = useState<LedgerEntry | null>(null);
 
   const [confirm, setConfirm] = useState<
+    | { kind: "client" }
     | { kind: "reverse"; entry: LedgerEntry }
     | { kind: "contact"; contact: ClientContact }
     | { kind: "deployment"; deployment: ClientDeployment }
     | null
   >(null);
   const confirmAction = useChangeData();
+  const [editing, setEditing] = useState(false);
+  const toggle = useChangeData();
+  const saved = useSavedToast();
+  const { toast } = useOptionalToast();
+  const router = useRouter();
 
   /** Any money change alters the balance as well as the list it happened in. */
   const refreshAll = () => {
@@ -139,6 +152,13 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
 
   const handleConfirm = async () => {
     if (!confirm) return;
+    if (confirm.kind === "client") {
+      const removed = await confirmAction.send(`/api/clients?id=${clientId}`, { method: "DELETE", fallbackError: "Failed to delete" });
+      if (!removed.ok) return;
+      saved("Client deleted");
+      router.replace("/admin/clients");
+      return;
+    }
     const result =
       confirm.kind === "reverse"
         ? await confirmAction.send(`/api/clients/${clientId}/entries/${confirm.entry.id}/reverse`, {
@@ -156,8 +176,32 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
               { method: "DELETE", fallbackError: "Failed" },
             );
     if (!result.ok) return;
+    saved(
+      confirm.kind === "contact"
+        ? "Contact removed"
+        : confirm.kind === "deployment"
+          ? "Vehicle removed"
+          : confirm.entry.direction === "CREDIT"
+            ? "Payment undone"
+            : "Bill undone",
+    );
     setConfirm(null);
     refreshAll();
+  };
+
+  const toggleActive = async () => {
+    if (!client || toggle.loading) return;
+    const result = await toggle.send("/api/clients", {
+      method: "PUT",
+      body: { id: clientId, is_active: !client.is_active },
+      fallbackError: "Couldn’t change the client",
+    });
+    if (!result.ok) {
+      toast({ title: result.error, tone: "danger" });
+      return;
+    }
+    saved(client.is_active ? "Marked not active" : "Marked active");
+    fetchClient();
   };
 
   if (authLoading || (fetching && !client)) return <ClientDetailSkeleton />;
@@ -291,7 +335,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
   ];
 
   const confirmCopy = () => {
-    if (!confirm) return { title: "", description: "" };
+    if (!confirm || confirm.kind === "client") return { title: "", description: "" };
     if (confirm.kind === "reverse") {
       return {
         title: "Reverse Entry",
@@ -308,6 +352,29 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
       title: "Remove Vehicle",
       description: "Remove this deployment from the client?",
     };
+  };
+
+  const confirmPhone = (): ConfirmPhoneView | null => {
+    if (!confirm) return null;
+    if (confirm.kind === "client") {
+      return {
+        ...deleteWords("client", { name: client.name, lines: [client.location?.trim()], text: "They have no bills, payments, contacts or vehicles." }),
+        icon: client.party_kind === "INDIVIDUAL" ? <UserIcon size={20} /> : <Building2Icon size={20} />,
+        tone: client.is_active ? "violet" : "neutral",
+      };
+    }
+    if (confirm.kind === "reverse") {
+      const credit = confirm.entry.direction === "CREDIT";
+      return {
+        ...undoClientEntryWords(confirm.entry, client.name, todayInIndia()),
+        icon: credit ? <WalletIcon size={20} /> : <FileTextIcon size={20} />,
+        tone: credit ? "success" : "neutral",
+      };
+    }
+    if (confirm.kind === "contact") {
+      return { ...removeContactWords(confirm.contact, client.name), icon: <UserIcon size={20} /> };
+    }
+    return { ...removeDeploymentWords(confirm.deployment, client.name), icon: <TruckIcon size={20} />, tone: "success" };
   };
 
   // An individual has no separate points of contact — they are their own
@@ -342,7 +409,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
       ? [
           {
             key: "reverse",
-            label: "Reverse",
+            label: "Undo",
             icon: <UndoIcon size={18} />,
             variant: "danger" as const,
             hidden: (entry: LedgerEntry) => entry.is_reversed || entry.is_reversal,
@@ -357,11 +424,18 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
       {isMobile ? (
         <ClientDetailPhoneHead
           client={client}
+          contacts={contacts}
           balance={balance}
           sub={details}
           canManage={canManage}
           refreshing={refreshing}
           onAdd={setLedgerModal}
+          menu={{
+            deleteBlock: clientData.data?.delete_block ?? null,
+            onEdit: () => setEditing(true),
+            onToggleActive: () => void toggleActive(),
+            onDelete: () => setConfirm({ kind: "client" }),
+          }}
         />
       ) : (
         <>
@@ -480,7 +554,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
                   mobileLayout={isMobile ? "cards" : "timeline"}
                 />
                 {isMobile && canManage && (
-                  <Hint>Entries can&rsquo;t be edited or deleted. Tap one to reverse it.</Hint>
+                  <Hint>Entries can&rsquo;t be edited or deleted. Tap one to undo it.</Hint>
                 )}
 
                 <Pagination
@@ -703,6 +777,15 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         </Box5>
       </Box3>
 
+      {editing && (
+        <ClientModal
+          isOpen
+          clientToEdit={{ ...client, balance: balance ?? undefined, deployment_mix: fleetMix } as Client}
+          onClose={() => setEditing(false)}
+          onSuccess={() => fetchClient()}
+        />
+      )}
+
       {ledgerModal && (
         <LedgerEntryModal
           isOpen
@@ -778,6 +861,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
         confirmText={confirm?.kind === "reverse" ? "Reverse" : "Remove"}
         isLoading={confirmAction.loading}
         error={confirmAction.error}
+        phone={confirmPhone()}
       />
     </Box2>
   );

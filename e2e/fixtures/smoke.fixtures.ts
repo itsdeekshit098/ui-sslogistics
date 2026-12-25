@@ -52,6 +52,7 @@ export const HOME_SUMMARY = {
     { id: 1, customer_name: "Anitha Rao", from_location: "Kukatpally", to_location: "Tirupati", start_date: "2026-12-12", end_date: "2026-12-14", vehicle_number: "TS09UB4521", driver_name: "Ravi Kumar" },
     { id: 2, customer_name: "Kakatiya Textiles", from_location: "Warangal", to_location: "Hyderabad", start_date: "2026-12-18", end_date: null, vehicle_number: null, driver_name: null },
   ],
+  next_without_driver: { id: 2, customer_name: "Kakatiya Textiles", from_location: "Warangal", to_location: "Hyderabad", start_date: "2026-12-18", end_date: null, vehicle_number: null, driver_name: null },
 };
 
 const PLAIN_ARRAY_LIST_PATHS = new Set(["/api/lenders", "/api/lookups"]);
@@ -154,6 +155,12 @@ export async function installSmokeMocks(page: Page): Promise<void> {
         contentType: "application/json",
         body: JSON.stringify(successfulJson({ data: [], total: 0 })),
       });
+    }
+
+    if (path === "/api/driver-attendance" && method === "GET") {
+      const month = url.searchParams.get("month");
+      const when = month ? { month } : { date: url.searchParams.get("date") ?? "2026-06-15" };
+      return route.fulfill({ json: successfulJson({ ...when, today: "2026-06-15", editable: false, drivers: [] }) });
     }
 
     if (path === "/api/home/summary" && method === "GET") {

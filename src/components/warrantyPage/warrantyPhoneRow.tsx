@@ -7,7 +7,7 @@ import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.uti
 import type { WarrantyItem } from "./warrantyPage.types";
 import { coverLine, warrantyBadge } from "./warrantyPhoneRow.utils";
 
-/** One part under warranty on a phone: the part, its vehicle and seller, how long it is covered, what it cost. */
+/** One part under warranty on a phone: the part, its vehicle, the shop it came from, how long it is covered, what it cost. */
 export function WarrantyPhoneRow({ item, today }: { item: WarrantyItem; today: string }) {
   const tone = item.warranty_status === "expired" ? "danger" : item.warranty_status === "expiring_soon" ? "warning" : "success";
   const plate = item.vehicles?.vehicle_number ? spacedPlate(item.vehicles.vehicle_number) : null;
@@ -19,7 +19,8 @@ export function WarrantyPhoneRow({ item, today }: { item: WarrantyItem; today: s
       tone={tone}
       title={item.part_name}
       lines={[
-        [plate, item.vendors?.name].filter(Boolean).join(" · "),
+        plate,
+        item.vendors?.name,
         { content: coverLine(item, today), tone: tone === "success" ? "muted" : tone },
       ]}
       amount={<Money value={item.cost} />}

@@ -1,10 +1,12 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { useLoadData } from "@/hooks/useLoadData";
 import { ErrorState } from "@ui/patterns/errorState";
 import { Alert } from "@ui/components/alert";
 import { useRef, useState } from "react";
 import { callApi } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { saveBlob } from "@/lib/saveFile";
 import JSZip from "jszip";
 import { Button } from "@ui/components/button";
@@ -39,6 +41,7 @@ export function AttachmentsPanel({
   const isMobile = useIsMobile();
   const files = useFileDownload();
   const [error, setError] = useState<string | null>(null);
+  const saved = useSavedToast();
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -100,7 +103,10 @@ export function AttachmentsPanel({
       }
     }
     if (failure) setError(failure);
-    else reload();
+    else {
+      saved("File added");
+      reload();
+    }
     setUploading(false);
     // So that picking the same file again still counts as a change.
     e.target.value = "";
@@ -167,6 +173,7 @@ export function AttachmentsPanel({
     if (result.ok) {
       list.updateData((data) => data && { ...data, data: data.data.filter((a) => a.id !== deleteTarget.id) });
       setDeleteTarget(null);
+      saved("File deleted");
     } else {
       setError(result.error);
     }
@@ -426,6 +433,17 @@ export function AttachmentsPanel({
         description={`Remove "${deleteTarget?.file_name}"? This cannot be undone.`}
         confirmText="Delete"
         isLoading={deleting}
+        error={isMobile ? error : null}
+        phone={
+          deleteTarget && {
+            ...deleteWords("file", {
+              name: deleteTarget.file_name,
+              lines: [formatFileSize(deleteTarget.size_bytes)],
+              text: "The file is removed for everyone.",
+            }),
+            icon: <FileTextIcon size={20} />,
+          }
+        }
       />
 
       {preview && (

@@ -30,6 +30,9 @@ import {
   Footer,
   FooterEnd,
   FooterStart,
+  FooterSummary,
+  FooterDetail,
+  FooterHeadline,
   Header,
   Overlay,
   SheetLayer,
@@ -455,7 +458,7 @@ export const ModalTitle: FC<ModalTitleProps> = (props) => {
 
 export const ModalDescription: FC<ModalDescriptionProps> = (props) => <Description {...props} />;
 
-export const ModalFooter: FC<ModalFooterProps> = ({ primaryAction, secondaryAction, busy, children, ...props }) => {
+export const ModalFooter: FC<ModalFooterProps> = ({ primaryAction, secondaryAction, busy, summary, detail, children, ...props }) => {
   const { requestClose, setFooterBusy } = useContext(ModalContext);
   const saving = Boolean(busy || primaryAction?.loading);
 
@@ -469,6 +472,12 @@ export const ModalFooter: FC<ModalFooterProps> = ({ primaryAction, secondaryActi
   const shared = { busy: saving, close: requestClose };
   return (
     <Footer data-ui="modal-footer" {...props}>
+      {(summary != null || detail != null) && (
+        <FooterSummary data-ui="modal-footer-summary">
+          {summary != null && <FooterHeadline>{summary}</FooterHeadline>}
+          {detail != null && <FooterDetail>{detail}</FooterDetail>}
+        </FooterSummary>
+      )}
       {children}
       {secondaryAction && renderModalAction(secondaryAction, "secondary", shared)}
       {primaryAction && renderModalAction(primaryAction, "primary", shared)}

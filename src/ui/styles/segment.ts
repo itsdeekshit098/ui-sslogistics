@@ -1,6 +1,6 @@
 import { css } from "styled-components";
 import { color, fontWeight, phone, phoneType, radius, shadow, space } from "../tokens/tokens";
-import { colorTransition, onDesktop, onHover, onPhone, phoneText, text } from "./mixins";
+import { colorTransition, onDesktop, onHover, onPhone, phoneText, tapArea, text } from "./mixins";
 import { media } from "../tokens/media";
 
 /*
@@ -60,6 +60,8 @@ export const segment = css<{ $active: boolean }>`
           `}
   }
 
+  ${tapArea}
+
   /* Phones: segments fill the 36px track, label 14 (13 under 360px). */
   ${onPhone(css`
     justify-content: center;
@@ -70,6 +72,7 @@ export const segment = css<{ $active: boolean }>`
     font-weight: ${fontWeight.semibold};
     ${media.smallPhone} {
       font-size: ${phoneType.small.size};
+      padding-inline: ${space[2]};
     }
     position: relative;
     z-index: 1;
@@ -113,6 +116,9 @@ export const segmentSize = css<{ $size?: SegmentSize; $fullWidth?: boolean }>`
       min-width: 0;
       white-space: nowrap;
       padding-inline: ${space[2]};
+      ${media.smallPhone} {
+        padding-inline: ${space[1]};
+      }
     `}
 `;
 

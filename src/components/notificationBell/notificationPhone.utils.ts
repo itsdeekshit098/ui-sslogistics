@@ -38,6 +38,17 @@ export const KIND_TONE: Record<NotificationKind, Tone> = {
   other: "neutral",
 };
 
+/**
+ * The colour beside a notification. A paper's is the one that depends on more
+ * than its type: red once it has ended (the reminder sent on the day it ends
+ * has no days left), yellow while it only ends soon.
+ */
+export function notificationTone(n: { type: string; title: string; metadata?: Record<string, unknown> | null }): Tone {
+  const kind = notificationKind(n.type);
+  if (kind === "document" && /expired$/i.test(n.title)) return "danger";
+  return KIND_TONE[kind];
+}
+
 const IST = "Asia/Kolkata";
 const dayInIndia = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: IST });
 

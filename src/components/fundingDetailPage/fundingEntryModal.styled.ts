@@ -19,3 +19,10 @@ export const StyledModalContent = styled(ModalContent)`
   max-width: 28rem;
   padding: 0;
 `;
+
+/** Two short fields side by side on a phone, one under the other when a whole date would not fit. */
+export const Pair = styled(Box)`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.75rem;
+`;

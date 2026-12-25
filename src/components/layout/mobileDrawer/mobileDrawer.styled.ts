@@ -52,11 +52,13 @@ export const SettingRow = styled(Box)`
   align-items: center;
   gap: ${phone.gap};
   min-height: ${phone.rowMin};
+  /* The choices drop under the label where both do not fit. */
+  flex-wrap: wrap;
 `;
 
 export const SettingLabel = styled(Text)`
   flex: 1;
-  min-width: 0;
+  min-width: max-content;
   ${phoneText(phoneType.row)}
   color: var(--foreground);
 `;

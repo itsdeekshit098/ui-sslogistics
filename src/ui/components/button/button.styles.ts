@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import { color, control, fontWeight, mix, phone, phoneType, radius, space } from "../../tokens/tokens";
-import { colorTransition, focusRing, onHover, onPhone, text } from "../../styles/mixins";
+import { colorTransition, focusRing, onHover, onPhone, tapArea, text } from "../../styles/mixins";
 import { Slot } from "../slot";
 import { toneColors } from "../../styles/tone";
 import type { ButtonJustify, ButtonSize, ButtonVariant } from "./button.types";
@@ -210,6 +210,7 @@ const phoneSizes: Record<ButtonSize, ReturnType<typeof css>> = {
 };
 
 const phoneButton = css<StyleProps>`
+  ${(p) => p.$variant !== "link" && tapArea}
   ${(p) =>
     p.$variant !== "link" &&
     onPhone(css`

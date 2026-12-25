@@ -66,7 +66,8 @@ export async function GET(req: Request) {
     await requireStrictAdminAuth();
 
     const { searchParams } = new URL(req.url);
-    const status = searchParams.get("status")?.trim() ?? "";
+    // One status, or several with commas ("CLOSED,FORECLOSED").
+    const statuses = (searchParams.get("status") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
     const loanType = searchParams.get("loan_type")?.trim() ?? "";
     const idFilters: Array<[string, string]> = [
       ["borrower_entity_id", "borrower"],
@@ -110,7 +111,8 @@ export async function GET(req: Request) {
       .order("start_date", { ascending: false })
       .order("id", { ascending: false });
 
-    if (status) query = query.eq("status", status);
+    if (statuses.length === 1) query = query.eq("status", statuses[0]);
+    else if (statuses.length > 1) query = query.in("status", statuses);
     if (loanType) query = query.eq("loan_type", loanType);
     if (ids.borrower_entity_id) query = query.eq("borrower_entity_id", ids.borrower_entity_id);
     if (ids.lender_id) query = query.eq("lender_id", ids.lender_id);
@@ -166,7 +168,14 @@ export async function GET(req: Request) {
       enriched = sortLoans(enriched, sort).slice(from, to + 1);
     }
 
-    const summary = includeSummary ? await buildSummary() : undefined;
+    let summary: (Awaited<ReturnType<typeof buildSummary>> & { closedLoans: number }) | undefined;
+    if (includeSummary) {
+      const [totals, closed] = await Promise.all([
+        buildSummary(),
+        supabaseAdmin.from("loans").select("id", { count: "exact", head: true }).in("status", ["CLOSED", "FORECLOSED"]),
+      ]);
+      summary = { ...totals, closedLoans: closed.count ?? 0 };
+    }
 
     return apiSuccess({ data: enriched, total, summary });
   } catch (err: unknown) {
@@ -670,12 +679,15 @@ export async function DELETE(req: Request) {
     if (!loan) return apiError("Loan not found", 404);
 
     // A funding raised against this loan would be orphaned, so it blocks.
-    const { count: fundingCount } = await supabaseAdmin
+    // A failed count is not zero: refuse, or the delete could take the ledger with it.
+    const { count: fundingCount, error: fundingErr } = await supabaseAdmin
       .from("fundings")
       .select("id", { count: "exact", head: true })
       .eq("linked_loan_id", id);
 
-    if ((fundingCount ?? 0) > 0) {
+    if (fundingErr) return serverError(fundingErr);
+    if (fundingCount == null) return serverError(new Error("Linked funding count missing"));
+    if (fundingCount > 0) {
       return apiError(
         `Cannot delete this loan because ${fundingCount} private funding(s) are linked to it. Unlink those first.`,
         400,
@@ -685,12 +697,14 @@ export async function DELETE(req: Request) {
     // Payments cascade via the FK (sql/31_add_loans.sql) — deleting a loan
     // with recorded payments would erase that ledger, which the append-only
     // invariant exists to prevent. Mark it CLOSED/FORECLOSED/DEFAULTED instead.
-    const { count: paymentCount } = await supabaseAdmin
+    const { count: paymentCount, error: paymentErr } = await supabaseAdmin
       .from("loan_payments")
       .select("id", { count: "exact", head: true })
       .eq("loan_id", id);
 
-    if ((paymentCount ?? 0) > 0) {
+    if (paymentErr) return serverError(paymentErr);
+    if (paymentCount == null) return serverError(new Error("Loan payment count missing"));
+    if (paymentCount > 0) {
       return apiError(
         `Cannot delete this loan because it has ${paymentCount} recorded payment(s). Mark it CLOSED, FORECLOSED, or DEFAULTED instead to keep the payment history.`,
         400,

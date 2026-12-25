@@ -20,6 +20,7 @@ function cutsLine(row: SalaryRow): string[] {
   }
   if (row.advances > 0) parts.push(`Advance ${formatCurrency(row.advances)}`);
   if (row.deductions > 0) parts.push(`Deduction ${formatCurrency(row.deductions)}`);
+  if (row.owed_from_last_month > 0) parts.push(`Owed from last month + ${formatCurrency(row.owed_from_last_month)}`);
   return parts;
 }
 

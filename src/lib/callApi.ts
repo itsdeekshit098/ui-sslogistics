@@ -56,6 +56,18 @@ function noteSessionEnded(url: string, status: number, code: unknown) {
   window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
 }
 
+/**
+ * Sent on `window` after a write (anything but a GET) that the server accepted;
+ * `detail` is the route's path. For figures shown outside the screen that saved,
+ * such as the red counts on the phone's bottom bar (`useHomeSummary`).
+ */
+export const DATA_SAVED_EVENT = "ss:data-saved";
+
+function noteDataSaved(url: string, method: string) {
+  if (method === "GET" || typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent<string>(DATA_SAVED_EVENT, { detail: new URL(url, window.location.href).pathname }));
+}
+
 /** The `fetch` settings for a body: JSON for an object, as-is for a file upload. */
 function bodySettings(body: unknown): RequestInit {
   if (body === undefined) return {};
@@ -91,6 +103,7 @@ export async function callApi<T>(url: string, options: CallApiOptions = {}): Pro
   // Step 3: `fetch` does not throw for 400 or 500, so check here. Any 2xx
   // status (200, 201, ...) counts as success; so does a 2xx with no body.
   if (res.ok && (json === null || json.success)) {
+    noteDataSaved(url, method);
     return { ok: true, data: json?.data as T, status: res.status, message: json?.message };
   }
   noteSessionEnded(url, res.status, json?.code);

@@ -23,8 +23,11 @@
 // activity_log so a real miss can be found and reversed via the normal
 // reversal endpoint. BOUNCED installments are left alone — that manual_status
 // already means a mandate is known to have failed, so assuming payment there
-// would paper over a confirmed problem, not a merely-unconfirmed one.
+// would paper over a confirmed problem, not a merely-unconfirmed one. So are
+// installments whose AUTO payment an admin has reversed: someone has already
+// said that EMI was not paid, so it stays overdue until a payment is recorded.
 const { createClient } = require("@supabase/supabase-js");
+const { findReversedAutoEmis } = require("./reversed-auto-emis");
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -292,7 +295,19 @@ async function autoSettleOverdueEmis(userIds) {
   const loans = await loadLoanContext([...new Set(overdue.map((i) => i.loan_id))]);
   let settled = 0;
 
+  let rejected;
+  try {
+    rejected = await findReversedAutoEmis(supabase, overdue.map((i) => i.id));
+  } catch (err) {
+    // Not knowing which ones were reversed, settle nothing tonight. They stay
+    // overdue and the next run tries again.
+    console.error(err.message);
+    return 0;
+  }
+
   for (const installment of overdue) {
+    if (rejected.has(installment.id)) continue;
+
     const loan = loans.get(installment.loan_id);
     // A closed loan's leftover schedule rows aren't owed any more.
     if (!loan || loan.status !== "ACTIVE") continue;

@@ -117,4 +117,25 @@ describe("getCachedUser", () => {
     expect(second).toBeNull();
     expect(getUser).toHaveBeenCalledTimes(1);
   });
+
+  it("rejects as unavailable when Supabase can't be reached, and asks again next time", async () => {
+    const getUser = vi.fn()
+      .mockResolvedValueOnce({ data: { user: null }, error: { name: "AuthRetryableFetchError", status: 0 } })
+      .mockResolvedValue({ data: { user: { id: "user-1" } }, error: null });
+    const client = { auth: { getUser } } as unknown as SupabaseClient;
+    const req = fakeRequest([["sb-access-token", "token-outage"]]);
+
+    await expect(getCachedUser(req, client)).rejects.toThrow(/AUTH_UNAVAILABLE/);
+    expect(await getCachedUser(req, client)).toEqual({ id: "user-1" });
+  });
+
+  it("rejects as unavailable when Supabase takes longer than the limit", async () => {
+    vi.useFakeTimers();
+    const client = { auth: { getUser: () => new Promise(() => {}) } } as unknown as SupabaseClient;
+    const result = expect(
+      getCachedUser(fakeRequest([["sb-access-token", "token-slow"]]), client),
+    ).rejects.toThrow(/AUTH_UNAVAILABLE/);
+    await vi.advanceTimersByTimeAsync(3_001);
+    await result;
+  });
 });

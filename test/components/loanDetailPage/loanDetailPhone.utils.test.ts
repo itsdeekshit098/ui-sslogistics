@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { installmentLine, interestText, isOpen, ordinal, overdueNote } from "@/components/loanDetailPage/loanDetailPhone.utils";
-import type { LoanBalance, LoanInstallment } from "@/components/loansPage/loansPage.types";
+import { installmentLine, interestText, isOpen, ordinal, overdueNote, undoPaymentWords } from "@/components/loanDetailPage/loanDetailPhone.utils";
+import type { LoanBalance, LoanInstallment, LoanPayment } from "@/components/loansPage/loansPage.types";
 
 const TODAY = "2026-12-04";
 
@@ -77,5 +77,61 @@ describe("interestText and ordinal", () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 31].map(ordinal)).toEqual([
       "1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "23rd", "31st",
     ]);
+  });
+});
+
+describe("undoPaymentWords", () => {
+  const payment = (over: Partial<LoanPayment> = {}): LoanPayment => ({
+    id: 9, loan_id: 1, installment_id: 16, payment_type: "EMI", amount: 20000, paid_on: "2026-11-07", payment_method: "auto debit",
+    reference: null, notes: null, reverses_payment_id: null, is_reversed: false, is_reversal: false, created_at: "", ...over,
+  });
+  const loan = { status: "ACTIVE" as const, outstanding_override: null, lenders: { name: "Shriram Finance" } };
+  const paid = inst(16, "2026-11-07", "PAID", { amount_paid: 20000, amount_remaining: 0 });
+  const words = (p: LoanPayment, over: Partial<Parameters<typeof undoPaymentWords>[1]> = {}) =>
+    undoPaymentWords(p, { loan, installment: paid, reopens: false, today: TODAY, ...over });
+
+  it("shows the payment and says a past EMI becomes overdue again", () => {
+    expect(words(payment())).toEqual({
+      title: "Undo this payment?",
+      name: "₹20,000 · EMI 16",
+      lines: ["Shriram Finance · 7 Nov · auto debit"],
+      text: "EMI 16 becomes unpaid and overdue again. The payment stays in the list, crossed out, so the history is complete.",
+      confirmText: "Undo payment",
+    });
+  });
+
+  it("does not call an EMI due today or later overdue", () => {
+    expect(words(payment(), { installment: { ...paid, due_date: TODAY } }).text).toMatch(/^EMI 16 becomes unpaid again\./);
+  });
+
+  it("counts the EMI's other payments", () => {
+    expect(words(payment({ amount: 5000 })).text).toMatch(/^EMI 16 goes back to partly paid\./);
+    expect(words(payment({ amount: 5000 }), { installment: { ...paid, status: "PARTIAL", amount_paid: 12000 } }).text).toMatch(/^EMI 16 stays partly paid\./);
+    expect(words(payment({ amount: 5000 }), { installment: { ...paid, amount_paid: 25000 } }).text).toMatch(/^EMI 16 stays paid\./);
+  });
+
+  it("leaves a waived EMI marked waived", () => {
+    expect(words(payment(), { installment: { ...paid, status: "WAIVED", manual_status: "WAIVED" } }).text).toMatch(/^EMI 16 stays marked waived\./);
+  });
+
+  it("puts a prepayment back on what is left to pay, unless the lender's figure is used", () => {
+    const prepayment = payment({ payment_type: "PREPAYMENT", installment_id: null });
+    expect(words(prepayment, { installment: null }).text).toMatch(/^The ₹20,000 goes back to what is left to pay\./);
+    expect(words(prepayment, { installment: null, loan: { ...loan, outstanding_override: 90000 } }).text).toMatch(/^What is left to pay stays the figure the lender gave\./);
+  });
+
+  it("says a charge changes nothing that is owed", () => {
+    const charge = words(payment({ payment_type: "CHARGE" }));
+    expect(charge.confirmText).toBe("Undo charge");
+    expect(charge.text).toMatch(/^The charge no longer counts\. What is left to pay on the loan does not change\./);
+  });
+
+  it("says undoing the foreclosure that closed the loan opens it again, and that any other payment does not", () => {
+    const closed = { ...loan, status: "FORECLOSED" as const };
+    const foreclosure = words(payment({ payment_type: "FORECLOSURE", installment_id: null }), { loan: closed, installment: null, reopens: true });
+    expect(foreclosure.title).toBe("Undo this foreclosure?");
+    expect(foreclosure.text).toMatch(/^The loan becomes active again and its unpaid EMIs come back\./);
+    expect(words(payment(), { loan: closed }).text).toMatch(/^The loan stays closed\./);
+    expect(words(payment(), { loan: { ...loan, status: "CLOSED" } }).text).toMatch(/overdue again\. The loan stays closed\./);
   });
 });

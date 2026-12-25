@@ -1,7 +1,7 @@
 import { css, type RuleSet } from "styled-components";
 import { media } from "../tokens/media";
 import type { Keyframes } from "styled-components";
-import { color, fontSize, lineHeight, motion, type PhoneTypeStep } from "../tokens/tokens";
+import { color, fontSize, lineHeight, motion, phone, type PhoneTypeStep } from "../tokens/tokens";
 
 /**
  * Font size plus its matching line height (Tailwind's `text-sm`, `text-xs`…).
@@ -102,6 +102,24 @@ export const locked = (rules: ReturnType<typeof css>) => css`
 
 /** Rules that only apply below 768px, where the phone layout takes over. */
 export const onPhone = <P extends object = object>(rules: RuleSet<P>) => onMedia(media.phone, rules);
+
+/**
+ * A 44px touch area around a control that is drawn smaller, without moving or
+ * resizing anything: an invisible edge that belongs to the control. Phones
+ * only, and only as much as is missing on each side.
+ */
+export const tapArea = css`
+  @layer ui {
+    ${media.phone} {
+      position: relative;
+      &::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, calc((100% - ${phone.tap}) / 2));
+      }
+    }
+  }
+`;
 
 /** Rules for 768px and up. */
 export const onDesktop = <P extends object = object>(rules: RuleSet<P>) => onMedia(media.desktop, rules);

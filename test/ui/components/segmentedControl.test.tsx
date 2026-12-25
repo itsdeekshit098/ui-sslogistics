@@ -146,3 +146,17 @@ describe("SegmentedControl styles", () => {
     });
   });
 });
+
+describe("SegmentedControl waiting count", () => {
+  it("draws only the marked count as a yellow badge", () => {
+    render(
+      <SegmentedControl
+        items={[{ key: "a", label: "Upcoming", count: 4 }, { key: "b", label: "To close", count: 2, countTone: "warning" }]}
+        value="a"
+        onValueChange={vi.fn()}
+      />,
+    );
+    expect(styleOf(screen.getByText("2"))["background-color"]).toContain("--warning-subtle");
+    expect(styleOf(screen.getByText("4"))["background-color"]).toBeUndefined();
+  });
+});

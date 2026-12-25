@@ -12,16 +12,17 @@ Admin and superadmin behave the same here.
 
 | | Admin / superadmin | Staff | Driver |
 |---|---|---|---|
-| Open the page and read any day or month | Yes | Yes | Yes |
+| Open the page and read any day or month | Yes | Yes | Their own days only |
 | Mark, change or clear a mark | Yes | No | No |
 | Bulk buttons (Mark full day / absent / copy yesterday) | Shown while someone is unmarked | Hidden | Hidden |
 | Set "shifts per day" for a driver (gear icon) | Yes | Hidden | Hidden |
 | "Export for wages" (CSV) | Yes | Hidden | Hidden |
 | See the money (salaries) | Separate page, admin only | No | No |
 
-- Staff and drivers get the same screens with every control disabled and the note "Only an admin can mark attendance."
+- Staff get the same screens with the note "Only an admin can mark attendance." On a computer every control is disabled; on a phone the marking buttons are left out, and the badge on each row says the mark.
+- A driver gets only their own row, in the day and in the month, with the note "Marked by the office. Ask them if something is wrong." There is no search, filter, roll call or "N of M marked", since there is one person. A login that isn't linked to a driver sees "This login isn't linked to you yet" ([0040](../decisions/0040-driver-logins-show-their-own-things.md)).
 - That note, and the controls being disabled, come from the server's `editable` flag. It is false for non-admins **and** for any date after today (IST).
-- The server enforces it too: saving, exporting and the shift-count change answer 403 to anyone who isn't admin/superadmin.
+- The server enforces it too: saving, exporting and the shift-count change answer 403 to anyone who isn't admin/superadmin, and a driver is never sent another driver's days or shift history.
 
 ## 3. The screen
 
@@ -49,10 +50,10 @@ Row badges: **Full day**, **Double shift** (more than one shift but not a full d
 - **Day card:** the date ("Tue, 8 Dec" over "Today" or how long ago; tap it for a calendar) with previous/next arrows, a strip of seven days to jump to (today's week ends on today; an older day sits in the middle; no future days), then "N of M marked", "N to go" and a coloured bar of present, absent, leave and not marked.
 - **Filters:** one full-width row with counts: All, Not marked, Off (absent or leave). The shift filters are desktop only.
 - **Bulk card** (amber, admin only, while someone is unmarked): "N not marked yet. Mark them as:" with **Full day**, **As yesterday** and **Absent**; they wrap onto two lines on the narrowest phones.
-- **Driver cards**, two lines each in one card: the initials, the name and a badge with the mark ("Full day", "Shift A", "Not marked", "Absent", "On leave"…), with "2 shifts a day" or "Paid per trip" under the name; below, a bordered group **Full day | A | B | C** (green when on), or **Present** for a per-trip driver, or a wide "Absent · undo" button that clears the mark, then an **Off ▾** button for Absent / Leave / Holiday / Clear and, for admins, shifts per day.
+- **Driver cards**, two lines each in one card: the initials and the name, with a badge only for "Not marked" and "Paid per trip", because the buttons below already show every other mark (a screen reader still hears it; staff and drivers, who get no buttons, keep the badge); "2 shifts a day" sits under the name; below, a bordered group **Full day | A | B | C** (green when on), or **Present** for a per-trip driver, or a wide "Absent · undo" button that clears the mark, then an **Off ▾** button for Absent / Leave / Holiday / Clear and, for admins, shifts per day.
 - **Save:** while there are unsaved marks, a bar is docked just above the bottom bar, full width: "N unsaved changes" over the day on the left, **Discard** (asks "Discard unsaved changes?") and **Save** on the right. It never covers a row: the page grows by its height, and a row tapped near the bottom is scrolled back into view. While saving the button reads "Saving…"; if the save fails, the reason shows inside the bar and the button becomes **Try again**, with the marks kept. Afterwards the bar reads "Saved for Sat, 5 Dec" for about three seconds (Day view only). Unsaved marks stay in the bar on the Month view too.
 - Names and status lines wrap onto a second line rather than ending in "…". The coloured bar on a phone is a picture only; the filters below it are what you tap. Opening a row's "⋯" menu near the bottom scrolls it into view.
-- **Monthly (phone):** one card per driver showing "N absent · N leave", the shift total, and the whole month as a strip of coloured cells (dark green full day, light green part day, red absent, amber leave, pale amber holiday). Tap a card to expand a calendar; tap a day to open it for marking. Export is the same button, at the top.
+- **Monthly (phone):** one card per driver showing "N absent · N leave", the shift total, and the whole month as a strip of coloured cells (dark green full day, light green part day, red absent, amber leave, pale amber holiday). Tap a card to expand a calendar, which takes the strip's place; tap a day to open it for marking. Export is the same button, at the top.
 
 ### Shifts per day (modal, admin only)
 
@@ -116,6 +117,6 @@ Opened from the gear. Title is the driver's name. Pick **1 (A)**, **2 (A · B)**
 - **No limit on how far back** an admin can edit a day; a paid month can still be changed (attendance is not locked by settling a salary month, so a settled driver's live pay can drift from what was paid; the Salaries screen shows that drift).
 - **Holiday is not in the CSV totals.** The export has Absent and Leave columns but no Holiday total; holiday days still appear in the per-day columns.
 - **Desktop and phone do not warn when switching Day ↔ Month** with unsaved marks (they are kept); only date changes ask.
-- **Roles not driven live:** the staff and driver read-only views and the 403s were covered by unit tests only; admin was driven live in Nov 2026 (day marking, save, unsaved prompt, shift-count modal, phone layout, both exports).
+- **Staff not driven live:** covered by unit tests only. The driver role was driven live on 23 Dec 2026; admin was driven live in Nov 2026 (day marking, save, unsaved prompt, shift-count modal, phone layout, both exports).
 - **The shift-count modal's "From month" is still the browser's own month input**, not the library's month picker.
 - **Not checked on the Flutter app:** its shift-count warning and Holiday/per-trip behaviour were not compared with this web page.

@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { DATED_PAPERS } from "@/lib/datedPapers";
 import { lazyModal } from "@/lib/lazyModal";
 import { VehicleDetailPhone } from "./vehicleDetailPhone";
 import { useAuth } from "@/context/AuthContext";
@@ -132,8 +133,8 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
   const loadingVehicle = authLoading || found.loading;
   const isMobile = useIsMobile();
   const [editing, setEditing] = useState(false);
-  // The one paper whose sheet is open on a phone (its `*_url` key).
-  const [paper, setPaper] = useState<string | null>(null);
+  // The one paper whose sheet is open on a phone (its `*_url` key), and whether it opens on its upload.
+  const [paper, setPaper] = useState<{ key: string; upload: boolean } | null>(null);
   /** "See all" on a phone: every paper in one sheet. */
   const [allPapers, setAllPapers] = useState(false);
   const router = useRouter();
@@ -160,8 +161,14 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
           loans={loans}
           seesMoney={seesMoney}
           onEdit={seesMoney ? () => setEditing(true) : undefined}
-          onOpenPaper={canEditRole(userRole) ? setPaper : undefined}
+          onOpenPaper={canEditRole(userRole) ? (key) => setPaper({ key, upload: false }) : undefined}
+          onUploadPaper={canEditRole(userRole) ? (key) => setPaper({ key, upload: true }) : undefined}
           onOpenPapers={canEditRole(userRole) ? () => setAllPapers(true) : undefined}
+          onLogRepair={
+            vehicle && canEditRole(userRole)
+              ? () => router.push(`/admin/repair-records?vehicle_id=${vehicle.id}&new=repair`)
+              : undefined
+          }
           onAddDiesel={
             vehicle && canEditRole(userRole)
               ? () => router.push(`/admin/diesel-records?vehicle_id=${vehicle.id}&new=fill`)
@@ -170,7 +177,8 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
         />
         <DocumentModal
           isOpen={paper !== null || allPapers}
-          only={paper ?? undefined}
+          only={paper?.key}
+          upload={paper?.upload}
           vehicle={paper || allPapers ? (vehicle ?? null) : null}
           onClose={() => {
             setPaper(null);
@@ -187,9 +195,6 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
       </>
     );
   }
-
-  const fc = expiry(vehicle?.fc_status, vehicle?.fc_end_date);
-  const insurance = expiry(vehicle?.insurance_status, vehicle?.insurance_end_date);
 
   return (
     <Page aria-busy={loadingVehicle}>
@@ -213,8 +218,18 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
       />
 
       <Cards>
-        <StatCard title="FC valid until" loading={loadingVehicle} {...fc} icon={<CheckCircleIcon size={18} />} />
-        <StatCard title="Insurance valid until" loading={loadingVehicle} {...insurance} icon={<AlertTriangleIcon size={18} />} />
+        {DATED_PAPERS.map((p) => {
+          const state = expiry(vehicle?.[p.status], vehicle?.[p.end]);
+          return (
+            <StatCard
+              key={p.key}
+              title={`${p.name} valid until`}
+              loading={loadingVehicle}
+              {...state}
+              icon={state.tone === "neutral" ? <CheckCircleIcon size={18} /> : <AlertTriangleIcon size={18} />}
+            />
+          );
+        })}
         <StatCard
           title="Last mileage"
           loading={authLoading || diesel.loading}

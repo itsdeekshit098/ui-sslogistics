@@ -1,5 +1,6 @@
 "use client";
 
+import { ledgerNote } from "@/lib/confirmWords";
 import { useState } from "react";
 import { AlertTriangleIcon, BadgeCheckIcon, CalendarIcon, CheckCircleIcon, CheckIcon, ClockIcon, HandCoinsIcon, MoreHorizontalIcon, ReceiptIcon, UndoIcon, XCircleIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
@@ -35,13 +36,14 @@ import {
 } from "@/components/loansPage/loansPage.types";
 import { formatBankAccountLabel, getMandateTypeLabel } from "@/components/bankAccountsPage/bankAccountsPage.types";
 import {
+  closingPayment,
   flatRoiFromSchedule,
   INSTALLMENT_STATUS_LABELS,
   installmentStatusVariant,
   progressPercent,
 } from "@/components/loansPage/loansPage.utils";
 import { loanKindLine } from "@/components/loansPage/loanPhoneRow.utils";
-import { installmentKind, installmentLine, interestText, isOpen, ordinal, overdueNote, type InstallmentLookKind } from "./loanDetailPhone.utils";
+import { installmentKind, installmentLine, interestText, isOpen, ordinal, overdueNote, undoNoun, type InstallmentLookKind } from "./loanDetailPhone.utils";
 import {
   ErrorText,
   FactLabel,
@@ -105,6 +107,9 @@ export function LoanDetailPhone({
   const [showPaid, setShowPaid] = useState(false);
   const today = todayInIndia();
   const active = loan.status === "ACTIVE";
+  // Settled with the lender: the unpaid EMIs have stopped, so none is late or payable.
+  const foreclosed = loan.status === "FORECLOSED";
+  const finalPayment = closingPayment(payments);
   const plate = loan.vehicles?.vehicle_number;
   const note = overdueNote(balance, installments, today);
   const nextOpen = installments.find(isOpen) ?? null;
@@ -121,7 +126,7 @@ export function LoanDetailPhone({
       cell: (i) => `EMI ${i.installment_no} · ${formatDate(i.due_date)}`,
     },
   ];
-  const scheduleActions: RowAction<LoanInstallment>[] = canManage
+  const scheduleActions: RowAction<LoanInstallment>[] = canManage && !foreclosed
     ? [
         {
           key: "pay",
@@ -162,7 +167,7 @@ export function LoanDetailPhone({
     ? [
         {
           key: "reverse",
-          label: "Reverse",
+          label: (p) => `Undo ${undoNoun(p)}`,
           icon: <UndoIcon size={18} />,
           variant: "danger",
           // A reversal can't itself be reversed, and neither can something already undone.
@@ -201,7 +206,10 @@ export function LoanDetailPhone({
           }
           title={loan.lenders?.name ?? labelFromCode(loan.loan_type)}
           subtitle={[plate ? spacedPlate(plate) : null, loan.entities?.name].filter(Boolean).join(" · ") || null}
-          tiles={[
+          tiles={foreclosed ? [
+            { id: "final", value: finalPayment ? <Money value={finalPayment.amount} /> : "—", label: "Final payment" },
+            { id: "closed", value: loan.closed_on ? formatDate(loan.closed_on) : "—", label: "Closed on" },
+          ] : [
             { id: "left", value: <Money value={balance.outstanding} />, label: loan.outstanding_override != null ? "Left to pay (as the lender says)" : "Left to pay" },
             { id: "emi", value: <Money value={loan.emi_amount} />, label: `EMI on the ${ordinal(loan.emi_day_of_month)}` },
           ]}
@@ -219,7 +227,7 @@ export function LoanDetailPhone({
           progress={{
             percent: progressPercent(balance.installments_paid, loan.total_installments),
             start: `${balance.installments_paid} of ${loan.total_installments} EMIs paid`,
-            end: balance.final_due_date ? `Ends ${formatMonth(balance.final_due_date.slice(0, 7))}` : null,
+            end: balance.final_due_date && !foreclosed ? `Ends ${formatMonth(balance.final_due_date.slice(0, 7))}` : null,
           }}
         />
       </LoadingOverlay>
@@ -237,7 +245,7 @@ export function LoanDetailPhone({
             ...(loan.disbursed_amount != null && loan.disbursed_amount !== loan.principal_amount
               ? [{ id: "disbursed", label: "Disbursed", value: <Money value={loan.disbursed_amount} /> }]
               : []),
-            ...(loan.outstanding_override != null
+            ...(loan.outstanding_override != null && !foreclosed
               ? [{ id: "schedule", label: "The schedule says", value: <Money value={balance.total_payable - balance.total_paid} /> }]
               : []),
           ]}
@@ -266,8 +274,9 @@ export function LoanDetailPhone({
               rowActions={scheduleActions}
               emptyMessage={settled.length > 0 ? "Every EMI is paid." : "No schedule yet."}
               mobileCard={(i) => {
-                const look = installmentLook(i);
-                const line = i.status === "PENDING" ? null : installmentLine(i, today);
+                const stopped = foreclosed && isOpen(i);
+                const look = stopped ? LOOK.upcoming : installmentLook(i);
+                const line = i.status === "PENDING" || (stopped && i.status !== "PARTIAL") ? null : installmentLine(i, today);
                 return (
                   <ListRow
                     variant="bare"
@@ -277,10 +286,10 @@ export function LoanDetailPhone({
                     title={`EMI ${i.installment_no} · ${formatDayMonth(i.due_date)}`}
                     lines={[
                       line ? { content: line, tone: look.lineTone } : null,
-                      i.status === "PAID" ? null : formatCurrency(i.amount_remaining > 0 ? i.amount_remaining : i.amount_due),
+                      i.status === "PAID" || stopped ? null : formatCurrency(i.amount_remaining > 0 ? i.amount_remaining : i.amount_due),
                     ]}
                     amount={i.status === "PAID" || i.status === "PARTIAL" ? <Money value={i.amount_paid} /> : undefined}
-                    badge={{ label: i.status === "PENDING" ? "Upcoming" : INSTALLMENT_STATUS_LABELS[i.status], variant: i.status === "PENDING" ? "secondary" : installmentStatusVariant(i.status) }}
+                    badge={stopped ? { label: "Stopped", variant: "outline" } : { label: i.status === "PENDING" ? "Upcoming" : INSTALLMENT_STATUS_LABELS[i.status], variant: i.status === "PENDING" ? "secondary" : installmentStatusVariant(i.status) }}
                   />
                 );
               }}
@@ -301,10 +310,10 @@ export function LoanDetailPhone({
                   title={getPaymentTypeLabel(p.payment_type)}
                   lines={[
                     [formatDayMonth(p.paid_on), p.reference ?? p.payment_method].filter(Boolean).join(" · "),
-                    p.notes ? { content: p.notes, clamp: true } : null,
+                    ledgerNote(p.notes) ? { content: ledgerNote(p.notes), clamp: true } : null,
                   ]}
                   amount={p.is_reversed ? <Struck><Money value={p.amount} /></Struck> : <Money value={p.amount} />}
-                  badge={p.is_reversal ? { label: "Reversal", variant: "outline" } : p.is_reversed ? { label: "Reversed", variant: "secondary" } : null}
+                  badge={p.is_reversal ? { label: "Correction", variant: "outline" } : p.is_reversed ? { label: "Undone", variant: "secondary" } : null}
                 />
               )}
             />

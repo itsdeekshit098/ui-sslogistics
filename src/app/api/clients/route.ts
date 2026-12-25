@@ -581,10 +581,14 @@ export async function DELETE(req: Request) {
 
     // Contacts and vehicle assignments would be removed with the client by the
     // FK cascade; say what is attached instead of deleting it silently.
-    const [{ count: contactCount }, { count: deploymentCount }] = await Promise.all([
+    const [contacts, deployments] = await Promise.all([
       supabaseAdmin.from("client_contacts").select("id", { count: "exact", head: true }).eq("client_id", id),
       supabaseAdmin.from("client_deployments").select("id", { count: "exact", head: true }).eq("client_id", id),
     ]);
+    const countErr = contacts.error ?? deployments.error;
+    if (countErr) return serverError(countErr);
+    const contactCount = contacts.count;
+    const deploymentCount = deployments.count;
     const attached = [
       contactCount ? `${contactCount} contact${contactCount === 1 ? "" : "s"}` : null,
       deploymentCount ? `${deploymentCount} vehicle assignment${deploymentCount === 1 ? "" : "s"}` : null,

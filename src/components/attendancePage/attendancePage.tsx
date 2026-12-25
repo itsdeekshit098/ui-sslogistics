@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { callApi, downloadFile } from "@/lib/callApi";
 import { lazyModal } from "@/lib/lazyModal";
 import { CalendarIcon, SearchIcon, UsersIcon, DownloadIcon } from "@ui/icons";
@@ -83,10 +84,18 @@ const VIEW_TABS = [
 ];
 
 export function AttendancePage() {
+  // A driver's Home opens the register (`?view=month`), not today's marking.
+  const opensOnMonth = useSearchParams()?.get("view") === "month";
   const { userRole, loading: authLoading } = useAuth();
   const isMobile = useIsMobile();
   // Wages are worked out from the export, so it is offered to admins only.
   const canExport = isAdmin(userRole);
+  // A driver is sent only their own row, so there is nobody to search for or
+  // filter, and the page speaks to them.
+  const own = userRole === "driver";
+  const heading = own
+    ? { title: "My attendance", description: "Your days, as the office marked them." }
+    : { title: "Attendance", description: "Who drove which shift, day by day." };
   // Who runs which shifts is part of marking, so the same roles that may mark
   // may change it.
   const canSetShifts = isAdmin(userRole);
@@ -102,7 +111,7 @@ export function AttendancePage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
 
-  const [view, setView] = useState<View>("day");
+  const [view, setView] = useState<View>(opensOnMonth ? "month" : "day");
   const [month, setMonth] = useState<string | null>(null);
   const [monthData, setMonthData] = useState<AttendanceMonth | null>(null);
   const [monthLoading, setMonthLoading] = useState(false);
@@ -200,8 +209,12 @@ export function AttendancePage() {
       initialFetchDone.current = true;
       // The first load uses the initial state (loading, no errors).
       void requestDay();
+      if (opensOnMonth) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- the page's first fetch
+        void fetchMonth(todayInIndia().slice(0, 7));
+      }
     }
-  }, [authLoading, requestDay]);
+  }, [authLoading, requestDay, fetchMonth, opensOnMonth]);
 
   // The server's `today` is only as fresh as the last load. A page left open
   // past midnight would keep treating yesterday as today — "next day" stayed
@@ -377,7 +390,7 @@ export function AttendancePage() {
     if (isMobile) {
       return (
         <Box5>
-          <PageHeader title="Attendance" description="Who drove which shift, day by day." />
+          <PageHeader title={heading.title} description={heading.description} />
           <PhoneRoot>
             <PhoneBarSlot>
               <StyledSegmentedControl
@@ -386,16 +399,18 @@ export function AttendancePage() {
                   { key: "day", label: "Day" },
                   { key: "month", label: "Month" },
                 ]}
-                value="day"
+                value={view}
                 onValueChange={() => {}}
                 disabled
               />
             </PhoneBarSlot>
-            <PhoneSearch label="Search drivers" active={false} onCancel={() => {}} disabled>
-              {null}
-            </PhoneSearch>
+            {!own && (
+              <PhoneSearch label="Search drivers" active={false} onCancel={() => {}} disabled>
+                {null}
+              </PhoneSearch>
+            )}
             <PhoneDayCardSkeleton />
-            <PhoneFiltersSkeleton />
+            {!own && <PhoneFiltersSkeleton />}
             <PhoneDayListSkeleton />
           </PhoneRoot>
         </Box5>
@@ -403,16 +418,18 @@ export function AttendancePage() {
     }
     return (
       <Box5>
-        <PageHeader title="Attendance" description="Who drove which shift, day by day." />
-        <Box8>
-          <AttendanceRollCall
-            loading
-            compact={isMobile}
-            counts={NO_COUNTS}
-            filter="all"
-            onFilter={() => {}}
-          />
-        </Box8>
+        <PageHeader title={heading.title} description={heading.description} />
+        {!own && (
+          <Box8>
+            <AttendanceRollCall
+              loading
+              compact={isMobile}
+              counts={NO_COUNTS}
+              filter="all"
+              onFilter={() => {}}
+            />
+          </Box8>
+        )}
         <RowsSkeleton rows={8} />
       </Box5>
     );
@@ -623,12 +640,22 @@ export function AttendancePage() {
 
   const readOnlyNote = !day.editable && (
     <Paragraph2>
-      Only an admin can mark attendance.
+      {own ? "Marked by the office. Ask them if something is wrong." : "Only an admin can mark attendance."}
     </Paragraph2>
   );
 
+  const notLinked = (
+    <EmptyState
+      title="This login isn’t linked to you yet"
+      description="Ask the office to link it. Then your own days show here."
+      icon={UsersIcon}
+    />
+  );
+
   const dayBody =
-    drivers.length === 0 ? (
+    drivers.length === 0 && own ? (
+      notLinked
+    ) : drivers.length === 0 ? (
       <EmptyState
         title="No drivers yet"
         description="Add drivers on the Drivers page to start marking attendance."
@@ -649,6 +676,7 @@ export function AttendancePage() {
         drivers={visibleDrivers}
         marks={marks}
         editable={editable}
+        readOnly={!day.editable}
         isMobile={isMobile}
         onChange={setMark}
         onEditShiftCount={canSetShifts ? setShiftCountDriver : undefined}
@@ -663,6 +691,8 @@ export function AttendancePage() {
     />
   ) : !monthData || (isMobile && monthLoading) ? (
     isMobile ? <PhoneMonthListSkeleton /> : <RowsSkeleton />
+  ) : own && monthData.drivers.length === 0 ? (
+    notLinked
   ) : !visibleMonth || visibleMonth.drivers.length === 0 ? (
     <EmptyState
       title={query ? "No drivers found" : "Nothing marked"}
@@ -676,13 +706,14 @@ export function AttendancePage() {
       <AttendanceMonthView
         data={visibleMonth}
         isMobile={isMobile}
+        canMark={isAdmin(userRole)}
         onOpenDay={goToDate}
         onEditShiftCount={canSetShifts ? setShiftCountDriver : undefined}
       />
     </LoadingOverlay>
   );
 
-  const searchField = (
+  const searchField = !own && (
     <Box4>
       <AttendanceSearchInput
         data-testid="attendance-search-input"
@@ -715,7 +746,7 @@ export function AttendancePage() {
 
   return (
     <Box5>
-      <PageHeader title="Attendance" description="Who drove which shift, day by day." />
+      <PageHeader title={heading.title} description={heading.description} />
 
       {isMobile ? (
         <PhoneRoot>
@@ -731,15 +762,17 @@ export function AttendancePage() {
               disabled={saving}
             />
           </PhoneBarSlot>
-          <PhoneSearch
-            label="Search drivers"
-            active={search !== ""}
-            onCancel={() => setSearch("")}
-            disabled={saving}
-            testId="attendance-search-phone"
-          >
-            {searchField}
-          </PhoneSearch>
+          {!own && (
+            <PhoneSearch
+              label="Search drivers"
+              active={search !== ""}
+              onCancel={() => setSearch("")}
+              disabled={saving}
+              testId="attendance-search-phone"
+            >
+              {searchField}
+            </PhoneSearch>
+          )}
 
           {view === "day" ? (
             <>
@@ -754,13 +787,16 @@ export function AttendancePage() {
                 disabled={saving}
                 counts={counts}
                 loading={dayLoading}
+                own={own}
               />
-              <PhoneFilterChips
-                items={phoneChips}
-                value={filter}
-                onChange={setFilter}
-                disabled={saving}
-              />
+              {!own && (
+                <PhoneFilterChips
+                  items={phoneChips}
+                  value={filter}
+                  onChange={setFilter}
+                  disabled={saving}
+                />
+              )}
               {dayLoading ? (
                 <PhoneDayListSkeleton />
               ) : (
@@ -810,7 +846,7 @@ export function AttendancePage() {
         </PhoneRoot>
       ) : (
         <>
-          {view === "day" && (
+          {view === "day" && !own && (
             <Box8>
               <AttendanceRollCall
                 loading={dayLoading}
@@ -848,16 +884,18 @@ export function AttendancePage() {
                     readOnlyNote
                   )}
                 </Row10>
-                <Row10>
-                  <SegmentedControl
-                    idPrefix="attendance-filter"
-                    items={chips}
-                    value={filter}
-                    onValueChange={(key) => setFilter(key as AttendanceFilter)}
-                    disabled={saving}
-                  />
-                  {searchField}
-                </Row10>
+                {!own && (
+                  <Row10>
+                    <SegmentedControl
+                      idPrefix="attendance-filter"
+                      items={chips}
+                      value={filter}
+                      onValueChange={(key) => setFilter(key as AttendanceFilter)}
+                      disabled={saving}
+                    />
+                    {searchField}
+                  </Row10>
+                )}
                 {dayError && <Paragraph4>{dayError}</Paragraph4>}
                 <LoadingOverlay busy={dayLoading}>{dayBody}</LoadingOverlay>
               </>

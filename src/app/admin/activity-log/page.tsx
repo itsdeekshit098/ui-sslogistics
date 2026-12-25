@@ -12,6 +12,7 @@ import { Accordion } from "@ui/components/accordion";
 import { actionArea, actionLabel, actionTone, dayHeading, detailRows, entrySubject, groupByDay, timeOfDay, type ActionArea } from "./activityLog.utils";
 import { todayInIndia } from "@/lib/dateOnly";
 import { callApi } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { useLoadData } from "@/hooks/useLoadData";
 import { lazyModal } from "@/lib/lazyModal";
 import { Input } from "@ui/components/input";
@@ -129,6 +130,7 @@ export default function ActivityLogPage() {
   const [purgeMonths, setPurgeMonths] = useState(DEFAULT_RETENTION_MONTHS);
   // The dry-run count, remembered with the window it was counted for.
   const [preview, setPreview] = useState<{ months: number; count: number | null } | null>(null);
+  const saved = useSavedToast();
   const [purgeLoading, setPurgeLoading] = useState(false);
   const [purgeError, setPurgeError] = useState<string | null>(null);
   const [confirmPhrase, setConfirmPhrase] = useState("");
@@ -198,6 +200,7 @@ export default function ActivityLogPage() {
       );
       return;
     }
+    saved("Old entries cleared");
     setPurgeOpen(false);
     setConfirmPhrase("");
     setPreview(null);

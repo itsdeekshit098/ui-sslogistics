@@ -4,6 +4,51 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/phone-redesign`, not yet pushed)
 
+- **A driver already on a trip (web and phone):** booking or assigning a driver who has a trip on any of those days now asks first, as for a vehicle. If both are busy, one question shows both, each with its trip. See [0042](decisions/0042-a-busy-driver-is-asked-about-too.md).
+- **Assign a driver on a phone (web):** opens a list of drivers, not the whole booking form. Drivers on another trip those days come last, with that trip. Only the driver changes. Staff, who can't edit bookings, have no Assign button.
+- **Trip dates on a phone (web):** one field and one calendar: tap the first day, then the last. It reads "Sat 12 – Mon 14 Dec", "3 days".
+- **Paying a salary on a phone (web):** its own form, which says before you save where a difference goes: "₹500 less than the net pay. It is added to their December pay."
+- **Pay settings on a phone (web):** Per trip asks for the "Rate for each trip" and says days off do not cut pay. The monthly salary is no longer carried over as the rate.
+- **Private funding on a phone (web):** paying interest, repaying principal and borrowing more each have their own title, words and one line of help, with matching words for money lent.
+- **A client's page on a phone (web):** a "⋯" with Edit details, Mark not active and Delete client. When a client can't be deleted, it says why.
+- **After saving on a phone (web):** every save says what was saved, such as "Trip booked", above the bottom bar.
+- **"Are you sure?" on a phone (web):** cancelling, undoing and deleting now show the record itself, say in plain words what will happen, and offer "Keep it" beside one red button that names the action. Cancelling a booking with an advance says the advance is not returned.
+- **Undo, not Reverse, on a phone (web):** loan payments, private funding entries, client entries and salary advances say Undo and Undone. How they work has not changed. See [0041](decisions/0041-phone-says-undo.md).
+- **Trip costs on a phone (web):** a cost you add now has its name, amount and × on one line, with the × level with the edge of the fields above. The × used to drop to a line of its own on the left. It is also a full-size button now.
+- **Faint grey text on a phone (web, light mode):** darker, so small text is easier to read. Dark mode is unchanged.
+- **A vehicle's papers on a phone (web):** the card now says what needs doing ("1 ended · 2 ending soon · 3 not added"), with a Renew button on each paper that has ended or ends soon, a button for each missing one, and the fine ones in one line. Renew opens straight on the upload.
+- **A vehicle's page on a phone (web):** the bar at the bottom is Log repair and Add diesel; both forms open with that vehicle picked.
+- **App login for drivers (web and phone):** an admin opens a driver, taps App login and enters an email; a first password is shown once and the driver chooses their own when they sign in. A driver then sees only their own attendance and adds fills only as themselves; other drivers' names are left off the fills. **Driver logins made earlier must be linked to a driver the same way, or they see no attendance and can't add fills.** Needs `sql/57` applied first. See [0040](decisions/0040-driver-logins-show-their-own-things.md).
+- **A driver's Home (web phone):** today's mark, their month so far and their own attendance, in place of the month's diesel for all vehicles.
+- **Marking a driver not active (web):** also turns off their app login. If the switch is refused, a message now says why.
+- **Drivers page (web):** an "Opening…" box no longer flashes while the page loads.
+- **Dates for permit, pollution and road tax (web and phone):** they take a start and an end date like insurance and FC, with the same colours, counts, filters and reminders 30, 7 and 1 days before and on the day. Home's "Insurance / FC" tile is now "Papers". The RC has no end date. Needs `sql/56` applied first. See [0039](decisions/0039-every-paper-but-the-rc-has-dates.md).
+- **Home, expired papers (web phone):** the line under "4 papers expired" said they were ending in the next 30 days; it now says "Past the end date".
+- **Double booking (web and phone):** booking a vehicle that already has a trip on any of those days shows that trip and asks: choose another, or book anyway. The server checks, on new and edited bookings.
+- **Editing a booking (web and phone):** emptying the customer's phone number or the notes now clears them; before, the old text stayed.
+- **Trips on a phone (web):** the count of trips to close is a small yellow badge on the To close tab, not a card above the list; a trip's money reads "₹32,000 to collect" and "of ₹42,000", or "No advance yet".
+- **Closing or recording a trip on a phone (web):** the profit stays in view at the foot of the form while you type, with what it is made of under it; a loss is red.
+- **Attendance on a phone (web):** a driver's row has a badge only for "Not marked" and "Paid per trip"; in the month, an open calendar takes the place of the strip above it.
+- **Paper colours on a phone (web):** yellow means a paper ends soon, red means it has ended, everywhere (a paper with a week left used to be red in some places). Blue words are only for things you can tap.
+- **A paper's sheet on a phone (web):** no Done button (× closes it, everything saves as you set it), one full-width Renew, and Delete as plain red words that still ask first.
+- **Client and funding pages on a phone (web):** a call button for a client's main contact; Repay principal and Pay interest stay in a bar at the bottom of a funding.
+- **Loans on a phone (web):** the list shows active loans; a Closed loans row under it, with a count, opens the closed and foreclosed ones.
+- **More on a phone (web):** modules are grouped as Vehicles, People, Money and Admin. See [0036](decisions/0036-phone-more-groups.md).
+- **Papers, staff (web):** staff can finish renewing a paper; its dates used to be refused with "Forbidden". The rest of a vehicle is still changed by admins only. See [0037](decisions/0037-staff-may-save-paper-dates.md).
+- **Phone counts (web):** the red counts on the bottom bar and More change as soon as you save; closing a trip used to leave the old number until you changed page.
+- **Narrow phones and touch (web):** small buttons, tabs, chips and the sheet's × answer a 44px touch without looking bigger; at 320px paper dates, paper tiles, place names and page titles are no longer cut, split or overlapping. The Salaries top-bar button says "Set pay".
+- **Small phone wording (web):** Salaries says "To pay"; sign-in says who can reset a password; Warranty puts the vehicle and the shop on their own lines; Diesel no longer repeats what its badge says.
+- **A driver's phone Home (web and app):** the date and "Hi, name", one big Add diesel fill button, the month's diesel for all vehicles, and Attendance opening on the month. On the web the bar is Home, Attendance, Diesel, More, with no "+" and no bell (drivers get no notifications). See [0035](decisions/0035-a-drivers-phone-home.md).
+- **What a driver sees (web and app):** the diesel form no longer offers "Add New Driver", which the server always refused. On the web phone, Home drops the to-do list that was always empty, and Attendance shows each mark without buttons that did nothing.
+- **What the server tells a driver:** no licence numbers (searching drivers by part of one used to name its owner), no colleagues who left, no vehicle owners, papers or document paths, no office email addresses on fills, and no vehicle-owner, part, repair-issue or specialization lists. See [0008](decisions/0008-driver-visibility-and-mobile-similar-name.md).
+- **Home, diesel this month (web phone):** fills made on the last day of the month now count, and the month starts and ends at midnight in India.
+- **Phone search (web):** a driver, who has no list to search, no longer gets a search box on Home that led to an empty page. The search field shows one ×, not the browser's as well.
+- **Foreclose closes the loan (web; the server rule reaches the app too):** it fills in the outstanding, takes the lender's figure, and closes the loan with the payment. Its unpaid EMIs stop, and it owes nothing on any screen. Reversing that payment reopens the loan. Loans can be filtered by Foreclosed. Needs `sql/55` applied first.
+- **Salaries, a month paid short (web and app):** what was left unpaid is now added to the next month's pay. It used to be deducted, so the driver lost it twice. It has its own line and CSV column, "Owed from last month". See [0034](decisions/0034-a-short-payment-is-owed-to-the-driver.md) for months already settled.
+- **Reversed automatic EMI:** the nightly job no longer pays it again; it stays overdue until a payment is recorded.
+- **Drivers' access:** a driver account can no longer read trips, repairs, technicians or vendors from the server. No driver screen used them.
+- **Deleting a loan, funding or client:** refused if the check for payments, entries or attached records fails, instead of going ahead.
+- **Staying signed in (web and app):** a lost connection or a slow sign-in service no longer signs anyone out. Only a session that has really ended does.
 - **Vehicle papers, more file types (web):** Choose file also takes WebP and HEIC photos, as the server and the app already did. Where the browser cannot draw a HEIC, the viewer says to download it.
 - **Photos taken on an iPhone:** a HEIC photo is accepted even when the browser sends it without a type, and the web turns it into a JPEG where it can, so it shows everywhere. A photo over 4 MB is made smaller before it is sent.
 - **Adding a loan document or payment proof on a phone (web):** Take photo and Choose file boxes, as on a vehicle paper, in place of a lone Upload button over a large empty box.

@@ -3,7 +3,7 @@ import { NextRequest } from "next/server";
 import { mockSupabaseAdmin } from "@test/supabaseMock";
 import { requireStrictAdminAuth } from "@test/authMock";
 import { logActivity } from "@test/activityLogMock";
-import { ADMIN_USER, forbiddenError } from "@test/fixtures";
+import { ADMIN_USER, forbiddenError, unauthorizedError } from "@test/fixtures";
 
 async function importRoute() {
   return await import("@/app/api/loans/[id]/payments/route");
@@ -686,5 +686,110 @@ describe("free-text fields of a payment", () => {
     const res = await POST(...post({ reference: "x".repeat(100), notes: "n".repeat(600) }));
     expect(res.status).toBe(201);
     expect(supa).toBeDefined();
+  });
+});
+
+describe("POST /api/loans/[id]/payments: foreclosure closes the loan", () => {
+  const ACTIVE = { id: 10, status: "ACTIVE", start_date: "2026-01-01" };
+  const BODY = { payment_type: "FORECLOSURE", amount: 250000.5, paid_on: "2026-03-05" };
+  const PAYMENT = { id: 77, loan_id: 10, payment_type: "FORECLOSURE", amount: 250000.5 };
+
+  function setUp(loan: Record<string, unknown>, rpc: unknown = { data: PAYMENT, error: null }) {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    // No loan_payments queue: a direct insert would throw, so the database function is the only way in.
+    return mockSupabaseAdmin({ loans: [{ data: loan, error: null }] }, { foreclose_loan: rpc as never });
+  }
+
+  async function post(body: unknown = BODY) {
+    const { POST } = await importRoute();
+    return POST(jsonRequest(URL, "POST", body), paramsFor("10"));
+  }
+
+  it("records the payment and closes the loan in one database call, and logs both", async () => {
+    const supa = setUp(ACTIVE);
+    const res = await post({ ...BODY, payment_method: "NEFT", reference: " UTR1 ", notes: " final " });
+
+    expect(res.status).toBe(201);
+    expect((await res.json()).data).toEqual({ payment: PAYMENT });
+    expect(supa.rpc).toHaveBeenCalledExactlyOnceWith("foreclose_loan", {
+      p_loan_id: 10,
+      p_installment_id: null,
+      p_amount: 250000.5,
+      p_paid_on: "2026-03-05",
+      p_payment_method: "NEFT",
+      p_reference: "UTR1",
+      p_notes: "final",
+      p_user: ADMIN_USER.id,
+    });
+    expect(logActivity).toHaveBeenCalledWith(
+      expect.objectContaining({ action: "CREATE_LOAN_PAYMENT", recordId: 77 }),
+    );
+    expect(logActivity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "UPDATE_LOAN",
+        recordId: 10,
+        details: { changes: { status: "FORECLOSED", closed_on: "2026-03-05" }, payment_id: 77 },
+      }),
+    );
+  });
+
+  it("takes an amount above or below the outstanding without asking what is left", async () => {
+    for (const amount of [1, 999_999_999.99]) {
+      const supa = setUp(ACTIVE);
+      expect((await post({ ...BODY, amount })).status).toBe(201);
+      expect(supa.rpc).toHaveBeenCalledWith("foreclose_loan", expect.objectContaining({ p_amount: amount }));
+      expect(supa.callCount("loan_balances")).toBe(0);
+    }
+  });
+
+  it("still refuses a bad amount or a future date", async () => {
+    for (const bad of [{ amount: 0 }, { amount: -5 }, { amount: 1e20 }, { amount: 10.555 }, { paid_on: "2999-01-01" }]) {
+      const supa = setUp(ACTIVE);
+      expect((await post({ ...BODY, ...bad })).status).toBe(400);
+      expect(supa.rpcCallCount()).toBe(0);
+    }
+  });
+
+  it("409s when the loan is not active, without touching the database function", async () => {
+    for (const status of ["FORECLOSED", "CLOSED", "DEFAULTED"]) {
+      const supa = setUp({ ...ACTIVE, status });
+      const res = await post();
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toMatch(/not active/);
+      expect(supa.rpcCallCount()).toBe(0);
+    }
+  });
+
+  it("409s the second of two taps that both saw an active loan", async () => {
+    setUp(ACTIVE, [
+      { data: PAYMENT, error: null },
+      { data: null, error: { code: "P0001", message: "loan_not_active" } },
+    ]);
+    const statuses = (await Promise.all([post(), post()])).map((r) => r.status).sort();
+    expect(statuses).toEqual([201, 409]);
+    expect(logActivity).toHaveBeenCalledTimes(2); // the first tap's payment and loan entries only
+  });
+
+  it("says nothing was saved when the database function is not there yet", async () => {
+    setUp(ACTIVE, { data: null, error: { code: "PGRST202", message: "no function" } });
+    const res = await post();
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toMatch(/Nothing was saved/);
+    expect(logActivity).not.toHaveBeenCalled();
+  });
+
+  it("500s on any other database error", async () => {
+    setUp(ACTIVE, { data: null, error: { message: "boom" } });
+    expect((await post()).status).toBe(500);
+  });
+
+  it("refuses staff and drivers with 403 and a signed-out caller with 401", async () => {
+    for (const [error, status] of [[forbiddenError(), 403], [unauthorizedError(), 401]] as const) {
+      const supa = setUp(ACTIVE);
+      requireStrictAdminAuth.mockRejectedValue(error);
+      expect((await post()).status).toBe(status);
+      expect(supa.callCount()).toBe(0);
+      expect(supa.rpcCallCount()).toBe(0);
+    }
   });
 });

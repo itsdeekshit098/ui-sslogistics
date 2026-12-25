@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { mockSupabaseAdmin } from "@test/supabaseMock";
 import {
-  requireUserAuth,
   requireAdminAuth,
   requireStrictAdminAuth,
 } from "@test/authMock";
@@ -38,7 +37,6 @@ const VALID_PART = {
 };
 
 beforeEach(() => {
-  requireUserAuth.mockReset();
   requireAdminAuth.mockReset();
   requireStrictAdminAuth.mockReset();
   logActivity.mockReset();
@@ -46,7 +44,7 @@ beforeEach(() => {
 
 describe("GET /api/repair-records with a bad id", () => {
   it.each(["vehicle_id=abc", "vehicle_id=1.5", "technician_id=abc"])("answers 400, not 500, for %s", async (query) => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({});
     const { GET } = await importRoute();
 
@@ -57,8 +55,8 @@ describe("GET /api/repair-records with a bad id", () => {
 });
 
 describe("GET /api/repair-records", () => {
-  it("rejects when requireUserAuth fails", async () => {
-    requireUserAuth.mockRejectedValue(forbiddenError());
+  it("rejects when requireAdminAuth fails", async () => {
+    requireAdminAuth.mockRejectedValue(forbiddenError());
     mockSupabaseAdmin({});
     const { GET } = await importRoute();
 
@@ -68,7 +66,7 @@ describe("GET /api/repair-records", () => {
   });
 
   it("includes a summary from the RPC by default", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
       { repair_records: [{ data: [], error: null, count: 0 }] },
       {
@@ -93,7 +91,7 @@ describe("GET /api/repair-records", () => {
   });
 
   it("attaches each record's parts via a bulk follow-up query", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
       {
         repair_records: [{ data: [{ id: 1 }, { id: 2 }], error: null, count: 2 }],
@@ -111,7 +109,7 @@ describe("GET /api/repair-records", () => {
   });
 
   it("surfaces a 500 when the summary RPC errors", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
       {},
       { get_repair_records_summary: [{ data: null, error: { message: "timeout" } }] },

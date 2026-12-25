@@ -36,7 +36,15 @@ type Booking = Record<string, unknown> & {
   advance_amount: number;
 };
 
-export async function installTripsMocks(page: Page): Promise<MockApi> {
+export const DRIVER = { id: 31, name: "Ravi Teja", phone: "9876543210", place: "Medchal", dl_number: null, photo_url: null, is_active: true, created_at: "", updated_at: "" };
+
+/** A trip already on the vehicle, for the "already booked" answer. */
+export const CLASH = {
+  id: 77, busy: "vehicle" as "vehicle" | "driver" | "both", status: "confirmed", customer_name: "Anitha Rao", from_location: "Kukatpally", to_location: "Tirupati",
+  start_date: "2030-01-12", end_date: "2030-01-14", vehicles: { vehicle_number: "TN-01-AB-1234" }, drivers: { name: "Ravi Teja" },
+};
+
+export async function installTripsMocks(page: Page, options: { clashes?: (typeof CLASH)[] } = {}): Promise<MockApi> {
   const requests: Request[] = [];
   const payloads: MockApi["payloads"] = [];
   const bookings = new Map<number, Booking>();
@@ -81,6 +89,10 @@ export async function installTripsMocks(page: Page): Promise<MockApi> {
       });
     }
 
+    if (path === "/api/drivers" && method === "GET") {
+      return route.fulfill({ json: successfulJson({ data: [DRIVER], total: 1 }) });
+    }
+
     if (path === "/api/vehicles" && method === "GET") {
       return route.fulfill({
         status: 200,
@@ -93,6 +105,15 @@ export async function installTripsMocks(page: Page): Promise<MockApi> {
 
     if (path === "/api/trip-bookings" && method === "POST") {
       const values = body as Record<string, unknown>;
+      const shown = (values.seen_clashes ?? []) as { id: number; busy: string }[];
+      const agreed = values.allow_double_booking === true && options.clashes?.every((c) => shown.some((s) => s.id === c.id && s.busy === c.busy));
+      if (options.clashes && (values.vehicle_id || values.driver_id) && !agreed) {
+        return route.fulfill({
+          status: 409,
+          contentType: "application/json",
+          body: JSON.stringify({ success: false, error: "Already booked", code: options.clashes.every((c) => c.busy === "driver") ? "DRIVER_ALREADY_BOOKED" : "VEHICLE_ALREADY_BOOKED", clashes: options.clashes }),
+        });
+      }
       const booking: Booking = {
         id: nextId++,
         status: "confirmed",

@@ -1,10 +1,12 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { Skeleton } from "@ui/components/skeleton";
 import { clearLookups } from "@/store/lookupsSlice";
 import { useAppDispatch } from "@/store/hooks";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { useLoadData } from "@/hooks/useLoadData";
 import { lazyModal } from "@/lib/lazyModal";
 import { Trash2Icon, SlidersIcon, PlusIcon } from "@ui/icons";
@@ -48,6 +50,7 @@ export function ListSettings() {
   const setOptions = (change: (list: LookupOption[]) => LookupOption[]) =>
     optionList.updateData((current) => ({ data: change(current?.data ?? []) }));
 
+  const saved = useSavedToast();
   const [newLabel, setNewLabel] = useState("");
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -73,6 +76,7 @@ export function ListSettings() {
       // Dropdowns using this list load it again.
       dispatch(clearLookups(activeCategory));
       setNewLabel("");
+      saved("Option added");
     } else {
       setError(result.error);
     }
@@ -90,6 +94,7 @@ export function ListSettings() {
     if (result.ok) {
       const updated = result.data.option;
       setOptions((prev) => prev.map((o) => (o.id === option.id ? updated : o)));
+      saved(updated.is_active ? "Option shown in lists" : "Option hidden from lists");
       // Dropdowns using this list load it again.
       dispatch(clearLookups(activeCategory));
     } else {
@@ -112,6 +117,7 @@ export function ListSettings() {
       return;
     }
     setOptions((prev) => prev.filter((o) => o.id !== deleteTarget.id));
+    saved("Option deleted");
     // Dropdowns using this list load it again.
     dispatch(clearLookups(activeCategory));
     setDeleteTarget(null);
@@ -252,6 +258,15 @@ export function ListSettings() {
         confirmText="Delete"
         isLoading={deleteLoading}
         error={deleteError}
+        phone={
+          deleteTarget && {
+            ...deleteWords("option", {
+              name: deleteTarget.label,
+              text: "Records that already use it keep it. It is not offered again.",
+            }),
+            icon: <SlidersIcon size={20} />,
+          }
+        }
       />
     </Card>
   );

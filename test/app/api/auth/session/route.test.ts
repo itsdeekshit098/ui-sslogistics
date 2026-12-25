@@ -34,6 +34,16 @@ describe("GET /api/auth/session", () => {
     expect(res.status).toBe(401);
   });
 
+  it("503s, not 401, when Supabase can't be reached", async () => {
+    getUser.mockResolvedValue({ data: { user: null }, error: { name: "AuthRetryableFetchError", status: 0 } });
+    const { GET } = await importRoute();
+
+    const res = await GET();
+
+    expect(res.status).toBe(503);
+    expect((await res.json()).code).toBe("AUTH_UNAVAILABLE");
+  });
+
   it("returns the user's id, email, role and displayName on success", async () => {
     getUser.mockResolvedValue({
       data: {

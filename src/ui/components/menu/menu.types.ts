@@ -6,6 +6,8 @@ export interface MenuItem {
   label: ReactNode;
   icon?: ReactNode;
   onSelect: () => void;
+  /** A quiet line under the label saying what it does. */
+  description?: ReactNode;
   /** `danger` colours the item red, for a destructive action. */
   tone?: "default" | "danger";
   disabled?: boolean;
@@ -30,5 +32,7 @@ export interface MenuProps {
   items: MenuItem[];
   /** Names the menu for assistive technology, and titles the phone sheet. */
   label: string;
+  /** A quiet line under the phone sheet's title. */
+  description?: ReactNode;
   placement?: Placement;
 }

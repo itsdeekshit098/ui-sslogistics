@@ -15,7 +15,7 @@ import { EmptyState } from "@ui/patterns/emptyState";
 import { ErrorState } from "@ui/patterns/errorState";
 import { DateTile } from "@ui/mobile/dateTile";
 import { IconTile } from "@ui/mobile/iconTile";
-import { AlertTriangleIcon, CheckIcon, ChevronRightIcon, ClockIcon, PhoneIcon, PlusIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
+import { CheckIcon, ChevronRightIcon, ClockIcon, PhoneIcon, PlusIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { TripDetailSheet } from "./tripDetailSheet";
 import type { TripBookingSummary, TripBookingWithDetails } from "./tripBookingsPage.types";
 import {
@@ -33,10 +33,6 @@ import {
   Amount,
   AmountWord,
   Arrow,
-  AttentionCard,
-  AttentionSub,
-  AttentionText,
-  AttentionTitle,
   Bar,
   BarFill,
   CallButton,
@@ -62,7 +58,6 @@ import {
   RecordTitle,
   Root,
   Route,
-  ShowButton,
   SkeletonCard,
   SkeletonLines,
   SkeletonRow,
@@ -107,6 +102,8 @@ export interface TripBookingsPhoneProps {
   onCloseTrip: (b: TripBookingWithDetails) => void;
   /** Opens the booking form; also how a driver or vehicle is assigned. */
   onEdit: (b: TripBookingWithDetails) => void;
+  /** Opens the driver list for a trip that has none. */
+  onAssignDriver: (b: TripBookingWithDetails) => void;
   onCancelBooking: (b: TripBookingWithDetails) => void;
 }
 
@@ -138,7 +135,7 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
   const count = (n: number) => (summaryLoaded && n > 0 ? n : undefined);
   const tabs = [
     { key: "upcoming", label: "Upcoming", count: count(summary.upcomingCount) },
-    { key: "to_close", label: "To close", count: count(summary.overdueCount) },
+    { key: "to_close", label: "To close", count: count(summary.overdueCount), countTone: "warning" as const },
     { key: "completed", label: "Done" },
   ];
 
@@ -153,21 +150,6 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
         fullWidth
       />
       <RefreshRail active={fetching && !firstLoad} label="Refreshing trips" />
-
-      {tab === "upcoming" && summaryLoaded && summary.overdueCount > 0 && (
-        <AttentionCard>
-          <AlertTriangleIcon size={20} />
-          <AttentionText>
-            <AttentionTitle>
-              {summary.overdueCount} {summary.overdueCount === 1 ? "trip" : "trips"} to close
-            </AttentionTitle>
-            <AttentionSub>Add its costs and money received</AttentionSub>
-          </AttentionText>
-          <ShowButton type="button" onClick={() => onTabChange("to_close")}>
-            Show
-          </ShowButton>
-        </AttentionCard>
-      )}
 
       {tab === "completed" && canEdit && (
         <RecordCard type="button" onClick={props.onRecordUnbooked} data-testid="trip-bookings-record-unbooked">
@@ -272,7 +254,7 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
                   canManage={canManage}
                   onOpen={() => setOpenId(b.id)}
                   onCloseTrip={() => props.onCloseTrip(b)}
-                  onAssign={() => props.onEdit(b)}
+                  onAssign={() => (b.driver_id ? props.onEdit(b) : props.onAssignDriver(b))}
                 />
               ))}
             </List>
@@ -303,6 +285,10 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
         onEdit={(b) => {
           setOpenId(null);
           props.onEdit(b);
+        }}
+        onAssignDriver={(b) => {
+          setOpenId(null);
+          props.onAssignDriver(b);
         }}
         onCancelBooking={(b) => {
           setOpenId(null);
@@ -349,9 +335,7 @@ export function TripCard({ booking: b, today, canEdit, canManage, onOpen, onClos
         <Head>
           <Status $tone={status.tone}>{status.text}</Status>
           <Route>
-            {b.from_location}
-            <Arrow aria-hidden="true">→</Arrow>
-            {b.to_location}
+            {b.from_location} <Arrow aria-hidden="true">→</Arrow> {b.to_location}
           </Route>
           <Customer>
             {keepParts(`${b.customer_name} · ${days} ${days === 1 ? "day" : "days"}`)}
@@ -417,9 +401,7 @@ export function TripCard({ booking: b, today, canEdit, canManage, onOpen, onClos
                 {formatCurrency(due)}
                 <AmountWord>to collect</AmountWord>
               </Amount>
-              <MoneySub>
-                {b.advance_amount ? `${formatCurrency(b.advance_amount)} advance` : "No advance"} · of {formatCurrency(b.quoted_amount)}
-              </MoneySub>
+              <MoneySub>{b.advance_amount ? `of ${formatCurrency(b.quoted_amount)}` : "No advance yet"}</MoneySub>
             </MoneyLine>
             <Bar aria-hidden="true">
               <BarFill $paid={Math.min(1, (b.quoted_amount - due) / b.quoted_amount)} />

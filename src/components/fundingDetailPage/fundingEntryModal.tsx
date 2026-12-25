@@ -1,6 +1,7 @@
 "use client";
 
-import { useOptionalToast } from "@ui/components/toast";
+import { useSavedToast } from "@/hooks/useSavedToast";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
@@ -14,7 +15,8 @@ import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFoote
 import type { FundingDirection, FundingEntryType } from "@/components/loansPage/loansPage.types";
 import { formatCurrencyPrecise } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
-import { Stack, StyledAlert, StyledModalContent } from "./fundingEntryModal.styled";
+import { entryFormWords, type FundingPosition } from "./fundingEntryPhone.utils";
+import { Pair, Stack, StyledAlert, StyledModalContent } from "./fundingEntryModal.styled";
 
 export interface FundingEntryModalProps {
   isOpen: boolean;
@@ -25,6 +27,10 @@ export interface FundingEntryModalProps {
   direction?: FundingDirection;
   /** Prefills the amount — interest due, or principal outstanding. */
   suggestedAmount?: number | null;
+  /** Whose arrangement it is, under the title on a phone. */
+  partyName: string;
+  /** Where it stands now, for the line of help on a phone. */
+  position: FundingPosition;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -82,10 +88,13 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
   entryType,
   direction = "BORROWED",
   suggestedAmount,
+  partyName,
+  position,
   onClose,
   onSuccess,
 }) => {
-  const { toast } = useOptionalToast();
+  const saved = useSavedToast();
+  const isMobile = useIsMobile();
   const [amount, setAmount] = useState<number | null>(
     suggestedAmount && suggestedAmount > 0 ? Number(suggestedAmount.toFixed(2)) : null,
   );
@@ -99,6 +108,7 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
   const [error, setError] = useState<string | null>(null);
 
   const copy = COPY[direction][entryType];
+  const words = entryFormWords(entryType, direction, position);
 
   const handleSubmit = async () => {
     if (amount == null || amount <= 0) {
@@ -122,7 +132,7 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
       fallbackError: "Failed to record entry",
     });
     if (result.ok) {
-      toast({ title: "Entry recorded", tone: "success" });
+      saved(words.saved, "Entry recorded");
       onSuccess();
       onClose();
     } else {
@@ -131,20 +141,66 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
     setLoading(false);
   };
 
+  const dateField = (
+    <FormField
+      label="Date"
+      hint={isMobile ? undefined : "Backdating is fine — interest is recalculated from scratch, so the figures land where they should."}
+    >
+      {(control) => (
+        <DatePicker
+          {...control}
+          today={today}
+          disabled={loading}
+          value={entryDate}
+          onValueChange={setEntryDate}
+        />
+      )}
+    </FormField>
+  );
+  const methodField = (
+    <FormField label={isMobile ? "How" : "Payment Method"} htmlFor="entry-method">
+      <LookupSelect
+        id="entry-method"
+        category="payment_method"
+        addLabel="payment method"
+        placeholder={isMobile ? "Choose" : "Select method"}
+        value={paymentMethod}
+        onValueChange={setPaymentMethod}
+        disabled={loading}
+      />
+    </FormField>
+  );
+  const referenceField = (
+    <FormField label="Reference">
+      {(control) => (
+        <Input
+          {...control}
+          disabled={loading}
+          placeholder={isMobile ? "Optional" : "UTR / cheque no."}
+          maxLength={100}
+          value={reference}
+          onChange={(e) => setReference(e.target.value)}
+        />
+      )}
+    </FormField>
+  );
+
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{copy.title}</ModalTitle>
-        <ModalDescription>{copy.description}</ModalDescription>
+        <ModalTitle>{isMobile ? words.title : copy.title}</ModalTitle>
+        <ModalDescription>{isMobile ? partyName : copy.description}</ModalDescription>
       </ModalHeader>
 
       <ModalBody>
         <Stack>
           <FormField
-            label="Amount (₹)"
+            label={isMobile ? words.amountLabel : "Amount (₹)"}
             required
             hint={
-              suggestedAmount != null && suggestedAmount > 0
+              isMobile
+                ? words.help
+                : suggestedAmount != null && suggestedAmount > 0
                 ? `Suggested: ${formatCurrencyPrecise(suggestedAmount)}`
                 : undefined
             }
@@ -164,47 +220,23 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
             )}
           </FormField>
 
-          <FormField
-            label="Date"
-            hint="Backdating is fine — interest is recalculated from scratch, so the figures land where they should."
-          >
-            {(control) => (
-              <DatePicker
-                {...control}
-                today={today}
-                disabled={loading}
-                value={entryDate}
-                onValueChange={setEntryDate}
-              />
-            )}
-          </FormField>
+          {isMobile ? (
+            <>
+              <Pair>
+                {dateField}
+                {referenceField}
+              </Pair>
+              {methodField}
+            </>
+          ) : (
+            <>
+              {dateField}
+              {methodField}
+              {referenceField}
+            </>
+          )}
 
-          <FormField label="Payment Method" htmlFor="entry-method">
-            <LookupSelect
-              id="entry-method"
-              category="payment_method"
-              addLabel="payment method"
-              placeholder="Select method"
-              value={paymentMethod}
-              onValueChange={setPaymentMethod}
-              disabled={loading}
-            />
-          </FormField>
-
-          <FormField label="Reference">
-            {(control) => (
-              <Input
-                {...control}
-                disabled={loading}
-                placeholder="UTR / cheque no."
-                maxLength={100}
-                value={reference}
-                onChange={(e) => setReference(e.target.value)}
-              />
-            )}
-          </FormField>
-
-          <FormField label="Description">
+          <FormField label={isMobile ? "Note" : "Description"}>
             {(control) => (
               <Textarea
                 {...control}
@@ -227,7 +259,7 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : "Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: isMobile ? words.save : loading ? "Saving..." : "Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
     </>
   );

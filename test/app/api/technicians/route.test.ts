@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { mockSupabaseAdmin } from "@test/supabaseMock";
 import {
-  requireUserAuth,
   requireAdminAuth,
   requireStrictAdminAuth,
 } from "@test/authMock";
@@ -21,15 +20,14 @@ function jsonRequest(url: string, method: string, body?: unknown) {
 }
 
 beforeEach(() => {
-  requireUserAuth.mockReset();
   requireAdminAuth.mockReset();
   requireStrictAdminAuth.mockReset();
   logActivity.mockReset();
 });
 
 describe("GET /api/technicians", () => {
-  it("rejects when requireUserAuth fails", async () => {
-    requireUserAuth.mockRejectedValue(forbiddenError());
+  it("rejects when requireAdminAuth fails", async () => {
+    requireAdminAuth.mockRejectedValue(forbiddenError());
     mockSupabaseAdmin({});
     const { GET } = await importRoute();
 
@@ -39,7 +37,7 @@ describe("GET /api/technicians", () => {
   });
 
   it("lists technicians", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       technicians: [{ data: [{ id: 1, name: "Tech" }], error: null, count: 1 }],
     });
@@ -51,7 +49,7 @@ describe("GET /api/technicians", () => {
   });
 
   it("surfaces a 500 on a query error", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       technicians: [{ data: null, error: { message: "timeout" } }],
     });

@@ -1,6 +1,6 @@
 "use client";
 
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import Link from "next/link";
 import { ArrowLeftIcon } from "@ui/icons";
@@ -9,6 +9,7 @@ import { Form } from "@ui/components/form";
 import { Button } from "@ui/components/button";
 import { Spinner } from "@ui/components/spinner";
 import Image from "next/image";
+import { onDesktop, onPhone, tapArea } from "@ui/styles/mixins";
 
 export const Row = styled(Box)`
   position: relative;
@@ -29,6 +30,7 @@ export const Row = styled(Box)`
 `;
 
 export const AppLoginLink1 = styled(Link)`
+  ${tapArea}
   position: absolute;
   top: 1.5rem;
   left: 1.5rem;
@@ -122,6 +124,9 @@ export const StyledButton2 = styled(Button)`
   height: auto;
   width: 100%;
   padding-block: 0.625rem;
+  ${onPhone(css`
+    min-height: var(--m-tap);
+  `)}
 `;
 
 export const StyledSpinner = styled(Spinner)`
@@ -131,4 +136,16 @@ export const StyledSpinner = styled(Spinner)`
 export const StyledImage = styled(Image)`
   margin: 0 auto 1rem;
   object-fit: contain;
+`;
+
+/** Phones only: a password is reset by an admin, there is no link to send. */
+export const ForgotNote = styled(Paragraph)`
+  margin-top: 1rem;
+  text-align: center;
+  font-size: var(--m-text-secondary);
+  line-height: var(--m-leading-secondary);
+  color: var(--muted-foreground);
+  ${onDesktop(css`
+    display: none;
+  `)}
 `;

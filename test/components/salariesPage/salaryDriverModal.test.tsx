@@ -28,6 +28,7 @@ function detailFixture(overrides: Partial<SalaryDriverDetail> = {}): SalaryDrive
       advances: 0,
       deductions: 0,
       net_pay: 28000,
+      owed_from_last_month: 0,
       carry_forward_in: 0,
       is_settled: false,
     },
@@ -221,7 +222,7 @@ describe("SalaryDriverModal", () => {
     );
 
     expect(await screen.findByText(/paid .*2,000.* short/i)).toBeInTheDocument();
-    expect(screen.getByText(/carried forward to/i)).toBeInTheDocument();
+    expect(screen.getByText(/added to .* pay/i)).toBeInTheDocument();
   });
 
   it("adds an advance via the Add advance form", async () => {
@@ -260,6 +261,30 @@ describe("SalaryDriverModal", () => {
     fireEvent.click(screen.getByRole("button", { name: /record deduction/i }));
 
     expect(await screen.findByText(/enter an amount greater than zero/i)).toBeInTheDocument();
+  });
+
+  it("shows a carried-in shortfall as money owed to the driver, not a deduction", async () => {
+    const base = detailFixture();
+    const detail = detailFixture({
+      row: { ...base.row, owed_from_last_month: 1000, carry_forward_in: -1000 },
+      entries: [
+        {
+          id: 1, driver_id: 1, entry_type: "DEDUCTION", amount: 1000, entry_date: "2026-06-01",
+          period_month: "2026-06-01", description: "Carried forward: underpaid for 2026-05",
+          reverses_entry_id: null, created_at: "2026-06-01T00:00:00Z",
+          is_reversed: false, is_reversal: false, is_carry_forward: true,
+        },
+      ],
+    });
+    vi.stubGlobal("fetch", mockDetailFetch(detail));
+
+    render(
+      <SalaryDriverModal driverId={1} month="2026-06" onClose={vi.fn()} onChanged={vi.fn()} />,
+    );
+
+    expect(await screen.findByText(/last month was paid short, so this is added/i)).toBeInTheDocument();
+    expect(screen.getByText(/owed from last month · ₹1,000/i)).toBeInTheDocument();
+    expect(screen.queryByText(/deduction · /i)).toBeNull();
   });
 
   it("does not show a Reverse button on a carry-forward entry", async () => {

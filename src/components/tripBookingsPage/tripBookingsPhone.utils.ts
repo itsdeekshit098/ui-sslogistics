@@ -1,3 +1,6 @@
+import type { ConfirmPhoneWords } from "@ui/patterns/confirmModal";
+import { CANT_UNDO } from "@/lib/confirmWords";
+import { formatCurrency } from "@/lib/format";
 import type { TripBookingWithDetails } from "./tripBookingsPage.types";
 
 /** Where a booking stands on a given day (YYYY-MM-DD, India). */
@@ -126,7 +129,7 @@ export function statusLine(
     return { text: `On the road · day ${daysBetween(b.start_date, today)} of ${total}`, tone: "success" };
   }
   const away = daysBetween(today, b.start_date) - 1;
-  return { text: away === 1 ? "Starts tomorrow" : `Starts in ${away} days`, tone: "primary" };
+  return { text: away === 1 ? "Starts tomorrow" : `Starts in ${away} days`, tone: "neutral" };
 }
 
 /** Monday of the week a day falls in (weeks run Monday to Sunday). */
@@ -166,4 +169,29 @@ export function groupTrips<T extends { start_date: string }>(rows: T[], today: s
     else groups.push({ heading, rows: [row] });
   }
   return groups;
+}
+
+/**
+ * What a phone asks before a booking is cancelled. An advance already taken is
+ * money the app does nothing about, so it is said.
+ */
+export function cancelBookingWords(
+  b: Pick<TripBookingWithDetails, "customer_name" | "from_location" | "to_location" | "start_date" | "end_date" | "advance_amount" | "vehicles" | "drivers">,
+): ConfirmPhoneWords {
+  const days = b.end_date && b.end_date > b.start_date ? `${shortDay(b.start_date)} to ${shortDay(b.end_date)}` : shortDay(b.start_date);
+  const plate = b.vehicles?.vehicle_number;
+  return {
+    title: "Cancel this booking?",
+    name: `${b.from_location} → ${b.to_location}`,
+    lines: [
+      [days, b.customer_name].filter(Boolean).join(" · "),
+      [plate ? spacedPlate(plate) : null, b.drivers?.name].filter(Boolean).join(" · ") || null,
+    ],
+    warning:
+      b.advance_amount > 0
+        ? `You received ${formatCurrency(b.advance_amount)} as advance. Cancelling does not return it. Settle that with the customer.`
+        : null,
+    text: `It moves to Cancelled in the trip filters. ${CANT_UNDO}`,
+    confirmText: "Cancel booking",
+  };
 }

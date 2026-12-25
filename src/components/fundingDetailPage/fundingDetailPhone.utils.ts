@@ -1,5 +1,13 @@
 import type { BadgeProps } from "@ui/components/badge";
-import type { MonthlyBreakdownRow } from "@/components/loansPage/loansPage.types";
+import type { ConfirmPhoneWords } from "@ui/patterns/confirmModal";
+import { STAYS_CROSSED_OUT } from "@/lib/confirmWords";
+import { formatCurrency, formatDayMonth } from "@/lib/format";
+import {
+  getFundingEntryTypeLabel,
+  type Funding,
+  type FundingEntry,
+  type MonthlyBreakdownRow,
+} from "@/components/loansPage/loansPage.types";
 
 export { rateWords } from "@/components/loansPage/loanPhoneRow.utils";
 
@@ -34,4 +42,37 @@ export function interestMonthBadge(
   if (running) return { label: "Running", variant: "secondary" };
   if (row.interest_paid > 0) return { label: "Part paid", variant: "warning-subtle" };
   return { label: "Due", variant: "warning-subtle" };
+}
+
+/** What undoing an entry does to the money. Interest is always worked out again as if the entry had never been there. */
+function entryUndone(entry: Pick<FundingEntry, "entry_type" | "amount">, lent: boolean): string {
+  const amount = formatCurrency(entry.amount);
+  const owed = lent ? "what they owe you" : "what you owe";
+  switch (entry.entry_type) {
+    case "INTEREST_PAID":
+      return `The ${amount} goes back to interest left to ${lent ? "receive" : "pay"}.`;
+    case "PRINCIPAL_TAKEN":
+      return `The ${amount} comes off ${owed}, and so does the interest on it.`;
+    default:
+      return `The ${amount} goes back to ${owed}, with interest on it from that day.`;
+  }
+}
+
+/** What a phone asks before a private loan's entry is undone. */
+export function undoEntryWords(
+  entry: Pick<FundingEntry, "entry_type" | "amount" | "entry_date" | "reference" | "payment_method">,
+  funding: Pick<Funding, "direction"> & { lenders?: { name: string } | null; counterparty?: { name: string } | null },
+): ConfirmPhoneWords {
+  const lent = funding.direction === "LENT";
+  return {
+    title: "Undo this entry?",
+    name: `${formatCurrency(entry.amount)} · ${getFundingEntryTypeLabel(entry.entry_type, funding.direction)}`,
+    lines: [
+      [lent ? funding.counterparty?.name : funding.lenders?.name, formatDayMonth(entry.entry_date), entry.reference ?? entry.payment_method]
+        .filter(Boolean)
+        .join(" · "),
+    ],
+    text: `${entryUndone(entry, lent)} ${STAYS_CROSSED_OUT}`,
+    confirmText: "Undo entry",
+  };
 }

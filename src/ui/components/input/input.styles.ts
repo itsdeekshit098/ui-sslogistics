@@ -155,7 +155,7 @@ export const InputBox = styled.div<{ $disabled: boolean; $fieldSize?: FieldSize 
   ${sizeStyles}
 `;
 
-export const InnerInput = styled.input`
+export const InnerInput = styled.input<{ $ownClear?: boolean }>`
   @layer ui {
     flex: 1;
     min-width: 0;
@@ -174,6 +174,15 @@ export const InnerInput = styled.input`
     &:disabled {
       cursor: not-allowed;
     }
+
+    /* A type="search" field has the browser's own ×; ours replaces it. */
+    ${(p) =>
+      p.$ownClear &&
+      css`
+        &::-webkit-search-cancel-button {
+          display: none;
+        }
+      `}
   }
 `;
 

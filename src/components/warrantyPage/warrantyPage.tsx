@@ -1,5 +1,8 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
+import { coverLine } from "./warrantyPhoneRow.utils";
+import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { formatAmount } from "@/lib/format";
 import { PageHeader } from "@ui/patterns/pageHeader";
@@ -476,6 +479,17 @@ export function WarrantyPage() {
         }}
         isLoading={remove.loading}
         error={remove.error}
+        phone={
+          deleteItem && {
+            ...deleteWords("part", {
+              name: deleteItem.part_name,
+              lines: [deleteItem.vehicles?.vehicle_number ? spacedPlate(deleteItem.vehicles.vehicle_number) : null, deleteItem.vendors?.name, coverLine(deleteItem, todayInIndia())],
+              text: `The part and its warranty are removed.${deleteItem.repair_record_id ? " The repair it was bought for stays." : ""}`,
+            }),
+            icon: <PackageIcon size={20} />,
+            tone: deleteItem.warranty_status === "expired" ? "danger" : deleteItem.warranty_status === "expiring_soon" ? "warning" : "success",
+          }
+        }
       />
     </Stack>
   );

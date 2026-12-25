@@ -21,6 +21,11 @@ export type AuditAction =
   | "CREATE_DRIVER"
   | "UPDATE_DRIVER"
   | "DELETE_DRIVER"
+  // A driver's app login (never the password)
+  | "CREATE_DRIVER_LOGIN"
+  | "LINK_DRIVER_LOGIN"
+  | "RESET_DRIVER_LOGIN"
+  | "REMOVE_DRIVER_LOGIN"
   | "MARK_DRIVER_ATTENDANCE"
   // Driver salaries
   | "SET_DRIVER_SHIFT_COUNT"

@@ -31,7 +31,7 @@ Top to bottom on desktop:
 2. **Five summary tiles** across all *active* loans (the filters below do not change them): Total Outstanding, Monthly EMI Outgo, Due This Month, Overdue (count, with the amount underneath), Active Loans. Clicking the Overdue tile when it is not "None" switches to the loans list with "Overdue only" on.
 3. **Tabs:** Loans, Private Fundings, Lent Out, EMI Calendar. The last three load the first time they are opened.
 4. **Search box** — "Search by loan number or collateral…", applied half a second after typing stops.
-5. **Filters** button opposite the search box. It opens a drawer with Status (All / Active / Closed), "Overdue only", loan type, borrower, lender and **Sort by** ("Ending soonest", the default, or "Newest first"); nothing changes until Apply. The button counts the filters in use (not the sort), and "Clear all" removes them.
+5. **Filters** button opposite the search box. It opens a drawer with Status (All / Active / Closed / Foreclosed), "Overdue only", loan type, borrower, lender and **Sort by** ("Ending soonest", the default, or "Newest first"); nothing changes until Apply. The button counts the filters in use (not the sort), and "Clear all" removes them.
 6. **The table**, one row per loan: Type (with loan number underneath), In Whose Name (Firm or Person), Lender / Collateral (vehicle number or collateral text), EMI, Paid (`3 / 36 - 33 rem` with a progress bar), Outstanding, Next EMI (date and "in 3 days"; red with "N overdue" when something is late), Last EMI (date and "in 5 months" for active loans), Status badge.
 7. **Pagination** — 10 rows by default, page size selectable.
 
@@ -39,12 +39,13 @@ Clicking a row opens the loan. Row actions (Documents for everyone who can see t
 
 Empty states: "No loans yet" with a "New Loan" button when nothing exists; "No loans match" with a "Clear filters" button when filters or search hide everything.
 
-**Phone (390px):** the filters open as a bottom sheet; loans are one list of rows (lender, vehicle plate or loan type, outstanding, and "Overdue 3 days" in red, "Due in 2 days" in amber or the next date). The EMI calendar is a month grid with a dot under each EMI date and that month's EMIs listed below, overdue first. The loan page has a head, tiles and tabs; **Record payment** in the top bar opens "Record EMI payment" with the amount on the button ("Record ₹20,000").
+**Phone (390px):** the list shows the active loans. Under it, a **Closed loans** row with their count opens the closed and foreclosed ones, with "Back to active loans" above them. A search looks at every loan. Filters has Active, Closed and foreclosed, All loans, Closed and Foreclosed. The filters open as a bottom sheet; loans are one list of rows (lender, vehicle plate or loan type, outstanding, and "Overdue 3 days" in red, "Due in 2 days" in amber or the next date). The EMI calendar is a month grid with a dot under each EMI date and that month's EMIs listed below, overdue first. The loan page has a head, tiles and tabs; **Record payment** in the top bar opens "Record EMI payment" with the amount on the button ("Record ₹20,000").
 
 ### Detail — `/admin/loans/[id]`
 
 - **Header:** lender name (or loan type), a status badge, and one line of facts: type · "in the name of …" · vehicle or collateral · loan number · "Disbursed X of Y principal" (only when they differ) · "Debits from <account> (mandate type)". A back link returns to the list.
 - **Header buttons — Prepayment, Charge, Foreclose** — appear only for admins and only while the loan is Active.
+- **A foreclosed loan** shows the Foreclosed badge, **Final payment** in place of Outstanding, and "Closed on" its date. Its unpaid EMIs read "Stopped", with no days late and no buttons. On a phone the two tiles are Final payment and Closed on, and the bottom Record payment bar is gone. In the list it owes ₹0, has no next EMI, and says "closed" with the date instead of when it ends.
 - **Hero card:** Outstanding (large), with an "Overridden" badge and an explanation when the lender's figure was typed in; Principal, Total Payable, Flat ROI (an estimate from the schedule, "—" when it can't be worked out); "N of M installments paid", the next due date, a progress bar.
 - **Three tiles:** Total Paid, EMI (with "Due day 5 of each month"), Overdue (count and amount).
 - **Tabs** Schedule · Payments, underlined; Payments shows how many there are (web and app).
@@ -78,11 +79,13 @@ Lists of money borrowed from private funders and money lent to individuals, filt
 
 The server refuses: an amount over what is still due on that installment (400, "record the extra as a prepayment"), an already paid (409) or waived (409) installment, a date in the future or before the loan started, an amount that is zero, too large or has more than 2 decimals.
 
-**Prepayment / Charge / Foreclose** — header buttons, same dialog, no installment attached. A prepayment lowers Outstanding without changing dates. A charge (bounce fee, penalty) is recorded but **never** lowers Outstanding. A foreclosure is a lump sum — it does not close the loan by itself.
+**Prepayment / Charge / Foreclose** — header buttons, same dialog, no installment attached. A prepayment lowers Outstanding without changing dates. A charge (bounce fee, penalty) is recorded but **never** lowers Outstanding.
+
+**Foreclose** opens with the outstanding already filled in; change it to the lender's final figure, which may be higher or lower (the difference is not recorded as an adjustment). It says "This closes the loan. The N unpaid EMIs stop. Ask the bank to stop the auto debit too." **Pay and close loan** records the payment and sets the loan to Foreclosed, closed on the payment date, both or neither. The server refuses (409) a loan that isn't Active, so a double tap makes one payment.
 
 **Flag an EMI as bounced** — "Bounced" on the row; "Clear" removes the flag. A bounced installment counts as overdue and shows in red. (The server also accepts "waived", but the web page has no Waive button.)
 
-**Reverse a payment** — "Reverse" on a payment → confirm dialog ("Both the original and the reversal stay visible in the log"). A new row dated today is added, noted "Reversal of #<id>". Reversing the same payment twice gives 409; a reversal cannot be reversed (the button is hidden and the server answers 400).
+**Reverse a payment** — "Reverse" on a payment → confirm dialog ("Both the original and the reversal stay visible in the log"). A new row dated today is added, noted "Reversal of #<id>". Reversing the same payment twice gives 409; a reversal cannot be reversed (the button is hidden and the server answers 400). Reversing the foreclosure payment also makes the loan Active again and clears its closing date, and the dialog says so; reversing any other payment never changes the status. On a phone it is **Undo payment** (or charge, or foreclosure): the sheet shows the payment and says what happens to its EMI (unpaid, overdue again, or still partly paid). Undoing the foreclosure that closed a loan says the loan becomes active again.
 
 **Delete a loan** — row action "Delete" → confirmation. Refused (400) if the loan has any recorded payment, or any private funding is linked to it.
 
@@ -92,8 +95,9 @@ The server refuses: an amount over what is still due on that installment (400, "
 
 - **Outstanding is never typed in** (except the optional Outstanding Override that matches a lender's statement, shown with an "Overridden" badge). It is worked out from the schedule and payments by the database, so the list, the detail page, the tiles and the calendar all show the same number.
 - **What "overdue" means:** an installment that is Overdue or Bounced. A **part-paid installment past its due date does not count** — paying part of a late EMI makes the whole EMI vanish from the Overdue tile and "Overdue only" filter, while the EMI Calendar still lists it. This is deliberate: EMIs are taken in full by the bank mandate, so a part payment only happens if an admin types one in by hand ([0005](../decisions/0005-closed-loans-are-not-overdue.md)).
+- **A foreclosed loan owes nothing**, whatever its schedule says: no outstanding, no EMIs left, none next or overdue, on every screen (`loan_balances`, `sql/55`).
 - **Closed and foreclosed loans** are left out of the Overdue tile, the "Overdue only" filter, the calendar and the summary tiles, even though their unpaid schedule rows still exist. A **Defaulted** loan is not excluded from the "Overdue only" filter.
-- **Daily auto-payment:** every day a scheduled job records an EMI payment on its due date (method "AUTO") for any active loan's installment that is past due and Overdue or Partly paid, assuming the mandate went through. It skips Bounced installments. You will see these rows on the Payments tab with a note explaining it; reverse one if the lender says it wasn't paid. See decision 0001.
+- **Daily auto-payment:** every day a scheduled job records an EMI payment on its due date (method "AUTO") for any active loan's installment that is past due and Overdue or Partly paid, assuming the mandate went through. It skips Bounced installments, and any installment whose automatic payment someone has reversed: that one stays overdue until a payment is recorded. You will see these rows on the Payments tab with a note explaining it; reverse one if the lender says it wasn't paid. See decision 0001.
 - **Sort order:** "Ending soonest" puts active loans first with the nearest last EMI on top, then closed loans, most recently ended first; "Newest first" sorts by start date.
 - **"Due This Month"** counts active loans whose next unpaid EMI is on or before the last day of this month, so a loan with a late EMI counts here too.
 - **Dates use India time** for "today" on the server.
@@ -103,7 +107,7 @@ The server refuses: an amount over what is still due on that installment (400, "
 - **Pages:** `src/app/admin/loans/page.tsx`, `src/app/admin/loans/[id]/page.tsx`. Access in `src/lib/routePermissions.ts` (`/admin/loans` → admin, superadmin).
 - **Components:** `src/components/loansPage/` (list, `loanMobileCard.tsx`, helpers), `src/components/loanDetailPage/` (detail, `loanPaymentModal.tsx`), `src/components/loanModal/` (create/edit form), `src/components/loanAttachmentsModal/`.
 - **API:** `src/app/api/loans/route.ts` (GET list + summary, POST, PUT, DELETE), `[id]/route.ts` (GET one loan with schedule and payments), `[id]/payments/route.ts` (POST payment, PUT bounce/waive flag), `[id]/payments/[paymentId]/reverse/route.ts`, `calendar/route.ts`, helpers in `loans.utils.ts`.
-- **Database:** `sql/31_add_loans.sql` (tables, `loan_balances`, `loan_installment_state`), `sql/41_fix_charge_installment_state.sql`, `sql/44_add_loan_attachments.sql`.
+- **Database:** `sql/31_add_loans.sql` (tables, `loan_balances`, `loan_installment_state`), `sql/41_fix_charge_installment_state.sql`, `sql/44_add_loan_attachments.sql`, `sql/55_foreclosure_closes_loan.sql` (`foreclose_loan`, `reverse_loan_foreclosure`, and what a foreclosed loan owes).
 - **Scheduled job:** `scripts/check-loan-emis.js`, run by `.github/workflows/check-loan-emis.yml`.
 - **Rules:** `.claude/rules/database-and-money.md`, `.claude/rules/platform-ops.md`, `.claude/rules/live-testing.md`.
 - **Tests:** `test/app/api/loans/` (list, utils, calendar, `[id]` with payments and reverse), `test/components/loansPage/loansPage.utils.test.ts`, `e2e/features/loans/loans.spec.ts`, `loading.spec.ts`.
@@ -119,13 +123,12 @@ The server refuses: an amount over what is still due on that installment (400, "
 
 Open product questions (from `.claude/rules/live-testing.md`) — not changed, ask the owner:
 - Should a **waived** EMI reduce the loan's outstanding?
-- Should payments be **blocked on closed or foreclosed loans**? Today the server accepts them, and the schedule still shows "Mark Paid" on unpaid rows of a closed loan (only the Prepayment, Charge and Foreclose header buttons are hidden).
-- Should **Foreclose** suggest the outstanding amount and close the loan? Today it just records a payment of whatever is typed and leaves the status Active.
+- Should payments be **blocked on closed or foreclosed loans**? Today the server accepts any but a second foreclosure. The schedule still shows "Mark Paid" on unpaid rows of a Closed loan (a Foreclosed one shows none).
 
 Gaps found while writing this page:
-- **A loan's status can't be changed from the web.** The edit form has no status field; Closed, Foreclosed and Defaulted are set only by calling the API. Yet deleting a loan that has payments is refused with "Mark it CLOSED, FORECLOSED, or DEFAULTED instead" — the page offers no way to do that.
+- **A loan's status can't be changed from the web.** The edit form has no status field; Foreclosing sets Foreclosed; Closed and Defaulted are set only by calling the API. Yet deleting a loan that has payments is refused with "Mark it CLOSED, FORECLOSED, or DEFAULTED instead" — the page offers no way to do that.
 - **No Waive button on the web** (the API supports it; the Flutter app's menu was only checked for "Mark Bounced").
-- The status filter offers All, Active and Closed only; Foreclosed and Defaulted loans can't be filtered to.
+- The status filter has no Defaulted.
 - Staff cannot see loans at all; there is no read-only view for them.
 - Whether row actions (Documents, Edit, Delete) are reachable by touch on a phone was not checked here.
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type Ref } from "react";
 import { Button } from "@ui/components/button";
 import {
   BellIcon,
@@ -21,9 +21,17 @@ import {
   WrenchIcon,
   AlertTriangleIcon,
   FileTextIcon,
+  PencilIcon,
+  Trash2Icon,
 } from "@ui/icons";
+import { Menu } from "@ui/components/menu";
 import { Badge } from "@ui/components/badge";
+import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { FormCard } from "@ui/components/formCard";
+import { ModalFooter } from "@ui/components/modal";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { DateRangeField } from "@ui/mobile/dateRangeField";
+import { RangeCalendar, type DateRange } from "@ui/mobile/rangeCalendar";
 import { DateTile } from "@ui/mobile/dateTile";
 import { FactList } from "@ui/mobile/factList";
 import { FactTile, FactTiles } from "@ui/mobile/factTiles";
@@ -170,6 +178,10 @@ const listRow: Story = {
           amount="₹12,34,56,789.50"
           onClick={() => {}}
         />
+      </SectionCard>
+      <SectionCard title="One choice of a list" variant="list" role="radiogroup" aria-label="Driver">
+        <ListRow initials="Srinivas Goud" tone="success" title="Srinivas Goud" lines={["Medchal"]} selected onClick={() => {}} />
+        <ListRow initials="Imran Pasha" tone="warning" title="Imran Pasha" lines={[{ content: "On a trip Sun 20 Dec: Kukatpally → Shamshabad", tone: "warning" }]} selected={false} onClick={() => {}} />
       </SectionCard>
       <SectionCard title="One row, with actions" variant="list">
         <ListRow
@@ -732,6 +744,202 @@ const formCard: Story = {
   code: (args) => jsx("FormCard", args, formCardControls, { children: "…fields…" }),
 };
 
+// ── Tabs with a waiting count ────────────────────────────────────────────
+
+const waitingTabsControls = {
+  count: { type: "number", default: 2, min: 0, max: 99 },
+  warning: { type: "boolean", default: true },
+} as const;
+
+const waitingTabs: Story = {
+  id: "waiting-tabs",
+  name: "Tabs with a waiting count",
+  group: "Phone",
+  phone: true,
+  description: "A segmented control whose tab carries a small yellow count of what is waiting there (`countTone: \"warning\"`).",
+  controls: waitingTabsControls,
+  Preview: function WaitingTabsPreview({ args }) {
+    const [value, setValue] = useState("upcoming");
+    return (
+      <SegmentedControl
+        aria-label="Trips"
+        value={value}
+        onValueChange={setValue}
+        items={[
+          { key: "upcoming", label: "Upcoming", count: 4 },
+          { key: "toClose", label: "To close", count: Number(args.count), countTone: args.warning ? "warning" : undefined },
+          { key: "completed", label: "Completed" },
+        ]}
+      />
+    );
+  },
+  code: () => `<SegmentedControl items={[…, { key: "toClose", label: "To close", count: 2, countTone: "warning" }]} value={value} onValueChange={setValue} />`,
+};
+
+// ── Form foot with a live figure ─────────────────────────────────────────
+
+const sheetFootControls = {
+  summary: { type: "text", default: "₹23,670 profit" },
+  detail: { type: "text", default: "₹36,000 − ₹12,330" },
+} as const;
+
+const sheetFoot: Story = {
+  id: "sheet-foot",
+  name: "Form foot with a figure",
+  group: "Phone",
+  phone: true,
+  description: "The fixed foot of a form sheet with a figure that changes as you type, beside its one button.",
+  controls: sheetFootControls,
+  Preview: ({ args }) => (
+    <ModalFooter summary={String(args.summary) || undefined} detail={String(args.detail) || undefined} primaryAction={{ label: "Close trip" }} />
+  ),
+  code: (args) => jsx("ModalFooter", args, sheetFootControls, { always: ["summary", "detail"], extra: ['primaryAction={{ label: "Close trip", onClick: save }}'] }),
+};
+
+const confirmSheetControls = {
+  title: { type: "text", default: "Cancel this booking?" },
+  name: { type: "text", default: "Warangal → Hyderabad" },
+  warning: { type: "text", default: "You received ₹5,000 as advance. Cancelling does not return it. Settle that with the customer." },
+  text: { type: "text", default: "It moves to Cancelled in the trip filters. You can’t undo this." },
+  confirmText: { type: "text", default: "Cancel booking" },
+  isLoading: { type: "boolean", default: false },
+} as const;
+
+const confirmSheet: Story = {
+  id: "confirm-sheet",
+  name: "Confirm sheet",
+  group: "Phone",
+  phone: true,
+  description: "Asked before something is cancelled, undone or deleted: the record, what will happen, then Keep it and one red button that names the action. Give ConfirmModal `phone`; wider screens keep its own dialog.",
+  controls: confirmSheetControls,
+  Preview: function Preview({ args }) {
+    const [open, setOpen] = useState(false);
+    return (
+      <Gutter>
+        <Button variant="destructive" onClick={() => setOpen(true)}>
+          {String(args.confirmText)}
+        </Button>
+        <ConfirmModal
+          isOpen={open}
+          onClose={() => setOpen(false)}
+          onConfirm={() => setOpen(false)}
+          title={String(args.title)}
+          description={String(args.text)}
+          confirmText={String(args.confirmText)}
+          isLoading={Boolean(args.isLoading)}
+          phone={{
+            title: String(args.title),
+            name: String(args.name),
+            lines: ["Fri 18 Dec · Kakatiya Textiles", "TS 09 UB 4521 · Srinivas Goud"],
+            warning: String(args.warning) || null,
+            text: String(args.text),
+            confirmText: String(args.confirmText),
+            icon: <RouteIcon size={20} />,
+            tone: "warning",
+          }}
+        />
+      </Gutter>
+    );
+  },
+  code: () =>
+    `<ConfirmModal\n  isOpen={open}\n  onClose={close}\n  onConfirm={cancel}\n  title="Cancel Booking"\n  description="…"\n  phone={{ ...cancelBookingWords(booking), icon: <RouteIcon size={20} />, tone: "warning" }}\n/>`,
+};
+
+// ── A record's menu ──────────────────────────────────────────────────────
+
+const recordMenuControls = {
+  description: { type: "text", default: "Owes ₹40,000" },
+  disabled: { type: "boolean", default: true },
+} as const;
+
+const recordMenu: Story = {
+  id: "record-menu",
+  name: "Record menu",
+  group: "Phone",
+  phone: true,
+  description: "A record's “⋯” with a line under the title and under each action. A greyed action says why it can't be used. (`Menu` with `description`.)",
+  controls: recordMenuControls,
+  Preview: ({ args }) => (
+    <Gutter>
+      <Menu
+        label="Kakatiya Textiles"
+        description={String(args.description)}
+        trigger={({ ref, ...props }) => (
+          <Button variant="outline" ref={ref as Ref<HTMLButtonElement>} {...props}>
+            More actions
+          </Button>
+        )}
+        items={[
+          { key: "edit", label: "Edit details", description: "Name, GST, address, bank account", icon: <PencilIcon size={20} />, onSelect: () => {} },
+          { key: "delete", label: "Delete client", tone: "danger", icon: <Trash2Icon size={20} />, disabled: Boolean(args.disabled), disabledReason: "Not possible: there are bills or payments", onSelect: () => {} },
+        ]}
+      />
+    </Gutter>
+  ),
+  code: (args) => jsx("Menu", args, recordMenuControls, { extra: ["label={client.name}", "trigger={…}", "items={items}"] }),
+};
+
+// ── Trip dates ───────────────────────────────────────────────────────────
+
+const RANGE: DateRange = { start: "2026-12-12", end: "2026-12-14" };
+
+const rangeCalendarControls = {
+  start: { type: "text", default: RANGE.start },
+  end: { type: "text", default: RANGE.end },
+} as const;
+
+const rangeCalendar: Story = {
+  id: "range-calendar",
+  name: "Range calendar",
+  group: "Phone",
+  phone: true,
+  description: "One month to choose a first and a last day in: tap the first, then the last. The ends are filled and the days between tinted. Weeks start on Monday.",
+  controls: rangeCalendarControls,
+  Preview: function Preview({ args }) {
+    const [value, setValue] = useState<DateRange | null>({ start: String(args.start), end: String(args.end) });
+    return (
+      <Gutter>
+        <RangeCalendar value={value} onValueChange={setValue} today="2026-12-08" />
+      </Gutter>
+    );
+  },
+  code: () => `<RangeCalendar value={range} onValueChange={setRange} today={todayInIndia()} />`,
+};
+
+const dateRangeFieldControls = {
+  title: { type: "text", default: "When is the trip?" },
+  placeholder: { type: "text", default: "Choose the days" },
+  invalid: { type: "boolean", default: false },
+  disabled: { type: "boolean", default: false },
+} as const;
+
+const dateRangeField: Story = {
+  id: "date-range-field",
+  name: "Date range field",
+  group: "Phone",
+  phone: true,
+  description: "The first and last day of something in one field. It opens a sheet with the range calendar, and the days are taken only when Use these dates is pressed.",
+  controls: dateRangeFieldControls,
+  Preview: function Preview({ args }) {
+    const [value, setValue] = useState<DateRange | null>(null);
+    return (
+      <Gutter>
+        <DateRangeField
+          aria-label="Trip dates"
+          value={value}
+          onValueChange={setValue}
+          today="2026-12-08"
+          title={String(args.title)}
+          placeholder={String(args.placeholder)}
+          invalid={Boolean(args.invalid)}
+          disabled={Boolean(args.disabled)}
+        />
+      </Gutter>
+    );
+  },
+  code: (args) => jsx("DateRangeField", args, dateRangeFieldControls, { extra: ["value={days}", "onValueChange={setDays}", "today={todayInIndia()}"] }),
+};
+
 /** The parts of the phone design, drawn in a phone frame. */
 export const PHONE_STORIES: Story[] = [
   bottomBar,
@@ -752,4 +960,10 @@ export const PHONE_STORIES: Story[] = [
   filterChips,
   noticeCard,
   formCard,
+  waitingTabs,
+  sheetFoot,
+  confirmSheet,
+  recordMenu,
+  rangeCalendar,
+  dateRangeField,
 ];

@@ -27,6 +27,8 @@ export interface AttendanceDayListProps {
   marks: Record<number, AttendanceMark>;
   /** False for a date this role may not change — every control is disabled. */
   editable: boolean;
+  /** True for a role that never marks; the phone then draws no buttons. */
+  readOnly?: boolean;
   isMobile: boolean;
   onChange: (driverId: number, mark: AttendanceMark) => void;
   /** Opens "shifts per day" for a driver. Omitted for roles that may not set it. */

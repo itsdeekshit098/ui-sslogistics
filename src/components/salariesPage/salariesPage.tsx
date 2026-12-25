@@ -289,6 +289,11 @@ export function SalariesPage() {
               value={row.net_pay}
               tone={row.net_pay < 0 ? "negative" : "neutral"}
             />
+            {row.owed_from_last_month > 0 && (
+              <Text5>
+                incl. <Money value={row.owed_from_last_month} /> owed from last month
+              </Text5>
+            )}
             {row.is_settled && (
               <StyledBadge2 variant="success-subtle">
                 Paid
@@ -363,7 +368,7 @@ export function SalariesPage() {
       <PhoneStack>
         {unsalaried.length > 0 && (
           <FloatingActionButton
-            label="Set salaries"
+            label="Set pay"
             icon={null}
             disabled={fetching}
             onClick={() => setSettingSalaries(true)}
@@ -456,7 +461,7 @@ export function SalariesPage() {
             onValueChange={(key) => setShow(key as typeof show)}
             items={[
               { key: "all", label: "All", count: sheet.drivers.length },
-              { key: "unsettled", label: "Unsettled", count: unsettledCount },
+              { key: "unsettled", label: "To pay", count: unsettledCount },
               { key: "paid", label: "Paid", count: paidCount },
             ]}
           />
@@ -521,7 +526,16 @@ export function SalariesPage() {
           loading={fetching}
           title="Net Payable"
           value={<Money value={totals.net_pay} />}
-          subtext={sheet.is_provisional ? "So far this month" : undefined}
+          subtext={
+            totals.owed_from_last_month > 0 ? (
+              <>
+                {sheet.is_provisional && "So far this month · "}
+                incl. <Money value={totals.owed_from_last_month} /> owed from last month
+              </>
+            ) : sheet.is_provisional ? (
+              "So far this month"
+            ) : undefined
+          }
           icon={<WalletIcon size={18} />}
           tone="positive"
         />

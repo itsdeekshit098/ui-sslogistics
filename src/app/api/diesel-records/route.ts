@@ -5,6 +5,8 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { notifyRoles } from "@/lib/notifications";
+import { ownDriver } from "@/lib/driverLogin";
+import { normalizeName } from "@/lib/normalizeName";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import type { CreateDieselPayload } from "@/app/admin/diesel-records/dieselRecords.types";
 
@@ -23,7 +25,7 @@ const parseFiniteNumber = (value: unknown): number | null => {
 // ─── GET — Fetch diesel records for a vehicle (paginated) ───
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    const authUser = await requireUserAuth();
 
     const { searchParams } = new URL(req.url);
     const vehicleId = searchParams.get("vehicle_id");
@@ -61,7 +63,23 @@ export async function GET(req: Request) {
       return serverError(error);
     }
 
-    return apiSuccess({ data: data ?? [], total: count ?? 0 });
+    // A driver sees every vehicle's fills but no other driver's name, and who
+    // entered or checked a fill (a user id and an email address) only on their
+    // own. The name stays text, not null: the app reads it as text.
+    const own = authUser.role === "driver" ? await ownDriver(authUser.id) : null;
+    const isOwn = (row: { driver_name: string | null; created_by: string | null }) =>
+      row.created_by === authUser.id || (own !== null && normalizeName(row.driver_name ?? "") === normalizeName(own.name));
+    const rows =
+      authUser.role === "driver"
+        ? (data ?? []).map((row) => ({
+            ...row,
+            driver_name: isOwn(row) ? row.driver_name : "Another driver",
+            created_by: row.created_by === authUser.id ? row.created_by : null,
+            verified_by: row.verified_by === authUser.email ? row.verified_by : null,
+          }))
+        : (data ?? []);
+
+    return apiSuccess({ data: rows, total: count ?? 0 });
   } catch (err: unknown) {
     return handleApiError(err);
   }
@@ -73,6 +91,12 @@ export async function POST(req: Request) {
     const authUser = await requireUserAuth();
     const body: CreateDieselPayload = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
     if (!body) return apiError("Invalid request body", 400);
+    // A driver's fill is always their own, whatever name was sent.
+    if (authUser.role === "driver") {
+      const own = await ownDriver(authUser.id);
+      if (!own) return apiError("Your login isn't linked to a driver yet. Ask the office to link it.", 403, "DRIVER_NOT_LINKED");
+      body.driver_name = own.name;
+    }
     const inputError = dieselInputProblem(body);
     if (inputError) return inputError;
 

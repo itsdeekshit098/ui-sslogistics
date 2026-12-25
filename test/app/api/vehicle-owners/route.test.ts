@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { mockSupabaseAdmin } from "@test/supabaseMock";
 import {
-  requireUserAuth,
   requireAdminAuth,
   requireStrictAdminAuth,
 } from "@test/authMock";
@@ -21,15 +20,14 @@ function jsonRequest(url: string, method: string, body?: unknown) {
 }
 
 beforeEach(() => {
-  requireUserAuth.mockReset();
   requireAdminAuth.mockReset();
   requireStrictAdminAuth.mockReset();
   logActivity.mockReset();
 });
 
 describe("GET /api/vehicle-owners", () => {
-  it("rejects when requireUserAuth fails", async () => {
-    requireUserAuth.mockRejectedValue(forbiddenError());
+  it("rejects when requireAdminAuth fails", async () => {
+    requireAdminAuth.mockRejectedValue(forbiddenError());
     mockSupabaseAdmin({});
     const { GET } = await importRoute();
 
@@ -39,7 +37,7 @@ describe("GET /api/vehicle-owners", () => {
   });
 
   it("returns a bare array (legacy shape) when no page param is given", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       entities: [{ data: [{ id: 1, name: "Acme", relationship: "INTERNAL" }], error: null }],
     });
@@ -53,7 +51,7 @@ describe("GET /api/vehicle-owners", () => {
   });
 
   it("returns a {data, total} envelope when page is given", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       entities: [{ data: [{ id: 1, name: "Acme", relationship: "EXTERNAL" }], error: null, count: 1 }],
     });
@@ -67,7 +65,7 @@ describe("GET /api/vehicle-owners", () => {
   });
 
   it("maps owner_type=OWN to relationship=INTERNAL in the filter", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       entities: [{ data: [], error: null }],
     });

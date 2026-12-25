@@ -5,7 +5,8 @@ import { driversList as storedDrivers } from "@/store/lists";
 import { phoneDigits } from "@/lib/phone";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
-import { useOptionalToast } from "@ui/components/toast";
+import { useSavedToast } from "@/hooks/useSavedToast";
+import { DateRangeField } from "@ui/mobile/dateRangeField";
 import { FormField } from "@ui/components/formField";
 import React, { useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
@@ -38,7 +39,7 @@ import { todayInIndia } from "@/lib/dateOnly";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
-import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon, StyledError, StyledHint, Summary, SummaryText , PhoneLine, PhoneProfit, PhoneTotalRow, PhoneTotals } from "./completedTripModal.styled";
+import { StyledButton, StyledButton2, StyledButton3, Grid, Grid2, Grid3, Grid4, CostAmount, Row, Row2, Row3, Row4, Row5, Row6, Row7, Stack, Stack2, Stack3, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText3, StyledText4, StyledText5, StyledInput, StyledInput2, StyledTextarea, TripTypeIcon, StyledError, StyledHint, Summary, SummaryText , PhoneLine, PhoneProfit, PhoneProfitWord } from "./completedTripModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -57,7 +58,7 @@ const CompletedTripForm: React.FC<{
   unifiedTrip?: boolean;
 }> = ({ mode, record, editsBooking, onClose, onSuccess, vehicles, bookingId, prefill, unifiedTrip }) => {
   const vehicleEmptyMessage = useVehicleEmptyMessage();
-  const { toast } = useOptionalToast();
+  const saved = useSavedToast();
   const isEdit = mode === "edit";
 
   // ─── Drivers state ───
@@ -351,7 +352,7 @@ const CompletedTripForm: React.FC<{
     }
 
     if (result.ok) {
-      toast({ title: "Trip saved", tone: "success" });
+      saved(bookingId && mode === "create" ? "Trip closed" : "Trip saved", "Trip saved");
       await onSuccess();
       setLoading(false);
       onClose();
@@ -391,7 +392,7 @@ const CompletedTripForm: React.FC<{
               <MoneyInput
               disabled={loading}
               id="amountReceived"
-              placeholder={bookingId ? "Balance collected now" : "Amount received from customer"}
+              placeholder={bookingId ? "Balance collected now" : isMobile ? "Amount" : "Amount received from customer"}
               value={formData.amountReceived === "" || formData.amountReceived === undefined ? null : Number(formData.amountReceived)}
               onValueChange={(n) => {
                 setFormData((prev) => ({
@@ -425,7 +426,7 @@ const CompletedTripForm: React.FC<{
                   ) : (
                     <StyledInput2 disabled={loading}
                       aria-label="Cost label"
-                      placeholder="Label (e.g. Toll)"
+                      placeholder={isMobile ? "e.g. Toll" : "Label (e.g. Toll)"}
                       value={item.label}
                       onChange={(e) =>
                         updateCostItem(index, "label", e.target.value)
@@ -433,14 +434,16 @@ const CompletedTripForm: React.FC<{
                       $costItemIndex={Boolean(fieldErrors[(`costItem_${index}`)])}
                     />
                   )}
-                  <MoneyInput
- disabled={loading}
- placeholder="Amount"
-aria-label={`${item.label || "Cost"} amount`}
- value={item.amount === "" || item.amount === undefined ? null : Number(item.amount)}
- onValueChange={(n) => updateCostItem(index, "amount", (n === null ? "" : String(n)))}
- aria-invalid={!!fieldErrors[`costItem_${index}`] || undefined}
-/>
+                  <CostAmount $wide={item.isPreset}>
+                    <MoneyInput
+                      disabled={loading}
+                      placeholder="Amount"
+                      aria-label={`${item.label || "Cost"} amount`}
+                      value={item.amount === "" || item.amount === undefined ? null : Number(item.amount)}
+                      onValueChange={(n) => updateCostItem(index, "amount", n === null ? "" : String(n))}
+                      aria-invalid={!!fieldErrors[`costItem_${index}`] || undefined}
+                    />
+                  </CostAmount>
                   {item.isPreset ? (
                     <StyledBox3 />
                   ) : (
@@ -448,9 +451,10 @@ aria-label={`${item.label || "Cost"} amount`}
                       type="button"
                       variant="ghost"
                       size="icon"
+                      aria-label={`Remove ${item.label.trim() || "cost"}`}
                       onClick={() => removeCostItem(index)}
                     >
-                      <XIcon size={16} />
+                      <XIcon size={isMobile ? 20 : 16} />
                     </StyledButton2>
                   )}
                   {fieldErrors[`costItem_${index}`] && (
@@ -516,11 +520,8 @@ aria-label={`${item.label || "Cost"} amount`}
 
     </>
   );
-  // On a phone the money comes after the costs, ending on the profit the
-  // button is about to record.
   const phoneMoney = (
-    <>
-      <FormCard title="Money received" phoneOrder={2}>
+    <FormCard title="Money received" phoneOrder={2}>
       {bookingId && (
         <PhoneLine>
           <Text>Advance, received with the booking</Text>
@@ -528,29 +529,24 @@ aria-label={`${item.label || "Cost"} amount`}
         </PhoneLine>
       )}
       {receiptField}
-      </FormCard>
-      {/* The navy card: what this trip made, once every cost is in. */}
-      <PhoneTotals data-ui="phone-card">
-        <PhoneTotalRow>
-          <Text>{profit < 0 && costsComplete ? "Loss on this trip" : "Profit on this trip"}</Text>
-          <Text>
-            Got {formatCurrency(totalReceived)} · spent {formatCurrency(totalCost)}
-          </Text>
-        </PhoneTotalRow>
-        {costsComplete ? (
-          <PhoneProfit $loss={profit < 0}>
-            {profit < 0 ? "− " : "+ "}
-            {formatCurrency(Math.abs(profit))}
+    </FormCard>
+  );
+  // On a phone the profit sits in the fixed bar, so it changes as you type.
+  // It stays "—" until every required cost has an amount.
+  const phoneTotals = isMobile
+    ? {
+        summary: costsComplete ? (
+          <PhoneProfit $loss={profit < 0} data-loss={profit < 0 || undefined} data-testid="trip-profit">
+            {formatCurrency(Math.abs(profit))} <PhoneProfitWord>{profit < 0 ? "loss" : "profit"}</PhoneProfitWord>
           </PhoneProfit>
         ) : (
-          <PhoneProfit title="Enter the diesel and driver costs to see the profit">—</PhoneProfit>
-        )}
-      </PhoneTotals>
-    </>
-  );
-  const closeLabel = costsComplete
-    ? `Close trip · ${profit < 0 ? "loss" : "profit"} ${formatCurrency(Math.abs(profit))}`
-    : "Close trip";
+          <PhoneProfit data-loss title="Enter the diesel and driver costs to see the profit" data-testid="trip-profit">
+            — <PhoneProfitWord>profit</PhoneProfitWord>
+          </PhoneProfit>
+        ),
+        detail: `${formatCurrency(totalReceived)} − ${formatCurrency(totalCost)}`,
+      }
+    : undefined;
 
   return (
     <>
@@ -785,6 +781,26 @@ aria-label={`${item.label || "Cost"} amount`}
             </Stack3>
 
             {/* ── Dates ── */}
+            {isMobile ? (
+              <FormField label="Trip dates" htmlFor="tripDates" required={editsBooking} error={fieldErrors.startDate || endDateError}>
+                <DateRangeField
+                  id="tripDates"
+                  title="When was the trip?"
+                  disabled={loading}
+                  today={todayInIndia()}
+                  value={
+                    formData.startDate
+                      ? { start: formData.startDate, end: formData.endDate && formData.endDate > formData.startDate ? formData.endDate : formData.startDate }
+                      : null
+                  }
+                  onValueChange={({ start, end }) => {
+                    setFormData((prev) => ({ ...prev, startDate: start, endDate: end === start ? "" : end }));
+                    setFieldErrors((prev) => ({ ...prev, startDate: "", endDate: "" }));
+                  }}
+                  invalid={!!fieldErrors.startDate || !!endDateError}
+                />
+              </FormField>
+            ) : (
             <Grid2>
               <FormField label="Start Date" htmlFor="startDate" required={editsBooking} error={fieldErrors.startDate}>
                 {(control) => (
@@ -818,6 +834,7 @@ aria-label={`${item.label || "Cost"} amount`}
                 )}
               </FormField>
             </Grid2>
+            )}
 
               </>
             )}
@@ -922,8 +939,10 @@ aria-label={`${item.label || "Cost"} amount`}
 
       {/* ── Footer ── */}
       <ModalFooter
-        secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: isMobile && bookingId && !isEdit ? closeLabel : isEdit ? "Update Trip" : unifiedTrip ? (isMobile ? "Save trip" : "Record Completed Trip") : "Save Trip", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
+        {...phoneTotals}
+        // The sheet's × closes it on a phone, and leaves room for the profit.
+        secondaryAction={isMobile ? undefined : { label: "Cancel" }}
+        primaryAction={{ label: isMobile && bookingId && !isEdit ? "Close trip"  : isEdit ? "Update Trip" : unifiedTrip ? (isMobile ? "Save trip" : "Record Completed Trip") : "Save Trip", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
       />
 
       {/* ── Stacked Add Driver Modal ── */}

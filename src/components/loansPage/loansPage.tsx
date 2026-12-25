@@ -1,5 +1,8 @@
 "use client";
 
+import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { loanKindLine } from "./loanPhoneRow.utils";
+import { deleteWords } from "@/lib/confirmWords";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { PhoneBarButton } from "@ui/components/floatingActionButton";
 import { labelFromCode } from "@/lib/format";
@@ -14,7 +17,7 @@ import { useLoadData } from "@/hooks/useLoadData";
 import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { lazyModal } from "@/lib/lazyModal";
 import { useRouter, useSearchParams } from "next/navigation";
-import { PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, FileTextIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
+import { CheckCircleIcon, PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, FileTextIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Badge } from "@ui/components/badge";
@@ -24,6 +27,8 @@ import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { SummaryCard } from "@ui/mobile/summaryCard";
+import { ListRow } from "@ui/mobile/listRow";
+import { SectionCard } from "@ui/mobile/sectionCard";
 import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
@@ -57,8 +62,10 @@ import {
   FUNDING_SORT_OPTIONS,
   LOAN_SORT_OPTIONS,
   installmentStatusVariant,
+  CLOSED_LOANS,
   calendarUrl,
   fundingsUrl,
+  loanStatusParam,
   monthBounds,
   progressPercent,
   relativeDueLabel,
@@ -220,7 +227,8 @@ export function LoansPage() {
     include_summary: "true",
     sort: loanSort,
   });
-  if (statusFilter) loanParams.set("status", statusFilter);
+  const statusParam = loanStatusParam(statusFilter, isMobile, debouncedSearch !== "");
+  if (statusParam) loanParams.set("status", statusParam);
   if (overdueOnly) loanParams.set("overdue_only", "true");
   if (loanTypeFilter) loanParams.set("loan_type", loanTypeFilter);
   if (borrowerFilter) loanParams.set("borrower_entity_id", borrowerFilter);
@@ -263,6 +271,14 @@ export function LoansPage() {
   const changeMonth = (delta: number) => setCalendarMonth(shiftMonth(calendarMonth, delta));
 
   // Each tab fails on its own; one tab's error never covers another.
+  const closedView = isMobile && statusFilter === CLOSED_LOANS;
+  const closedCount = summary?.closedLoans ?? 0;
+  const showLoans = (status: string) => {
+    setStatusFilter(status);
+    setOverdueOnly(false);
+    setPage(1);
+  };
+
   const tabError =
     activeTab === "loans"
       ? error
@@ -410,7 +426,11 @@ export function LoansPage() {
             <Box2>
               <StyledBox3 $width={`${pct}%`} />
             </Box2>
-            {loan.balance.final_due_date && (
+            {loan.status === "FORECLOSED" && loan.closed_on ? (
+              <Text3 title={formatDate(loan.closed_on)}>
+                closed {formatDateCompact(loan.closed_on)}
+              </Text3>
+            ) : loan.balance.final_due_date && (
               <Text3 title={formatDate(loan.balance.final_due_date)}>
                 ends {formatDateCompact(loan.balance.final_due_date)}
               </Text3>
@@ -784,9 +804,20 @@ export function LoansPage() {
                       <SelectValue />
                     </DrawerSelectTrigger>
                     <SelectContent>
-                      <SelectItem value="all">All statuses</SelectItem>
-                      <SelectItem value="ACTIVE">Active</SelectItem>
+                      {isMobile ? (
+                        <>
+                          <SelectItem value="all">Active</SelectItem>
+                          <SelectItem value={CLOSED_LOANS}>Closed and foreclosed</SelectItem>
+                          <SelectItem value="ALL">All loans</SelectItem>
+                        </>
+                      ) : (
+                        <>
+                          <SelectItem value="all">All statuses</SelectItem>
+                          <SelectItem value="ACTIVE">Active</SelectItem>
+                        </>
+                      )}
                       <SelectItem value="CLOSED">Closed</SelectItem>
+                      <SelectItem value="FORECLOSED">Foreclosed</SelectItem>
                     </SelectContent>
                   </Select>
                 </FormField>
@@ -886,11 +917,26 @@ export function LoansPage() {
                 )}
               </Row2>
 
+              {closedView && (
+                <SectionCard variant="list">
+                  <ListRow
+                    testId="loans-back-to-active"
+                    icon={<LandmarkIcon size={20} />}
+                    tone="primary"
+                    title="Back to active loans"
+                    lines={["Showing closed and foreclosed loans"]}
+                    onClick={() => showLoans("")}
+                  />
+                </SectionCard>
+              )}
+
               {!fetching && loans.length === 0 ? (
                 <EmptyState
-                  title={loansFiltered ? "No loans match" : "No loans yet"}
+                  title={loansFiltered ? "No loans match" : isMobile && closedCount > 0 ? "No active loans" : "No loans yet"}
                   description={
-                    loansFiltered
+                    !loansFiltered && isMobile && closedCount > 0
+                      ? "Every loan is closed. They are listed below."
+                      : loansFiltered
                       ? "Nothing fits the filters or search you've set. Clear them to see every loan."
                       : "Record your first loan to start tracking EMIs and outstanding balances."
                   }
@@ -941,6 +987,21 @@ export function LoansPage() {
                     }}
                   />
                 </>
+              )}
+
+              {/* Under a phone's list, unless a filter or a search has asked for something else. */}
+              {isMobile && !loansFiltered && closedCount > 0 && (
+                <SectionCard variant="list">
+                  <ListRow
+                    testId="loans-closed-row"
+                    icon={<CheckCircleIcon size={20} />}
+                    tone="neutral"
+                    title="Closed loans"
+                    aside={closedCount}
+                    chevron
+                    onClick={() => showLoans(CLOSED_LOANS)}
+                  />
+                </SectionCard>
               )}
             </Box9>
           ) : activeTab === "fundings" ? (
@@ -1201,6 +1262,17 @@ export function LoansPage() {
         confirmText="Delete"
         isLoading={remove.loading}
         error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords("loan", {
+              name: deleteTarget.lenders?.name ?? labelFromCode(deleteTarget.loan_type),
+              lines: [deleteTarget.vehicles?.vehicle_number ? spacedPlate(deleteTarget.vehicles.vehicle_number) : loanKindLine(deleteTarget), deleteTarget.loan_number],
+              text: "The loan and its EMI dates are removed. Only possible while no payment is recorded on it.",
+            }),
+            icon: <LandmarkIcon size={20} />,
+            tone: "primary",
+          }
+        }
       />
 
       {attachmentsTarget && (

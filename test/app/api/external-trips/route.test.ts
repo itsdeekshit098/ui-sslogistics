@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { mockSupabaseAdmin } from "@test/supabaseMock";
 import {
-  requireUserAuth,
   requireAdminAuth,
   requireStrictAdminAuth,
 } from "@test/authMock";
@@ -33,15 +32,14 @@ const VALID_TRIP = {
 };
 
 beforeEach(() => {
-  requireUserAuth.mockReset();
   requireAdminAuth.mockReset();
   requireStrictAdminAuth.mockReset();
   logActivity.mockReset();
 });
 
 describe("GET /api/external-trips", () => {
-  it("rejects when requireUserAuth fails", async () => {
-    requireUserAuth.mockRejectedValue(forbiddenError());
+  it("rejects when requireAdminAuth fails", async () => {
+    requireAdminAuth.mockRejectedValue(forbiddenError());
     mockSupabaseAdmin({});
     const { GET } = await importRoute();
 
@@ -51,7 +49,7 @@ describe("GET /api/external-trips", () => {
   });
 
   it("includes a summary by default", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
       { external_trips: [{ data: [], error: null, count: 0 }] },
       {
@@ -75,7 +73,7 @@ describe("GET /api/external-trips", () => {
   });
 
   it("omits the summary when include_summary=false, using the page count as total", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       external_trips: [{ data: [], error: null, count: 3 }],
     });
@@ -91,7 +89,7 @@ describe("GET /api/external-trips", () => {
   });
 
   it("surfaces a 500 when the summary RPC errors", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
       {},
       { get_external_trips_summary: [{ data: null, error: { message: "timeout" } }] },

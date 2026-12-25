@@ -93,6 +93,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       {prefix != null && <Adornment $text>{prefix}</Adornment>}
       <InnerInput
         ref={setRefs}
+        $ownClear={clearable}
         type={type}
         onWheel={handleWheel}
         className={inputClassName}

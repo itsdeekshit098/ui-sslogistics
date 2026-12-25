@@ -45,6 +45,9 @@ function sanitizeFileName(raw: string): string {
  */
 export async function GET(req: NextRequest) {
   try {
+    // Every attachment needs at least this; the stricter check follows below.
+    await requireAdminAuth();
+
     const idParam = req.nextUrl.searchParams.get("id");
     const id = parseId(idParam) ?? Number.NaN;
     if (!idParam || !Number.isFinite(id)) {
@@ -71,7 +74,7 @@ export async function GET(req: NextRequest) {
     // route; a vehicle photo only needs the ordinary admin tier, matching
     // the documents view route.
     const isMoneyModuleAttachment = attachment.client_entry_id != null || attachment.loan_id != null;
-    await (isMoneyModuleAttachment ? requireStrictAdminAuth() : requireAdminAuth());
+    if (isMoneyModuleAttachment) await requireStrictAdminAuth();
 
     const forceDownload = req.nextUrl.searchParams.get("download") === "true";
 

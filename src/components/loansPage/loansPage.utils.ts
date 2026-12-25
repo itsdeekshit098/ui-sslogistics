@@ -1,4 +1,4 @@
-import type { InstallmentStatus } from "./loansPage.types";
+import type { InstallmentStatus, LoanPayment } from "./loansPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
 
 // Loan-specific display helpers — due-date proximity and installment-status
@@ -69,6 +69,23 @@ export function installmentStatusVariant(
     default:
       return "info-subtle";
   }
+}
+
+/**
+ * The payment that closed a foreclosed loan: the newest foreclosure that still
+ * stands. Reversing it reopens the loan (sql/55 picks it the same way).
+ */
+export function closingPayment(payments: LoanPayment[]): LoanPayment | null {
+  return payments
+    .filter((p) => p.payment_type === "FORECLOSURE" && !p.is_reversed && !p.is_reversal)
+    .reduce<LoanPayment | null>((latest, p) => (!latest || p.id > latest.id ? p : latest), null);
+}
+
+/** What foreclosing does, said before it is done. `unpaid` is the server's count of EMIs left. */
+export function foreclosureNotice(unpaid: number): string {
+  const stops =
+    unpaid > 1 ? `The ${unpaid} unpaid EMIs stop. ` : unpaid === 1 ? "The 1 unpaid EMI stops. " : "";
+  return `This closes the loan. ${stops}Ask the bank to stop the auto debit too.`;
 }
 
 /** Percentage of a loan's installments settled, for the progress bar. */
@@ -154,4 +171,18 @@ export function fundingsUrl(
   if (status) params.set("status", status);
   if (funder) params.set("funder_id", funder);
   return `/api/fundings?${params}`;
+}
+
+/** Closed and foreclosed together: what the phone's "Closed loans" row opens. */
+export const CLOSED_LOANS = "CLOSED,FORECLOSED";
+
+/**
+ * The `status` the loans list asks for. Desktop lists every loan until a
+ * status is picked. A phone lists the running ones, with the closed ones
+ * behind their own row, except while searching: a search looks at every loan.
+ */
+export function loanStatusParam(filter: string, isMobile: boolean, searching: boolean): string {
+  if (filter === "ALL") return "";
+  if (filter) return filter;
+  return isMobile && !searching ? "ACTIVE" : "";
 }

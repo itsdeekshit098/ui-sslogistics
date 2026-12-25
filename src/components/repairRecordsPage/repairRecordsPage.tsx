@@ -1,5 +1,9 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
+import { repairPartsLine, repairTitle, repairWorkLine } from "./repairPhoneRow";
+import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useOpenFromLink } from "@/hooks/useOpenFromLink";
 import { formatAmount } from "@/lib/format";
 import { PhoneVehicle } from "@/components/phoneVehicle";
@@ -13,7 +17,7 @@ import { callApi, downloadFile } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
-import { Trash2Icon, PencilIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon, SlidersHorizontalIcon } from "@ui/icons";
+import { Trash2Icon, PencilIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon, SlidersHorizontalIcon, WrenchIcon } from "@ui/icons";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Card } from "@ui/components/card";
 import { ListTable } from "@ui/patterns/enterpriseTable";
@@ -84,7 +88,11 @@ export function RepairRecordsPage() {
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
-  const [selectedVehicleId, setSelectedVehicleId] = useState("");
+  const router = useRouter();
+  const pathname = usePathname();
+  // A vehicle's phone page links here with ?vehicle_id=…&new=repair.
+  const linkedVehicle = useSearchParams().get("vehicle_id") ?? "";
+  const [selectedVehicleId, setSelectedVehicleId] = useState(/^\d+$/.test(linkedVehicle) ? linkedVehicle : "");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [category, setCategory] = useState<RepairCategory | "">("");
@@ -228,6 +236,8 @@ export function RepairRecordsPage() {
 
   // ─── Vehicle select handler ───
   const handleVehicleChange = (id: string) => {
+    // The address named the vehicle it was opened for; another choice, or none, makes it stale.
+    if (linkedVehicle) router.replace(pathname, { scroll: false });
     // Optimistic UI updates
     setSelectedVehicleId(id);
     setPage(1);
@@ -896,6 +906,17 @@ export function RepairRecordsPage() {
         confirmText="Delete"
         isLoading={remove.loading}
         error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords("repair", {
+              name: repairTitle(deleteTarget),
+              lines: [deleteTarget.vehicles?.vehicle_number ? spacedPlate(deleteTarget.vehicles.vehicle_number) : null, repairWorkLine(deleteTarget), repairPartsLine(deleteTarget)],
+              text: deleteTarget.parts?.length ? "It is removed from the repair list. Its parts go too, with their warranty." : "It is removed from the repair list.",
+            }),
+            icon: <WrenchIcon size={20} />,
+            tone: deleteTarget.status === "Closed" ? "neutral" : "warning",
+          }
+        }
       />
     </Box2>
   );

@@ -27,6 +27,18 @@ describe("Input options", () => {
     expect(styleOf(box)["border-radius"]).toBeDefined();
   });
 
+  it("a clearable search field hides the browser's own ×, so only ours shows", () => {
+    render(
+      <>
+        <Input type="search" aria-label="ours" clearable />
+        <Input type="search" aria-label="native" icon={<i />} />
+      </>,
+    );
+    const nativeClear = { state: "::-webkit-search-cancel-button" };
+    expect(styleOf(screen.getByLabelText("ours"), nativeClear).display).toBe("none");
+    expect(styleOf(screen.getByLabelText("native"), nativeClear).display).toBeUndefined();
+  });
+
   it("the clear button empties a controlled field through its own onChange", () => {
     const onClear = vi.fn();
     function Harness() {

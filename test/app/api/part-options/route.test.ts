@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { mockSupabaseAdmin } from "@test/supabaseMock";
-import { requireUserAuth, requireAdminAuth } from "@test/authMock";
+import { requireAdminAuth } from "@test/authMock";
 import { logActivity } from "@test/activityLogMock";
 import { ADMIN_USER, forbiddenError } from "@test/fixtures";
 
@@ -14,14 +14,13 @@ function jsonRequest(url: string, method: string, body?: unknown) {
 }
 
 beforeEach(() => {
-  requireUserAuth.mockReset();
   requireAdminAuth.mockReset();
   logActivity.mockReset();
 });
 
 describe("GET /api/part-options", () => {
-  it("rejects when requireUserAuth fails", async () => {
-    requireUserAuth.mockRejectedValue(forbiddenError());
+  it("rejects when requireAdminAuth fails", async () => {
+    requireAdminAuth.mockRejectedValue(forbiddenError());
     mockSupabaseAdmin({});
     const { GET } = await importRoute();
 
@@ -31,7 +30,7 @@ describe("GET /api/part-options", () => {
   });
 
   it("returns matching options", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       part_options: [{ data: [{ id: 1, name: "Brake Pad" }], error: null }],
     });
@@ -45,7 +44,7 @@ describe("GET /api/part-options", () => {
   });
 
   it("surfaces a 500 on a query error", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       part_options: [{ data: null, error: { message: "timeout" } }],
     });

@@ -48,14 +48,16 @@ export interface SalaryRow {
   attendance_cut: number;
   advances: number;
   deductions: number;
+  /** Left unpaid when last month was settled: added to this month's pay, never cut from it. */
+  owed_from_last_month: number;
   /**
    * Null when there is nothing to work pay from yet (no salary set for
    * MONTHLY, or no rate/trip count entered for PER_TRIP). Can be negative.
    */
   net_pay: number | null;
   /**
-   * Carried in from last month's settlement, already folded into advances
-   * (positive) or deductions (negative magnitude) above — this is only so
+   * Carried in from last month's settlement, already counted in advances
+   * (positive) or owed_from_last_month (negative) above — this is only so
    * the UI can label that part of the figure instead of it reading as a
    * fresh advance/deduction taken this month. Zero when last month wasn't
    * settled, or settled exactly.
@@ -70,6 +72,8 @@ export interface SalaryTotals {
   attendance_cut: number;
   advances: number;
   deductions: number;
+  /** Left unpaid when last month was settled: added to this month's pay, never cut from it. */
+  owed_from_last_month: number;
   net_pay: number;
   /** Drivers on the sheet with no salary set, left out of the totals above. */
   drivers_without_salary: number;
@@ -125,7 +129,7 @@ export interface SalarySettlement {
   amount_paid: number;
   note: string | null;
   /** Positive: driver was overpaid, carried forward as next month's advance.
-   *  Negative: driver was underpaid, carried forward as next month's deduction.
+   *  Negative: driver was underpaid, added to next month's pay.
    *  Zero: paid exactly what was owed. */
   carry_forward: number;
   carry_forward_entry_id: number | null;

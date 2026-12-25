@@ -49,30 +49,54 @@ export interface EntryRow {
   settlement_id?: number | null;
 }
 
+/** Rounds away floating-point dust: 33.1 × 3 is 99.30000000000001 in JavaScript. */
+export function roundToPaise(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * Money still owed to the driver from a month that was settled short. The
+ * settlement stores it as a DEDUCTION (sql/50), but only a settlement sets
+ * settlement_id, and what it records is pay the driver never received, so it
+ * adds to pay instead of cutting it a second time (docs/decisions/0034).
+ */
+export function isShortfallOwed(entry: Pick<EntryRow, "entry_type" | "settlement_id">): boolean {
+  return entry.settlement_id != null && entry.entry_type === "DEDUCTION";
+}
+
 /**
  * Totals of the entries that still count. A reversed entry and the reversal
  * that cancels it both drop out, so the pair nets to zero.
  */
-export function sumLiveEntries(entries: EntryRow[]): { advances: number; deductions: number } {
+export function sumLiveEntries(entries: EntryRow[]): {
+  advances: number;
+  deductions: number;
+  owed_from_last_month: number;
+} {
   const reversed = new Set(
     entries.map((e) => e.reverses_entry_id).filter((id): id is number => id != null),
   );
   let advances = 0;
   let deductions = 0;
+  let owed = 0;
   for (const entry of entries) {
     if (entry.reverses_entry_id != null || reversed.has(entry.id)) continue;
     if (entry.entry_type === "ADVANCE") advances += Number(entry.amount);
+    else if (isShortfallOwed(entry)) owed += Number(entry.amount);
     else deductions += Number(entry.amount);
   }
-  return { advances, deductions };
+  return {
+    advances: roundToPaise(advances),
+    deductions: roundToPaise(deductions),
+    owed_from_last_month: roundToPaise(owed),
+  };
 }
 
 /**
- * The portion of this month's advances/deductions that is a carry-forward
- * from a prior settlement, signed: positive means the driver was overpaid
- * last month (counted here as an advance), negative means underpaid
- * (counted as a deduction). Purely for labelling — it is already included
- * in sumLiveEntries' totals and never changes the pay rule.
+ * What last month's settlement carried into this one, signed: positive means
+ * the driver was overpaid (counted in advances), negative means underpaid
+ * (counted in owed_from_last_month). Purely for labelling — it is already
+ * included in sumLiveEntries' totals and never changes the pay rule.
  */
 export function carryForwardIn(entries: EntryRow[]): number {
   const reversed = new Set(
@@ -94,6 +118,8 @@ export interface MonthlyPayInput {
   leaveDays: number;
   advances: number;
   deductions: number;
+  /** Left unpaid when last month was settled; added to this month's pay. */
+  owedFromLastMonth: number;
 }
 
 /**
@@ -102,6 +128,7 @@ export interface MonthlyPayInput {
  *   day's pay      = monthly salary ÷ calendar days in that month
  *   attendance cut = day's pay × (absent days + leave days), to the rupee
  *   net pay        = monthly salary − attendance cut − advances − deductions
+ *                    + anything last month's settlement left unpaid
  *
  * Leave is unpaid, the same as absent. Holiday is *not* unpaid — a company
  * holiday is a paid day, so it is excluded here exactly like a day nobody
@@ -130,7 +157,9 @@ export function computeMonthlyPay(input: MonthlyPayInput): {
   return {
     unpaid_days: unpaidDays,
     attendance_cut: cut,
-    net_pay: input.monthlySalary - cut - input.advances - input.deductions,
+    net_pay: roundToPaise(
+      input.monthlySalary - cut - input.advances - input.deductions + input.owedFromLastMonth,
+    ),
   };
 }
 
@@ -139,12 +168,15 @@ export interface PerTripPayInput {
   tripCount: number | null;
   advances: number;
   deductions: number;
+  /** Left unpaid when last month was settled; added to this month's pay. */
+  owedFromLastMonth: number;
 }
 
 /**
  * The PER_TRIP pay rule.
  *
  *   net pay = rate per trip × trip count − advances − deductions
+ *             + anything last month's settlement left unpaid
  *
  * There is no per-day cut: attendance (Present/Absent/Leave/Holiday) is
  * still tracked for a PER_TRIP driver, but only the trip count and rate
@@ -159,7 +191,9 @@ export function computePerTripPay(input: PerTripPayInput): {
     return { net_pay: null };
   }
   return {
-    net_pay: input.ratePerTrip * input.tripCount - input.advances - input.deductions,
+    net_pay: roundToPaise(
+      input.ratePerTrip * input.tripCount - input.advances - input.deductions + input.owedFromLastMonth,
+    ),
   };
 }
 
@@ -173,6 +207,7 @@ export function totalsFor(rows: SalaryRow[]): SalaryTotals {
     attendance_cut: 0,
     advances: 0,
     deductions: 0,
+    owed_from_last_month: 0,
     net_pay: 0,
     drivers_without_salary: 0,
   };
@@ -193,6 +228,7 @@ export function totalsFor(rows: SalaryRow[]): SalaryTotals {
     totals.attendance_cut += row.attendance_cut;
     totals.advances += row.advances;
     totals.deductions += row.deductions;
+    totals.owed_from_last_month += row.owed_from_last_month;
     totals.net_pay += row.net_pay;
   }
   return totals;

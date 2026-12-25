@@ -3,6 +3,7 @@
 import { FormField } from "@ui/components/formField";
 import { useCallback, useEffect, useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { WrenchIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Textarea } from "@ui/components/textarea";
@@ -25,6 +26,7 @@ const requestStatus = () =>
 
 export function MaintenanceSettings() {
   const [status, setStatus] = useState<MaintenanceStatus | null>(null);
+  const saved = useSavedToast();
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -62,8 +64,10 @@ export function MaintenanceSettings() {
       body: { maintenanceMode: next, message: message || null },
       fallbackError: "Failed to update maintenance mode",
     });
-    if (result.ok) setStatus(result.data);
-    else setError(result.error);
+    if (result.ok) {
+      setStatus(result.data);
+      saved(next ? "Maintenance mode is on" : "Maintenance mode is off");
+    } else setError(result.error);
     setSaving(false);
   };
 

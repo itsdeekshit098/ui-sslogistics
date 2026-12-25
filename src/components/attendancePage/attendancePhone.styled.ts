@@ -1,10 +1,12 @@
 "use client";
 
 import type React from "react";
+import { media } from "@ui/tokens/media";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { ButtonBase } from "@ui/components/buttonBase";
 import { Text } from "@ui/components/text";
+import { tapArea } from "@ui/styles/mixins";
 import { toneColors, type Tone } from "@ui/styles/tone";
 
 /* The phone Attendance screen, drawn to the v2 design: sizes in rem (px ÷ 16), colours from tokens. */
@@ -247,6 +249,16 @@ export const DriverText = styled(Box)`
   min-width: 0;
   flex: 1;
 `;
+
+/** "Paid per trip" and "Not marked", one under the other when both show. */
+export const DriverBadges = styled(Box)`
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+`;
+
 export const DriverName = styled(Text)`
   display: block;
   overflow-wrap: break-word;
@@ -266,8 +278,10 @@ export const DriverNote = styled(Text)`
 export const Controls = styled(Box)`
   display: flex;
   gap: 0.5rem;
+  ${media.smallPhone} {
+    gap: 0.375rem;
+  }
 `;
-/** Full day | A | B | C: one bordered group, a cell green once it is on. */
 /** Full day | A | B | C: one bordered group, a cell green once it is on. */
 export const ShiftGroup = styled(Box)`
   display: flex;
@@ -290,6 +304,11 @@ export const ShiftCell = styled(ButtonBase)<{ $on: boolean; $wide?: boolean }>`
   background-color: var(--card);
   & + & {
     border-left: 1px solid var(--border);
+  }
+  /* The narrowest phones: every shift stays 44px wide, "Full day" takes the rest. */
+  ${media.smallPhone} {
+    flex: ${({ $wide }) => ($wide ? "1 1 0" : "0 0 var(--m-tap)")};
+    font-size: var(--m-text-small);
   }
   ${({ $on }) =>
     $on &&
@@ -341,6 +360,9 @@ export const OffButton = styled(ButtonBase)`
   align-items: center;
   gap: 0.25rem;
   padding-inline: 0.75rem;
+  ${media.smallPhone} {
+    padding-inline: 0.5rem;
+  }
   border-radius: var(--m-radius-control);
   border: 1px solid var(--border);
   background-color: var(--card);
@@ -449,6 +471,7 @@ export const DriverMonthHead = styled(Box)`
 
 export const ExpandButton = styled(ButtonBase)`
   display: flex;
+  min-height: var(--m-tap);
   min-width: 0;
   flex: 1;
   align-items: center;
@@ -506,6 +529,7 @@ export const CalendarDay = styled(ButtonBase)<{ $kind: string; $today: boolean }
 `;
 
 export const PhoneExport = styled(ButtonBase)`
+  ${tapArea}
   display: inline-flex;
   align-self: flex-start;
   height: var(--m-btn-sm);

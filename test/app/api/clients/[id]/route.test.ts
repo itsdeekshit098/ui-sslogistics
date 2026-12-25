@@ -99,6 +99,7 @@ describe("GET /api/clients/[id]", () => {
       client_contacts: [
         { data: [{ id: 5, name: "Jane", is_primary: true }], error: null },
       ],
+      client_ledger_entries: [{ data: null, error: null, count: 4 }],
       client_deployments: [
         {
           data: [
@@ -122,6 +123,7 @@ describe("GET /api/clients/[id]", () => {
     expect(body.data.deployments).toHaveLength(3);
     // Inactive TRUCK deployment is excluded from the fleet mix.
     expect(body.data.fleet_mix).toEqual({ BUS: 3 });
+    expect(body.data.delete_block).toBe("Not possible: there are bills or payments");
   });
 
   it("returns null balance and empty lists when none exist", async () => {
@@ -131,6 +133,7 @@ describe("GET /api/clients/[id]", () => {
       client_balances: [{ data: null, error: null }],
       client_contacts: [{ data: null, error: null }],
       client_deployments: [{ data: null, error: null }],
+      client_ledger_entries: [{ data: null, error: null, count: 0 }],
     });
     const { GET } = await importRoute();
 
@@ -142,6 +145,7 @@ describe("GET /api/clients/[id]", () => {
     expect(body.data.contacts).toEqual([]);
     expect(body.data.deployments).toEqual([]);
     expect(body.data.fleet_mix).toEqual({});
+    expect(body.data.delete_block).toBeNull();
   });
 });
 

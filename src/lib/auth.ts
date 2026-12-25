@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
+import { AuthUnavailableError, isAuthOutage } from "@/lib/authOutage";
 import { setSentryUser } from "@/lib/sentry/setUser";
 import { canEdit, isAdmin, isValidRole } from "@/lib/routePermissions";
 
@@ -17,7 +18,8 @@ export interface AuthUser {
 
 /**
  * Retrieves the authenticated user from the current request cookies.
- * Returns null if the user is not authenticated.
+ * Returns null if the user is not authenticated, and throws
+ * AuthUnavailableError if Supabase couldn't be reached to find out.
  * Use this in API routes to identify who is performing an action.
  */
 export async function getAuthUser(): Promise<AuthUser | null> {
@@ -25,9 +27,13 @@ export async function getAuthUser(): Promise<AuthUser | null> {
     const supabase = await createClient();
     const {
       data: { user },
+      error,
     } = await supabase.auth.getUser();
 
-    if (!user) return null;
+    if (!user) {
+      if (isAuthOutage(error)) throw new AuthUnavailableError();
+      return null;
+    }
 
     const email = user.email || "unknown";
     const role = user.app_metadata?.role || null;
@@ -42,7 +48,8 @@ export async function getAuthUser(): Promise<AuthUser | null> {
       role,
       displayName: user.user_metadata?.display_name || email,
     };
-  } catch {
+  } catch (err) {
+    if (err instanceof AuthUnavailableError) throw err;
     return null;
   }
 }

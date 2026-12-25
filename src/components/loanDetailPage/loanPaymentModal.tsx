@@ -13,13 +13,15 @@ import { LookupSelect } from "@/components/lookupSelect";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type {
+  LoanBalance,
   LoanInstallment,
   PaymentType,
 } from "@/components/loansPage/loansPage.types";
+import { foreclosureNotice } from "@/components/loansPage/loansPage.utils";
 import { formatCurrency, formatDate } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Text } from "@ui/components/text";
-import { Box2, Row, Stack, StyledAlert, Text2, Text3, StyledModalContent } from "./loanPaymentModal.styled";
+import { Box2, NoticeAlert, Row, Stack, StyledAlert, Text2, Text3, StyledModalContent } from "./loanPaymentModal.styled";
 
 export interface LoanPaymentModalProps {
   isOpen: boolean;
@@ -27,6 +29,8 @@ export interface LoanPaymentModalProps {
   paymentType: PaymentType;
   /** Set when settling a specific scheduled EMI. */
   installment?: LoanInstallment | null;
+  /** The loan's figures from the server, which a foreclosure prefills and explains itself with. */
+  balance: LoanBalance;
   onClose: () => void;
   onSuccess: () => void;
 }
@@ -42,8 +46,8 @@ const TITLES: Record<PaymentType, { title: string; description: string }> = {
       "Money paid over and above the schedule. It reduces the outstanding without changing the installment dates.",
   },
   FORECLOSURE: {
-    title: "Record Foreclosure",
-    description: "A lump sum paid to end the loan early. It does not change the loan’s status.",
+    title: "Foreclose Loan",
+    description: "The final amount paid to end the loan early. Change it to match the lender’s figure.",
   },
   CHARGE: {
     title: "Record Charge",
@@ -60,14 +64,17 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
   loanId,
   paymentType,
   installment,
+  balance,
   onClose,
   onSuccess,
 }) => {
   const { toast } = useOptionalToast();
+  const isForeclosure = paymentType === "FORECLOSURE";
   // Prefilled with exactly what's still due, which is the answer in almost
-  // every case — the field stays editable for a part payment.
+  // every case — the field stays editable for a part payment, or for a lender
+  // whose final figure differs from the outstanding.
   const [amount, setAmount] = useState<number | null>(
-    installment ? installment.amount_remaining : null,
+    installment ? installment.amount_remaining : isForeclosure ? balance.outstanding || null : null,
   );
   // The business day in India: the UTC date is still "yesterday" until 05:30.
   const today = todayInIndia();
@@ -83,6 +90,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
   // A phone names the action in plain words and puts the amount on the button.
   const phoneTitle = paymentType === "EMI" ? "Record EMI payment" : copy.title.replace(/ (\w)/, (m) => m.toLowerCase());
   const phoneLabel = amount != null && amount > 0 ? `Record ${formatCurrency(amount)}` : "Record";
+  const saveLabel = isForeclosure ? "Pay and close loan" : isMobile ? phoneLabel : "Record";
 
   const handleSubmit = async () => {
     if (amount == null || amount <= 0) {
@@ -107,7 +115,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
       fallbackError: "Failed to record payment",
     });
     if (result.ok) {
-      toast({ title: "Payment recorded", tone: "success" });
+      toast({ title: isForeclosure ? "Loan closed" : "Payment recorded", tone: "success" });
       onSuccess();
       onClose();
     } else {
@@ -124,6 +132,9 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
       </ModalHeader>
 
       <ModalBody>
+        {isForeclosure && (
+          <NoticeAlert tone="warning">{foreclosureNotice(balance.installments_left)}</NoticeAlert>
+        )}
         {installment && (
           <Box2>
             <Row>
@@ -221,7 +232,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : isMobile ? phoneLabel : "Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: loading ? "Saving..." : saveLabel, onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
     </>
   );

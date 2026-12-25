@@ -1,7 +1,9 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
+import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
 import { useOpenFromLink } from "@/hooks/useOpenFromLink";
-import { formatAmount } from "@/lib/format";
+import { formatAmount, formatCurrency } from "@/lib/format";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { useOptionalToast } from "@ui/components/toast";
 import { PageHeader } from "@ui/patterns/pageHeader";
@@ -813,6 +815,17 @@ export default function DieselRecordsPage() {
           confirmText="Delete"
           isLoading={remove.loading}
           error={remove.error}
+          phone={
+            deleteTarget && {
+              ...deleteWords("diesel fill", {
+                name: `${deleteTarget.vehicles?.vehicle_number ? `${spacedPlate(deleteTarget.vehicles.vehicle_number)} · ` : ""}${formatCurrency(deleteTarget.amount)}`,
+                lines: [`${formatDate(deleteTarget.fill_date).date} · ${deleteTarget.driver_name}`, `${deleteTarget.fuel_litres} L at ${deleteTarget.current_odo} km`],
+                text: "The mileage of the next full tank is worked out again without it.",
+              }),
+              icon: <FuelIcon size={20} />,
+              tone: "orange",
+            }
+          }
         >
           {deleteTarget && (
             <Box12>

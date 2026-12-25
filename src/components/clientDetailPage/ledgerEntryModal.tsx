@@ -1,6 +1,6 @@
 "use client";
 
-import { useOptionalToast } from "@ui/components/toast";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
@@ -38,7 +38,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
-  const { toast } = useOptionalToast();
+  const saved = useSavedToast();
   const isBill = kind === "BILL";
   const isMobile = useIsMobile();
 
@@ -78,7 +78,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
       fallbackError: "Failed to save",
     });
     if (result.ok) {
-      toast({ title: "Entry recorded", tone: "success" });
+      saved(isBill ? "Bill added" : "Payment saved", "Entry recorded");
       onSuccess();
       onClose();
     } else {

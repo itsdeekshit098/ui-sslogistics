@@ -16,6 +16,8 @@ import { Box2, Box3, Row, Row2, Row3, Row4, Row5, Row6, Row7, StyledPlainTable, 
 export interface AttendanceMonthViewProps {
   data: AttendanceMonth;
   isMobile: boolean;
+  /** Whether this role may change marks; only the wording under a calendar changes. */
+  canMark: boolean;
   /** Opens a date in the daily view for marking. */
   onOpenDay: (date: string) => void;
   /** Phones: opens "shifts per day" from a driver's card. Omitted for roles that may not set it. */
@@ -106,10 +108,10 @@ function Legend() {
   );
 }
 
-export function AttendanceMonthView({ data, isMobile, onOpenDay, onEditShiftCount }: AttendanceMonthViewProps) {
+export function AttendanceMonthView({ data, isMobile, canMark, onOpenDay, onEditShiftCount }: AttendanceMonthViewProps) {
   const dates = datesInMonth(data.month);
   return isMobile ? (
-    <PhoneMonthList data={data} onOpenDay={onOpenDay} onEditShiftCount={onEditShiftCount} />
+    <PhoneMonthList data={data} canMark={canMark} onOpenDay={onOpenDay} onEditShiftCount={onEditShiftCount} />
   ) : (
     <DesktopRegister data={data} dates={dates} onOpenDay={onOpenDay} />
   );

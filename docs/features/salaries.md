@@ -36,14 +36,17 @@ Money here is admin-only on every method, GET included. The Flutter app hides it
 - Top bar: **Set salaries** (only while an active monthly driver has none) and a download icon.
 - A month card: previous / next arrows either side of the month ("June 2026"); tap the month to choose from a grid.
 - One summary card: **Net pay for June** (with "so far" while the month runs), then Salaries and trip pay, Absence cuts, Advances and deductions.
-- **All / Unsettled / Paid** with counts, then a search box ("Search driver or place").
-- One list: name, then a line per thing that changed the pay ("2 absent days, 1 leave day − ₹2,700", "18 trips × ₹900", "Advance − ₹3,000", "2 days not marked", "No trips entered"); on the right net pay and an amber **Unsettled** or green **Paid** badge, or a blue "Set salary" / "Set rate" / "Enter trips". Tapping a row opens the driver window; Add advance is inside it.
+- **All / To pay / Paid** with counts, then a search box ("Search driver or place").
+- One list: name, then a line per thing that changed the pay ("2 absent days, 1 leave day − ₹2,700", "18 trips × ₹900", "Advance − ₹3,000", "2 days not marked", "No trips entered"); on the right net pay and an amber **To pay** or green **Paid** badge, or a blue "Set salary" / "Set rate" / "Enter trips". Tapping a row opens the driver window; Add advance is inside it.
 - In the driver window on a phone: the month and rate under the name ("June 2026 · ₹30,000 a month"), the breakdown and Advances and deductions first, and the settle button last, labelled with the month and amount ("Mark June paid · ₹28,000").
+
+- Paying on a phone opens its own form, "Pay <name>": the net pay, "Amount you are paying", and when they differ an amber line: "₹500 less than the net pay. It is added to their December pay." or "₹500 more … It is taken off their December pay." Then a note, and that the month is locked after this.
+- Pay settings on a phone ask "How is this driver paid?". Per trip shows "Rate for each trip" and "Paid for each trip driven. Days off do not cut pay."; the salary is not carried over as the rate.
 
 **Driver window (opens from a row, same on every width)**
 Top to bottom:
 1. Name and month.
-2. The big figure: **Net pay** with an amber "Unsettled" badge, or **Paid** with a green "✓ Paid" badge and "Settled on <date>". Warnings underneath: "Month isn't over — absences or advances can still change this", and "Attendance has changed since this was settled — now computes to ₹x".
+2. The big figure: **Net pay** with an amber "Unsettled" badge ("To pay" on a phone), or **Paid** with a green "✓ Paid" badge and "Settled on <date>". Warnings underneath: "Month isn't over — absences or advances can still change this", and "Attendance has changed since this was settled — now computes to ₹x".
 3. **Mark paid** button (greyed with a hint while the month isn't over, or until there is a figure to pay), or, once settled, the carry-forward note and **Undo settlement**.
 4. **How this was calculated** (open until settled, then collapsed): for monthly drivers salary, attendance cut ("2 unpaid days of 30 (1 absent, 1 leave)"), advances, other deductions, and a "Carried from last month" / "Owed from last month" line; days present and "N not marked (paid, not cut)". For per-trip drivers: rate per trip and trips this month.
 5. **Pay setup**: a badge (Monthly salary / Per trip) and **Change**. The form has a "Paid" choice (Monthly salary | Per trip), the salary or rate, and **From month**. Underneath, the history ("From Oct 2026 — ₹30,000").
@@ -64,23 +67,23 @@ While any save is in flight every control in the window is disabled and the wind
 
 **Add an advance or deduction.** Either the **Add advance** row action (advances only, against the sheet month, date defaults to today in India, chosen from a calendar and never later than today) or inside the driver window (**Add advance** / **Add deduction**, amount, date up to today, optional note → **Record advance** / **Record deduction**). Errors: "Enter an amount greater than zero"; the server also refuses more than ₹1,00,00,000, more than two decimals, a future date or future salary month, and a settled month.
 
-**Reverse an entry.** **Reverse** next to the entry → **Reverse** to confirm (or **Keep**). Both rows stay on the record and drop out of the totals. Not allowed for a carry-forward entry or a settled month.
+**Reverse an entry.** **Reverse** next to the entry → **Reverse** to confirm (or **Keep**). Both rows stay on the record and drop out of the totals. Not allowed for a carry-forward entry or a settled month. On a phone the button is **Undo**: a sheet shows the entry and says it is no longer taken off that month's pay, with "Keep it" and "Undo advance" (or deduction). The cancelled entry says "Undone" and the row that cancels it "Correction".
 
-**Mark a month paid.** Driver window → **Mark paid** → "Settle <month>'s pay": amount defaults to net pay → edit if you paid something different (a hint appears: "You're paying ₹x more than owed — that will carry forward to <next month> as an advance…" or "…less than owed… as a deduction…") → optional note → **Confirm paid**. The row shows "Paid", Add advance goes grey. Errors: "Enter the amount actually paid"; "Set a salary before settling this month" (per-trip: "Set the rate per trip and this month's trip count before settling"); "This month is already settled…"; "<next month> is already settled — undo that settlement first…".
+**Mark a month paid.** Driver window → **Mark paid** → "Settle <month>'s pay": amount defaults to net pay → edit if you paid something different (a hint appears: "You're paying ₹x more than owed — that will carry forward to <next month> as an advance…" or "…less than owed — that will be added to <next month>'s pay.") → optional note → **Confirm paid**. The row shows "Paid", Add advance goes grey. Errors: "Enter the amount actually paid"; "Set a salary before settling this month" (per-trip: "Set the rate per trip and this month's trip count before settling"); "This month is already settled…"; "<next month> is already settled — undo that settlement first…".
 
 **Undo a settlement.** **Undo settlement** → **Undo** (confirm text: "Undo this settlement and any carry-forward it created?"). The carry-forward entry is reversed, the month unlocks. Refused if the month the carry-forward landed in has itself been settled.
 
-**Export.** **Export** (or the download icon on a phone) downloads `driver_salaries_<month>.csv`: one row per driver (pay type, salary, rate, trips, days present/absent/leave/holiday/not marked, unpaid days, cut, advances, deductions, net pay) and a TOTAL row.
+**Export.** **Export** (or the download icon on a phone) downloads `driver_salaries_<month>.csv`: one row per driver (pay type, salary, rate, trips, days present/absent/leave/holiday/not marked, unpaid days, cut, advances, deductions, owed from last month, net pay) and a TOTAL row.
 
 **Change month.** Arrows or picker. Future months are blocked (picker `max` is the current month; the API answers 400). Fast clicks are safe — only the newest request is shown.
 
 ## 5. Rules the user can notice
 
-**Monthly pay:** day's pay = salary ÷ calendar days in that month; attendance cut = day's pay × (absent + leave days), rounded to the rupee and never more than the salary; net = salary − cut − advances − deductions.
+**Monthly pay:** day's pay = salary ÷ calendar days in that month; attendance cut = day's pay × (absent + leave days), rounded to the rupee and never more than the salary; net = salary − cut − advances − deductions + anything last month's settlement left unpaid.
 
-> Worked example. Salary ₹30,000, a 30-day month → day's pay ₹1,000. One absent day and one leave day → cut ₹2,000. ₹5,000 advance. Net = 30,000 − 2,000 − 5,000 = **₹23,000**. If ₹20,000 is then handed over and the month is marked paid, the ₹3,000 shortfall becomes a ₹3,000 **deduction** in next month's sheet ("Owed from last month"). Had ₹26,000 been paid, ₹3,000 would carry as an **advance**.
+> Worked example. Salary ₹30,000, a 30-day month → day's pay ₹1,000. One absent day and one leave day → cut ₹2,000. ₹5,000 advance. Net = 30,000 − 2,000 − 5,000 = **₹23,000**. If ₹20,000 is then handed over and the month is marked paid, the ₹3,000 shortfall is **added** to next month's pay ("Owed from last month + ₹3,000"), so a full ₹30,000 month then pays ₹33,000 ([0034](../decisions/0034-a-short-payment-is-owed-to-the-driver.md)). Had ₹26,000 been paid, ₹3,000 would carry as an **advance**.
 
-**Per-trip pay:** net = rate × trips − advances − deductions. Attendance is still shown but never cuts a per-trip driver's pay. Example: ₹800 × 22 trips − ₹3,000 advance = **₹14,600**.
+**Per-trip pay:** net = rate × trips − advances − deductions + anything last month's settlement left unpaid. Attendance is still shown but never cuts a per-trip driver's pay. Example: ₹800 × 22 trips − ₹3,000 advance = **₹14,600**.
 
 - Leave is unpaid, like Absent. **Holiday is a paid day.** A day with any shift worked is paid however many shifts.
 - **An unmarked day is paid.** Only an explicit Absent or Leave costs pay; the sheet flags "N not marked" so gaps are visible.

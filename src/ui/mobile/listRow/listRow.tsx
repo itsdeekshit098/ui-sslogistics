@@ -2,9 +2,9 @@
 
 import { forwardRef, isValidElement, type ReactNode } from "react";
 import { Badge, type BadgeVariant } from "../../components/badge";
-import { ChevronRightIcon, PhoneIcon } from "../../icons";
+import { CheckIcon, ChevronRightIcon, PhoneIcon } from "../../icons";
 import { IconTile } from "../iconTile";
-import { Actions, Amount, Aside, Body, Call, Chevron, Line, Main, Root, Side, Title } from "./listRow.styles";
+import { Actions, Amount, Aside, Body, Call, Chevron, Line, Main, Root, Side, Tick, Title } from "./listRow.styles";
 import type { ListRowLine, ListRowProps } from "./listRow.types";
 import { keepParts } from "../../utils/keepParts";
 
@@ -48,6 +48,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     linkAs,
     chevron,
     current,
+    selected,
     disabled = false,
     variant = "default",
     testId,
@@ -62,7 +63,8 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     .filter((l) => !isBlank(l.content))
     .slice(0, 3);
   const interactive = !disabled && (href != null || onClick != null);
-  const showChevron = chevron ?? (interactive && !actions && !callHref && amount == null && !badge);
+  const choice = selected !== undefined;
+  const showChevron = chevron ?? (interactive && !choice && !actions && !callHref && amount == null && !badge);
   const start =
     lead ??
     (icon != null || initials ? <IconTile icon={icon} initials={initials} tone={tone} round={!icon && !!initials} /> : null);
@@ -95,6 +97,11 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
           <ChevronRightIcon size={18} />
         </Chevron>
       )}
+      {choice && (
+        <Tick $on={selected} aria-hidden="true">
+          {selected && <CheckIcon size={14} />}
+        </Tick>
+      )}
     </>
   );
 
@@ -108,7 +115,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
     );
   } else if (onClick && !disabled) {
     main = (
-      <Main as="button" type="button" onClick={onClick} {...mainProps}>
+      <Main as="button" type="button" onClick={onClick} {...mainProps} {...(choice ? { role: "radio", "aria-checked": selected } : {})}>
         {content}
       </Main>
     );
@@ -117,7 +124,7 @@ export const ListRow = forwardRef<HTMLDivElement, ListRowProps>(function ListRow
   }
 
   return (
-    <Root ref={ref} data-ui="list-row" data-testid={testId} $bare={bare} $menu={menu} $disabled={disabled} aria-disabled={disabled || undefined} {...props}>
+    <Root ref={ref} data-ui="list-row" data-testid={testId} $bare={bare} $menu={menu} $disabled={disabled} $selected={selected} aria-disabled={disabled || undefined} {...props}>
       {main}
       {actions && <Actions>{actions}</Actions>}
       {callHref && (

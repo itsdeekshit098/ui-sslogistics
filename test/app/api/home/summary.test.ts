@@ -20,7 +20,14 @@ const TABLES = {
   trip_bookings: [
     { data: null, error: null, count: 3 }, // on the road
     { data: null, error: null, count: 2 }, // to close
-    { data: null, error: null, count: 1 }, // no driver
+    {
+      // no driver: counted, with the soonest one
+      data: [
+        { id: 7, customer_name: "Infosys", from_location: "Bengaluru", to_location: "Mysuru", start_date: "2026-12-09", end_date: null, vehicles: null, drivers: null },
+      ],
+      error: null,
+      count: 1,
+    },
     {
       data: [
         {
@@ -120,6 +127,16 @@ describe("GET /api/home/summary", () => {
           driver_name: null,
         },
       ],
+      next_without_driver: {
+        id: 7,
+        customer_name: "Infosys",
+        from_location: "Bengaluru",
+        to_location: "Mysuru",
+        start_date: "2026-12-09",
+        end_date: null,
+        vehicle_number: null,
+        driver_name: null,
+      },
     });
     expect(loadDay).toHaveBeenCalledWith(ADMIN_USER, "2026-12-08");
   });
@@ -140,6 +157,17 @@ describe("GET /api/home/summary", () => {
     expect(db.callCount("client_balances")).toBe(0);
   });
 
+  it("still counts insurance and FC before sql/56 is applied", async () => {
+    requireUserAuth.mockResolvedValue(STAFF_USER);
+    const missing = { data: null, error: { code: "42703", message: "column vehicles.permit_end_date does not exist" } };
+    const db = mockSupabaseAdmin({ ...TABLES, vehicles: [missing, ...TABLES.vehicles] });
+    const { GET } = await importRoute();
+    const res = await GET();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.today_stats.vehicles_papers_due).toBe(1);
+    expect(db.callCount("vehicles")).toBe(2);
+  });
+
   it("gives a driver only diesel, and reads nothing about trips, vehicles or money", async () => {
     requireUserAuth.mockResolvedValue(DRIVER_USER);
     const db = mockSupabaseAdmin(TABLES);
@@ -157,6 +185,7 @@ describe("GET /api/home/summary", () => {
     expect(Object.values(data.needs_you).every((v) => v === null)).toBe(true);
     expect(data.money).toBeNull();
     expect(data.coming_up).toBeNull();
+    expect(data.next_without_driver).toBeNull();
     expect(db.callCount("trip_bookings")).toBe(0);
     expect(db.callCount("vehicles")).toBe(0);
   });
@@ -197,12 +226,32 @@ describe("home summary rules", () => {
     ).toEqual({ active: 1, total: 2, expiring: 2, expired: 1, papersDue: 2 });
   });
 
+  it("counts permit, pollution and road tax like insurance and FC, one vehicle once", () => {
+    const vehicle = { status: "Active", insurance_end_date: null, fc_end_date: null };
+    expect(
+      vehicleCounts(
+        [
+          { ...vehicle, permit_end_date: "2026-12-07", pollution_end_date: "2027-01-07" },
+          { ...vehicle, tax_end_date: "2027-01-08" },
+        ],
+        "2026-12-08",
+        "2027-01-07",
+      ),
+    ).toEqual({ active: 2, total: 2, expiring: 1, expired: 1, papersDue: 1 });
+  });
+
   it("adds litres without float noise", () => {
     expect(sumLitres([{ fuel_litres: 0.1 }, { fuel_litres: 0.2 }, { fuel_litres: null }])).toBe(0.3);
   });
 
   it("bounds the month, leap February included", () => {
-    expect(monthBounds("2028-02-10")).toEqual({ from: "2028-02-01", to: "2028-02-29" });
-    expect(monthBounds("2026-12-31")).toEqual({ from: "2026-12-01", to: "2026-12-31" });
+    expect(monthBounds("2028-02-10")).toEqual({
+      from: "2028-02-01T00:00:00+05:30",
+      before: "2028-03-01T00:00:00+05:30",
+    });
+    expect(monthBounds("2026-12-31")).toEqual({
+      from: "2026-12-01T00:00:00+05:30",
+      before: "2027-01-01T00:00:00+05:30",
+    });
   });
 });

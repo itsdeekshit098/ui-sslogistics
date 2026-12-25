@@ -1,9 +1,11 @@
 import styled, { css } from "styled-components";
-import { color, fontSize, fontWeight, mix, radius, space } from "../../tokens/tokens";
-import { locked } from "../../styles/mixins";
+import { color, fontSize, fontWeight, mix, phoneType, radius, space } from "../../tokens/tokens";
+import { media } from "../../tokens/media";
+import { locked, phoneText } from "../../styles/mixins";
 import { Button } from "../../components/button";
 import { ModalContent } from "../../components/modal";
 import { Spinner } from "../../components/spinner";
+import { SectionCard } from "../../mobile/sectionCard";
 import { Trash2Icon } from "../../icons";
 
 // The dialog's red is the theme's destructive colour, so it follows light and dark.
@@ -91,5 +93,42 @@ export const ActionButton = styled(Button)`
 export const ButtonSpinner = styled(Spinner)`
   @layer ui {
     margin-right: ${space[2]};
+  }
+`;
+
+// ── On a phone, with `phone` given ──
+
+export const PhoneContent = styled(ModalContent)`
+  ${locked(css`
+    max-width: 448px;
+  `)}
+`;
+
+/** The record in its white card. Between a sheet and 768px the dialog is white too, so it gets an edge. */
+export const RecordCard = styled(SectionCard)`
+  @layer ui {
+    /* Clear of the round close button above it. */
+    margin-top: ${space[1.5]};
+    border-radius: ${radius.phoneCard};
+    ${media.sm} {
+      border: 1px solid ${color.border};
+    }
+  }
+`;
+
+export const WhatHappens = styled.p`
+  @layer ui {
+    margin: 0;
+    padding-inline: ${space[1]};
+    ${phoneText(phoneType.body)}
+    color: ${color.mutedForeground};
+    overflow-wrap: anywhere;
+  }
+`;
+
+/** Narrower than the red button, which carries the longer words. */
+export const KeepButton = styled(ActionButton)`
+  && {
+    flex: 0.7 1 0;
   }
 `;

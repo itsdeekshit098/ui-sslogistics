@@ -3,6 +3,7 @@
 import { FormField } from "@ui/components/formField";
 import { useCallback, useEffect, useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { UploadCloudIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
@@ -28,6 +29,7 @@ const requestConfig = () =>
 export function AppVersionSettings() {
   const [config, setConfig] = useState<AppVersionConfig | null>(null);
   const [versionCode, setVersionCode] = useState("");
+  const saved = useSavedToast();
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +74,7 @@ export function AppVersionSettings() {
         forceUpdateMessage: message || null,
       });
       setVersionCode(nextVersionCode?.toString() ?? "");
+      saved("App version saved");
     } else {
       setError(result.error);
     }

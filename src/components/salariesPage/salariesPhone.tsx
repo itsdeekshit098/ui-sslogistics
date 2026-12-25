@@ -21,7 +21,8 @@ export function SalaryPhoneSummary({ sheet, loading }: { sheet?: SalarySheet; lo
   const month = sheet ? formatMonth(sheet.month).split(" ")[0] : null;
   // The server's monthly_salary total leaves out per-trip pay (a per-trip
   // driver has no monthly salary), so the first line is the pay the server's
-  // net was worked from: net plus everything taken off it. The three lines
+  // net was worked from: net plus everything taken off it (so it includes pay
+  // still owed from last month). The three lines
   // then always add up to the figure above them.
   const earned = totals && totals.net_pay + totals.attendance_cut + totals.advances + totals.deductions;
   const parts = [

@@ -40,7 +40,7 @@ export function ClientContactsPhone({ rows, canManage, onEdit, onRemove }: TabPr
           icon={<UserIcon size={20} />}
           title={c.name}
           lines={[contactRoleLine(c), c.alt_phone && `Also ${c.alt_phone}`, c.email]}
-          badge={c.is_primary ? { label: "Primary", variant: "info-subtle" } : null}
+          badge={c.is_primary ? { label: "Main contact", variant: "secondary" } : null}
           callHref={telHref(c.phone)}
           callLabel={c.name}
         />

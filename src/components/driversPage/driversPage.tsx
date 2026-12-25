@@ -1,5 +1,7 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
+import { driverPlaceLine } from "./driverPhoneRow.utils";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { useSearchParams } from "next/navigation";
 import { driversList } from "@/store/lists";
@@ -9,7 +11,8 @@ import { useOptionalToast } from "@ui/components/toast";
 import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
-import { SearchIcon, PencilIcon, SettingsIcon, Trash2Icon } from "@ui/icons";
+import { useSavedToast } from "@/hooks/useSavedToast";
+import { SearchIcon, PencilIcon, SettingsIcon, SmartphoneIcon, Trash2Icon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { lazyModal } from "@/lib/lazyModal";
@@ -31,8 +34,13 @@ import { Box2, Box3, Box4, Box5, Box6, Box7, DriversSearchInput, StyledCheckCirc
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
 const AddDriverModal = lazyModal(() => import("@/components/addDriverModal").then((m) => m.AddDriverModal));
-const ShiftCountModal = lazyModal(() =>
-  import("@/components/attendancePage/shiftCountModal").then((m) => m.ShiftCountModal),
+const ShiftCountModal = lazyModal(
+  () => import("@/components/attendancePage/shiftCountModal").then((m) => m.ShiftCountModal),
+  ({ driver }) => driver != null,
+);
+const AppLoginModal = lazyModal(
+  () => import("@/components/appLoginModal").then((m) => m.AppLoginModal),
+  ({ driver }) => driver != null,
 );
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
@@ -40,6 +48,7 @@ const DEFAULT_PAGE_SIZE = 10;
 
 export function DriversPage() {
   const { toast } = useOptionalToast();
+  const saved = useSavedToast();
   const { userRole, loading: authLoading } = useAuth();
   const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
@@ -81,6 +90,7 @@ export function DriversPage() {
   const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
   // Phones: the driver whose "Shifts a day" sheet is open.
   const [shiftDriver, setShiftDriver] = useState<{ driver_id: number; name: string; shift_count: 1 | 2 | 3 } | null>(null);
+  const [loginDriver, setLoginDriver] = useState<Driver | null>(null);
   const remove = useChangeData();
   const toggle = useChangeData();
 
@@ -114,12 +124,15 @@ export function DriversPage() {
   };
 
   const toggleStatus = async (driver: Driver) => {
-    // A failed toggle is silent: the switch simply stays where it was.
     const result = await toggle.send("/api/drivers", {
       method: "PUT",
       body: { id: driver.id, is_active: !driver.is_active },
     });
-    if (!result.ok) return;
+    if (!result.ok) {
+      toast({ title: result.error, tone: "danger" });
+      return;
+    }
+    saved(driver.is_active ? "Marked not active" : "Marked active");
     // Driver pickers elsewhere load the list again.
     dispatch(driversList.clear());
     reload();
@@ -306,6 +319,16 @@ export function DriversPage() {
                     testId: (row) => `drivers-shifts-btn-${row.id}`,
                   },
                   {
+                    key: "login",
+                    label: "App login",
+                    icon: <SmartphoneIcon size={14} />,
+                    tone: "primary",
+                    description: (row) => (row.has_login ? "Set up" : "Not set up"),
+                    onClick: (row) => setLoginDriver(row),
+                    hidden: () => !canManage,
+                    testId: (row) => `drivers-login-btn-${row.id}`,
+                  },
+                  {
                     key: "delete",
                     label: "Delete driver",
                     icon: <Trash2Icon size={14} />,
@@ -350,6 +373,7 @@ export function DriversPage() {
         onClose={() => setShiftDriver(null)}
         onSaved={() => day.reload()}
       />
+      <AppLoginModal driver={loginDriver} onClose={() => setLoginDriver(null)} onChanged={reload} />
       <ConfirmModal
         isOpen={!!deleteTarget}
         onClose={() => {
@@ -362,6 +386,17 @@ export function DriversPage() {
         confirmText="Delete"
         isLoading={remove.loading}
         error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords("driver", {
+              name: deleteTarget.name,
+              lines: [driverPlaceLine(deleteTarget)],
+              text: "Only possible while they have no trips, attendance, pay or app login. Otherwise mark them not active.",
+            }),
+            initials: deleteTarget.name,
+            tone: deleteTarget.is_active ? "success" : "neutral",
+          }
+        }
       />
     </Box2>
   );

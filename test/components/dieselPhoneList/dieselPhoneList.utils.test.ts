@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fillDateTime, groupByFillDay, mileageTone } from "@/components/dieselPhoneList/dieselPhoneList.utils";
+import { fillBadge, fillDateTime, fillWhoLine, groupByFillDay, mileageTone } from "@/components/dieselPhoneList/dieselPhoneList.utils";
 
 describe("fillDateTime", () => {
   it("gives the India date and a lower-case 12-hour time", () => {
@@ -34,5 +34,19 @@ describe("mileageTone", () => {
   it("says the cycle is open when there is no figure yet", () => {
     expect(mileageTone({ kml: null, dev_pct: null, cycle_status: "open" })).toBe("open");
     expect(mileageTone({ kml: null, dev_pct: null, cycle_status: "closed" })).toBe("none");
+  });
+});
+
+describe("fillBadge and fillWhoLine", () => {
+  const fill = { driver_name: "Ramesh K", fill_type: "full", kml: 4.2 as number | null };
+  it("leaves the tank out when the badge already says it", () => {
+    expect(fillBadge(fill)).toBe("mileage");
+    expect(fillWhoLine(fill)).toBe("Ramesh K");
+    expect(fillBadge({ fill_type: "partial", kml: null })).toBe("not-full");
+    expect(fillWhoLine({ ...fill, fill_type: "partial", kml: null })).toBe("Ramesh K");
+  });
+  it("says full tank for a first full fill, which has no mileage and no badge", () => {
+    expect(fillBadge({ fill_type: "full", kml: null })).toBeNull();
+    expect(fillWhoLine({ ...fill, kml: null })).toBe("Ramesh K · full tank");
   });
 });

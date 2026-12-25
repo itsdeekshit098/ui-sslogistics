@@ -30,6 +30,8 @@ import type {
   FillType,
   PaymentMethod,
 } from "@/app/admin/diesel-records/dieselRecords.types";
+import { useAuth } from "@/context/AuthContext";
+import { canEdit } from "@/lib/routePermissions";
 import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
 import { Box2, Box3, Box4, Box5, Box6, ComponentsCreateDieselModalCreateDieselModalButton1, Grid, Row, Row2, Row3, StyledAlertTriangleIcon, StyledModalContent, StyledModalDescription, Text2, Text3 } from "./createDieselModal.styled";
 import { todayInIndia } from "@/lib/dateOnly";
@@ -62,6 +64,9 @@ const CreateDieselForm: React.FC<{
 }> = ({ onClose, onSuccess, vehicles, defaultVehicleId }) => {
   const vehicleEmptyMessage = useVehicleEmptyMessage();
   const isMobile = useIsMobile();
+  // Only the office adds drivers; the server refuses anyone else.
+  const { userRole } = useAuth();
+  const canAddDriver = canEdit(userRole);
   const { toast } = useOptionalToast();
   const [formData, setFormData] = useState(() => ({
     ...getDefaultFormData(),
@@ -74,6 +79,12 @@ const CreateDieselForm: React.FC<{
   // Every driver, inactive included, from the store; the picker filters what it offers.
   const driverList = useStoredList(storedDrivers);
   const driversList = driverList.list;
+  // A driver's fill is always their own (the server sees to it), so they get no
+  // picker: the list holds only them, or nobody when their login isn't linked.
+  const isDriver = userRole === "driver";
+  const ownName = isDriver ? (driversList[0]?.name ?? "") : null;
+  const driverName = ownName ?? formData.driverName;
+  const notLinked = isDriver && !driverList.loading && !driverList.error && driversList.length === 0;
   const [showAddDriver, setShowAddDriver] = useState(false);
 
   const handleDriverAdded = (newDriver: Driver) => {
@@ -120,8 +131,8 @@ const CreateDieselForm: React.FC<{
     if (!formData.date) errors.date = "Date is required";
     if (!formData.time) errors.time = "Time is required";
     if (!formData.vehicleId) errors.vehicleId = "Vehicle is required";
-    if (!formData.driverName.trim())
-      errors.driverName = "Driver name is required";
+    if (!driverName.trim())
+      errors.driverName = isDriver ? "Your name hasn’t loaded yet. Close this and try again." : "Driver name is required";
     if (!formData.currentOdo) errors.currentOdo = "Odometer is required";
     else if (parseFloat(formData.currentOdo) < 0)
       errors.currentOdo = "Must be ≥ 0";
@@ -146,7 +157,7 @@ const CreateDieselForm: React.FC<{
 
     const payload = {
       vehicle_id: parseInt(formData.vehicleId),
-      driver_name: formData.driverName,
+      driver_name: driverName,
       fill_date: fillDate,
       fill_type: formData.fillType,
       fuel_litres: parseFloat(formData.fuelLitres),
@@ -203,6 +214,10 @@ const CreateDieselForm: React.FC<{
               </Row>
             ))}
           </Box3>
+        )}
+
+        {notLinked && (
+          <Alert tone="warning">Your login isn’t linked to you yet, so a fill can’t be saved. Ask the office to link it.</Alert>
         )}
 
         {/* Form Fields */}
@@ -265,6 +280,11 @@ const CreateDieselForm: React.FC<{
           </FormField>
 
           {/* Driver */}
+          {isDriver ? (
+            <FormField label="Driver" htmlFor="driverName" error={fieldErrors.driverName}>
+              {(control) => <Input {...control} readOnly disabled value={driverName} loading={driverList.loading} data-testid="diesel-own-name" />}
+            </FormField>
+          ) : (
           <FormField label="Driver Name" required htmlFor="driverName" error={fieldErrors.driverName}>
             <Combobox disabled={loading}
               id="driverName"
@@ -295,7 +315,7 @@ const CreateDieselForm: React.FC<{
               loadingMessage="Loading drivers…"
               emptyMessage={listEmptyMessage(driverList.error, "No drivers found.")}
               invalid={Boolean(fieldErrors.driverName)}
-              footer={
+              footer={canAddDriver ? (
                 <Row2
                   variant="ghost"
                   type="button"
@@ -307,9 +327,10 @@ const CreateDieselForm: React.FC<{
                   <UserPlusIcon size={14} />
                   Add New Driver
                 </Row2>
-              }
+              ) : undefined}
             />
           </FormField>
+          )}
 
           </FormCard>
 
@@ -501,17 +522,20 @@ const CreateDieselForm: React.FC<{
           onClick: handleSubmit,
           icon: <SaveIcon size={16} />,
           loading,
+          disabled: notLinked,
           "data-testid": "components-createDieselModal-createDieselModal-button-4",
         }}
       />
 
       {/* ── Stacked Add Driver Modal ── */}
-      <AddDriverModal
-        isOpen={showAddDriver}
-        onClose={() => setShowAddDriver(false)}
-        onSuccess={handleDriverAdded}
-        mode="nested"
-      />
+      {canAddDriver && (
+        <AddDriverModal
+          isOpen={showAddDriver}
+          onClose={() => setShowAddDriver(false)}
+          onSuccess={handleDriverAdded}
+          mode="nested"
+        />
+      )}
     </>
   );
 };

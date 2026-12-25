@@ -335,7 +335,7 @@ describe("POST /api/driver-salaries/[driverId]/settle", () => {
     expect(body.message).toMatch(/overpayment carried/);
   });
 
-  it("carries a shortfall forward as a DEDUCTION on next month", async () => {
+  it("carries a shortfall forward to be added to next month's pay", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockLoadAndRpc({ settlement_id: 51, carry_forward_entry_id: 78 });
     const { POST } = await importRoute();
@@ -349,7 +349,7 @@ describe("POST /api/driver-salaries/[driverId]/settle", () => {
 
     expect(res.status).toBe(201);
     expect(body.data.settlement.carry_forward_entry_id).toBe(78);
-    expect(body.message).toMatch(/shortfall carried/);
+    expect(body.message).toMatch(/shortfall added to next month/);
   });
 
   it("409s when the RPC rejects a double-settle via the unique constraint", async () => {

@@ -56,6 +56,15 @@ export const Item = styled.button<{ $danger: boolean }>`
     min-height: ${space[12]};
     border-radius: ${radius.base};
     font-size: ${fontSize.phoneBody};
+
+    /* Only the action is greyed: the reason it can't be used must still read well. */
+    &:disabled {
+      opacity: 1;
+    }
+    &:disabled > [aria-hidden],
+    &:disabled [data-part="name"] {
+      opacity: 50%;
+    }
   `)}
 `;
 

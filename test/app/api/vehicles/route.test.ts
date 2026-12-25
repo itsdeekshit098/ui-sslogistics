@@ -328,8 +328,8 @@ describe("POST /api/vehicles", () => {
 });
 
 describe("PUT /api/vehicles", () => {
-  it("rejects when requireStrictAdminAuth fails", async () => {
-    requireStrictAdminAuth.mockRejectedValue(forbiddenError());
+  it("rejects when requireAdminAuth fails", async () => {
+    requireAdminAuth.mockRejectedValue(forbiddenError());
     mockSupabaseAdmin({});
     const { PUT } = await importRoute();
 
@@ -341,7 +341,7 @@ describe("PUT /api/vehicles", () => {
   });
 
   it("400s when id is missing", async () => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({});
     const { PUT } = await importRoute();
 
@@ -351,7 +351,7 @@ describe("PUT /api/vehicles", () => {
   });
 
   it("400s when setting FC dates without an fc document already saved and none supplied in the body", async () => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       vehicles: [{ data: { fc_url: null }, error: null }],
     });
@@ -369,7 +369,7 @@ describe("PUT /api/vehicles", () => {
   });
 
   it("allows setting FC dates when the document is already saved on the vehicle", async () => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       vehicles: [
         { data: { fc_url: "https://example.com/fc.pdf" }, error: null },
@@ -390,7 +390,7 @@ describe("PUT /api/vehicles", () => {
   });
 
   it("400s when a single end date lands before the stored start date", async () => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       vehicles: [
         { data: { fc_url: "https://example.com/fc.pdf" }, error: null },
@@ -406,8 +406,26 @@ describe("PUT /api/vehicles", () => {
     expect(res.status).toBe(400);
   });
 
+  it.each([
+    ["permit", "Permit"],
+    ["pollution", "Pollution"],
+    ["tax", "Road tax"],
+  ])("holds the %s to the same date rules", async (paper, name) => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    const { PUT } = await importRoute();
+    const put = (body: object) => PUT(jsonRequest("http://localhost/api/vehicles", "PUT", { id: 1, ...body }));
+
+    mockSupabaseAdmin({});
+    const backwards = await put({ [`${paper}_start_date`]: "2027-01-02", [`${paper}_end_date`]: "2027-01-01" });
+    expect([backwards.status, (await backwards.json()).error]).toEqual([400, `${name} end date must be on or after the start date`]);
+
+    mockSupabaseAdmin({ vehicles: [{ data: { [`${paper}_url`]: null }, error: null }] });
+    const noFile = await put({ [`${paper}_end_date`]: "2027-01-01" });
+    expect([noFile.status, (await noFile.json()).error]).toEqual([400, expect.stringContaining(name)]);
+  });
+
   it("turns the database's date-order check into a 400, not a 500", async () => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       vehicles: [
         {
@@ -428,7 +446,7 @@ describe("PUT /api/vehicles", () => {
   });
 
   it("rejects a status the column does not allow instead of a 500", async () => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     const { PUT } = await importRoute();
 
     const res = await PUT(
@@ -439,7 +457,7 @@ describe("PUT /api/vehicles", () => {
   });
 
   it("rejects a half-typed year in a validity date", async () => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     const { PUT } = await importRoute();
 
     const res = await PUT(
@@ -453,7 +471,7 @@ describe("PUT /api/vehicles", () => {
   });
 
   it("updates the vehicle, logs the audit entry, and notifies", async () => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       vehicles: [{ data: { vehicle_number: "KA01AB1234" }, error: null }],
     });
@@ -471,7 +489,7 @@ describe("PUT /api/vehicles", () => {
   });
 
   it("409s when renaming onto an existing vehicle number", async () => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       vehicles: [{ data: null, error: { code: "23505" } }],
     });
@@ -482,6 +500,71 @@ describe("PUT /api/vehicles", () => {
     );
 
     expect(res.status).toBe(409);
+  });
+
+  describe("as staff", () => {
+    const put = async (body: unknown) => {
+      requireAdminAuth.mockResolvedValue({ ...ADMIN_USER, role: "staff" });
+      const { PUT } = await importRoute();
+      return PUT(jsonRequest("http://localhost/api/vehicles", "PUT", body));
+    };
+
+    it("saves the dates of a paper that is uploaded", async () => {
+      mockSupabaseAdmin({
+        vehicles: [
+          { data: { fc_url: "docs/fc.pdf" }, error: null },
+          { data: { fc_start_date: null, fc_end_date: null }, error: null },
+          { data: { vehicle_number: "KA01AB1234" }, error: null },
+        ],
+      });
+      expect((await put({ id: 1, fc_end_date: "2027-12-31" })).status).toBe(200);
+    });
+
+    it.each(["permit", "pollution", "tax"])("saves the dates of the %s", async (paper) => {
+      mockSupabaseAdmin({
+        vehicles: [
+          { data: { [`${paper}_url`]: "docs/a.pdf" }, error: null },
+          { data: { [`${paper}_start_date`]: null, [`${paper}_end_date`]: null }, error: null },
+          { data: { vehicle_number: "KA01AB1234" }, error: null },
+        ],
+      });
+      expect((await put({ id: 1, [`${paper}_end_date`]: "2027-12-31" })).status).toBe(200);
+    });
+
+    it("refuses dates for the RC, which has none", async () => {
+      mockSupabaseAdmin({});
+      expect((await put({ id: 1, rc_end_date: "2027-12-31" })).status).toBe(403);
+    });
+
+    it("says what is missing when sql/56 is not applied", async () => {
+      mockSupabaseAdmin({
+        vehicles: [
+          { data: { permit_url: "docs/a.pdf" }, error: null },
+          { data: null, error: { code: "42703", message: "column vehicles.permit_start_date does not exist" } },
+          { data: null, error: { code: "PGRST204", message: "Could not find the 'permit_end_date' column of 'vehicles' in the schema cache" } },
+        ],
+      });
+      const res = await put({ id: 1, permit_end_date: "2027-12-31" });
+      expect(res.status).toBe(503);
+      expect((await res.json()).error).toMatch(/sql\/56/);
+    });
+
+    it.each(["2027-02-31", "2027-13-01", "soon"])("400s on %s, which is not a real date", async (date) => {
+      mockSupabaseAdmin({});
+      expect((await put({ id: 1, fc_end_date: date })).status).toBe(400);
+    });
+
+    it.each([
+      ["another field", { id: 1, status: "IDLE" }],
+      ["another field beside a date", { id: 1, fc_end_date: "2027-12-31", vehicle_number: "KA01ZZ0001" }],
+      ["a file path beside a date", { id: 1, fc_end_date: "2027-12-31", fc_url: "someone/else.pdf" }],
+      ["a full edit form", { id: 1, ...MINIMAL_CAR }],
+      ["nothing", { id: 1 }],
+    ])("refuses %s", async (_what, body) => {
+      mockSupabaseAdmin({});
+      expect((await put(body)).status).toBe(403);
+      expect(logActivity).not.toHaveBeenCalled();
+    });
   });
 });
 
@@ -675,7 +758,7 @@ describe("GET /api/vehicles — query checks", () => {
     expect(builderOf(supa).range.mock.calls[0]).toEqual([0, 9]);
   });
 
-  it("papers=due keeps vehicles whose FC or insurance ends by the cut-off", async () => {
+  it("papers=due keeps vehicles with any dated paper ending by the cut-off", async () => {
     requireUserAuth.mockResolvedValue(ADMIN_USER);
     const supa = okList();
     const { GET } = await importRoute();
@@ -684,7 +767,56 @@ describe("GET /api/vehicles — query checks", () => {
 
     expect(res.status).toBe(200);
     const [filter] = builderOf(supa).or.mock.calls[0] as [string];
-    expect(filter).toMatch(/^fc_end_date\.lte\.\d{4}-\d{2}-\d{2},insurance_end_date\.lte\.\d{4}-\d{2}-\d{2}$/);
+    expect(filter.split(",").map((f) => f.replace(/\d{4}-\d{2}-\d{2}$/, "DATE"))).toEqual(
+      ["fc", "insurance", "permit", "pollution", "tax"].map((p) => `${p}_end_date.lte.DATE`),
+    );
+  });
+
+  it.each(["permit", "pollution", "tax"])("filters by a paper's own status: %sStatus", async (paper) => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    const supa = okList();
+    const { GET } = await importRoute();
+
+    expect((await GET(new NextRequest(`http://localhost/api/vehicles?${paper}Status=soon`))).status).toBe(400);
+    expect((await GET(new NextRequest(`http://localhost/api/vehicles?${paper}Status=expired`))).status).toBe(200);
+    expect(builderOf(supa).lt.mock.calls[0][0]).toBe(`${paper}_end_date`);
+  });
+
+  it("gives permit, pollution and road tax a status, and the RC none", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin(
+      { vehicles: [{ data: [{ id: 1, permit_end_date: "2020-01-01", pollution_end_date: "2999-01-01", tax_end_date: null }], error: null, count: 1 }] },
+      { get_vehicles_summary: [{ data: [], error: null }] },
+    );
+    const { GET } = await importRoute();
+
+    const [row] = (await (await GET(new NextRequest("http://localhost/api/vehicles"))).json()).data.data;
+    expect(row).toMatchObject({ permit_status: "expired", pollution_status: "active", tax_status: null });
+    expect(row).not.toHaveProperty("rc_status");
+  });
+
+  describe("before sql/56 is applied", () => {
+    const missing = { data: null, error: { code: "42703", message: "column vehicles.permit_end_date does not exist" }, count: null };
+    const get = async (query: string, answers: unknown[]) => {
+      requireUserAuth.mockResolvedValue(ADMIN_USER);
+      const supa = mockSupabaseAdmin({ vehicles: answers as never }, { get_vehicles_summary: [{ data: [], error: null }] });
+      const { GET } = await importRoute();
+      return { supa, res: await GET(new NextRequest(`http://localhost/api/vehicles?${query}`)) };
+    };
+
+    it("papers=due still answers from FC and insurance", async () => {
+      const { supa, res } = await get("papers=due", [missing, { data: [{ id: 1 }], error: null, count: 1 }]);
+      expect(res.status).toBe(200);
+      expect((await res.json()).data.total).toBe(1);
+      const second = supa.from.mock.results.at(-1)!.value as { or: { mock: { calls: string[][] } } };
+      expect(second.or.mock.calls[0][0]).not.toContain("permit");
+    });
+
+    it("a filter on one of the new papers says what is missing", async () => {
+      const { res } = await get("permitStatus=expired", [missing, missing]);
+      expect(res.status).toBe(503);
+      expect((await res.json()).error).toMatch(/sql\/56/);
+    });
   });
 
   it("refuses an unknown papers value instead of quietly listing everything", async () => {
@@ -828,7 +960,7 @@ describe("PUT /api/vehicles — id and body checks", () => {
   };
 
   beforeEach(() => {
-    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
   });
 
   it("400s on malformed JSON instead of a 500", async () => {

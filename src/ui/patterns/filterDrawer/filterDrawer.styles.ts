@@ -146,9 +146,16 @@ export const CloseButton = styled.button`
 
   /* The same 40px round white × as the other phone sheets. */
   ${media.phone} {
+    position: relative;
     border-radius: 50%;
     background-color: ${color.card};
     color: ${color.foreground};
+    /* 40px to look at, 44px to touch. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.125rem;
+    }
   }
 `;
 

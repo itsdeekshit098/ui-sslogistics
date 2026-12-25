@@ -425,6 +425,9 @@ export const Pressable = styled(ButtonBase)<{ $active?: boolean }>`
   `}
   padding-inline: 0.75rem;
   padding-block: 0.5rem;
+  @media (width < 48rem) {
+    min-height: var(--m-tap);
+  }
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   --tw-font-weight: 600;

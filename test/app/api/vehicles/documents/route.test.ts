@@ -223,6 +223,39 @@ describe("DELETE /api/vehicles/documents", () => {
     expect(supa.storageRemoveCallCount("vehicle-documents")).toBe(1);
   });
 
+  it.each(["permit", "pollution", "tax"])("clears the %s dates with its file", async (paper) => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin(
+      { vehicles: [{ data: { id: 1, vehicle_number: "KA01AB1234", [`${paper}_url`]: "1/a.pdf" }, error: null }, { error: null }] },
+      {},
+      { "vehicle-documents": [{ error: null }] },
+    );
+    const { DELETE } = await importRoute();
+
+    expect((await DELETE(jsonRequest({ vehicleId: "1", documentType: `${paper}_url`, filePath: "1/a.pdf" }))).status).toBe(200);
+    const update = (supa.from.mock.results[1].value as { update: { mock: { calls: unknown[][] } } }).update;
+    expect(update.mock.calls[0][0]).toMatchObject({ [`${paper}_url`]: null, [`${paper}_start_date`]: null, [`${paper}_end_date`]: null });
+  });
+
+  it("still removes a permit when sql/56 is not applied", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin(
+      {
+        vehicles: [
+          { data: { id: 1, vehicle_number: "KA01AB1234", permit_url: "1/a.pdf" }, error: null },
+          { error: { code: "PGRST204", message: "Could not find the 'permit_end_date' column of 'vehicles' in the schema cache" } },
+          { error: null },
+        ],
+      },
+      {},
+      { "vehicle-documents": [{ error: null }] },
+    );
+    const { DELETE } = await importRoute();
+
+    expect((await DELETE(jsonRequest({ vehicleId: "1", documentType: "permit_url", filePath: "1/a.pdf" }))).status).toBe(200);
+    expect(supa.callCount("vehicles")).toBe(3);
+  });
+
   it("does not touch date columns for a document type with no validity dates", async () => {
     requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(

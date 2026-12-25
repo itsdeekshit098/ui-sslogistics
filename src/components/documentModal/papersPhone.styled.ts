@@ -11,7 +11,7 @@ const STRONG = {
   ok: "var(--success)",
   due: "var(--warning)",
   expired: "var(--destructive)",
-  missing: "var(--border)",
+  missing: "color-mix(in oklab, var(--muted-foreground) 35%, var(--card))",
   undated: "var(--border)",
 } as const;
 type State = keyof typeof STRONG;

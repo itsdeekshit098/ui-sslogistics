@@ -39,6 +39,7 @@ export async function GET(req: Request) {
       "Attendance cut",
       "Advances",
       "Other deductions",
+      "Owed from last month",
       "Net pay",
     ];
     const rows = sheet.drivers.map((row) => [
@@ -60,6 +61,7 @@ export async function GET(req: Request) {
       row.monthly_salary == null ? "" : row.attendance_cut,
       row.advances,
       row.deductions,
+      row.owed_from_last_month,
       row.net_pay ?? "",
     ]);
     const totals = [
@@ -79,6 +81,7 @@ export async function GET(req: Request) {
       sheet.totals.attendance_cut,
       sheet.totals.advances,
       sheet.totals.deductions,
+      sheet.totals.owed_from_last_month,
       sheet.totals.net_pay,
     ];
 

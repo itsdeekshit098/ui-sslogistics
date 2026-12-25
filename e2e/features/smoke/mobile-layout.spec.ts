@@ -33,7 +33,7 @@ test.describe("phone layout", () => {
     });
     await page.goto("/admin");
     const today = page.getByTestId("home-today");
-    for (const label of ["Trips", "Attendance", "Vehicles", "Insurance / FC"]) await expect(today).toContainText(label);
+    for (const label of ["Trips", "Attendance", "Vehicles", "Papers"]) await expect(today).toContainText(label);
     await expect(page.getByTestId("home-needs-loading")).toBeVisible();
     await expect(page.getByTestId("home-money-loading")).toBeVisible();
     await expect(page.getByTestId("home-coming-up-loading")).toBeVisible();

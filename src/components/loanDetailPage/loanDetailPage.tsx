@@ -5,6 +5,7 @@ import { css } from "styled-components";
 import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { lazyModal } from "@/lib/lazyModal";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { CheckCircleIcon, ReceiptIcon, HandCoinsIcon, AlertTriangleIcon, BadgeCheckIcon, UndoIcon } from "@ui/icons";
@@ -38,7 +39,10 @@ import {
   formatBankAccountLabel,
   getMandateTypeLabel,
 } from "@/components/bankAccountsPage/bankAccountsPage.types";
+import { isOpen, undoPaymentWords } from "./loanDetailPhone.utils";
+import { todayInIndia } from "@/lib/dateOnly";
 import {
+  closingPayment,
   flatRoiFromSchedule,
   INSTALLMENT_STATUS_LABELS,
   installmentStatusVariant,
@@ -123,6 +127,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
 
   const [reverseTarget, setReverseTarget] = useState<LoanPayment | null>(null);
   const reverse = useChangeData();
+  const saved = useSavedToast();
 
   const [statusBusyId, setStatusBusyId] = useState<number | null>(null);
 
@@ -137,7 +142,10 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
       body: { installment_id: installment.id, manual_status: status },
       fallbackError: "Failed to update installment",
     });
-    if (result.ok) fetchLoan();
+    if (result.ok) {
+      saved(status === "WAIVED" ? "EMI waived" : status === "BOUNCED" ? "Marked bounced" : "Mark removed");
+      fetchLoan();
+    }
     setStatusBusyId(null);
   };
 
@@ -145,6 +153,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
     if (!reverseTarget) return;
     const result = await reverse.send(`/api/loans/${loanId}/payments/${reverseTarget.id}/reverse`, { method: "POST", body: {}, fallbackError: "Failed to reverse" });
     if (!result.ok) return;
+    saved(undoReopens ? "Loan is open again" : reverseTarget.payment_type === "CHARGE" ? "Charge undone" : "Payment undone");
     setReverseTarget(null);
     fetchLoan();
   };
@@ -164,6 +173,12 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
   // figures and the schedule say they are being refreshed rather than sitting
   // silently on the pre-payment numbers.
   const refreshing = fetching;
+  // A foreclosed loan is settled: its unpaid EMIs have stopped, so nothing on
+  // the page reads as late or offers to be paid.
+  const foreclosed = loan.status === "FORECLOSED";
+  const finalPayment = closingPayment(payments);
+  /** Undoing the payment that closed the loan opens it again. */
+  const undoReopens = foreclosed && !!reverseTarget && reverseTarget.id === finalPayment?.id;
 
   const scheduleColumns: ColumnDef<LoanInstallment>[] = [
     {
@@ -181,8 +196,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
       header: "Due Date",
       mobile: "title",
       cell: (installment) => {
-        const settled =
-          installment.status === "PAID" || installment.status === "WAIVED";
+        const settled = foreclosed || !isOpen(installment);
         return (
           <Stack>
             <Text>
@@ -224,13 +238,16 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
       key: "status",
       header: "Status",
       mobile: "subtitle",
-      cell: (installment) => (
-        <Badge variant={installmentStatusVariant(installment.status)} dot>
-          {INSTALLMENT_STATUS_LABELS[installment.status]}
-        </Badge>
-      ),
+      cell: (installment) =>
+        foreclosed && isOpen(installment) ? (
+          <Badge variant="outline">Stopped</Badge>
+        ) : (
+          <Badge variant={installmentStatusVariant(installment.status)} dot>
+            {INSTALLMENT_STATUS_LABELS[installment.status]}
+          </Badge>
+        ),
     },
-    ...(canManage
+    ...(canManage && !foreclosed
       ? [
           {
             key: "action",
@@ -347,6 +364,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
           loanId={loanId}
           paymentType={paymentModal.type}
           installment={paymentModal.installment}
+          balance={balance}
           onClose={() => setPaymentModal(null)}
           onSuccess={() => void fetchLoan()}
         />
@@ -360,10 +378,26 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
         }}
         onConfirm={handleReverse}
         title="Reverse Payment"
-        description={`This cancels ${formatCurrency(reverseTarget?.amount ?? 0)} recorded on ${formatDate(reverseTarget?.paid_on)}. Both the original and the reversal stay visible in the log.`}
+        description={`This cancels ${formatCurrency(reverseTarget?.amount ?? 0)} recorded on ${formatDate(reverseTarget?.paid_on)}. Both the original and the reversal stay visible in the log.${
+          undoReopens
+            ? " The loan becomes active again and its unpaid EMIs come back."
+            : ""
+        }`}
         confirmText="Reverse"
         isLoading={reverse.loading}
         error={reverse.error}
+        phone={
+          reverseTarget && {
+            ...undoPaymentWords(reverseTarget, {
+              loan,
+              installment: installments.find((i) => i.id === reverseTarget.installment_id) ?? null,
+              reopens: undoReopens,
+              today: todayInIndia(),
+            }),
+            icon: <ReceiptIcon size={20} />,
+            tone: "success",
+          }
+        }
       />
     </>
   );
@@ -460,15 +494,19 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
                 <HandCoinsIcon size={18} />
               </Row4>
               <Text7>
-                Outstanding
+                {foreclosed ? "Final payment" : "Outstanding"}
               </Text7>
-              {loan.outstanding_override != null && (
+              {loan.outstanding_override != null && !foreclosed && (
                 <Badge variant="outline">Overridden</Badge>
               )}
             </Row3>
 
             <Text8>
-              <Money value={balance.outstanding} />
+              {foreclosed ? (
+                finalPayment ? <Money value={finalPayment.amount} /> : "—"
+              ) : (
+                <Money value={balance.outstanding} />
+              )}
             </Text8>
 
             <Grid2>
@@ -505,7 +543,9 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
                   {balance.installments_paid} of {loan.total_installments} installments paid
                 </Text2>
                 <Text2>
-                  {balance.next_due_date
+                  {foreclosed
+                    ? loan.closed_on && `Closed on ${formatDate(loan.closed_on)}`
+                    : balance.next_due_date
                     ? `${daysFromToday(balance.next_due_date) < 0 ? "Overdue since" : "Next"} ${formatDate(balance.next_due_date)} (${relativeDueLabel(balance.next_due_date)})`
                     : "Nothing outstanding"}
                 </Text2>
@@ -515,7 +555,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
                   $width={`${progressPercent(balance.installments_paid, loan.total_installments)}%`}
                 />
               </Box3>
-              {loan.outstanding_override != null && (
+              {loan.outstanding_override != null && !foreclosed && (
                 <Paragraph2>
                   Overridden to match the lender&rsquo;s statement — the calculated
                   figure from the schedule is{" "}

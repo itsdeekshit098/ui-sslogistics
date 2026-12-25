@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { DieselRecordWithVehicle } from "@/app/admin/diesel-records/dieselRecords.types";
 import { dayHeading, shortDay, spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
 import { formatCurrency, formatCurrencyPrecise } from "@/lib/format";
+import { SpokenOnly } from "@/components/phoneList";
 import { ListRow } from "@ui/mobile/listRow";
 import { BottomSheet } from "@ui/components/bottomSheet";
 import { Box } from "@ui/components/box";
@@ -11,7 +12,7 @@ import { Button } from "@ui/components/button";
 import { NumberPlate } from "@ui/components/numberPlate";
 import { Skeleton } from "@ui/components/skeleton";
 import { AlertTriangleIcon, FuelIcon, PencilIcon, Trash2Icon } from "@ui/icons";
-import { fillDateTime, groupByFillDay, mileageTone } from "./dieselPhoneList.utils";
+import { fillBadge, fillDateTime, fillWhoLine, groupByFillDay, mileageTone } from "./dieselPhoneList.utils";
 import {
   DayLabel,
   Detail,
@@ -28,7 +29,6 @@ import {
   SheetHead,
   SheetTitle,
   SkeletonRow,
-  SpokenOnly,
   Sub,
   Warning,
 } from "./dieselPhoneList.styled";
@@ -76,15 +76,15 @@ export function DieselPhoneList({ records, today, allVehicles, canManage, getWar
                     tone="orange"
                     title={allVehicles && r.vehicles?.vehicle_number ? spacedPlate(r.vehicles.vehicle_number) : time}
                     lines={[
-                      `${r.driver_name} · ${r.fill_type === "full" ? "full" : "part fill"}`,
+                      fillWhoLine(r),
                       `${r.fuel_litres} L × ${formatCurrencyPrecise(r.price_per_l)}`,
                       ...warnings.map((w) => ({ content: w, tone: "danger" as const })),
                     ]}
                     amount={formatCurrency(r.amount)}
                     badge={
-                      tone === "open" || r.fill_type !== "full"
+                      fillBadge(r) === "not-full"
                         ? { label: "Not full", variant: "secondary" }
-                        : r.kml != null
+                        : fillBadge(r) === "mileage"
                           ? {
                               label: (
                                 <>

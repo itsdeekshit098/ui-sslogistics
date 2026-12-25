@@ -113,7 +113,8 @@ test.describe("document preview on a phone", () => {
     await expect(fromSheet).toHaveAccessibleName("Download Insurance");
 
     // Back on Papers, the card has it too, next to its ⋯.
-    await sheet.getByRole("button", { name: "Done" }).click();
+    await expect(sheet.getByRole("button", { name: "Done" })).toHaveCount(0);
+    await sheet.getByRole("button", { name: "Close" }).click();
     const fromCard = page.getByTestId("papers-download-insurance_url");
     await expect(fromCard).toHaveAttribute("href", /download=true$/);
     await expect(fromCard).toHaveAccessibleName("Download Insurance");

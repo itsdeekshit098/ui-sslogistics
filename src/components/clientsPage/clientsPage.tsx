@@ -1,5 +1,6 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { labelFromCode } from "@/lib/format";
 import { Button } from "@ui/components/button";
@@ -16,7 +17,7 @@ import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
 import { useRouter, useSearchParams } from "next/navigation";
-import { PencilIcon, Trash2Icon, Building2Icon, AlertTriangleIcon, HandCoinsIcon, CheckCircleIcon, SearchIcon } from "@ui/icons";
+import { PencilIcon, Trash2Icon, Building2Icon, AlertTriangleIcon, HandCoinsIcon, CheckCircleIcon, SearchIcon, UserIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Badge } from "@ui/components/badge";
@@ -31,7 +32,7 @@ import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
 import { formatDate } from "@/lib/format";
 import type { Client, ClientSummary } from "./clientsPage.types";
-import { getVehicleTypeLabel } from "./clientsPage.utils";
+import { clientPaymentLine, getVehicleTypeLabel } from "./clientsPage.utils";
 import { FilterChips } from "@ui/mobile/filterChips";
 import { SummaryCard } from "@ui/mobile/summaryCard";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
@@ -480,6 +481,17 @@ export function ClientsPage() {
         confirmText="Delete"
         isLoading={remove.loading}
         error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords("client", {
+              name: deleteTarget.name,
+              lines: [deleteTarget.location?.trim(), clientPaymentLine(deleteTarget, todayInIndia()).content],
+              text: "Only possible while their statement is empty and they have no contacts or vehicles. Otherwise mark them not active.",
+            }),
+            icon: deleteTarget.party_kind === "INDIVIDUAL" ? <UserIcon size={20} /> : <Building2Icon size={20} />,
+            tone: deleteTarget.is_active ? "violet" : "neutral",
+          }
+        }
       />
     </Box2>
   );

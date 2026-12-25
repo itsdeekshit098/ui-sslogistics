@@ -1,7 +1,7 @@
 import { after, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { likeOrPattern } from "@/lib/escapeLike";
-import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
+import { isAdmin, requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import {
   apiSuccess,
@@ -14,6 +14,7 @@ import { parseId } from "@/app/api/loans/loans.utils";
 import type { CreateDriverPayload } from "@/components/driversPage";
 import { normalizeName } from "@/lib/normalizeName";
 import { findSimilarNames } from "@/lib/similarName";
+import { driversWithLogin, ownDriver, setDriverLoginActive } from "@/lib/driverLogin";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 const NAME_MAX_LENGTH = 200;
@@ -102,6 +103,9 @@ function describeDriver(row: DriverNameRow): string {
   return details || suffix ? `${row.name} (${details}${suffix})` : row.name;
 }
 
+/** What the diesel driver picker shows, which is all a driver may read of their own row. */
+const DRIVER_PICKER_COLUMNS = "id, name, phone, place, is_active";
+
 // ─── GET ───
 
 export async function GET(req: Request) {
@@ -109,7 +113,12 @@ export async function GET(req: Request) {
     const authUser = await requireUserAuth();
 
     const { searchParams } = new URL(req.url);
-    const includeInactive = searchParams.get("include_inactive") === "true";
+    // A driver is offered themselves in the diesel form and never sees another
+    // driver (decision 0040). A login not linked to a driver gets an empty list.
+    const pickerOnly = authUser.role === "driver";
+    const own = pickerOnly ? await ownDriver(authUser.id) : null;
+    if (pickerOnly && !own) return apiSuccess({ data: [], total: 0 });
+    const includeInactive = !pickerOnly && searchParams.get("include_inactive") === "true";
     const page = Math.max(1, Number(searchParams.get("page")) || 1);
     const pageSize = Math.min(
       200,
@@ -122,19 +131,20 @@ export async function GET(req: Request) {
 
     let query = supabaseAdmin
       .from("drivers")
-      .select("*", { count: "exact" })
+      .select(pickerOnly ? DRIVER_PICKER_COLUMNS : "*", { count: "exact" })
       .order("is_active", { ascending: false })
       .order("name", { ascending: true });
 
+    if (own) query = query.eq("id", own.id);
     if (!includeInactive) {
       query = query.eq("is_active", true);
     }
 
     if (search) {
       const pattern = likeOrPattern(search);
-      query = query.or(
-        `name.ilike.${pattern},phone.ilike.${pattern},place.ilike.${pattern},dl_number.ilike.${pattern}`,
-      );
+      const fields = `name.ilike.${pattern},phone.ilike.${pattern},place.ilike.${pattern}`;
+      // Matching on a licence number would tell a driver whose it is.
+      query = query.or(pickerOnly ? fields : `${fields},dl_number.ilike.${pattern}`);
     }
 
     query = query.range(from, to);
@@ -145,16 +155,14 @@ export async function GET(req: Request) {
       return serverError(error);
     }
 
-    // The driver role uses this list to pick themselves or a colleague (the
-    // diesel-records driver picker, which shows phone as a disambiguator —
-    // see driver_picker_sheet.dart) but has no screen that shows a licence
-    // number, so dl_number is withheld from that role rather than handed out
-    // to every signed-in account regardless of what they actually need.
-    const rows = (data ?? []).map((row) =>
-      authUser.role === "driver" ? { ...row, dl_number: null } : row,
-    );
-
-    return apiSuccess({ data: rows, total: count ?? 0 });
+    // Admins, who manage logins, also learn which drivers have one.
+    if (!isAdmin(authUser.role)) return apiSuccess({ data: data ?? [], total: count ?? 0 });
+    const rows = (data ?? []) as unknown as { id: number }[];
+    const withLogin = await driversWithLogin(rows.map((row) => row.id));
+    return apiSuccess({
+      data: withLogin ? rows.map((row) => ({ ...row, has_login: withLogin.has(row.id) })) : rows,
+      total: count ?? 0,
+    });
   } catch (err: unknown) {
     return handleApiError(err);
   }
@@ -387,6 +395,12 @@ export async function PUT(req: Request) {
       // exists, and the exact-name and DL checks above cover the real risk.
     }
 
+    // Someone who has left must not keep their login, so it goes first: if it
+    // can't be turned off, nothing changes and the admin is told.
+    if (updatePayload.is_active === false && !(await setDriverLoginActive(id, false))) {
+      return apiError("Their app login couldn't be turned off, so nothing was changed. Try again.", 502);
+    }
+
     const { data: updatedDriver, error } = await supabaseAdmin
       .from("drivers")
       .update(updatePayload)
@@ -401,6 +415,8 @@ export async function PUT(req: Request) {
       return apiError("Driver not found", 404);
     }
 
+    const loginBack = updatePayload.is_active !== true || (await setDriverLoginActive(id, true));
+
     after(async () => {
       await logActivity({
         action: "UPDATE_DRIVER",
@@ -413,7 +429,10 @@ export async function PUT(req: Request) {
       });
     });
 
-    return apiSuccess({ driver: updatedDriver }, "Driver updated");
+    return apiSuccess(
+      { driver: updatedDriver },
+      loginBack ? "Driver updated" : "Driver updated, but their app login is still off",
+    );
   } catch (err: unknown) {
     return handleApiError(err);
   }
@@ -442,6 +461,7 @@ export async function DELETE(req: Request) {
       ["driver_shift_counts", "shift-count record(s)"],
       ["driver_pay_types", "pay-type record(s)"],
       ["driver_trip_counts", "trip-count record(s)"],
+      ["driver_logins", "app login(s)"],
     ];
 
     for (const [table, label] of dependentChecks) {

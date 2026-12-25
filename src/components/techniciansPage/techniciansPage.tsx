@@ -1,5 +1,6 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { specializationsList, techniciansList } from "@/store/lists";
 import { useStoredList } from "@/hooks/useStoredList";
@@ -10,6 +11,7 @@ import { css } from "styled-components";
 import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 
@@ -40,6 +42,7 @@ const DEFAULT_PAGE_SIZE = 10;
 
 export function TechniciansPage() {
   const { toast } = useOptionalToast();
+  const saved = useSavedToast();
   const { userRole, loading: authLoading } = useAuth();
   const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
@@ -121,6 +124,7 @@ export function TechniciansPage() {
       body: { id: tech.id, is_active: !tech.is_active },
     });
     if (!result.ok) return;
+    saved(tech.is_active ? "Marked not active" : "Marked active");
     // Technician pickers elsewhere load the list again.
     dispatch(techniciansList.clear());
     reload();
@@ -330,7 +334,7 @@ export function TechniciansPage() {
                     title={t.name}
                     lines={[
                       [t.location?.trim(), t.is_active ? null : "not active"].filter(Boolean).join(" · "),
-                      specialtiesLine(t.specializations) ? { content: specialtiesLine(t.specializations), tone: "primary" } : null,
+                      specialtiesLine(t.specializations),
                     ]}
                     callHref={telHref(t.phone)}
                     callLabel={t.name}
@@ -376,6 +380,17 @@ export function TechniciansPage() {
         confirmText="Delete"
         isLoading={remove.loading}
         error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords("mechanic", {
+              name: deleteTarget.name,
+              lines: [deleteTarget.location?.trim(), specialtiesLine(deleteTarget.specializations)],
+              text: "Only possible while no repair names them. Otherwise mark them not active.",
+            }),
+            initials: deleteTarget.name,
+            tone: deleteTarget.is_active ? "success" : "neutral",
+          }
+        }
       />
     </Box2>
   );

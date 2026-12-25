@@ -64,3 +64,34 @@ for (const [screen, viewport] of [
     expect([...seen]).toContain("signing-out");
   });
 }
+
+/**
+ * Not being able to ask is not being signed out: the network dropping, or the
+ * server failing, as someone comes back to the tab must leave them where they
+ * were.
+ */
+for (const [what, answer] of [
+  ["the network drops", (route: Route) => route.abort("internetdisconnected")],
+  ["the server errors", (route: Route) => route.fulfill({ status: 500, contentType: "application/json", body: "{}" })],
+] as const) {
+  test(`coming back to the tab when ${what} keeps the person signed in`, async ({ page }) => {
+    await page.clock.install();
+    await installSmokeMocks(page);
+    await page.goto("/admin/loans");
+    const heading = page.getByRole("heading", { name: "Loans", exact: true }).first();
+    await expect(heading).toBeVisible();
+
+    let asked = 0;
+    await page.route("**/api/auth/session", (route) => {
+      asked += 1;
+      return answer(route);
+    });
+    await page.clock.fastForward(20_000); // past the 15-second limit on re-checks
+    await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+
+    await expect.poll(() => asked).toBeGreaterThan(0);
+    await page.waitForTimeout(500);
+    expect(new URL(page.url()).pathname).toBe("/admin/loans");
+    await expect(heading).toBeVisible();
+  });
+}

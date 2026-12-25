@@ -1,6 +1,7 @@
 "use client";
 
 import { Alert } from "@ui/components/alert";
+import { tapArea } from "@ui/styles/mixins";
 import styled, { css } from "styled-components";
 import { ButtonBase } from "@ui/components/buttonBase";
 import { SelectTrigger } from "@ui/components/select";
@@ -75,6 +76,7 @@ export const Row = styled(Box)`
 `;
 
 export const Row2 = styled(ButtonBase)`
+  ${tapArea}
   display: flex;
   align-items: center;
   justify-content: center;

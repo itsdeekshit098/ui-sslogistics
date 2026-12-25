@@ -159,6 +159,29 @@ test.describe("Vehicles — documents (mocked API)", () => {
     await expect(end).toHaveText("15 Nov 2026");
   });
 
+  for (const [label, key] of [["Permit", "permit"], ["Pollution (PUC)", "pollution"], ["Road Tax", "tax"]] as const) {
+    test(`${label} takes dates once its file is there, and loses them with it`, async ({ page }) => {
+      const { vehicles, mocks } = await openVehiclesPage(page);
+      await vehicles.openDocuments(SEEDED.deletable.id);
+      await expect(vehicles.dateInputs(label).first()).toBeDisabled();
+      await vehicles.uploadDocument(label, PNG);
+      await pickDate(page, vehicles.dateInputs(label).nth(0), "2025-11-16");
+      await pickDate(page, vehicles.dateInputs(label).nth(1), "2026-11-15");
+      await expect.poll(() => mocks.vehicles.get(SEEDED.deletable.id)?.[`${key}_end_date`]).toBe("2026-11-15");
+
+      await vehicles.deleteDocument(label);
+      await expect(vehicles.dateInputs(label).nth(1)).toHaveText("Select date");
+      expect(mocks.vehicles.get(SEEDED.deletable.id)?.[`${key}_end_date`]).toBeNull();
+    });
+  }
+
+  test("the RC has no dates", async ({ page }) => {
+    const { vehicles } = await openVehiclesPage(page);
+    await vehicles.openDocuments(SEEDED.deletable.id);
+    await expect(vehicles.docCard("Registration (RC)")).toBeVisible();
+    await expect(vehicles.dateInputs("Registration (RC)")).toHaveCount(0);
+  });
+
   test("an end date before the start date is refused and the field goes back", async ({ page }) => {
     const { vehicles } = await openVehiclesPage(page);
     await vehicles.openDocuments(SEEDED.deletable.id);

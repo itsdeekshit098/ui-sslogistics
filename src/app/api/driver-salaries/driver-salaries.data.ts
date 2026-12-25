@@ -21,6 +21,7 @@ import {
   daysInMonth,
   elapsedDays,
   payTypeForMonth,
+  roundToPaise,
   salaryForMonth,
   sumLiveEntries,
   totalsFor,
@@ -164,7 +165,7 @@ function buildRow(
   isSettled: boolean,
 ): SalaryRow {
   const { payType, ratePerTrip } = payTypeForMonth(payTypeRows, month);
-  const { advances, deductions } = sumLiveEntries(entries);
+  const { advances, deductions, owed_from_last_month } = sumLiveEntries(entries);
   const absentDays = attendance?.totals.absent ?? 0;
   const leaveDays = attendance?.totals.leave ?? 0;
   const holidayDays = attendance?.totals.holiday ?? 0;
@@ -184,13 +185,20 @@ function buildRow(
     unmarked_days: unmarkedDays,
     advances,
     deductions,
+    owed_from_last_month,
     carry_forward_in: carryForwardIn(entries),
     is_settled: isSettled,
   };
 
   if (payType === "PER_TRIP") {
     const tripCount = tripCountForMonth(tripCountRows, month);
-    const pay = computePerTripPay({ ratePerTrip, tripCount, advances, deductions });
+    const pay = computePerTripPay({
+      ratePerTrip,
+      tripCount,
+      advances,
+      deductions,
+      owedFromLastMonth: owed_from_last_month,
+    });
     return {
       ...base,
       monthly_salary: null,
@@ -212,6 +220,7 @@ function buildRow(
     leaveDays,
     advances,
     deductions,
+    owedFromLastMonth: owed_from_last_month,
   });
   return {
     ...base,
@@ -451,7 +460,7 @@ export async function loadDriverSalary(
     net_pay_computed: Number(settlementRow.net_pay_computed),
     amount_paid: Number(settlementRow.amount_paid),
     note: settlementRow.note,
-    carry_forward: Number(settlementRow.amount_paid) - Number(settlementRow.net_pay_computed),
+    carry_forward: roundToPaise(Number(settlementRow.amount_paid) - Number(settlementRow.net_pay_computed)),
     carry_forward_entry_id: settlementRow.carry_forward_entry_id,
     created_at: settlementRow.created_at,
   };

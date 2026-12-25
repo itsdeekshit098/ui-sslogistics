@@ -8,6 +8,7 @@ vi.mock("@/lib/systemSettings", () => ({
   getMaintenanceStatus: async () => ({ maintenanceMode: false, message: null }),
 }));
 
+import { AuthUnavailableError } from "@/lib/authOutage";
 import { updateSession } from "@/utils/supabase/middleware";
 
 beforeEach(() => {
@@ -35,5 +36,22 @@ describe("a signed-out visit to an admin page", () => {
     const to = new URL(res.headers.get("location")!);
     expect(to.pathname).toBe("/login");
     expect(to.search).toBe("");
+  });
+});
+
+describe("when Supabase can't be reached", () => {
+  beforeEach(() => {
+    getCachedUser.mockRejectedValue(new AuthUnavailableError());
+  });
+
+  it("refuses an API call without calling the session dead", async () => {
+    const res = await open("/api/vehicles", "sb-abc-auth-token=live");
+    expect(res.status).toBe(503);
+    expect((await res.json()).code).toBe("AUTH_UNAVAILABLE");
+  });
+
+  it("still never opens an admin page, and does not claim the session ended", async () => {
+    const to = new URL((await open("/admin/loans", "sb-abc-auth-token=live")).headers.get("location")!);
+    expect(to.pathname + to.search).toBe("/login");
   });
 });

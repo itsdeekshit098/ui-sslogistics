@@ -3,6 +3,7 @@
 import { PasswordInput } from "@ui/components/passwordInput";
 import React, { useState, useEffect } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { useLoadData } from "@/hooks/useLoadData";
 import { ShieldOffIcon, ShieldCheckIcon, ChevronDownIcon, ChevronRightIcon, LogOutIcon, KeyRoundIcon } from "@ui/icons";
 import { lazyModal } from "@/lib/lazyModal";
@@ -85,6 +86,7 @@ export function SessionsPage() {
   // Confirmation modal state
   const [actionTarget, setActionTarget] = useState<SessionUser | null>(null);
   const [actionType, setActionType] = useState<ActionType>("ban");
+  const saved = useSavedToast();
   const [actionLoading, setActionLoading] = useState(false);
 
   // Password reset state
@@ -156,6 +158,7 @@ export function SessionsPage() {
       setActionError(result.error);
       return;
     }
+    saved(actionType === "resetPassword" ? "Password changed" : actionType === "revoke" ? "Signed out everywhere" : actionType === "ban" ? "Sign-in blocked" : "Sign-in allowed");
     fetchUsers();
     closeAction();
   };

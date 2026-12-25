@@ -1,10 +1,11 @@
 import { tripInputProblem, validateCostItems } from "@/app/api/external-trips/trip.utils";
 import { parseId } from "@/app/api/loans/loans.utils";
+import { checkClashes } from "./trip-clash.utils";
 import { after } from "next/server";
 import { parsePageParams } from "@/lib/pagination";
 import { todayInIndia } from "@/lib/dateOnly";
 import { supabaseAdmin } from "@/lib/supabase";
-import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
+import { requireAdminAuth, requireStrictAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { likeOrPattern } from "@/lib/escapeLike";
@@ -30,7 +31,8 @@ function todayStr(): string {
 
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    // Not drivers: customer phones, costs and profit, and no driver screen reads it.
+    await requireAdminAuth();
 
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status");
@@ -275,6 +277,18 @@ export async function POST(req: Request) {
       return apiError("Notes must be 500 characters or fewer", 400);
     }
 
+    // Asked last, once the rest of the booking is known to be good.
+    const { refusal, bookedOver } = await checkClashes(
+      {
+        vehicleId: body.vehicle_id ? Number(body.vehicle_id) : null,
+        driverId: body.driver_id ? Number(body.driver_id) : null,
+        startDate: body.start_date,
+        endDate: body.end_date || null,
+      },
+      body,
+    );
+    if (refusal) return refusal;
+
     const insertPayload = {
       customer_name: customerName,
       customer_phone: customerPhone || null,
@@ -318,6 +332,7 @@ export async function POST(req: Request) {
         details: {
           vehicle_type: insertPayload.vehicle_type,
           start_date: insertPayload.start_date,
+          ...(bookedOver.length > 0 ? { double_booked_with: bookedOver } : {}),
         },
       });
     });
@@ -345,7 +360,7 @@ export async function PUT(req: Request) {
 
     const { data: existing, error: existingErr } = await supabaseAdmin
       .from("trip_bookings")
-      .select("id, status, vehicle_type, start_date, end_date, driver_id")
+      .select("id, status, vehicle_type, start_date, end_date, vehicle_id, driver_id")
       .eq("id", Number(id))
       .single();
 
@@ -549,6 +564,30 @@ export async function PUT(req: Request) {
       }
     }
 
+    // Asks only about what this edit changes: a new phone number on a trip
+    // booked twice on purpose must not ask again, nor must giving it a driver
+    // ask about its vehicle. New days ask about both.
+    let bookedOver: number[] = [];
+    if (existing.status === "confirmed" && updatePayload.status === undefined) {
+      const vehicleId = (fields.vehicle_id !== undefined ? updatePayload.vehicle_id : existing.vehicle_id) as number | null;
+      const driverId = (fields.driver_id !== undefined ? updatePayload.driver_id : existing.driver_id) as number | null;
+      const startDate = (updatePayload.start_date ?? existing.start_date) as string;
+      const endDate = (fields.end_date !== undefined ? updatePayload.end_date : existing.end_date) as string | null;
+      const newDays = startDate !== existing.start_date || endDate !== existing.end_date;
+      const check = await checkClashes(
+        {
+          vehicleId: newDays || vehicleId !== existing.vehicle_id ? vehicleId : null,
+          driverId: newDays || driverId !== existing.driver_id ? driverId : null,
+          startDate,
+          endDate,
+          exceptId: existing.id,
+        },
+        fields,
+      );
+      if (check.refusal) return check.refusal;
+      bookedOver = check.bookedOver;
+    }
+
     const { data: updated, error } = await supabaseAdmin
       .from("trip_bookings")
       .update(updatePayload)
@@ -568,7 +607,7 @@ export async function PUT(req: Request) {
         userDisplayName: authUser.displayName,
         tableName: "trip_bookings",
         recordId: Number(id),
-        details: updatePayload,
+        details: bookedOver.length > 0 ? { ...updatePayload, double_booked_with: bookedOver } : updatePayload,
       });
     });
 

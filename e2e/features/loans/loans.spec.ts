@@ -213,7 +213,7 @@ test.describe("Loan detail — payments and reversal", () => {
     await expect(page.getByText("₹80,000").first()).toBeVisible(); // back to full outstanding
   });
 
-  test("on a phone: Record payment in the top bar pays the next EMI, and a tap on the payment reverses it", async ({
+  test("on a phone: Record payment in the top bar pays the next EMI, and a tap on the payment undoes it", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -236,10 +236,104 @@ test.describe("Loan detail — payments and reversal", () => {
 
     await page.getByRole("radio", { name: /Payments/ }).click();
     await page.locator("[data-testid^='payment-']").first().click();
-    await page.getByRole("menuitem", { name: "Reverse" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Reverse", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Reverse Payment" })).toBeHidden();
+    await page.getByRole("menuitem", { name: "Undo payment" }).click();
+    const undo = page.getByRole("dialog", { name: "Undo this payment?" });
+    await expect(undo.getByTestId("confirm-record")).toContainText("₹20,000 · EMI 1");
+    await expect(undo).toContainText("EMI 1 becomes unpaid");
+    await undo.getByRole("button", { name: "Keep it" }).click();
+    await expect(undo).toBeHidden();
+    await expect(outstanding.getByText("₹60,000")).toBeVisible();
+
+    await page.locator("[data-testid^='payment-']").first().click();
+    await page.getByRole("menuitem", { name: "Undo payment" }).click();
+    await undo.getByRole("button", { name: "Undo payment" }).click();
+    await expect(undo).toBeHidden();
+    await expect(page.getByText("Undone", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Revers/)).toHaveCount(0);
     await expect(outstanding.getByText("₹80,000")).toBeVisible();
+  });
+
+  test("Foreclose closes the loan at the lender's figure, and reversing it reopens the loan", async ({ page }) => {
+    await page.goto(`/admin/loans/${loanId}`);
+    await page.getByRole("button", { name: "Foreclose" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText("This closes the loan. The 4 unpaid EMIs stop. Ask the bank to stop the auto debit too.")).toBeVisible();
+    await expect(dialog.getByLabel("Amount")).toHaveValue("80000");
+    await dialog.getByLabel("Amount").fill("75500.50");
+    // Two quick presses still make one payment.
+    await dialog.getByRole("button", { name: "Pay and close loan" }).dblclick();
+    await expect(dialog).toHaveCount(0);
+    expect(mocks.payloads.filter((p) => p.method === "POST" && p.url.endsWith("/payments"))).toHaveLength(1);
+
+    await expect(page.getByText("Foreclosed", { exact: true })).toBeVisible();
+    await expect(page.getByText("Final payment")).toBeVisible();
+    await expect(page.getByText("₹75,500.50").first()).toBeVisible();
+    await expect(page.getByText(/^Closed on /)).toBeVisible();
+    await expect(page.getByText("Outstanding", { exact: true })).toHaveCount(0);
+    for (const name of ["Mark Paid", "Bounced", "Prepayment", "Charge", "Foreclose"]) {
+      await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+    }
+    await expect(page.getByText("Stopped")).toHaveCount(4);
+
+    await page.getByRole("tab", { name: "Payments" }).click();
+    await page.getByRole("button", { name: "Reverse" }).click();
+    await expect(dialog.getByText(/becomes active again/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Reverse", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Foreclose" })).toBeVisible();
+    await expect(page.getByText("₹80,000").first()).toBeVisible();
+  });
+
+  test("on a phone: Foreclose is in the menu, and the closed loan offers nothing to pay", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(`/admin/loans/${loanId}`);
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "Foreclose" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByText(/The 4 unpaid EMIs stop/)).toBeVisible();
+    await dialog.getByRole("button", { name: "Pay and close loan" }).click();
+
+    const hero = page.getByTestId("loan-outstanding");
+    await expect(hero.getByText("Foreclosed")).toBeVisible();
+    await expect(hero.getByText("Final payment")).toBeVisible();
+    await expect(hero.getByText("₹80,000")).toBeVisible();
+    await expect(hero.getByText("Closed on")).toBeVisible();
+    await expect(page.getByText("Left to pay")).toHaveCount(0);
+    await expect(page.getByTestId("loan-record-payment")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "More actions" })).toHaveCount(0);
+    await expect(page.getByTestId("installment-1")).toContainText("Stopped");
+  });
+
+  test("on a phone: a closed loan leaves the list for the Closed loans row", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await apiFetch(page, `/api/loans/${loanId}/payments`, {
+      method: "POST",
+      data: { payment_type: "FORECLOSURE", amount: 100, paid_on: "2026-03-01" },
+    });
+    await page.goto("/admin/loans");
+    const row = page.getByTestId("loans-closed-row");
+    await expect(row).toContainText("1");
+    await expect(page.getByText("No active loans")).toBeVisible();
+    await row.click();
+    await expect(page.getByText("Mock Lender Finance").first()).toBeVisible();
+    await page.getByTestId("loans-back-to-active").click();
+    await expect(row).toBeVisible();
+  });
+
+  test("the status filter finds foreclosed loans", async ({ page }) => {
+    await apiFetch(page, `/api/loans/${loanId}/payments`, {
+      method: "POST",
+      data: { payment_type: "FORECLOSURE", amount: 100, paid_on: "2026-03-01" },
+    });
+    await page.goto("/admin/loans");
+    await page.getByRole("button", { name: "Filters" }).click();
+    const drawer = page.getByRole("dialog", { name: "Filters" });
+    await drawer.getByLabel("Status").click();
+    await page.getByRole("option", { name: "Foreclosed" }).click();
+    const request = page.waitForRequest((r) => r.url().includes("status=FORECLOSED"));
+    await drawer.getByRole("button", { name: "Apply Filters" }).click();
+    await request;
+    await expect(page.getByRole("row", { name: /Mock Pay Loan/ })).toContainText("Foreclosed");
+    await expect(page.getByRole("row", { name: /Mock Pay Loan/ })).toContainText("₹0");
   });
 
   test(

@@ -269,7 +269,7 @@ test.describe("Salaries page with fully mocked API responses", () => {
     expect(mocks.payloads.some(({ url }) => url === `/api/driver-salaries/${DRIVER_ID}/settle`)).toBe(false);
 
     await page.getByLabel(/Amount actually paid/).fill("27000");
-    await expect(page.getByText(/paying ₹1,000 less than owed/i)).toBeVisible();
+    await expect(page.getByText(/paying ₹1,000 less than owed — that will be added to/i)).toBeVisible();
     await page.getByLabel("Note (optional)").fill("Mock short payment");
     await page.getByRole("button", { name: "Confirm paid" }).click();
     await expect(page.getByText("✓ Paid")).toBeVisible();
@@ -335,9 +335,11 @@ test.describe("Salaries page with fully mocked API responses", () => {
   });
 
   test("shows and retries a driver-detail load error", async ({ page }) => {
-    const mocks = await openSalaryPage(page, { failDetailOnce: true });
+    const server = { failDetail: true };
+    const mocks = await openSalaryPage(page, server);
     await visibleDriverName(page, "Ravi Kumar").click();
     await expect(page.getByText("Mock driver detail error")).toBeVisible();
+    server.failDetail = false;
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("heading", { name: "Ravi Kumar" })).toBeVisible();
     assertApiCallsAreMocked(mocks);

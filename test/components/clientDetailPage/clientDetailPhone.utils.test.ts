@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { balanceBadge, entryDate, entryLine, entryTitle, signedAmount } from "@/components/clientDetailPage/clientDetailPhone.utils";
-import type { LedgerEntry } from "@/components/clientsPage/clientsPage.types";
+import { balanceBadge, clientCall, entryDate, entryLine, entryTitle, signedAmount, undoClientEntryWords } from "@/components/clientDetailPage/clientDetailPhone.utils";
+import type { Client, LedgerEntry } from "@/components/clientsPage/clientsPage.types";
 
 const TODAY = "2026-12-04";
 
@@ -17,8 +17,8 @@ describe("entryTitle", () => {
     expect(entryTitle(entry({ invoice_no: "INV-1042" }))).toBe("Bill INV-1042");
     expect(entryTitle(entry({ entry_type: "PAYMENT", direction: "CREDIT" }))).toBe("Payment");
     expect(entryTitle(entry({ entry_type: "OPENING" }))).toBe("Opening balance");
-    expect(entryTitle(entry({ is_reversal: true, direction: "CREDIT" }))).toBe("Reversal of bill");
-    expect(entryTitle(entry({ is_reversal: true, entry_type: "ADJUSTMENT" }))).toBe("Reversal");
+    expect(entryTitle(entry({ is_reversal: true, direction: "CREDIT" }))).toBe("Undo of bill");
+    expect(entryTitle(entry({ is_reversal: true, entry_type: "ADJUSTMENT" }))).toBe("Undo of an entry");
   });
 });
 
@@ -45,5 +45,38 @@ describe("signedAmount and balanceBadge", () => {
     expect(balanceBadge(185000, 0).label).toBe("Owes money");
     expect(balanceBadge(0, 10000).label).toBe("Advance held");
     expect(balanceBadge(0, 0).label).toBe("Settled up");
+  });
+});
+
+describe("clientCall", () => {
+  const company = { name: "Vasavi Infra", party_kind: "COMPANY" as const, entities: null };
+  const person = (name: string, phone: string | null, is_primary = false) => ({ name, phone, is_primary });
+  it("rings the main contact, or the only one", () => {
+    expect(clientCall(company, [person("A", "9000000001"), person("B", "90000 00002", true)])).toEqual({ name: "B", href: "tel:9000000002" });
+    expect(clientCall(company, [person("A", "9000000001")])).toEqual({ name: "A", href: "tel:9000000001" });
+  });
+  it("has no button without a number, or when no contact is the main one", () => {
+    expect(clientCall(company, [])).toBeNull();
+    expect(clientCall(company, [person("A", null, true), person("B", "9000000001")])).toBeNull();
+    expect(clientCall(company, [person("A", "9000000001"), person("B", "9000000002")])).toBeNull();
+  });
+  it("rings an individual client themselves", () => {
+    const entities = { phone: "9000000003" } as Client["entities"];
+    expect(clientCall({ name: "Ravi", party_kind: "INDIVIDUAL", entities }, [])).toEqual({ name: "Ravi", href: "tel:9000000003" });
+  });
+});
+
+describe("undoClientEntryWords", () => {
+  it("takes a bill off what they owe, and puts a payment back", () => {
+    expect(undoClientEntryWords(entry({ invoice_no: "INV-1042" }), "Infosys", TODAY)).toEqual({
+      title: "Undo this bill?",
+      name: "₹85,000 · Bill INV-1042",
+      lines: ["Infosys", "28 Nov"],
+      text: "The ₹85,000 comes off what they owe. The entry stays in the list, crossed out.",
+      confirmText: "Undo bill",
+    });
+    const payment = undoClientEntryWords(entry({ entry_type: "PAYMENT", direction: "CREDIT" }), "Infosys", TODAY);
+    expect(payment.confirmText).toBe("Undo payment");
+    expect(payment.text).toMatch(/^The ₹85,000 goes back to what they owe\./);
   });
 });

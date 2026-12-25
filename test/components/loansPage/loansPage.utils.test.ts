@@ -6,7 +6,12 @@ import {
   relativeDueLabel,
   installmentStatusVariant,
   progressPercent,
+  closingPayment,
+  foreclosureNotice,
+  CLOSED_LOANS,
+  loanStatusParam,
 } from "@/components/loansPage/loansPage.utils";
+import type { LoanPayment } from "@/components/loansPage/loansPage.types";
 
 describe("monthBounds", () => {
   it("returns the first and last day of the month", () => {
@@ -105,5 +110,45 @@ describe("progressPercent", () => {
 
   it("caps at 100 even if paid somehow exceeds total", () => {
     expect(progressPercent(5, 3)).toBe(100);
+  });
+});
+
+describe("closingPayment", () => {
+  const pay = (id: number, over: Partial<LoanPayment> = {}) =>
+    ({ id, payment_type: "FORECLOSURE", is_reversed: false, is_reversal: false, ...over }) as LoanPayment;
+
+  it("is the newest foreclosure that still stands", () => {
+    expect(closingPayment([pay(3), pay(8), pay(5)])?.id).toBe(8);
+    expect(closingPayment([pay(9, { is_reversal: true }), pay(8, { is_reversed: true }), pay(5)])?.id).toBe(5);
+  });
+
+  it("is null without one", () => {
+    expect(closingPayment([])).toBeNull();
+    expect(closingPayment([pay(1, { payment_type: "PREPAYMENT" })])).toBeNull();
+  });
+});
+
+describe("foreclosureNotice", () => {
+  it("counts the EMIs that stop", () => {
+    expect(foreclosureNotice(33)).toBe(
+      "This closes the loan. The 33 unpaid EMIs stop. Ask the bank to stop the auto debit too.",
+    );
+    expect(foreclosureNotice(1)).toContain("The 1 unpaid EMI stops.");
+    expect(foreclosureNotice(0)).toBe("This closes the loan. Ask the bank to stop the auto debit too.");
+  });
+});
+
+describe("loanStatusParam", () => {
+  it("lists every loan on desktop, and only the running ones on a phone", () => {
+    expect(loanStatusParam("", false, false)).toBe("");
+    expect(loanStatusParam("", true, false)).toBe("ACTIVE");
+  });
+  it("searches every loan on a phone", () => {
+    expect(loanStatusParam("", true, true)).toBe("");
+  });
+  it("keeps a picked status", () => {
+    expect(loanStatusParam(CLOSED_LOANS, true, false)).toBe("CLOSED,FORECLOSED");
+    expect(loanStatusParam("ALL", true, false)).toBe("");
+    expect(loanStatusParam("CLOSED", false, false)).toBe("CLOSED");
   });
 });

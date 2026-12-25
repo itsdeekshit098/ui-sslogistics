@@ -1,11 +1,13 @@
 "use client";
 
 import { keepParts } from "@ui/utils/keepParts";
-import { AlertTriangleIcon, ClockIcon, FileTextIcon, WalletIcon } from "@ui/icons";
+import { AlertTriangleIcon, XCircleIcon, CheckCircleIcon, ClockIcon, FileTextIcon, MoreHorizontalIcon, PencilIcon, PhoneIcon, Trash2Icon, WalletIcon } from "@ui/icons";
 import { ActionBar } from "@ui/mobile/actionBar";
 import { RecordHero } from "@ui/mobile/recordHero";
 import { todayInIndia } from "@/lib/dateOnly";
 import { LATE_PAYER_DAYS } from "@/components/clientsPage/clientsPage.utils";
+import { Menu } from "@ui/components/menu";
+import { PhoneBarButton } from "@ui/components/floatingActionButton";
 import { Badge } from "@ui/components/badge";
 import { Button } from "@ui/components/button";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
@@ -13,7 +15,7 @@ import { Money } from "@ui/components/money";
 import { Skeleton } from "@ui/components/skeleton";
 import { labelFromCode, formatCurrency } from "@/lib/format";
 import { RowsSkeleton } from "@/components/rowsSkeleton";
-import type { Client, ClientBalance, LedgerEntry } from "@/components/clientsPage/clientsPage.types";
+import type { Client, ClientBalance, ClientContact, LedgerEntry } from "@/components/clientsPage/clientsPage.types";
 import {
   Amount,
   Head,
@@ -29,47 +31,106 @@ import {
   Sub,
   Title,
 } from "@/components/phoneDetail";
-import { balanceBadge, daysSince, entryDate, entryLine, entryTitle, signedAmount } from "./clientDetailPhone.utils";
-import { TitleRow } from "./clientDetailPhone.styled";
+import { balanceBadge, clientCall, daysSince, entryDate, entryLine, entryTitle, signedAmount } from "./clientDetailPhone.utils";
+import { CallButton, HeadWithCall, TitleRow } from "./clientDetailPhone.styled";
 
 type ClientProfile = Omit<Client, "balance" | "deployment_mix">;
 
 /**
  * The top of a client's page on a phone: what kind of client and whether they
- * owe money, the name, then one panel with the balance and the two things
+ * owe money, the name with a button to call the main contact, then one panel with the balance and the two things
  * done most here, adding a bill and recording a payment.
  */
 export function ClientDetailPhoneHead({
   client,
+  contacts,
   balance,
   sub,
   canManage,
   refreshing,
   onAdd,
+  menu,
 }: {
   client: ClientProfile;
+  contacts: ClientContact[];
   balance: ClientBalance | null;
   sub: string;
   canManage: boolean;
   refreshing: boolean;
   onAdd: (kind: "BILL" | "PAYMENT") => void;
+  /** What "⋯" can do; the page does the work. */
+  menu: {
+    /** Why the client can't be deleted, from the server; null when they can. */
+    deleteBlock: string | null;
+    onEdit: () => void;
+    onToggleActive: () => void;
+    onDelete: () => void;
+  };
 }) {
   const outstanding = Number(balance?.outstanding ?? 0);
   const advance = Number(balance?.advance_amount ?? 0);
   const status = balanceBadge(outstanding, advance);
   const inactiveReason = client.is_active ? undefined : "This client is inactive. Mark it active to add entries.";
+  const call = clientCall(client, contacts);
   const today = todayInIndia();
   const lastPaid = balance?.last_payment_date ?? null;
   const gap = lastPaid ? daysSince(lastPaid, today) : null;
   const late = outstanding > 0.004 && (lastPaid == null || (gap ?? 0) > LATE_PAYER_DAYS);
   return (
     <>
-      <Head>
-        <Name level={2}>{client.name}</Name>
-        <Sub>
-          {keepParts([labelFromCode(client.client_type), sub, client.is_active ? null : "not active"].filter(Boolean).join(" · "))}
-        </Sub>
-      </Head>
+      {canManage && (
+        <Menu
+          label={client.name}
+          description={outstanding > 0.004 ? `Owes ${formatCurrency(outstanding)}` : advance > 0.004 ? `Advance ${formatCurrency(advance)}` : "Settled"}
+          trigger={(props) => <PhoneBarButton {...props} label="More actions" icon={<MoreHorizontalIcon size={22} />} testId="client-more" />}
+          items={[
+            {
+              key: "edit",
+              label: "Edit details",
+              description: "Name, GST, address, bank account",
+              icon: <PencilIcon size={20} />,
+              onSelect: menu.onEdit,
+            },
+            client.is_active
+              ? {
+                  key: "active",
+                  label: "Mark not active",
+                  description: "No new bills or payments. The statement stays.",
+                  icon: <XCircleIcon size={20} />,
+                  onSelect: menu.onToggleActive,
+                }
+              : {
+                  key: "active",
+                  label: "Mark active",
+                  description: "Bills and payments can be added again.",
+                  icon: <CheckCircleIcon size={20} />,
+                  onSelect: menu.onToggleActive,
+                },
+            {
+              key: "delete",
+              label: "Delete client",
+              icon: <Trash2Icon size={20} />,
+              tone: "danger",
+              disabled: menu.deleteBlock !== null,
+              disabledReason: menu.deleteBlock ?? undefined,
+              onSelect: menu.onDelete,
+            },
+          ]}
+        />
+      )}
+      <HeadWithCall>
+        <Head>
+          <Name level={2}>{client.name}</Name>
+          <Sub>
+            {keepParts([labelFromCode(client.client_type), sub, client.is_active ? null : "not active"].filter(Boolean).join(" · "))}
+          </Sub>
+        </Head>
+        {call && (
+          <CallButton href={call.href} aria-label={`Call ${call.name}`} data-testid="client-call">
+            <PhoneIcon size={20} />
+          </CallButton>
+        )}
+      </HeadWithCall>
       <LoadingOverlay busy={refreshing}>
         <RecordHero
           testId="client-balance"
@@ -124,7 +185,7 @@ export function ClientEntryPhoneRow({ entry, today }: { entry: LedgerEntry; toda
         </TitleRow>
         <Line>{entryLine(entry, today)}</Line>
         <Line>
-          {entry.is_reversed ? "Reversed" : `Balance ${formatCurrency(entry.running_balance)}`}
+          {entry.is_reversed ? "Undone" : `Balance ${formatCurrency(entry.running_balance)}`}
           {entry.attachment_count > 0 ? ` · ${entry.attachment_count} ${entry.attachment_count === 1 ? "proof" : "proofs"}` : ""}
         </Line>
       </Main>

@@ -2,6 +2,32 @@
 
 Changes to `src/ui`, newest first. What a user sees is in [docs/CHANGELOG.md](../../docs/CHANGELOG.md); how to use the library is in [docs/ui/README.md](../../docs/ui/README.md).
 
+## 2026-12-25 — Phone pickers
+
+- **Added:** `RangeCalendar` and `DateRangeField` (`mobile/`): a first and last day chosen in one calendar.
+- **Added:** `selected` on `ListRow`: the row is a radio button with a round tick. Put the rows in a `role="radiogroup"`.
+- **Added:** `description` on `Menu` (under the phone sheet's title) and on each item.
+- **Changed:** on a phone, a disabled menu item greys its icon and name but not the reason under it.
+
+## 2026-12-25 — A clearer confirm on a phone
+
+- **Added:** `phone` on `ConfirmModal`: on a phone it draws the record as a card (`name`, `lines`, `icon` or `initials`), an optional `warning`, what will happen, then "Keep it" and a red button with `confirmText`. Wider screens keep their own dialog, and without `phone` nothing changes. Its story is in the gallery's Phone group.
+
+## 2026-12-24 — A darker faint grey
+
+- **Changed:** `--m-text-tertiary` is `#5f6980` in light mode (was `#7a849c`), so small text reaches 4.5:1 on a card and on the page's grey. Dark mode keeps its own value.
+
+## 2026-12-23 — Waiting counts and a figure in a form's foot
+
+- **Added:** `countTone: "warning"` on a `SegmentedControl` item draws its count as a small yellow badge.
+- **Added:** `tapArea` in `styles/mixins`: a 44px touch area on phones around a control drawn smaller. `Button`, `SegmentedControl`, `FilterChips`, the top-bar action and a card's "⋯" use it.
+- **Added:** `summary` and `detail` on `ModalFooter`: a figure beside the button that stays in view while the form scrolls.
+
+## 2026-12-23 — One × in a search field
+
+- **Changed:** `StatTiles` with one tile gives it the full width.
+- **Fixed:** a `clearable` `Input` with `type="search"` hides the browser's own × beside ours.
+
 ## 2026-12-10 — Review fixes
 
 - **Fixed:** after a refused save, a `Modal` scrolls to the highest invalid field on screen, not the first in the markup (a phone sheet may reorder its sections).

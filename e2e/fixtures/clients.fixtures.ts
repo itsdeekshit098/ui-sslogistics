@@ -6,6 +6,7 @@ import type {
   ClientDeployment,
   LedgerEntry,
 } from "@/components/clientsPage/clientsPage.types";
+import { deleteBlock } from "@/app/api/clients/clientDelete.utils";
 import { successfulJson } from "./mockEnvelope";
 
 export const CLIENT_ID = 501;
@@ -405,6 +406,7 @@ export async function installClientsMocks(page: Page): Promise<MockApi> {
             contacts,
             deployments,
             fleet_mix: fleetMix,
+            delete_block: deleteBlock({ entries: (store.entries.get(client.id) ?? []).length, contacts: contacts.length, vehicles: deployments.length }),
           }),
         ),
       });

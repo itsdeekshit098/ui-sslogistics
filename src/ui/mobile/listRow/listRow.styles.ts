@@ -1,10 +1,10 @@
 import styled, { css } from "styled-components";
-import { color, phone, phoneType } from "../../tokens/tokens";
+import { color, palette, phone, phoneType } from "../../tokens/tokens";
 import { toneColors } from "../../styles/tone";
 import { focusRing, phoneText } from "../../styles/mixins";
 import type { ListRowLineTone } from "./listRow.types";
 
-export const Root = styled.div<{ $bare: boolean; $menu?: boolean; $disabled: boolean }>`
+export const Root = styled.div<{ $bare: boolean; $menu?: boolean; $disabled: boolean; $selected?: boolean }>`
   @layer ui {
     position: relative;
     display: flex;
@@ -38,6 +38,11 @@ export const Root = styled.div<{ $bare: boolean; $menu?: boolean; $disabled: boo
       css`
         opacity: 0.55;
         pointer-events: none;
+      `}
+    ${(p) =>
+      p.$selected &&
+      css`
+        background-color: ${toneColors.primary.subtle};
       `}
   }
 `;
@@ -162,6 +167,22 @@ export const Chevron = styled.span`
     display: flex;
     flex: none;
     color: ${phone.textTertiary};
+  }
+`;
+
+/** The round tick of a row that is one choice of a list. */
+export const Tick = styled.span<{ $on: boolean }>`
+  @layer ui {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border: 2px solid ${(p) => (p.$on ? color.primary : color.input)};
+    border-radius: ${phone.radiusPill};
+    background-color: ${(p) => (p.$on ? color.primary : "transparent")};
+    color: ${palette.white};
   }
 `;
 

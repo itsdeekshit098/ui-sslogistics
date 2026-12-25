@@ -4,7 +4,7 @@ import { keyframes } from "styled-components";
 import { color, fontSize, fontWeight, motion, phone, phoneType, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
 import { toneColors, type Tone } from "../../styles/tone";
-import { locked } from "../../styles/mixins";
+import { locked, phoneText } from "../../styles/mixins";
 import { sheetBackdropMotion, sheetPanelMotion, sheetTiming } from "../../styles/sheetMotion";
 
 /*
@@ -201,6 +201,12 @@ export const CloseButton = styled.button`
       border-radius: 50%;
       background-color: ${color.card};
       opacity: 1;
+      /* 40px to look at, 44px to touch. */
+      &::after {
+        content: "";
+        position: absolute;
+        inset: -0.125rem;
+      }
       & svg {
         width: 1.25rem;
         height: 1.25rem;
@@ -344,6 +350,35 @@ export const FooterStart = styled.div`
     align-items: center;
     gap: ${space[2]};
     margin-right: auto;
+  `)}
+`;
+
+/** A live figure on the left of the footer, sharing the width with the button on a phone. */
+export const FooterSummary = styled.div`
+  ${locked(css`
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    margin-right: auto;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  `)}
+`;
+
+export const FooterHeadline = styled.span`
+  ${locked(css`
+    ${phoneText(phoneType.row)}
+    font-weight: 700;
+    color: ${color.foreground};
+  `)}
+`;
+
+export const FooterDetail = styled.span`
+  ${locked(css`
+    ${phoneText(phoneType.small)}
+    font-weight: ${fontWeight.normal};
+    color: ${color.mutedForeground};
   `)}
 `;
 

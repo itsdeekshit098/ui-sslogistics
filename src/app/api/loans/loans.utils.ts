@@ -92,6 +92,15 @@ export const INSTALLMENT_MANUAL_STATUSES = ["WAIVED", "BOUNCED"] as const;
 
 export const LOAN_NOTES_MAX_LENGTH = 500;
 
+/** Shown when sql/55 has not been applied: there is no safe way to do it in two writes. */
+export const FORECLOSURE_NOT_SET_UP =
+  "Foreclosing needs a database update that hasn't been applied yet. Nothing was saved.";
+
+/** True when a database function the route calls does not exist yet. */
+export function isMissingFunction(error: { code?: string } | null | undefined): boolean {
+  return error?.code === "PGRST202" || error?.code === "42883";
+}
+
 /**
  * Validates a YYYY-MM-DD string and rejects anything the Date constructor
  * would silently coerce (e.g. "2026-02-31").

@@ -22,9 +22,22 @@ function dayName(iso: string): string {
  */
 export async function pickDate(page: Page, field: Locator, iso: string): Promise<void> {
   await field.click();
-  const calendar = page.locator('[data-ui="calendar"]');
-  await calendar.waitFor();
+  await tapDay(page.locator('[data-ui="calendar"]'), iso);
+}
 
+/** Choose a trip's first and last day on a phone: one field, one calendar, two taps. */
+export async function pickDays(page: Page, field: Locator, start: string, end?: string): Promise<void> {
+  await field.click();
+  const calendar = page.locator('[data-ui="range-calendar"]');
+  await tapDay(calendar, start);
+  if (end) await tapDay(calendar, end);
+  await page.getByRole("button", { name: "Use these dates" }).click();
+  await calendar.waitFor({ state: "hidden" });
+}
+
+/** Page a calendar to the day's month and click the day. */
+async function tapDay(calendar: Locator, iso: string): Promise<void> {
+  await calendar.waitFor();
   const [y, m] = iso.split("-").map(Number);
   const shown = (await calendar.getByRole("grid").getAttribute("aria-label")) ?? "";
   const [monthName, year] = shown.split(" ");

@@ -31,6 +31,22 @@ export function groupByFillDay<T extends { fill_date: string }>(rows: T[]): { da
   return groups;
 }
 
+type Fill = { fill_type: string; kml: number | null };
+
+/** What a fill's badge says: the tank was not filled, the mileage of a full fill, or nothing. */
+export function fillBadge(r: Fill): "not-full" | "mileage" | null {
+  if (r.fill_type !== "full") return "not-full";
+  return r.kml != null ? "mileage" : null;
+}
+
+/**
+ * The driver, with "full tank" only when the badge does not already say it: a
+ * "Not full" badge says so itself, and only a full tank has a mileage.
+ */
+export function fillWhoLine(r: Fill & { driver_name: string }): string {
+  return fillBadge(r) === null ? `${r.driver_name} · full tank` : r.driver_name;
+}
+
 export type MileageTone = "ok" | "low" | "open" | "none";
 
 /**

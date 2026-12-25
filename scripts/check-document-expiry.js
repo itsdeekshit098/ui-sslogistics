@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
-// Daily job: warns admin/staff before a vehicle's insurance or FC (fitness
-// certificate) lapses, and prunes old notifications so the table doesn't
+// Daily job: warns admin/staff before a vehicle's insurance, FC (fitness
+// certificate), permit, pollution certificate or road tax lapses, and prunes old notifications so the table doesn't
 // grow forever. Mirrors scripts/backup.js's structure (plain CommonJS,
 // talks to Supabase directly via the service-role key) rather than
 // depending on Next.js request context, since it runs as a standalone
@@ -28,7 +28,21 @@ const RETENTION_DAYS = 5;
 const DOC_TYPES = [
   { key: "insurance", endField: "insurance_end_date", label: "Insurance" },
   { key: "fc", endField: "fc_end_date", label: "Fitness Certificate (FC)" },
+  // From sql/56. The app's own list is src/lib/datedPapers.ts; keep the two the same.
+  { key: "permit", endField: "permit_end_date", label: "Permit" },
+  { key: "pollution", endField: "pollution_end_date", label: "Pollution certificate" },
+  { key: "tax", endField: "tax_end_date", label: "Road tax" },
 ];
+
+/** Every vehicle with its papers' end dates; the two older papers only if sql/56 isn't applied yet. */
+async function loadVehicles() {
+  const read = (docTypes) =>
+    supabase.from("vehicles").select(["id", "vehicle_number", ...docTypes.map((d) => d.endField)].join(", "));
+  const all = await read(DOC_TYPES);
+  if (all.error?.code !== "42703" || !/(permit|pollution|tax)_end_date/.test(all.error.message)) return all;
+  console.warn("Permit, pollution and road tax dates are not set up (sql/56): checking insurance and FC only.");
+  return read(DOC_TYPES.slice(0, 2));
+}
 
 let firebaseReady = false;
 try {
@@ -175,9 +189,7 @@ async function alreadyNotified(vehicleId, docTypeKey, thresholdDays) {
 }
 
 async function checkExpiringDocuments() {
-  const { data: vehicles, error } = await supabase
-    .from("vehicles")
-    .select("id, vehicle_number, insurance_end_date, fc_end_date");
+  const { data: vehicles, error } = await loadVehicles();
 
   if (error) {
     console.error("Failed to load vehicles:", error.message);

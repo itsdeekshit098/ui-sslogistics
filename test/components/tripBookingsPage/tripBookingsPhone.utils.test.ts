@@ -7,8 +7,7 @@ import {
   groupByDay,
   previousDay,
   telHref,
-  tripPhase,
-} from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+  tripPhase, cancelBookingWords } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
 
 describe("trip phone helpers", () => {
   it("steps back a day across a month end", () => {
@@ -59,5 +58,35 @@ describe("trip phone helpers", () => {
     expect(telHref("90030 33445")).toBe("tel:9003033445");
     expect(telHref("")).toBeNull();
     expect(telHref(null)).toBeNull();
+  });
+});
+
+describe("cancelBookingWords", () => {
+  const booking = {
+    customer_name: "Kakatiya Textiles",
+    from_location: "Warangal",
+    to_location: "Hyderabad",
+    start_date: "2026-12-18",
+    end_date: null,
+    advance_amount: 5000,
+    vehicles: { vehicle_number: "TS09UB4521", company: "Ashok", model: "Falcon" },
+    drivers: { id: 1, name: "Srinivas Goud", phone: null },
+  };
+
+  it("shows the booking and says the advance is not returned", () => {
+    expect(cancelBookingWords(booking)).toEqual({
+      title: "Cancel this booking?",
+      name: "Warangal → Hyderabad",
+      lines: ["Fri 18 Dec · Kakatiya Textiles", "TS 09 UB 4521 · Srinivas Goud"],
+      warning: "You received ₹5,000 as advance. Cancelling does not return it. Settle that with the customer.",
+      text: "It moves to Cancelled in the trip filters. You can’t undo this.",
+      confirmText: "Cancel booking",
+    });
+  });
+
+  it("has no warning without an advance, and no empty line without a vehicle and driver", () => {
+    const words = cancelBookingWords({ ...booking, advance_amount: 0, end_date: "2026-12-20", vehicles: null, drivers: null });
+    expect(words.warning).toBeNull();
+    expect(words.lines).toEqual(["Fri 18 Dec to Sun 20 Dec · Kakatiya Textiles", null]);
   });
 });

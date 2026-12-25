@@ -4,6 +4,8 @@ export interface SegmentedControlItem {
   key: string;
   label: ReactNode;
   count?: number | string;
+  /** `warning` draws the count as a small yellow badge: something there is waiting. */
+  countTone?: "warning";
   icon?: ReactNode;
   disabled?: boolean;
 }

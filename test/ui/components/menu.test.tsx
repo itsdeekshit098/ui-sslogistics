@@ -32,6 +32,27 @@ function setup(overrides: Partial<React.ComponentProps<typeof Menu>> = {}) {
 }
 const open = () => fireEvent.click(screen.getByRole("button", { name: "⋯" }));
 
+describe("a line under an item", () => {
+  it("says what the item does, or why it can't be used", () => {
+    setup({
+      items: [
+        { key: "edit", label: "Edit details", description: "Name and address", onSelect: vi.fn() },
+        { key: "remove", label: "Delete", description: "Gone for good", disabled: true, disabledReason: "There are payments", onSelect: vi.fn() },
+      ],
+    });
+    open();
+    expect(screen.getByRole("menuitem", { name: /Edit details/ })).toHaveTextContent("Edit detailsName and address");
+    expect(screen.getByRole("menuitem", { name: /Delete/ })).toHaveTextContent("DeleteThere are payments");
+  });
+
+  it("puts the menu's own line under the title of the phone sheet", () => {
+    isMobileMock.mockReturnValue(true);
+    setup({ description: "Owes ₹4,000" });
+    open();
+    expect(screen.getByRole("dialog", { name: /Row actions/ })).toHaveTextContent("Owes ₹4,000");
+  });
+});
+
 describe("Menu (desktop)", () => {
   it("is closed until the trigger is clicked, and tells assistive tech it has a popup", () => {
     setup();
