@@ -11,9 +11,9 @@ test.describe("New client — validation", () => {
     const clients = new ClientsPage(page);
     await clients.openNewClientModal();
 
-    // Default mode is COMPANY, so "Company Name" is the field under test.
-    await page.getByRole("dialog").getByRole("button", { name: "Save Client" }).click();
-    await expect(page.getByText("Company name is required")).toBeVisible();
+    await page.getByTestId("client-form-save").click();
+    await expect(page.getByRole("dialog").getByLabel(/^Name/)).toHaveAttribute("aria-invalid", "true");
+    await expect(page.getByRole("dialog")).toBeVisible();
   });
 });
 
@@ -24,33 +24,35 @@ test.describe("Client lifecycle", () => {
     const mocks = await installClientsMocks(page);
     await page.goto(`/admin/clients/${CLIENT_ID}`);
 
-    // The empty statement's own EmptyState renders a second "Add Bill" button
-    // alongside the page header's — the header's is first in DOM order.
-    await page.getByRole("button", { name: "Add Bill" }).first().click();
-    await expect(page.getByRole("heading", { name: "Add Bill" })).toBeVisible();
-    await humanFill(page.getByLabel("Amount (₹)"), "25000");
-    await pickDate(page, page.getByLabel("Date", { exact: true }), "2026-08-01");
-    await page.getByRole("dialog").getByRole("button", { name: "Add Bill" }).click();
-    await expect(page.getByRole("heading", { name: "Add Bill" })).toBeHidden();
-    await expect(page.getByText("₹25,000").first()).toBeVisible(); // Total Billed
+    await page.getByTestId("client-add-bill").click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: "Add a bill" })).toBeVisible();
+    await humanFill(dialog.getByLabel(/^Amount/), "25000");
+    await pickDate(page, dialog.getByLabel(/^Bill date/), "2026-08-01");
+    await dialog.getByTestId("ledger-entry-save").click();
+    await expect(dialog).toBeHidden();
+    const figures = page.getByTestId("client-figures");
+    await expect(figures.getByText("₹25,000").first()).toBeVisible();
 
-    await page.getByRole("button", { name: "Record Payment" }).click();
-    await humanFill(page.getByLabel("Amount (₹)"), "10000");
-    await pickDate(page, page.getByLabel("Date", { exact: true }), "2026-08-10");
-    await page.getByRole("dialog").getByRole("button", { name: "Record Payment" }).click();
-    await expect(page.getByRole("heading", { name: "Record Payment" })).toBeHidden();
+    await page.getByTestId("client-add-payment").click();
+    await humanFill(dialog.getByLabel(/^Amount/), "10000");
+    await pickDate(page, dialog.getByLabel(/^Received on/), "2026-08-10");
+    // What they will owe is said before it is saved.
+    await expect(dialog.getByText("₹15,000")).toBeVisible();
+    await dialog.getByTestId("ledger-entry-save").click();
+    await expect(dialog).toBeHidden();
+    await expect(figures.getByText("₹15,000")).toBeVisible();
 
-    // Reverse the bill while a payment already sits against it — the real
-    // arithmetic case, not just "reverse the only entry".
-    await page
-      .getByRole("row", { name: /Bill/ })
-      .getByRole("button", { name: "Reverse entry" })
-      .click();
-    await page.getByRole("dialog").getByRole("button", { name: "Reverse", exact: true }).click();
+    // Undo the bill while a payment already sits against it — the real
+    // arithmetic case, not just "undo the only entry".
+    await page.getByRole("row", { name: /^1 Aug/ }).getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(dialog.getByText("Both entries stay on the statement")).toBeVisible();
+    await dialog.getByRole("button", { name: "Undo bill" }).click();
 
     // Both the bill and its reversal net out and drop from the balance,
     // leaving the ₹10,000 payment as a pure advance.
-    await expect(page.getByText("₹10,000").first()).toBeVisible(); // Advance Held
+    await expect(figures.getByText("Paid ahead")).toBeVisible();
+    await expect(figures.getByText("₹10,000").first()).toBeVisible();
     assertApiCallsAreMocked(mocks);
   });
 
@@ -91,29 +93,28 @@ test.describe("Client lifecycle", () => {
     await page.getByRole("tab", { name: "Contacts" }).click();
 
     const contactName = "Mock Contact";
-    await page.getByRole("button", { name: "Add Contact" }).click();
-    await expect(page.getByRole("heading", { name: "Add Contact" })).toBeVisible();
-    await humanFill(page.getByLabel("Name"), contactName);
-    await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Add Contact" })).toBeHidden();
-    await expect(page.getByText(contactName)).toBeVisible();
+    const dialog = page.getByRole("dialog");
+    await page.getByRole("button", { name: "Add a contact" }).click();
+    await humanFill(dialog.getByLabel(/^Name/), contactName);
+    await dialog.getByTestId("contact-form-save").click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByText(contactName, { exact: true })).toBeVisible();
 
     await page.getByRole("tab", { name: "Vehicles" }).click();
-    await page.getByRole("button", { name: "Add Vehicle" }).click();
-    await expect(page.getByRole("heading", { name: "Add Vehicle" })).toBeVisible();
-    await page.getByRole("button", { name: "Describe by type" }).click();
-    await page.getByLabel("Vehicle Type").click();
+    await page.getByRole("button", { name: "Add a vehicle" }).click();
+    await dialog.getByRole("radio", { name: "Any of a type" }).click();
+    await dialog.getByLabel(/^Vehicle type|^Type/).first().click();
     await page.getByRole("option", { name: "Truck" }).click();
-    await humanFill(page.getByLabel("How Many"), "1");
-    await page.getByLabel("Truck Type").click();
+    await humanFill(dialog.getByLabel(/^How many/), "1");
+    await dialog.getByLabel(/^Truck type|^Kind of truck/).first().click();
     await page.getByRole("option", { name: "Medium Commercial Vehicle (MCV)" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: "Add", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Add Vehicle" })).toBeHidden();
+    await dialog.getByTestId("deployment-form-save").click();
+    await expect(dialog).toBeHidden();
     await expect(page.getByText("1 × Truck").first()).toBeVisible();
     assertApiCallsAreMocked(mocks);
   });
 
-  test("blocks deletion while a balance is outstanding, then deletes once settled", async ({
+  test("a client with a statement can only be marked not active", async ({
     page,
   }) => {
     const mocks = await installClientsMocks(page);
@@ -129,33 +130,58 @@ test.describe("Client lifecycle", () => {
     });
     expect(createRes.ok).toBe(true);
     await humanFill(page.getByTestId("clients-search-input"), CLIENT_NAME);
-    await page
-      .getByRole("row", { name: new RegExp(CLIENT_NAME) })
-      .getByRole("button", { name: "Delete" })
-      .click();
-    await expect(page.getByRole("heading", { name: "Delete Client" })).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(page.getByRole("dialog").getByRole("alert")).toContainText("not settled");
+    await page.getByRole("button", { name: `More actions for ${CLIENT_NAME}` }).click();
+    await page.getByRole("menuitem", { name: "Delete client" }).click();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: `${CLIENT_NAME} cannot be deleted` })).toBeVisible();
+    await expect(dialog.getByText("They still owe you ₹5,000.")).toBeVisible();
+    await expect(dialog.getByTestId("client-delete-confirm")).toHaveCount(0);
 
-    const entriesRes = await apiFetch(page, `/api/clients/${CLIENT_ID}/entries`);
-    const entries = await entriesRes.json();
-    const bill = entries.data.data.find((e: { entry_type: string }) => e.entry_type === "BILL");
-    const reverseRes = await apiFetch(page, `/api/clients/${CLIENT_ID}/entries/${bill.id}/reverse`, {
-      method: "POST",
-      data: {},
-    });
-    expect(reverseRes.ok).toBe(true);
-
-    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Delete Client" })).toBeHidden();
+    await dialog.getByTestId("client-delete-deactivate").click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("row", { name: new RegExp(CLIENT_NAME) }).getByText("Not active")).toBeVisible();
+    // A client who is not active takes no new bill or payment.
+    await expect(page.getByRole("button", { name: "Record payment" })).toHaveCount(0);
     assertApiCallsAreMocked(mocks);
+  });
+});
+
+test.describe("Clients list, wide", () => {
+  test("a client with nothing recorded is deleted", async ({ page }) => {
+    await openClientsPage(page);
+    await page.getByRole("button", { name: `More actions for ${CLIENT_NAME}` }).click();
+    await page.getByRole("menuitem", { name: "Delete client" }).click();
+    await page.getByTestId("client-delete-confirm").click();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByText("No clients yet")).toBeVisible();
+  });
+
+  test("asks the server for the largest debt first, and filters after Show results", async ({ page }) => {
+    const mocks = await openClientsPage(page);
+    const asked = () => mocks.payloads.filter((p) => p.url.startsWith("/api/clients?")).map((p) => p.url);
+    expect(asked().at(-1)).toContain("sort=owed");
+    await page.getByRole("button", { name: "Filters" }).click();
+    await page.getByRole("dialog").getByRole("radio", { name: "Settled" }).click();
+    expect(asked().some((url) => url.includes("settled=true"))).toBe(false);
+    await page.getByRole("button", { name: "Show results" }).click();
+    await expect.poll(() => asked().at(-1)).toContain("settled=true");
+  });
+
+  test("a bill is added straight from the list", async ({ page }) => {
+    await openClientsPage(page);
+    await page.getByRole("button", { name: "Add a bill" }).click();
+    const dialog = page.getByRole("dialog");
+    await humanFill(dialog.getByLabel(/^Amount/), "1200.50");
+    await dialog.getByTestId("ledger-entry-save").click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("row", { name: new RegExp(CLIENT_NAME) }).getByText("₹1,200.50")).toBeVisible();
   });
 });
 
 test.describe("Clients page smoke", () => {
   test("loads the clients list", async ({ page }) => {
     const mocks = await openClientsPage(page);
-    await expect(page.getByText(CLIENT_NAME)).toBeVisible();
+    await expect(page.getByRole("link", { name: CLIENT_NAME })).toBeVisible();
     assertApiCallsAreMocked(mocks);
   });
 });

@@ -1,11 +1,11 @@
-import { Card, Description, Head, Title, Titles } from "./formCard.styles";
+import { Card, Description, Head, Title, Titles, WideTitle } from "./formCard.styles";
 import type { FormCardProps } from "./formCard.types";
 
 /**
  * One section of a form. On a phone sheet it is a white card with its
- * heading; on desktop it draws nothing of its own, so the form looks as before.
+ * heading; on desktop it is at most a small heading (`wideTitle`).
  */
-export function FormCard({ title, description, action, phoneOrder, children, ...props }: FormCardProps) {
+export function FormCard({ title, description, action, phoneOrder, wideTitle, children, ...props }: FormCardProps) {
   return (
     <Card data-ui="phone-card" $order={phoneOrder} {...props}>
       {(title || action) && (
@@ -17,6 +17,7 @@ export function FormCard({ title, description, action, phoneOrder, children, ...
           {action}
         </Head>
       )}
+      {wideTitle && <WideTitle>{wideTitle}</WideTitle>}
       {children}
     </Card>
   );

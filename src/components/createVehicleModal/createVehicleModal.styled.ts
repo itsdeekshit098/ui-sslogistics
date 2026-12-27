@@ -39,6 +39,9 @@ export const StyledModalContent = styled(ModalContent)`
   @media (width >= 40rem) {
     max-width: 42rem;
   }
+  @media (width >= 48rem) {
+    max-width: 45rem;
+  }
   @media (width >= 40rem) {
     border-radius: var(--radius);
   }

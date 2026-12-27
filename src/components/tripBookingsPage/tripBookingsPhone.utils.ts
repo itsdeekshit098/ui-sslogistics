@@ -1,3 +1,5 @@
+import { spacedPlate } from "@ui/utils/spacedPlate";
+import { statusLabel } from "@/lib/statusLabels";
 import type { ConfirmPhoneWords } from "@ui/patterns/confirmModal";
 import { CANT_UNDO } from "@/lib/confirmWords";
 import { formatCurrency } from "@/lib/format";
@@ -63,11 +65,11 @@ export function tripPhase(b: Pick<TripBookingWithDetails, "status" | "start_date
 }
 
 export const PHASE_LABEL: Record<TripPhase, string> = {
-  booked: "Confirmed",
-  on_road: "On the road",
-  ended: "Ended",
-  completed: "Completed",
-  cancelled: "Cancelled",
+  booked: statusLabel("trip", "upcoming", { phone: true }).label,
+  on_road: statusLabel("trip", "on_road", { phone: true }).label,
+  ended: statusLabel("trip", "to_close", { phone: true }).label,
+  completed: statusLabel("trip", "completed", { phone: true }).label,
+  cancelled: statusLabel("trip", "cancelled", { phone: true }).label,
 };
 
 /** Bookings grouped under their start day, in the order the server sent them. */
@@ -88,14 +90,6 @@ export function balanceDue(b: Pick<TripBookingWithDetails, "quoted_amount" | "ad
 }
 
 export { telHref } from "@/lib/format";
-
-/** "TS10UF2209" → "TS 10 UF 2209": letters and digits apart, as on the plate. */
-export function spacedPlate(number: string): string {
-  return number
-    .replace(/\s+/g, "")
-    .replace(/([A-Za-z])(\d)|(\d)([A-Za-z])/g, (_, a, b, c, d) => (a ? `${a} ${b}` : `${c} ${d}`))
-    .toUpperCase();
-}
 
 /** How many days a trip runs (one when it has no end or ends the day it starts). */
 export function tripDays(start: string, end: string | null): number {
@@ -192,6 +186,8 @@ export function cancelBookingWords(
         ? `You received ${formatCurrency(b.advance_amount)} as advance. Cancelling does not return it. Settle that with the customer.`
         : null,
     text: `It moves to Cancelled in the trip filters. ${CANT_UNDO}`,
+    wideText: `The trip moves to Cancelled. ${CANT_UNDO}`,
     confirmText: "Cancel booking",
+    keepText: "Keep booking",
   };
 }

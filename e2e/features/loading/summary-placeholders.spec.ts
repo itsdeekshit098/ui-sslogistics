@@ -82,8 +82,9 @@ for (const [screen, viewport] of SCREENS) {
       const held = await hold(page, /\/api\/driver-salaries(\?|$)/);
       await page.goto("/admin/salaries");
       const summary = page.getByTestId("salaries-summary");
-      await expect(summary.locator(placeholders)).toHaveCount(4);
-      await expect(summary.getByText(screen === "desktop" ? "Net Payable" : "Net pay")).toBeVisible();
+      // A desktop's bar has the month and the month's pay.
+      await expect(summary.locator(placeholders)).toHaveCount(screen === "desktop" ? 2 : 4);
+      if (screen === "phone") await expect(summary.getByText("Net pay")).toBeVisible();
 
       await expect.poll(() => held.length).toBe(1);
       await answer(held[0], {
@@ -107,9 +108,9 @@ for (const [screen, viewport] of SCREENS) {
 
     for (const [name, path, api, testId, cards] of [
       // A phone shows the navy card: still to repay, then EMI a month and how many are due this month.
-      ["loans", "/admin/loans", /\/api\/loans\?/, "loans-summary", screen === "phone" ? 3 : 5],
+      ["loans", "/admin/loans", /\/api\/loans\?/, "loans-summary", 3],
       // A phone shows the navy card: what is owed, then clients, active and advance held.
-      ["clients", "/admin/clients", /\/api\/clients\?/, "clients-summary", screen === "phone" ? 4 : 4],
+      ["clients", "/admin/clients", /\/api\/clients\?/, "clients-summary", screen === "phone" ? 4 : 3],
     ] as const) {
       test(`${name}: summary cards while loading`, async ({ page }) => {
         await hold(page, api);
@@ -134,11 +135,11 @@ for (const [screen, viewport] of SCREENS) {
     }
 
     for (const [name, path, api, title, cards] of [
-      ...(screen === "phone" ? [] : [["loan", "/admin/loans/7", /\/api\/loans\/7$/, "Total Paid", 3] as const]),
+      ...(screen === "phone" ? [] : [["loan", "/admin/loans/7", /\/api\/loans\/7$/, "EMIs", 0] as const]),
       ...(screen === "phone"
         ? [["funding", "/admin/fundings/7", /\/api\/fundings\/7$/, "Principal left", 2] as const]
-        : [["funding", "/admin/fundings/7", /\/api\/fundings\/7$/, "Interest Accrued", 4] as const]),
-      ...(screen === "phone" ? [] : [["client", "/admin/clients/7", /\/api\/clients\/7$/, "Total Billed", 3] as const]),
+        : [["funding", "/admin/fundings/7", /\/api\/fundings\/7$/, "Principal left", 3] as const]),
+      ...(screen === "phone" ? [] : [["client", "/admin/clients/7", /\/api\/clients\/7$/, "Billed so far", 3] as const]),
     ] as const) {
       test(`${name} detail: card titles while loading`, async ({ page }) => {
         await hold(page, api);

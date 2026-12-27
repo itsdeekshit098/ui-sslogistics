@@ -101,7 +101,7 @@ From the whole-app review (30 Nov 2026), not fixed yet; details in [known-issues
 - [x] Reversed auto-settled EMI is paid again the next night *(fixed 23 Dec 2026; the job itself has not been run since)*
 - [ ] Backup misses uploaded files
 - [ ] Vehicle document routes trust the client's path
-- [ ] Diesel delete leaves the next record's distance wrong
+- [x] Diesel delete leaves the next record's distance wrong *(fixed 27 Dec 2026)*
 - [ ] Maintenance status stream refuses signed-out visitors
 - [ ] Check live database permissions. Run in the Supabase SQL editor; a sensitive function with `anon_can_run = true`, or a table with `relrowsecurity = false`, needs fixing:
 

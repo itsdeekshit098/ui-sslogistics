@@ -93,11 +93,11 @@ describe("PageHeader styles", () => {
     expect(styleOf(root, { media: phone }).display).toBeUndefined();
   });
 
-  it("sets the title at 20px, 30px on desktop", () => {
+  it("sets the title at 20px, the desktop title step (26px) from 768px", () => {
     render(<PageHeader title="Drivers" />);
     const h1 = screen.getByRole("heading", { name: "Drivers" });
     expect(styleOf(h1)["font-size"]).toBe("1.25rem");
-    expect(styleOf(h1, { media: "(min-width: 768px)" })["font-size"]).toBe("1.875rem");
+    expect(styleOf(h1, { media: "(min-width: 768px)" })["font-size"]).toBe("var(--d-text-title)");
   });
 
   it("shows the back link only from desktop width", () => {

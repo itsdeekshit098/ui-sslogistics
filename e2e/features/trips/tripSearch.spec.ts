@@ -20,7 +20,7 @@ test("trips search as you type, and × brings the full list back", async ({ page
   await expect.poll(() => searches.at(-1)).toBe("Ravi");
   expect(searches.filter((s) => s !== "")).toEqual(["Ravi"]);
 
-  await page.getByRole("button", { name: "Clear search" }).click();
+  await box.locator("..").getByRole("button", { name: "Clear search" }).click();
   await expect(box).toHaveValue("");
   await expect.poll(() => searches.at(-1)).toBe("");
 });

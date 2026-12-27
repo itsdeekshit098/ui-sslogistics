@@ -65,6 +65,19 @@ export interface SalaryRow {
   carry_forward_in: number;
   /** This month has been settled (paid out and closed); see `settlement`. */
   is_settled: boolean;
+  /** When a settled month was paid (a timestamp), and what was handed over. Null until then. */
+  settled_at?: string | null;
+  amount_paid?: number | null;
+}
+
+/** Who has been paid for the month so far. A driver with no pay worked out counts as neither. */
+export interface SalaryPayments {
+  unpaid_count: number;
+  /** Net pay of those not yet paid. */
+  unpaid_total: number;
+  paid_count: number;
+  /** What was actually handed over. */
+  paid_total: number;
 }
 
 export interface SalaryTotals {
@@ -89,6 +102,7 @@ export interface SalarySheet {
   is_provisional: boolean;
   drivers: SalaryRow[];
   totals: SalaryTotals;
+  payments?: SalaryPayments;
 }
 
 export interface SalaryRate {

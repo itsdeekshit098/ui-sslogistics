@@ -77,8 +77,9 @@
   /* Text on the navy chrome: white for names, a soft blue-grey for secondary lines,
      a quieter one for hints. All clear 4.5:1 on --sidebar-background. */
   --sidebar-foreground: hsl(0 0% 100%);
-  --sidebar-text: hsl(214 32% 84%);
-  --sidebar-muted: hsl(215 20% 65%);
+  --sidebar-text: #dbe3f0;
+  --sidebar-muted: #a9b6cc;
+  --sidebar-line: rgb(255 255 255 / 0.18); /* between groups when only icons show */
 
   --border: hsl(218 18% 87%);
   --input: hsl(218 14% 57%);
@@ -258,6 +259,61 @@
   --m-fab-fg: var(--primary-foreground);
   --m-fab-shadow: 0 10px 22px rgb(47 107 255 / 0.45);
 
+  /* ─── Desktop design (v2) ───
+     Only read by rules for 768px and up (`onDesktop`, desktop tables). The
+     desktop counterpart of the --m-* block above: every desktop corner, size,
+     type step and surface colour lives here, never in a component. */
+
+  /* Corners: 6px controls, chips and labels; 8px small boxes and menus; 10px
+     cards and pop-ups; 4px tick boxes. Round is for avatars and count badges. */
+  --d-radius-control: 0.375rem;
+  --d-radius-box: 0.5rem;
+  --d-radius-card: 0.625rem;
+  --d-radius-tick: 0.25rem;
+
+  /* Page and sizes */
+  --d-gutter: 1.5rem;
+  --d-gap: 1.25rem;
+  --d-page-max: 105.5rem;
+  --d-chip: 2.25rem;
+  --d-label: 1.5rem;
+  --d-tick: 1.125rem;
+  --d-tab: 2.75rem;
+  --d-menu-item: 2.5rem;
+
+  /* Type ramp: size / line height (weights are in tokens.ts) */
+  --d-text-title: 1.625rem;
+  --d-leading-title: 2.125rem;
+  --d-text-stat: 1.5rem;
+  --d-leading-stat: 2rem;
+  --d-text-dialog: 1.25rem;
+  --d-leading-dialog: 1.75rem;
+  --d-text-section: 1rem;
+  --d-leading-section: 1.5rem;
+  --d-text-body: 0.875rem;
+  --d-leading-body: 1.25rem;
+  --d-text-small: 0.8125rem;
+  --d-leading-small: 1.125rem;
+
+  /* Surfaces and lines */
+  --d-field: #ffffff; /* inside a text field, select or tick box */
+  --d-raised: #ffffff; /* an outline button or unpicked chip */
+  --d-line-strong: #aab3c2; /* the edge of a button, chip or search box */
+  --d-line-soft: #e6e9ef; /* between the rows of a table */
+  --d-link-line: #c2cad8; /* the underline of a record's name in a table */
+  --d-table-head: #eef1f5;
+  --d-foot: #f3f5f8; /* the action bar under a pop-up, a summary box */
+  --d-neutral: #e8ebf0; /* a grey label */
+  --d-neutral-foreground: #3d4859;
+  --d-selected: #e8effd; /* a picked chip or option */
+  --d-selected-foreground: #0f43b4;
+  --d-selected-ring: #9dbcf7;
+  --d-locked: #dfe4ec; /* a button that is saving */
+  --d-count: #c52020; /* a red "waiting" count */
+  --d-count-foreground: #ffffff;
+  --d-menu-shadow: 0 12px 28px rgb(16 24 40 / 0.18);
+  --d-popup-shadow: 0 16px 40px -8px rgb(16 24 40 / 0.28); /* a pop-up under the top bar */
+
   /* ─── Motion ───
      120ms for feedback (hover, focus, press), 180ms for things that open or
      close, one ease-out curve. globals.css collapses them under
@@ -282,6 +338,27 @@
   --z-modal-overlay: 50;
   --z-modal-nested-overlay: 10000;
   --z-popover: 10010;
+}
+
+/* Desktop palette (desktop design v2). From 768px the light theme takes the
+   design's label tints, field edges and corners. Phones keep the values above
+   (or their own, below). The dark block comes after it, so dark colours still
+   win; the corners apply to both themes. */
+@media (min-width: 768px) {
+  :root {
+    --destructive: #b81c1c;
+    --input: #8b96a9;
+    --success-subtle: #e4f5ec;
+    --success-subtle-foreground: #0f5a37;
+    --warning-subtle: #fdf1d8;
+    --warning-subtle-foreground: #754608;
+    --info-subtle: #e8effd;
+    --info-subtle-foreground: #0f43b4;
+    --skeleton: #e3e7ee;
+    --card-radius: var(--d-radius-card);
+    --modal-radius: var(--d-radius-card);
+    --badge-radius: var(--d-radius-control);
+  }
 }
 
 .dark {
@@ -372,6 +449,23 @@
   --skeleton: color-mix(in oklab, var(--foreground) 10%, transparent);
   --skeleton-shine: color-mix(in oklab, var(--foreground) 8%, transparent);
   --popup-border: var(--border);
+
+  /* ─── Desktop surfaces (Dark) ─── */
+  --d-field: var(--background);
+  --d-raised: hsl(218 22% 17%);
+  --d-line-strong: hsl(218 14% 38%);
+  --d-line-soft: hsl(218 18% 20%);
+  --d-link-line: hsl(218 14% 44%);
+  --d-table-head: hsl(218 26% 15%);
+  --d-foot: hsl(218 26% 15%);
+  --d-neutral: hsl(218 18% 24%);
+  --d-neutral-foreground: hsl(218 20% 82%);
+  --d-selected: hsl(217 45% 22%);
+  --d-selected-foreground: hsl(217 91% 82%);
+  --d-selected-ring: hsl(217 60% 48%);
+  --d-locked: hsl(218 18% 24%);
+  --d-menu-shadow: 0 12px 28px rgb(0 0 0 / 0.55);
+  --d-popup-shadow: 0 16px 40px -8px rgb(0 0 0 / 0.7);
 }
 
 /* Phone palette (decision 0030). Below 768px the light theme takes the phone
@@ -475,6 +569,22 @@
     --skeleton: color-mix(in oklab, var(--foreground) 10%, transparent);
     --skeleton-shine: color-mix(in oklab, var(--foreground) 8%, transparent);
     --popup-border: var(--border);
+
+    --d-field: var(--background);
+    --d-raised: hsl(218 22% 17%);
+    --d-line-strong: hsl(218 14% 38%);
+    --d-line-soft: hsl(218 18% 20%);
+    --d-link-line: hsl(218 14% 44%);
+    --d-table-head: hsl(218 26% 15%);
+    --d-foot: hsl(218 26% 15%);
+    --d-neutral: hsl(218 18% 24%);
+    --d-neutral-foreground: hsl(218 20% 82%);
+    --d-selected: hsl(217 45% 22%);
+    --d-selected-foreground: hsl(217 91% 82%);
+    --d-selected-ring: hsl(217 60% 48%);
+    --d-locked: hsl(218 18% 24%);
+    --d-menu-shadow: 0 12px 28px rgb(0 0 0 / 0.55);
+    --d-popup-shadow: 0 16px 40px -8px rgb(0 0 0 / 0.7);
   }
 }
 

@@ -1,4 +1,4 @@
-import { CalendarIcon, FuelIcon, HomeIcon, RouteIcon } from "@ui/icons";
+import { MODULE_ICON } from "@/lib/moduleIcons";
 import { canRoleAccessPage, type UserRole } from "@/lib/routePermissions";
 
 /**
@@ -9,10 +9,10 @@ import { canRoleAccessPage, type UserRole } from "@/lib/routePermissions";
  * (decision 0035).
  */
 const BOTTOM_NAV_ITEMS = [
-  { name: "Home", href: "/admin", icon: HomeIcon },
-  { name: "Trips", href: "/admin/trip-bookings", icon: RouteIcon },
-  { name: "Attendance", href: "/admin/attendance", icon: CalendarIcon },
-  { name: "Diesel", href: "/admin/diesel-records", icon: FuelIcon, driverOnly: true },
+  { name: "Home", href: "/admin", icon: MODULE_ICON.home },
+  { name: "Trips", href: "/admin/trip-bookings", icon: MODULE_ICON.trips },
+  { name: "Attendance", href: "/admin/attendance", icon: MODULE_ICON.attendance },
+  { name: "Diesel", href: "/admin/diesel-records", icon: MODULE_ICON.diesel, driverOnly: true },
 ] as const;
 
 /** The tabs a role gets: only pages it can open, in the bar's order. */

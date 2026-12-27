@@ -12,10 +12,13 @@ import { Input } from "@ui/components/input";
 import { Modal, ModalBody, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "@ui/components/modal";
 import { Skeleton } from "@ui/components/skeleton";
 import { useOptionalToast } from "@ui/components/toast";
-import { CheckIcon, XIcon } from "@ui/icons";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { FigureBox } from "@ui/patterns/recordParts";
+import { Paragraph } from "@ui/components/text";
+import { CheckIcon, CopyIcon, XIcon } from "@ui/icons";
 import { ListRow } from "@ui/mobile/listRow";
 import type { AppLoginModalProps, DriverLogin } from "./appLoginModal.types";
-import { Buttons, Content, DesktopLabel, Label, Note, Password, Stack, Value } from "./appLoginModal.styled";
+import { Buttons, Content, Label, Note, Password, Stack, Value } from "./appLoginModal.styled";
 
 type Driver = NonNullable<AppLoginModalProps["driver"]>;
 type Answer = { login: DriverLogin | null; password?: string };
@@ -24,10 +27,21 @@ const signedIn = (login: DriverLogin) =>
   login.last_sign_in_at ? `Last signed in ${formatDate(login.last_sign_in_at)}` : "Has not signed in yet";
 
 /** What a driver's login opens, in the words of the design's sheet. */
-function WhatTheySee() {
+function WhatTheySee({ wide }: { wide: boolean }) {
+  if (wide) {
+    return (
+      <FigureBox
+        title="What they will see"
+        lines={[
+          { label: "Their own attendance", value: "Can look" },
+          { label: "Diesel, all vehicles", value: "Can look and add" },
+          { label: "Trips, pay, other drivers", value: "Hidden" },
+        ]}
+      />
+    );
+  }
   return (
     <FormCard title="What this driver can see">
-      <DesktopLabel>What this driver can see</DesktopLabel>
       <ListRow variant="bare" icon={<CheckIcon size={20} />} tone="success" title="Own attendance" lines={["Read only"]} />
       <ListRow variant="bare" icon={<CheckIcon size={20} />} tone="success" title="Diesel fills" lines={["Add and see, for all vehicles"]} />
       <ListRow variant="bare" icon={<XIcon size={20} />} title="Pay, trips and other drivers" lines={["Hidden"]} />
@@ -47,6 +61,7 @@ function AppLoginForm({
   /** A password is on screen that can't be shown again. */
   onSecret: (shown: boolean) => void;
 }) {
+  const wide = !useIsMobile();
   const { toast } = useOptionalToast();
   const url = `/api/drivers/${driver.id}/login`;
   const { data, loading, error, reload, updateData } = useLoadData<Answer>(url, {
@@ -83,7 +98,7 @@ function AppLoginForm({
 
   const create = async () => {
     if (!email.trim()) {
-      setEmailError("Email is required");
+      setEmailError(wide ? "Enter their email" : "Email is required");
       return;
     }
     const result = await change("POST", { email: email.trim(), ...(canLink ? { link_existing: true } : {}) });
@@ -115,6 +130,13 @@ function AppLoginForm({
     </Alert>
   );
 
+  const stopAsking = () => {
+    setAsking(null);
+    setSaveError(null);
+  };
+
+  let title = wide ? `App login for ${driver.name}` : "App login";
+  let description: string | null = wide ? "They can use it to sign in to the app and the website." : driver.name;
   let body: ReactNode;
   let footer: ReactNode = null;
 
@@ -126,6 +148,71 @@ function AppLoginForm({
     );
   } else if (loading && !data) {
     body = <Skeleton width="100%" height="12rem" />;
+  } else if (login && password && wide) {
+    title = `${login.last_sign_in_at ? "New" : "First"} password for ${driver.name}`;
+    description = "Give them this password now. It is shown only once.";
+    body = (
+      <>
+        <FigureBox
+          lines={[
+            { label: "Email", value: <Value data-testid="app-login-email">{login.email}</Value> },
+            { label: login.last_sign_in_at ? "New password" : "First password", value: <Password data-testid="app-login-password">{password}</Password> },
+          ]}
+        />
+        <Button variant="outline" icon={<CopyIcon size={16} />} onClick={copy}>
+          Copy both
+        </Button>
+        <Alert tone="warning">The first time, they must sign in on the website, not the app. It asks them to choose their own password. After that they can use the app.</Alert>
+        {problem}
+      </>
+    );
+    footer = <ModalFooter primaryAction={{ label: "Done", onClick: onClose, "data-testid": "app-login-done" }} />;
+  } else if (login && wide && asking) {
+    title = asking === "password" ? `New password for ${driver.name}?` : `Remove the app login of ${driver.name}?`;
+    description = null;
+    body = (
+      <>
+        <Paragraph>
+          {asking === "password"
+            ? "We make a new password for you to give them. The old one stops working, and they are signed out everywhere."
+            : "They are signed out and can no longer sign in. Their attendance, pay and trips stay. You can make a new login later."}
+        </Paragraph>
+        {problem}
+      </>
+    );
+    footer = (
+      <ModalFooter
+        secondaryAction={{ label: asking === "password" ? "Keep the old one" : "Keep login", closes: false, onClick: stopAsking }}
+        primaryAction={
+          asking === "password"
+            ? { label: "Make new password", onClick: () => void change("PATCH"), loading: saving, "data-testid": "app-login-confirm" }
+            : { label: "Remove login", variant: "destructive", onClick: () => void remove(), loading: saving, "data-testid": "app-login-confirm" }
+        }
+      />
+    );
+  } else if (login && wide) {
+    body = (
+      <>
+        <FigureBox
+          lines={[
+            { label: "Email", value: <Value data-testid="app-login-email">{login.email}</Value> },
+            { label: "Last signed in", value: login.last_sign_in_at ? formatDate(login.last_sign_in_at) : "Not yet" },
+            { label: "Password", value: login.first_password ? "Still the first one" : "Their own" },
+          ]}
+        />
+        {login.blocked && <Alert tone="warning">This login is turned off, so {driver.name} can’t sign in.</Alert>}
+        <WhatTheySee wide={wide} />
+        <Buttons>
+          <Button variant="outline" onClick={() => setAsking("remove")} data-testid="app-login-remove">
+            Remove login
+          </Button>
+          <Button variant="outline" onClick={() => setAsking("password")} data-testid="app-login-new-password">
+            New password
+          </Button>
+        </Buttons>
+      </>
+    );
+    footer = <ModalFooter primaryAction={{ label: "Done", onClick: onClose }} />;
   } else if (login && password) {
     body = (
       <>
@@ -175,12 +262,12 @@ function AppLoginForm({
           </Alert>
         )}
         {problem}
-        {!asking && <WhatTheySee />}
+        {!asking && <WhatTheySee wide={wide} />}
       </>
     );
     footer = asking && (
       <ModalFooter
-        secondaryAction={{ label: "Go back", closes: false, onClick: () => { setAsking(null); setSaveError(null); } }}
+        secondaryAction={{ label: "Go back", closes: false, onClick: stopAsking }}
         primaryAction={
           asking === "password"
             ? { label: "Make new password", onClick: () => void change("PATCH"), loading: saving, "data-testid": "app-login-confirm" }
@@ -223,11 +310,12 @@ function AppLoginForm({
           </Note>
         )}
         {problem}
-        <WhatTheySee />
+        <WhatTheySee wide={wide} />
       </>
     );
     footer = (
       <ModalFooter
+        secondaryAction={wide ? { label: "Cancel" } : undefined}
         primaryAction={{
           label: canLink ? "Link this login" : "Create login",
           onClick: () => void create(),
@@ -241,8 +329,8 @@ function AppLoginForm({
   return (
     <>
       <ModalHeader>
-        <ModalTitle>App login</ModalTitle>
-        <ModalDescription>{driver.name}</ModalDescription>
+        <ModalTitle>{title}</ModalTitle>
+        {description && <ModalDescription>{description}</ModalDescription>}
       </ModalHeader>
       <ModalBody>
         <Stack>{body}</Stack>

@@ -2,6 +2,7 @@ import type { BadgeProps } from "@ui/components/badge";
 import { DATED_PAPERS, type PaperInfo } from "@/lib/datedPapers";
 import type { Vehicle } from "./vehiclesPage.types";
 import { formatDayMonth as dayMonth } from "@/lib/format";
+import { statusLabel } from "@/lib/statusLabels";
 import { getOwnerTypeLabel, getVehicleTypeLabel } from "./vehiclesPage.utils";
 
 
@@ -84,7 +85,7 @@ export function vehicleRowStatus(v: Vehicle): { label: string; variant: NonNulla
 
 /** The status badge on the right: running, in the workshop, or standing. */
 export function vehicleStatusBadge(v: Vehicle): { label: string; variant: NonNullable<BadgeProps["variant"]> } {
-  if (v.status === "Maintenance") return { label: "Maintenance", variant: "warning-subtle" };
-  if (v.status === "Active") return { label: "Active", variant: "success-subtle" };
+  if (v.status === "Maintenance") return statusLabel("vehicle", "maintenance", { phone: true });
+  if (v.status === "Active") return statusLabel("vehicle", "active", { phone: true });
   return { label: v.status, variant: "secondary" };
 }

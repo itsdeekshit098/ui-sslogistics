@@ -65,18 +65,20 @@ async function signInAs(page: Page, role: "driver" | "staff" | "admin", { linked
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
   test(`the office picks a driver for a fill; a driver's is their own, at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport);
+    const phone = viewport.width < 768;
+    const picker = page.getByPlaceholder(phone ? "Search drivers..." : "Choose a driver");
     await signInAs(page, "staff");
     await page.goto("/admin/diesel-records?new=fill");
-    await page.getByPlaceholder("Search drivers...").click();
+    await picker.click();
     await expect(page.getByRole("option", { name: /Narsimha Rao/ })).toBeVisible();
-    await expect(page.getByText("Add New Driver")).toBeVisible();
+    await expect(page.getByText(phone ? "Add New Driver" : "Add a driver")).toBeVisible();
 
     await page.unrouteAll({ behavior: "ignoreErrors" });
     await signInAs(page, "driver");
     await page.goto("/admin/diesel-records?new=fill");
     await expect(page.getByTestId("diesel-own-name")).toHaveValue("Narsimha Rao");
     await expect(page.getByTestId("diesel-own-name")).toBeDisabled();
-    await expect(page.getByPlaceholder("Search drivers...")).toHaveCount(0);
+    await expect(picker).toHaveCount(0);
   });
 
   test(`a driver's attendance is only their own, with nothing to search or filter, at ${viewport.width}px`, async ({ page }) => {

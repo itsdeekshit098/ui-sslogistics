@@ -72,4 +72,25 @@ describe("callApi", () => {
     expect(fetchMock.mock.calls[0][1].body).toBe(form);
     expect(fetchMock.mock.calls[0][1]).not.toHaveProperty("headers");
   });
+
+  it("sends the same save once when it is pressed twice in one instant", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response('{"success":true,"data":7}'));
+    vi.stubGlobal("fetch", fetchMock);
+    const save = (amount: number) => callApi("/api/x", { method: "POST", body: { amount } });
+
+    const both = await Promise.all([save(1), save(1)]);
+    expect(both.map((r) => r.ok && r.data)).toEqual([7, 7]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // A different save, and the same one once the first is answered, still go.
+    await Promise.all([save(1), save(2)]);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("never holds back a read", async () => {
+    const fetchMock = vi.fn().mockImplementation(async () => new Response('{"success":true}'));
+    vi.stubGlobal("fetch", fetchMock);
+    await Promise.all([callApi("/api/x"), callApi("/api/x")]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

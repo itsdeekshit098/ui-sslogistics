@@ -9,6 +9,12 @@ export const PageTitle = styled(Heading)`
   font-size: 1.25rem;
   line-height: 1.75rem;
   font-weight: 700;
+  @media (width >= 48rem) {
+    font-size: 1.625rem;
+    line-height: 2.125rem;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+  }
 `;
 
 export const SignOutRow = styled(Box)`

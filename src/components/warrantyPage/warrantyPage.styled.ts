@@ -1,24 +1,12 @@
 "use client";
 
+import { FormField } from "@ui/components/formField";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
-import { Button } from "@ui/components/button";
 import { SelectTrigger } from "@ui/components/select";
 import { Input } from "@ui/components/input";
 import { Label } from "@ui/components/label";
-
-export const Box3 = styled(Box)`
-  @media (width < 48rem) {
-    display: none !important;
-  }
-`;
-
-export const Text2 = styled(Text)`
-  @media (width < 48rem) {
-    display: none;
-  }
-`;
 
 export const Box4 = styled(Box)`
   @media (width < 48rem) {
@@ -28,16 +16,6 @@ export const Box4 = styled(Box)`
     max-width: none !important;
     overflow: visible !important;
     text-overflow: clip !important;
-  }
-`;
-
-export const StyledButton = styled(Button)`
-  height: 2.75rem;
-  flex-shrink: 0;
-  gap: 0.375rem;
-  padding-inline: 0.75rem;
-  @media (width >= 48rem) {
-    display: none;
   }
 `;
 
@@ -66,12 +44,6 @@ export const Row = styled(Text)<{ $statusActive?: boolean; $statusExpiringSoon?:
 `;
 
 
-export const StyledButton2 = styled(Button)<{ $refDataError?: boolean }>`
-  ${(p) => (p.$refDataError) && css`
-    pointer-events: none;
-  `}
-`;
-
 export const Stack = styled(Box)`
   display: flex;
   flex-direction: column;
@@ -88,33 +60,6 @@ export const Row3 = styled(Box)`
 `;
 
 /** Filters and Add Part, at the right end of the search row. Hidden on phones. */
-export const SearchRowActions = styled(Box3)`
-  display: flex;
-  gap: 0.5rem;
-  align-items: center;
-  margin-left: auto;
-`;
-
-export const Row4 = styled(Text)`
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 1.25rem;
-  height: 1.25rem;
-  border-radius: var(--badge-radius);
-  font-size: 0.625rem;
-  font-weight: 600;
-  background-color: var(--primary);
-  color: var(--primary-foreground);
-  margin-left: 0.375rem;
-  padding: 0.125rem 0.375rem;
-`;
-
-export const StyledText2 = styled(Text)`
-  cursor: not-allowed;
-  display: inline-block;
-`;
-
 export const StyledBox4 = styled(Box4)`
   position: relative;
   flex: 1;
@@ -139,4 +84,9 @@ export const StyledLabel = styled(Label)`
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--foreground);
+`;
+
+/** Four words side by side need the whole width of the filter pop-up. */
+export const WideField = styled(FormField)`
+  grid-column: 1 / -1;
 `;

@@ -1,6 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import { CLASH, installTripsMocks } from "../../fixtures/trips.fixtures";
-import { pickDate, pickDays } from "../../support/pickDate";
+import { pickDays } from "../../support/pickDate";
 
 const DRIVER_CLASH = { ...CLASH, id: 78, busy: "driver" as const, from_location: "Warangal", to_location: "Hyderabad", vehicles: { vehicle_number: "TS08UA7733" } };
 
@@ -15,8 +15,7 @@ async function fillBooking(page: Page, { driver = false } = {}) {
   await form.locator("#booking-customer-name").fill("Sri Lakshmi Travels");
   await form.locator("#booking-from-location").fill("Hyderabad");
   await form.locator("#booking-to-location").fill("Vijayawada");
-  if (page.viewportSize()!.width < 768) await pickDays(page, form.locator("#booking-dates"), "2030-01-13");
-  else await pickDate(page, form.locator("#booking-start-date"), "2030-01-13");
+  await pickDays(page, form.locator("#booking-dates"), "2030-01-13");
   await form.locator("#booking-vehicle-type").click();
   await page.getByRole("option", { name: "Truck", exact: true }).click();
   await form.locator("#booking-assigned-vehicle").click();
@@ -30,7 +29,7 @@ async function fillBooking(page: Page, { driver = false } = {}) {
 
 for (const [where, viewport, save] of [
   ["phone", { width: 390, height: 780 }, "Book trip"],
-  ["desktop", { width: 1280, height: 800 }, "Save Booking"],
+  ["desktop", { width: 1280, height: 800 }, "Book trip"],
 ] as const) {
   test.describe(`Double booking on a ${where}`, () => {
     test.use({ viewport });

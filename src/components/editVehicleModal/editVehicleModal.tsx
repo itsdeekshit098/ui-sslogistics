@@ -1,5 +1,7 @@
 "use client";
 
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { plateText } from "@ui/utils/spacedPlate";
 import { useOptionalToast } from "@ui/components/toast";
 import { SaveIcon } from "@ui/icons";
 import React, { useCallback, useState } from "react";
@@ -22,6 +24,7 @@ const EditVehicleForm: React.FC<{
   onClose: () => void;
   onSuccess: () => void | Promise<void>;
 }> = ({ vehicle, onClose, onSuccess }) => {
+  const isMobile = useIsMobile();
   const { toast } = useOptionalToast();
   const { formData, errors, submitError, loading, handleChange, handleSelectChange, handleVehicleTypeChange, handleOwnerTypeChange, handleNumberChange, handleSubmit } =
     useVehicleForm({
@@ -49,9 +52,9 @@ const EditVehicleForm: React.FC<{
   return (
     <>
       <ModalHeader>
-        <ModalTitle>Edit Vehicle</ModalTitle>
+        <ModalTitle>{isMobile ? "Edit Vehicle" : "Edit vehicle"}</ModalTitle>
         <StyledModalDescription>
-          Make changes to the vehicle details here.
+          {isMobile ? "Make changes to the vehicle details here." : plateText(vehicle.vehicle_number)}
         </StyledModalDescription>
       </ModalHeader>
       <ModalBody>
@@ -91,7 +94,7 @@ const EditVehicleForm: React.FC<{
           phone the buttons were at the very bottom of a long scroll. */}
       <ModalFooter
         secondaryAction={{ label: "Cancel", "data-testid": "components-editVehicleModal-editVehicleModal-button-1" }}
-        primaryAction={{ label: loading ? "Saving..." : "Save changes", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, "data-testid": "components-editVehicleModal-editVehicleModal-button-2" }}
+        primaryAction={{ label: loading ? isMobile ? "Saving..." : "Saving…" : "Save changes", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, "data-testid": "components-editVehicleModal-editVehicleModal-button-2" }}
       />
     </>
   );

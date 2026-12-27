@@ -78,6 +78,7 @@ export function Menu({ trigger, items, label, description, placement = "bottom-e
           <Item
             type="button"
             role="menuitem"
+            data-testid={item["data-testid"]}
             disabled={item.disabled}
             $danger={item.tone === "danger"}
             onClick={() => choose(item)}

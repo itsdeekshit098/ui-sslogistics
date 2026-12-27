@@ -17,11 +17,13 @@ Trips customers have booked, with their dates, vehicle, driver and money, from b
 
 ## 3. The booking form
 
+The desktop list and pop-ups are described in [desktop-pages.md](desktop-pages.md#trips).
+
 One dialog on desktop, a sheet in sections on a phone: customer, route, dates, vehicle and driver ("Assign now", which can wait), price, notes. While editing, emptying the phone number or the notes clears them.
 
 **Dates on a phone.** One field, "Trip dates", for a booking and for a finished trip. It opens one calendar: tap the first day, then the last. One tap is a one-day trip. It then reads "Sat 12 – Mon 14 Dec" with "3 days" under it. Desktop keeps two date fields.
 
-**Costs, when closing a trip or recording a finished one.** Diesel and Driver are always there and must be filled in. "Add a cost" ("Add Cost Item" on desktop) adds a line for anything else, with a name, an amount and an × that removes it. On a phone the three share one line and the × ends level with the fields above.
+**Costs, when closing a trip or recording a finished one.** Diesel and Driver are always there and must be filled in. "Add a cost" adds a line for anything else, with a name, an amount and an × that removes it. On a phone the three share one line and the × ends level with the fields above.
 
 **Assigning a driver on a phone.** "Assign a driver" on a trip, and "Assign" on Home, open the active drivers in two groups: "Free then", and "On another trip" with that trip's days and route in amber. A driver in the second group can still be chosen; saving then asks first, as in section 4. "Assign driver" saves the driver and nothing else. If the check fails the list says so and offers "Try again". Staff have no button, because only admins edit bookings.
 

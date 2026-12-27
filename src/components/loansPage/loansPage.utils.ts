@@ -177,12 +177,11 @@ export function fundingsUrl(
 export const CLOSED_LOANS = "CLOSED,FORECLOSED";
 
 /**
- * The `status` the loans list asks for. Desktop lists every loan until a
- * status is picked. A phone lists the running ones, with the closed ones
+ * The `status` the loans list asks for: the running loans, with the closed ones
  * behind their own row, except while searching: a search looks at every loan.
  */
-export function loanStatusParam(filter: string, isMobile: boolean, searching: boolean): string {
+export function loanStatusParam(filter: string, searching: boolean): string {
   if (filter === "ALL") return "";
   if (filter) return filter;
-  return isMobile && !searching ? "ACTIVE" : "";
+  return searching ? "" : "ACTIVE";
 }

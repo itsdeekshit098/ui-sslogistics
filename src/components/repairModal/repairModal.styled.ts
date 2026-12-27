@@ -3,6 +3,7 @@
 import { Alert } from "@ui/components/alert";
 import { FormField } from "@ui/components/formField";
 import styled, { css } from "styled-components";
+import { wideForm, wideRow } from "@ui/styles/mixins";
 import { Box } from "@ui/components/box";
 import { Label } from "@ui/components/label";
 import { Text } from "@ui/components/text";
@@ -18,6 +19,34 @@ export const Stack = styled(Box)`
   flex-direction: column;
   gap: 1rem;
   margin-top: 1rem;
+  @media (width >= 48rem) {
+    margin-top: 0;
+  }
+  ${wideForm}
+`;
+
+/** One part's fields: two to a row as they always were, three from 768px. */
+export const PartGrid = styled(Box)`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 0.75rem;
+  @media (width >= 48rem) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 1rem;
+  }
+`;
+
+export const PartsHead = styled(Box)`
+  display: flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  & > h3 {
+    font-size: 1rem;
+    font-weight: 600;
+  }
 `;
 
 export const Stack2 = styled(Box)`
@@ -73,53 +102,10 @@ export const StyledText3 = styled(Text)`
   text-transform: capitalize;
 `;
 
-export const Grid = styled(Box)`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 0.75rem;
-`;
-
-export const Row2 = styled(Box)<{ $categoryElectrical?: boolean }>`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem;
-  border: 2px solid var(--border);
-  border-radius: var(--card-radius, 0.625rem);
-  cursor: pointer;
-  transition: color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
-  background-color: var(--card);
-  ${(p) => (p.$categoryElectrical) && css`
-    border-color: var(--primary);
-    box-shadow: 0 0 0 1px var(--primary);
-  `}
-`;
-
-export const StyledBox = styled(Box)`
-  font-weight: 600;
-  font-size: 0.9375rem;
-`;
-
 export const StyledBox2 = styled(Box)`
   font-size: 0.75rem;
   color: var(--muted-foreground);
   margin-top: 0.125rem;
-`;
-
-export const Row3 = styled(Box)<{ $categoryMechanical?: boolean }>`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1rem;
-  border: 2px solid var(--border);
-  border-radius: var(--card-radius, 0.625rem);
-  cursor: pointer;
-  transition: color var(--motion-fast) var(--motion-ease), background-color var(--motion-fast) var(--motion-ease), border-color var(--motion-fast) var(--motion-ease), box-shadow var(--motion-fast) var(--motion-ease);
-  background-color: var(--card);
-  ${(p) => (p.$categoryMechanical) && css`
-    border-color: var(--primary);
-    box-shadow: 0 0 0 1px var(--primary);
-  `}
 `;
 
 export const StyledBox3 = styled(Box<"div">)`
@@ -178,6 +164,7 @@ export const Grid3 = styled(Box)`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 1rem;
+  ${wideRow}
 `;
 
 export const Row7 = styled(Button)`
@@ -243,6 +230,11 @@ export const Stack3 = styled(Box)`
   border-bottom-left-radius: var(--input-radius, 0.5rem);
   border-bottom-right-radius: var(--input-radius, 0.5rem);
   background-color: var(--card);
+  @media (width >= 48rem) {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
 `;
 
 export const Stack4 = styled(Box)`
@@ -254,6 +246,12 @@ export const Stack4 = styled(Box)`
   border-radius: var(--input-radius, 0.5rem);
   background-color: var(--background);
   position: relative;
+  @media (width >= 48rem) {
+    gap: 1rem;
+    padding: 1rem;
+    border-radius: var(--d-radius-box);
+    background: none;
+  }
 `;
 
 export const Row9 = styled(Box)`
@@ -266,6 +264,10 @@ export const StyledText4 = styled(Text)`
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--muted-foreground);
+  @media (width >= 48rem) {
+    font-size: 0.875rem;
+    color: var(--foreground);
+  }
 `;
 
 export const Row10 = styled(Button)`
@@ -344,6 +346,9 @@ export const StyledButton2 = styled(Button)`
 
 export const StyledModalContent = styled(ModalContent)`
   max-width: 48rem;
+  @media (width >= 48rem) {
+    max-width: 47.5rem;
+  }
   padding: 0;
 `;
 

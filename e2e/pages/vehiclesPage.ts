@@ -1,3 +1,4 @@
+import { spacedPlate } from "@ui/utils/spacedPlate";
 import { expect, type Locator, type Page } from "@playwright/test";
 import { installVehiclesMocks, SEEDED, type MockApi } from "../fixtures/vehicles.fixtures";
 import { humanFill } from "../support/human";
@@ -10,7 +11,9 @@ export class VehiclesPage {
   constructor(readonly page: Page) {}
 
   row(vehicleNumber: string): Locator {
-    return this.page.getByRole("row").filter({ hasText: vehicleNumber });
+    // The list spaces the number as the plate is, except while a search is on.
+    const plate = new RegExp(spacedPlate(vehicleNumber).replace(/ /g, "\\s?"));
+    return this.page.getByRole("row").filter({ hasText: plate });
   }
 
   get dialog(): Locator {
@@ -22,9 +25,15 @@ export class VehiclesPage {
     await this.page.getByRole("option", { name: optionName, exact: true }).click();
   }
 
+  /** One choice in a row's "⋯" menu. */
+  async rowAction(vehicleNumber: string, action: string): Promise<void> {
+    await this.row(vehicleNumber).getByRole("button", { name: /^More actions/ }).click();
+    await this.page.getByRole("menuitem", { name: action }).click();
+  }
+
   async openAddForm(): Promise<void> {
     await this.page.getByTestId("vehicles-add-btn").click();
-    await expect(this.page.getByRole("heading", { name: "Add New Vehicle" })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: "Add a vehicle" })).toBeVisible();
   }
 
   async fillAddForm(values: {
@@ -33,7 +42,7 @@ export class VehiclesPage {
     owner?: string;
     seats?: string;
   }): Promise<void> {
-    await this.pick(`${CREATE}-select-owner-type`, "Own");
+    await this.page.getByRole("dialog").getByRole("tab", { name: "Ours" }).or(this.page.getByRole("dialog").getByRole("button", { name: "Ours" })).or(this.page.getByRole("dialog").getByRole("radio", { name: "Ours" })).click();
     await this.pick(`${CREATE}-select-owner-name`, values.owner ?? "Mock Owner");
     await humanFill(this.page.getByTestId(`${CREATE}-input-vehicle-number`), values.number);
     await this.pick(`${CREATE}-select-vehicle-type`, values.type);
@@ -47,8 +56,8 @@ export class VehiclesPage {
   }
 
   async openEditForm(vehicleNumber: string): Promise<void> {
-    await this.row(vehicleNumber).getByRole("button", { name: "Edit" }).click();
-    await expect(this.page.getByRole("heading", { name: "Edit Vehicle" })).toBeVisible();
+    await this.rowAction(vehicleNumber, "Edit details");
+    await expect(this.page.getByRole("heading", { name: "Edit vehicle" })).toBeVisible();
   }
 
   editField(suffix: string): Locator {
@@ -59,41 +68,43 @@ export class VehiclesPage {
     await this.page.getByTestId(`${EDIT}-button-2`).click();
   }
 
+  /** The list of a vehicle's six papers. */
   async openDocuments(vehicleId: number): Promise<void> {
     await this.page.getByTestId(`desktop-doc-btn-${vehicleId}`).click();
-    await expect(this.page.getByRole("heading", { name: "Document Management" })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: /^Papers · / })).toBeVisible();
   }
 
   async openPhotos(vehicleId: number): Promise<void> {
+    await this.page.getByTestId(`vehicle-more-${vehicleId}`).click();
     await this.page.getByTestId(`desktop-images-btn-${vehicleId}`).click();
-    await expect(this.page.getByRole("heading", { name: "Vehicle photos" })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: /^Photos · / })).toBeVisible();
   }
 
-  /** The card for one document type inside the Document Management dialog. */
-  docCard(label: string): Locator {
-    return this.page
-      .getByRole("dialog")
-      .filter({ hasText: "Document Management" })
-      .getByRole("heading", { name: label, exact: true })
-      // h4 → its wrapper div → the card. Not "nearest ancestor with a button":
-      // mid-upload the card shows a skeleton with neither input nor button.
-      .locator("xpath=../..");
+  /** From the papers list, into one paper. */
+  async openPaper(name: string): Promise<void> {
+    await this.page.getByTestId("papers-list").getByRole("button", { name: new RegExp(`^(Renew|Add|Open) ${name.replace(/[()]/g, "\\$&")}`) }).click();
+    await expect(this.page.getByTestId("papers-list")).toBeHidden();
   }
 
-  /** Date pickers of the FC / Insurance cards (start, then end). */
-  dateInputs(label: string): Locator {
-    return this.docCard(label).getByRole("button", { name: /(start|end) date$/ });
+  /** Back to the papers list. */
+  async paperDone(): Promise<void> {
+    await this.dialog.getByRole("button", { name: "Done" }).click();
+    await expect(this.page.getByTestId("papers-list")).toBeVisible();
   }
 
-  async uploadDocument(label: string, file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
-    await this.docCard(label).locator("input[type=file]").setInputFiles(file);
+  /** The start, then the end date of the open paper. */
+  dateInputs(): Locator {
+    return this.dialog.getByRole("button", { name: /^(Starts|Ends) on/ });
   }
 
-  /** Delete → confirm for one document card. */
-  async deleteDocument(label: string): Promise<void> {
-    const card = this.docCard(label);
-    await card.getByRole("button").nth(1).click();
-    await this.page.getByRole("dialog").filter({ hasText: "Delete Document" }).getByRole("button", { name: "Delete", exact: true }).click();
+  async uploadDocument(file: { name: string; mimeType: string; buffer: Buffer }): Promise<void> {
+    await this.dialog.locator("input[type=file]").setInputFiles(file);
+  }
+
+  /** Delete → confirm for the open paper. */
+  async deleteDocument(): Promise<void> {
+    await this.page.getByTestId("document-sheet-delete").click();
+    await this.page.getByRole("dialog").filter({ hasText: "Delete this paper?" }).getByRole("button", { name: "Delete paper", exact: true }).click();
   }
 }
 
@@ -101,6 +112,7 @@ export async function openVehiclesPage(page: Page): Promise<{ vehicles: Vehicles
   const mocks = await installVehiclesMocks(page);
   await page.goto("/admin/vehicles");
   await expect(page.getByTestId("vehicles-add-btn")).toBeVisible();
-  await expect(page.getByRole("row").filter({ hasText: SEEDED.deletable.number })).toBeVisible();
-  return { vehicles: new VehiclesPage(page), mocks };
+  const vehicles = new VehiclesPage(page);
+  await expect(vehicles.row(SEEDED.deletable.number)).toBeVisible();
+  return { vehicles, mocks };
 }

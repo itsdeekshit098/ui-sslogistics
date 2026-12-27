@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { EmptyState } from "../emptyState";
 import type { ColumnDef, DataTableProps } from "../dataTable/dataTable.types";
 import { EnterpriseTable } from "./enterpriseTable";
@@ -28,6 +28,11 @@ function toPixels(value: string | number | undefined): number | undefined {
   if (!match) return undefined;
   return Math.round(Number(match[1]) * (match[2] === "rem" ? 16 : 1));
 }
+
+const DATE = /^\d{1,2} [A-Z][a-z]{2,3}( \d{4})?$/;
+
+/** "20 Dec 2026" on its own in a cell never breaks across two lines. */
+const keepDateWhole = (cell: ReactNode): ReactNode => (typeof cell === "string" && DATE.test(cell) ? cell.replace(/ /g, "\u00a0") : cell);
 
 /**
  * `DataTable`'s props on the `EnterpriseTable` engine: a drop-in for the
@@ -74,7 +79,7 @@ export function ListTable<TData>({
         css: col.css,
         mobile: col.mobile,
         pin: col.pin,
-        cell: ({ row, rowIndex }) => col.cell(row, rowIndex),
+        cell: ({ row, rowIndex }) => keepDateWhole(col.cell(row, rowIndex)),
       })),
     [columns, onSort],
   );

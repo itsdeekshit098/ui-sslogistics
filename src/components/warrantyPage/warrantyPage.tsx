@@ -2,7 +2,7 @@
 
 import { deleteWords } from "@/lib/confirmWords";
 import { coverLine } from "./warrantyPhoneRow.utils";
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { plateText, spacedPlate } from "@ui/utils/spacedPlate";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { formatAmount } from "@/lib/format";
 import { PageHeader } from "@ui/patterns/pageHeader";
@@ -11,25 +11,24 @@ import { partOptionsList, vendorsList } from "@/store/lists";
 import { useStoredList } from "@/hooks/useStoredList";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { useOptionalToast } from "@ui/components/toast";
-import { FilterButton } from "@ui/patterns/filterButton";
 import React, { useState, useEffect, useRef } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
 import { Button } from "@ui/components/button";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
-import { PackageIcon, SlidersHorizontalIcon, PencilIcon, Trash2Icon, SearchIcon, PlusIcon } from "@ui/icons";
+import { PackageIcon, PencilIcon, Trash2Icon, SearchIcon } from "@ui/icons";
 import { Pagination } from "@ui/components/pagination";
 import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef } from "@ui/patterns/dataTable";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
-import { Tooltip } from "@ui/components/tooltip";
 import { FloatingActionButton } from "@ui/components/floatingActionButton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import type { WarrantyItem, WarrantyStatusFilter } from "./warrantyPage.types";
-import { useVehicles } from "@/hooks/useVehicles";
-import { StyledButton, StyledSelectTrigger, Text2, Row, SearchRowActions, Row3, Row4, Stack, Stack2, StyledBox, StyledBox4, StyledButton2, StyledInput, StyledLabel, StyledText2 } from "./warrantyPage.styled";
+import { WarrantyDesktop, WarrantyFilterFields, type WarrantyFilters } from "./warrantyDesktop";
+import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
+import { StyledSelectTrigger, Row, Row3, Stack, Stack2, StyledBox, StyledBox4, StyledInput, StyledLabel } from "./warrantyPage.styled";
 import { formatDate } from "@/lib/format";
 import { PhoneVehicle } from "@/components/phoneVehicle";
 import { FilterChips } from "@ui/mobile/filterChips";
@@ -74,8 +73,8 @@ const columns: ColumnDef<WarrantyItem>[] = [
       // printing "GSHAHA — null null".
       const makeModel = [row.vehicles.company, row.vehicles.model].filter(Boolean).join(" ");
       const label = makeModel
-        ? `${row.vehicles.vehicle_number} — ${makeModel}`
-        : row.vehicles.vehicle_number;
+        ? `${plateText(row.vehicles.vehicle_number)} — ${makeModel}`
+        : plateText(row.vehicles.vehicle_number);
       return (
         <PhoneVehicle number={row.vehicles.vehicle_number} makeModel={makeModel}>
           <TruncatedText text={label} maxWidth="16rem" />
@@ -160,9 +159,10 @@ export function WarrantyPage() {
 
   // Drawer state
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [drawerFilters, setDrawerFilters] = useState<{
-    status: WarrantyStatusFilter;
-  }>({ status: "all" });
+  const [drawerFilters, setDrawerFilters] = useState<WarrantyFilters>({ status: "all", vehicleId: "" });
+  // Offered from 768px only.
+  const [vehicleFilter, setVehicleFilter] = useState("");
+  const vehicleEmptyMessage = useVehicleEmptyMessage();
 
   const [pageSize, setPageSize] = useState(20);
   const isMobile = useIsMobile();
@@ -183,6 +183,7 @@ export function WarrantyPage() {
   const params = new URLSearchParams({ page: page.toString(), pageSize: pageSize.toString() });
   if (debouncedSearch.trim()) params.set("search", debouncedSearch.trim());
   if (statusFilter !== "all") params.set("status", statusFilter);
+  if (vehicleFilter) params.set("vehicle_id", vehicleFilter);
   const list = useLoadData<{ data: WarrantyItem[]; total: number }>(`/api/warranty?${params}`, {
     fallbackError: "Failed to load warranty records.",
     // All / Ending soon / Expired: another one shows loading rows, not the old ones.
@@ -199,12 +200,13 @@ export function WarrantyPage() {
 
   // ─── Drawer handlers ───
   const openDrawer = () => {
-    setDrawerFilters({ status: statusFilter });
+    setDrawerFilters({ status: statusFilter, vehicleId: vehicleFilter });
     setDrawerOpen(true);
   };
 
   const applyDrawerFilters = () => {
     setStatusFilter(drawerFilters.status);
+    setVehicleFilter(drawerFilters.vehicleId);
     setPage(1);
     setDrawerOpen(false);
   };
@@ -212,12 +214,13 @@ export function WarrantyPage() {
   const clearAllFilters = () => {
     setSearch("");
     setStatusFilter("all");
+    setVehicleFilter("");
     setPage(1);
-    setDrawerFilters({ status: "all" });
+    setDrawerFilters({ status: "all", vehicleId: "" });
     setDrawerOpen(false);
   };
 
-  const activeFilterCount = [statusFilter !== "all" ? statusFilter : ""].filter(
+  const activeFilterCount = [statusFilter !== "all" ? statusFilter : "", vehicleFilter].filter(
     Boolean,
   ).length;
 
@@ -238,17 +241,131 @@ export function WarrantyPage() {
     }
   };
 
-  const addPartBtn = (
-    <StyledButton2
-      data-testid="warranty-add-btn"
-      onClick={() => setShowAddPart(true)}
-      disabled={refDataLoading || !!refDataError}
-      $refDataError={Boolean(refDataError)}
-      icon={<PlusIcon size={16} />}
-    >
-      Add Part
-    </StyledButton2>
+  const overlays = (
+    <>
+      {/* Filter Drawer */}
+      <FilterDrawer
+        open={drawerOpen}
+        title={isMobile ? undefined : "Filter parts"}
+        onClose={() => setDrawerOpen(false)}
+        onApply={applyDrawerFilters}
+        onClear={clearAllFilters}
+      >
+        {isMobile ? <Stack2>
+          <StyledLabel>Status</StyledLabel>
+          <Select
+            value={drawerFilters.status}
+            onValueChange={(v) =>
+              setDrawerFilters({
+                ...drawerFilters,
+                status: v as WarrantyStatusFilter,
+              })
+            }
+          >
+            <StyledSelectTrigger>
+              <SelectValue placeholder="All Statuses" />
+            </StyledSelectTrigger>
+            <SelectContent>
+              {STATUS_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Stack2> : <WarrantyFilterFields value={drawerFilters} onChange={setDrawerFilters} vehicles={vehicles} vehicleEmptyMessage={vehicleEmptyMessage} />}
+      </FilterDrawer>
+
+      {/* Add Part Modal */}
+      <PartModal
+        isOpen={showAddPart}
+        mode="add"
+        onClose={() => setShowAddPart(false)}
+        onSuccess={() => {
+          fetchData();
+        }}
+        vehicles={vehicles}
+        vendors={vendors}
+        partOptions={partOptions}
+      />
+
+      {/* Edit Part Modal */}
+      {editItem && (
+        <PartModal
+          isOpen={true}
+          mode="edit"
+          initialData={editItem}
+          onClose={() => setEditItem(null)}
+          onSuccess={() => {
+            fetchData();
+            setEditItem(null);
+          }}
+          vehicles={vehicles}
+          vendors={vendors}
+          partOptions={partOptions}
+        />
+      )}
+
+      {/* Delete Confirm Modal */}
+      <ConfirmModal
+        isOpen={!!deleteItem}
+        title="Delete Part"
+        description={`Are you sure you want to delete ${deleteItem?.part_name}? This action cannot be undone.`}
+        confirmText={remove.loading ? "Deleting..." : "Delete"}
+        cancelText="Cancel"
+        onConfirm={handleDelete}
+        onClose={() => {
+          setDeleteItem(null);
+          remove.clearError();
+        }}
+        isLoading={remove.loading}
+        error={remove.error}
+        phone={
+          deleteItem && {
+            ...deleteWords("part", {
+              name: deleteItem.part_name,
+              lines: [deleteItem.vehicles?.vehicle_number ? spacedPlate(deleteItem.vehicles.vehicle_number) : null, deleteItem.vendors?.name, coverLine(deleteItem, todayInIndia())],
+              text: `The part and its warranty are removed.${isMobile ? "" : " You will no longer be reminded about it."}${deleteItem.repair_record_id ? " The repair it was bought for stays." : ""}`,
+            }),
+            icon: <PackageIcon size={20} />,
+            tone: deleteItem.warranty_status === "expired" ? "danger" : deleteItem.warranty_status === "expiring_soon" ? "warning" : "success",
+          }
+        }
+      />
+    </>
   );
+
+  if (!isMobile) {
+    return (
+      <>
+        <WarrantyDesktop
+          items={items}
+          total={total}
+          loading={loading}
+          error={fetchError}
+          onRetry={() => fetchData()}
+          search={search}
+          onSearch={setSearch}
+          filterCount={activeFilterCount}
+          onOpenFilters={openDrawer}
+          onClearAll={clearAllFilters}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          blocked={refDataError ? "The vehicles, shops or parts did not load, so nothing can be added or edited. Reload the page to try again." : null}
+          waiting={refDataLoading}
+          onAdd={() => setShowAddPart(true)}
+          onEdit={setEditItem}
+          onDelete={setDeleteItem}
+        />
+        {overlays}
+      </>
+    );
+  }
 
   return (
     <Stack>
@@ -276,37 +393,6 @@ export function WarrantyPage() {
             />
           </StyledBox4>
         </PhoneSearch>
-        {/* Phones: an icon-only Filters button; the labelled actions after it
-            are desktop only, and adding is the floating button. */}
-        {!isMobile && <StyledButton
-          variant="outline"
-          onClick={openDrawer}
-          aria-label="Filters"
-          icon={<SlidersHorizontalIcon size={18} />}
-        >
-          {activeFilterCount > 0 && (
-            <Row4>{activeFilterCount}</Row4>
-          )}
-        </StyledButton>}
-        <SearchRowActions>
-          <FilterButton onClick={openDrawer} count={activeFilterCount} />
-          {activeFilterCount > 0 && (
-            <Button variant="ghost" size="sm" onClick={clearAllFilters}>
-              Clear all
-            </Button>
-          )}
-          <Text2>
-            {refDataError ? (
-              <Tooltip content={refDataError}>
-                <StyledText2>
-                  {addPartBtn}
-                </StyledText2>
-              </Tooltip>
-            ) : (
-              addPartBtn
-            )}
-          </Text2>
-        </SearchRowActions>
       </Row3>
 
       {isMobile && (
@@ -403,94 +489,7 @@ export function WarrantyPage() {
         />
       )}
 
-      {/* Filter Drawer */}
-      <FilterDrawer
-        open={drawerOpen}
-        onClose={() => setDrawerOpen(false)}
-        onApply={applyDrawerFilters}
-        onClear={clearAllFilters}
-      >
-        <Stack2>
-          <StyledLabel>Status</StyledLabel>
-          <Select
-            value={drawerFilters.status}
-            onValueChange={(v) =>
-              setDrawerFilters({
-                ...drawerFilters,
-                status: v as WarrantyStatusFilter,
-              })
-            }
-          >
-            <StyledSelectTrigger>
-              <SelectValue placeholder="All Statuses" />
-            </StyledSelectTrigger>
-            <SelectContent>
-              {STATUS_OPTIONS.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Stack2>
-      </FilterDrawer>
-
-      {/* Add Part Modal */}
-      <PartModal
-        isOpen={showAddPart}
-        mode="add"
-        onClose={() => setShowAddPart(false)}
-        onSuccess={() => {
-          fetchData();
-        }}
-        vehicles={vehicles}
-        vendors={vendors}
-        partOptions={partOptions}
-      />
-
-      {/* Edit Part Modal */}
-      {editItem && (
-        <PartModal
-          isOpen={true}
-          mode="edit"
-          initialData={editItem}
-          onClose={() => setEditItem(null)}
-          onSuccess={() => {
-            fetchData();
-            setEditItem(null);
-          }}
-          vehicles={vehicles}
-          vendors={vendors}
-          partOptions={partOptions}
-        />
-      )}
-
-      {/* Delete Confirm Modal */}
-      <ConfirmModal
-        isOpen={!!deleteItem}
-        title="Delete Part"
-        description={`Are you sure you want to delete ${deleteItem?.part_name}? This action cannot be undone.`}
-        confirmText={remove.loading ? "Deleting..." : "Delete"}
-        cancelText="Cancel"
-        onConfirm={handleDelete}
-        onClose={() => {
-          setDeleteItem(null);
-          remove.clearError();
-        }}
-        isLoading={remove.loading}
-        error={remove.error}
-        phone={
-          deleteItem && {
-            ...deleteWords("part", {
-              name: deleteItem.part_name,
-              lines: [deleteItem.vehicles?.vehicle_number ? spacedPlate(deleteItem.vehicles.vehicle_number) : null, deleteItem.vendors?.name, coverLine(deleteItem, todayInIndia())],
-              text: `The part and its warranty are removed.${deleteItem.repair_record_id ? " The repair it was bought for stays." : ""}`,
-            }),
-            icon: <PackageIcon size={20} />,
-            tone: deleteItem.warranty_status === "expired" ? "danger" : deleteItem.warranty_status === "expiring_soon" ? "warning" : "success",
-          }
-        }
-      />
+      {overlays}
     </Stack>
   );
 }

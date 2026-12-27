@@ -193,7 +193,10 @@ describe("GET /api/loans", () => {
         { data: null, error: null, count: 4 }, // closed and foreclosed
       ],
       loan_balances: [{ data: [], error: null }],
-      fundings: [{ data: [{ id: 9 }], count: 1, error: null }],
+      fundings: [
+        { data: [{ id: 9 }], count: 1, error: null }, // borrowed
+        { data: null, count: 2, error: null }, // lent
+      ],
       funding_balances: [{ data: [{ principal_outstanding: 12000 }], error: null }],
     });
     const { GET } = await importRoute();
@@ -209,6 +212,7 @@ describe("GET /api/loans", () => {
         totalMonthlyEmi: 45000,
         activeLoans: 1,
         openFundings: 1,
+        openLent: 2,
         fundingPrincipalOutstanding: 12000,
         closedLoans: 4,
       }),
@@ -220,6 +224,8 @@ describe("GET /api/loans", () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       loans: [{ data: [], error: null, count: 0 }],
+      lenders: [{ data: [], error: null }],
+      vehicles: [{ data: [], error: null }],
     });
     const { GET } = await importRoute();
 
@@ -1013,6 +1019,8 @@ describe("GET /api/loans — hardening", () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     const supa = mockSupabaseAdmin({
       loans: [{ data: [], error: null, count: 0 }],
+      lenders: [{ data: [], error: null }],
+      vehicles: [{ data: [], error: null }],
     });
     const { GET } = await importRoute();
 
@@ -1020,6 +1028,33 @@ describe("GET /api/loans — hardening", () => {
 
     expect(res.status).toBe(200);
     expect(supa.callCount("loans")).toBe(1);
+  });
+});
+
+describe("GET /api/loans — search", () => {
+  async function search(tables: Parameters<typeof mockSupabaseAdmin>[0]) {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({ loans: [{ data: [], error: null, count: 0 }], ...tables });
+    const { GET } = await importRoute();
+    const res = await GET(new NextRequest("http://localhost/api/loans?search=HDFC"));
+    return { res, supa };
+  }
+
+  it("finds loans by the lender's name and by the vehicle", async () => {
+    const { res, supa } = await search({
+      lenders: [{ data: [{ id: 1 }, { id: 4 }], error: null }],
+      vehicles: [{ data: [{ id: 9 }], error: null }],
+    });
+    expect(res.status).toBe(200);
+    const at = supa.from.mock.calls.findIndex(([table]: unknown[]) => table === "loans");
+    const filter = supa.from.mock.results[at].value.or.mock.calls[0][0];
+    expect(filter).toContain("lender_id.in.(1,4)");
+    expect(filter).toContain("vehicle_id.in.(9)");
+  });
+
+  it("says so when the lenders can't be read, instead of finding nothing", async () => {
+    const { res } = await search({ lenders: [{ data: null, error: { message: "timeout" } }] });
+    expect(res.status).toBe(500);
   });
 });
 

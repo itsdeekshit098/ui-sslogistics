@@ -1,11 +1,10 @@
 "use client";
 
-import { FilterButton } from "@ui/patterns/filterButton";
 import styled from "styled-components";
 import { Text, Heading, Paragraph } from "@ui/components/text";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
-import { CardHeader, CardTitle, CardContent } from "@ui/components/card";
+import { CardHeader, CardContent } from "@ui/components/card";
 import { Trash2Icon } from "@ui/icons";
 import { ModalContent } from "@ui/components/modal";
 import { Spinner } from "@ui/components/spinner";
@@ -91,24 +90,6 @@ export const Stack = styled(Box)`
   }
 `;
 
-export const StyledCardTitle = styled(CardTitle)`
-  font-size: 1.125rem;
-  line-height: var(--tw-leading, calc(1.75 / 1.125));
-  @media (width >= 48rem) {
-    font-size: 1.25rem;
-    line-height: var(--tw-leading, calc(1.75 / 1.25));
-  }
-`;
-
-export const Text4 = styled(Text)`
-  margin-left: 0.5rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  --tw-font-weight: 400;
-  font-weight: 400;
-  color: var(--muted-foreground);
-`;
-
 export const Row2 = styled(Box)`
   display: flex;
   width: 100%;
@@ -135,25 +116,6 @@ export const Box3 = styled(Box)`
   @media (width >= 40rem) {
     flex: none;
   }
-`;
-
-export const StyledButton = styled(FilterButton)`
-  flex-shrink: 0;
-  gap: 0.5rem;
-  @media (width < 40rem) {
-    height: 2.75rem;
-  }
-  @media (width < 40rem) {
-    gap: 0.375rem;
-  }
-  @media (width < 40rem) {
-    padding-inline: 0.75rem;
-  }
-`;
-
-export const VehiclesFilterClearBtn = styled(Button)`
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
 `;
 
 export const StyledCardContent = styled(CardContent)`
@@ -385,19 +347,6 @@ export const StyledLabel = styled(Label)`
   color: var(--foreground);
 `;
 
-export const Stack4 = styled(Box)`
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 0.25rem;
-`;
-
-export const Text8 = styled(Text)`
-  font-size: 0.75rem;
-  color: var(--muted-foreground);
-  white-space: nowrap;
-`;
-
 /** Phones: the status chips and the papers card, under the search. */
 export const PhoneTools = styled(Box)`
   display: flex;
@@ -411,4 +360,10 @@ export const PhoneTools = styled(Box)`
   *:has([data-ui="phone-search"][data-open="true"]) + & {
     margin-top: 0.75rem;
   }
+`;
+
+export const DesktopPage = styled(Box)`
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
 `;

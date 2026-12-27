@@ -18,6 +18,8 @@ export {
   TrashIcon,
   Trash2Icon,
   XIcon,
+  CopyIcon,
+  BanIcon,
   CheckIcon,
   SaveIcon,
 

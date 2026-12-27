@@ -1,30 +1,15 @@
-import {
-  TruckIcon,
-  FuelIcon,
-  UsersIcon,
-  LayoutDashboardIcon,
-  Building2Icon,
-  WrenchIcon,
-  ActivityIcon,
-  UserCogIcon,
-  ShieldIcon,
-  PackageIcon,
-  UserIcon,
-  SettingsIcon,
-  ClockIcon,
-  LandmarkIcon,
-  WalletIcon,
-  CalendarIcon,
-  HandCoinsIcon,
-} from "@ui/icons";
+import type { ComponentIcon } from "@ui/icons";
+import { MODULE_ICON } from "@/lib/moduleIcons";
 import { canRoleAccessPage, type UserRole } from "@/lib/routePermissions";
 import type { Tone } from "@ui/styles/tone";
 
 export type NavItem = {
   name: string;
   href: string;
-  icon: typeof LayoutDashboardIcon;
+  icon: ComponentIcon;
   enabled: boolean;
+  /** The desktop menu's name for it, when that differs from `name` (which also makes the link's test id). */
+  menuName?: string;
   /** Shorter name for the phone top bar and Menu, where space is tight. */
   short?: string;
   /** The phone top bar's title when it differs from `short` ("Mechanics"). */
@@ -52,15 +37,15 @@ export const navSections: NavSection[] = [
   {
     label: "Operations",
     items: [
-      { name: "Dashboard", href: "/admin", icon: LayoutDashboardIcon, enabled: true },
-      { name: "Vehicles", href: "/admin/vehicles", tone: "primary", accent: "#2563eb", icon: TruckIcon, enabled: true },
-      { name: "Diesel Records", short: "Diesel", href: "/admin/diesel-records", tone: "orange", accent: "#ea580c", icon: FuelIcon, enabled: true },
-      { name: "Repair Records", short: "Repairs", href: "/admin/repair-records", tone: "violet", accent: "#dc2626", icon: WrenchIcon, enabled: true },
-      { name: "Warranty", phoneSub: "Parts bought with a warranty", href: "/admin/warranty", tone: "violet", accent: "#e11d48", icon: PackageIcon, enabled: true },
-      { name: "Technicians", phoneTitle: "Mechanics", href: "/admin/technicians", tone: "teal", accent: "#059669", icon: UserCogIcon, enabled: true },
-      { name: "Drivers", href: "/admin/drivers", tone: "violet", accent: "#16a34a", icon: UsersIcon, enabled: true },
-      { name: "Attendance", href: "/admin/attendance", tone: "success", accent: "#0d9488", icon: CalendarIcon, enabled: true },
-      { name: "Trips", href: "/admin/trip-bookings", tone: "info", accent: "#d97706", icon: ClockIcon, enabled: true },
+      { name: "Dashboard", menuName: "Home", href: "/admin", icon: MODULE_ICON.home, enabled: true },
+      { name: "Trips", href: "/admin/trip-bookings", tone: "info", accent: "#d97706", icon: MODULE_ICON.trips, enabled: true },
+      { name: "Attendance", href: "/admin/attendance", tone: "success", accent: "#0d9488", icon: MODULE_ICON.attendance, enabled: true },
+      { name: "Vehicles", href: "/admin/vehicles", tone: "primary", accent: "#2563eb", icon: MODULE_ICON.vehicles, enabled: true },
+      { name: "Diesel Records", menuName: "Diesel", short: "Diesel", href: "/admin/diesel-records", tone: "orange", accent: "#ea580c", icon: MODULE_ICON.diesel, enabled: true },
+      { name: "Repair Records", menuName: "Repairs", short: "Repairs", href: "/admin/repair-records", tone: "violet", accent: "#dc2626", icon: MODULE_ICON.repairs, enabled: true },
+      { name: "Warranty", phoneSub: "Parts bought with a warranty", href: "/admin/warranty", tone: "violet", accent: "#e11d48", icon: MODULE_ICON.warranty, enabled: true },
+      { name: "Drivers", href: "/admin/drivers", tone: "violet", accent: "#16a34a", icon: MODULE_ICON.drivers, enabled: true },
+      { name: "Technicians", menuName: "Mechanics", phoneTitle: "Mechanics", href: "/admin/technicians", tone: "teal", accent: "#059669", icon: MODULE_ICON.technicians, enabled: true },
     ],
   },
   {
@@ -69,26 +54,31 @@ export const navSections: NavSection[] = [
       {
         name: "Loans",
         href: "/admin/loans", tone: "primary",
-        icon: LandmarkIcon,
+        icon: MODULE_ICON.loans,
         enabled: true,
         accent: "#1e40af",
         alsoMatches: ["/admin/fundings"],
       },
-      { name: "Clients", href: "/admin/clients", tone: "violet", accent: "#9333ea", icon: Building2Icon, enabled: true },
-      { name: "Firms & Owners", short: "Firms", phoneTitle: "Firms and owners", href: "/admin/entities", tone: "orange", accent: "#7c3aed", icon: UserIcon, enabled: true },
-      { name: "Bank Accounts", short: "Banks", phoneTitle: "Bank accounts", href: "/admin/bank-accounts", tone: "teal", accent: "#0f766e", icon: WalletIcon, enabled: true },
-      { name: "Salaries", href: "/admin/salaries", tone: "success", accent: "#059669", icon: HandCoinsIcon, enabled: true },
+      { name: "Clients", href: "/admin/clients", tone: "violet", accent: "#9333ea", icon: MODULE_ICON.clients, enabled: true },
+      { name: "Salaries", href: "/admin/salaries", tone: "success", accent: "#059669", icon: MODULE_ICON.salaries, enabled: true },
+      { name: "Firms & Owners", menuName: "Firms & owners", short: "Firms", phoneTitle: "Firms and owners", href: "/admin/entities", tone: "orange", accent: "#7c3aed", icon: MODULE_ICON.entities, enabled: true },
+      { name: "Bank Accounts", menuName: "Bank accounts", short: "Banks", phoneTitle: "Bank accounts", href: "/admin/bank-accounts", tone: "teal", accent: "#0f766e", icon: MODULE_ICON.bankAccounts, enabled: true },
     ],
   },
   {
     label: "Administration",
     items: [
-      { name: "Activity Log", short: "Activity", href: "/admin/activity-log", tone: "neutral", accent: "#0d9488", icon: ActivityIcon, enabled: true },
-      { name: "Sessions", phoneSub: "Super admin only", href: "/admin/sessions", tone: "neutral", accent: "#0d9488", icon: ShieldIcon, enabled: true },
-      { name: "Settings", phoneSub: "Super admin only", href: "/admin/settings", tone: "neutral", accent: "#64748b", icon: SettingsIcon, enabled: true },
+      { name: "Activity Log", menuName: "Activity log", short: "Activity", href: "/admin/activity-log", tone: "neutral", accent: "#0d9488", icon: MODULE_ICON.activity, enabled: true },
+      { name: "Sessions", phoneSub: "Super admin only", href: "/admin/sessions", tone: "neutral", accent: "#0d9488", icon: MODULE_ICON.sessions, enabled: true },
+      { name: "Settings", phoneSub: "Super admin only", href: "/admin/settings", tone: "neutral", accent: "#64748b", icon: MODULE_ICON.settings, enabled: true },
     ],
   },
 ];
+
+/** The name the desktop menu shows for a page. */
+export function menuName(item: NavItem): string {
+  return item.menuName ?? item.name;
+}
 
 /** Sections with only the items this role may open; empty sections dropped.
  * "Coming soon" items sink to the end of their own section. */

@@ -14,14 +14,16 @@ for (const [name, viewport] of [
 
     // Registered after the shared mocks, so it answers first.
     await page.route("**/api/trip-bookings**", async (route) => {
-      requested.push(new URL(route.request().url()).searchParams.get("from_date"));
+      requested.push(new URL(route.request().url()).searchParams.get(name === "phone" ? "from_date" : "days_from"));
       await route.fulfill({ contentType: "application/json", body: JSON.stringify(successfulJson({ data: [], total: 0 })) });
     });
 
     await page.goto("/admin/trip-bookings");
-    await page.getByRole("button", { name: /filter/i }).first().click();
-    const drawer = page.getByRole("dialog", { name: "Filters" });
-    const from = drawer.getByLabel("From Date");
+    // A phone has the filters sheet; a desktop asks for two dates.
+    if (name === "phone") await page.getByRole("button", { name: /filter/i }).first().click();
+    else await page.getByTestId("trip-bookings-dates-btn").click();
+    const drawer = page.getByRole("dialog", { name: name === "phone" ? "Filters" : "Trips between two dates" });
+    const from = drawer.getByLabel(name === "phone" ? "From Date" : "From", { exact: true });
 
     // Escape closes only the calendar, not the drawer under it.
     await from.click();
@@ -36,7 +38,7 @@ for (const [name, viewport] of [
     await expect(page.getByRole("button", { name: "Today" })).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: `${process.env.SHOTS ?? "test-results"}/filter-${name}.png` });
     await page.getByRole("button", { name: "Today" }).click();
-    await drawer.getByRole("button", { name: "Apply Filters" }).click();
+    await drawer.getByRole("button", { name: /^(Show results|Apply Filters)$/ }).click();
     await expect.poll(() => requested.at(-1)).toBe(todayInIndia());
   });
 }

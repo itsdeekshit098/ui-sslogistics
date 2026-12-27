@@ -4,6 +4,8 @@ import { useSearchParams, useRouter } from "next/navigation";
 import { useEffect, useState, Suspense } from "react";
 import { callApi } from "@/lib/callApi";
 import { AlertTriangleIcon } from "@ui/icons";
+import { Button } from "@ui/components/button";
+import { DesktopOnly, FullPageNotice, PhoneOnly } from "@/components/fullPageNotice";
 import { Box2, Box3, Box4, Heading2, Paragraph2, Row, Row2, StyledButton, StyledButton2, Text2 } from "./page.styled";
 
 function UnauthorizedContent() {
@@ -34,6 +36,27 @@ function UnauthorizedContent() {
   };
 
   return (
+    <>
+    <DesktopOnly>
+      <FullPageNotice
+        title="You can’t open this app"
+        message={
+          <>
+            The account <Text2>{email || "you’re using"}</Text2> has no access here. Ask an admin to give it a role.
+          </>
+        }
+        testId="no-role"
+      >
+        <Button size="lg" onClick={handleSignOut} disabled={isSigningOut}>
+          {isSigningOut ? "Signing out…" : "Sign out"}
+        </Button>
+        <Button size="lg" variant="outline" onClick={handleGoHome}>
+          Go to the website
+        </Button>
+      </FullPageNotice>
+    </DesktopOnly>
+    <PhoneOnly>
+    <Row2>
     <Box2>
       <Row>
         <AlertTriangleIcon size={32} />
@@ -60,15 +83,22 @@ function UnauthorizedContent() {
         </StyledButton2>
       </Box3>
     </Box2>
+    </Row2>
+    </PhoneOnly>
+    </>
   );
 }
 
 export default function UnauthorizedPage() {
   return (
-    <Row2>
-      <Suspense fallback={<Box4>Checking authorization...</Box4>}>
-        <UnauthorizedContent />
-      </Suspense>
-    </Row2>
+    <Suspense
+      fallback={
+        <Row2>
+          <Box4>Checking authorization...</Box4>
+        </Row2>
+      }
+    >
+      <UnauthorizedContent />
+    </Suspense>
   );
 }

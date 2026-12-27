@@ -7,8 +7,7 @@ import { ButtonBase } from "@ui/components/buttonBase";
 import { SelectTrigger } from "@ui/components/select";
 import { Button } from "@ui/components/button";
 import { Box } from "@ui/components/box";
-import { Label } from "@ui/components/label";
-import { Paragraph, Text } from "@ui/components/text";
+import { Heading, Text } from "@ui/components/text";
 import { ModalContent } from "@ui/components/modal";
 import { Input } from "@ui/components/input";
 import { Textarea } from "@ui/components/textarea";
@@ -27,6 +26,9 @@ export const Stack = styled(Box)`
   flex-direction: column;
   gap: 1rem;
   margin-top: 1.5rem;
+  @media (width >= 40rem) {
+    margin-top: 0;
+  }
   /* Phone sheet: the sections are cards on the grey, 12px apart. */
   @media (max-width: 639.98px) {
     gap: 0.75rem;
@@ -40,39 +42,10 @@ export const Grid = styled(Box)`
   gap: 1rem;
 `;
 
-export const Stack2 = styled(Box)`
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-`;
-
-export const StyledLabel = styled(Label)`
-  font-size: 0.875rem;
-  font-weight: 500;
-`;
-
-export const StyledText = styled(Text)`
-  color: var(--destructive);
-  margin-left: 0.125rem;
-`;
-
 export const StyledText2 = styled(Text)`
   font-size: 0.75rem;
   color: var(--destructive);
   margin-top: 0.125rem;
-`;
-
-export const Stack3 = styled(Box)`
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-`;
-
-export const Row = styled(Box)`
-  display: flex;
-  justify-content: flex-end;
-  align-items: center;
-  margin: 0;
 `;
 
 export const Row2 = styled(ButtonBase)`
@@ -104,7 +77,7 @@ export const Row3 = styled(Box)`
 `;
 
 export const StyledModalContent = styled(ModalContent)`
-  max-width: 48rem;
+  max-width: 56.25rem;
   padding: 0;
 `;
 
@@ -122,28 +95,28 @@ export const StyledText3 = styled(Text)<{ $notesNOTESMAXLENGTH?: boolean }>`
 export const StyledInput = styled(Input)`
   /* An error turns the border red (aria-invalid, set by FormField). */
   &:not([aria-invalid="true"]) {
-    border-color: var(--border);
+    border-color: var(--field-line);
   }
 `;
 
 export const StyledInput2 = styled(Input)`
   /* An error turns the border red (aria-invalid, set by FormField). */
   &:not([aria-invalid="true"]) {
-    border-color: var(--border);
+    border-color: var(--field-line);
   }
 `;
 
 export const StyledInput3 = styled(Input)`
   /* An error turns the border red (aria-invalid, set by FormField). */
   &:not([aria-invalid="true"]) {
-    border-color: var(--border);
+    border-color: var(--field-line);
   }
 `;
 
 export const StyledInput4 = styled(Input)`
   /* An error turns the border red (aria-invalid, set by FormField). */
   &:not([aria-invalid="true"]) {
-    border-color: var(--border);
+    border-color: var(--field-line);
   }
 `;
 
@@ -152,7 +125,7 @@ export const StyledSelectTrigger2 = styled(StyledSelectTrigger)``;
 export const StyledTextarea = styled(Textarea)`
   /* An error turns the border red (aria-invalid, set by FormField). */
   &:not([aria-invalid="true"]) {
-    border-color: var(--border);
+    border-color: var(--field-line);
   }
 `;
 
@@ -161,13 +134,6 @@ export const StyledError = styled(Alert)`
 `;
 
 /** On a phone: a heading over each group of fields, with a rule above all but the first. */
-export const PhoneSection = styled(Paragraph)<{ $first?: boolean }>`
-  font-size: 0.9375rem;
-  font-weight: 600;
-  color: var(--foreground);
-  ${(p) => (p.$first ? "" : "margin-top: 0.5rem; padding-top: 1rem; border-top: 1px solid var(--border);")}
-`;
-
 /** Two fields side by side on a phone (dates, money). */
 export const PhonePair = styled(Box)`
   display: grid;
@@ -176,20 +142,88 @@ export const PhonePair = styled(Box)`
 `;
 
 /** A section heading with an action at its end (Route · Swap). */
-export const PhoneSectionRow = styled(Box)`
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  margin-top: 0.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid var(--border);
-`;
-
 /* Chips are thumb targets here: 36px tall, all one size. */
 export const PhoneHint = styled(Text)`
   display: block;
   margin-top: -0.5rem;
   font-size: 0.75rem;
   color: var(--muted-foreground);
+`;
+
+/** From and To with the swap button between them; one above the other on a phone. */
+export const RouteFields = styled(Box)`
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  @media (width >= 48rem) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: 0.5rem;
+  }
+`;
+
+export const SwapSquare = styled(Button)`
+  /* Level with the fields: under a label's height and gap. */
+  margin-top: 1.625rem;
+  svg {
+    transform: rotate(90deg);
+  }
+`;
+
+/** Vehicle and driver: side by side from 768px, on their own lines on a phone. */
+export const AssignPair = styled(Box)`
+  display: contents;
+  @media (width >= 48rem) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+`;
+
+/** The form with its running summary beside it, once there is room for both. */
+export const WithAside = styled(Box)`
+  display: contents;
+  @media (width >= 60rem) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 16.25rem;
+    gap: 1.5rem;
+    align-items: start;
+  }
+`;
+
+export const NoticeRow = styled(Box)`
+  &:not(:empty) {
+    margin-top: 1rem;
+  }
+`;
+
+export const Aside = styled(Box)`
+  display: none;
+  @media (width >= 60rem) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem;
+    border-radius: var(--d-radius-box);
+    background-color: var(--d-foot);
+  }
+`;
+
+export const AsideTitle = styled(Heading)`
+  margin: 0;
+  font-size: 1rem;
+  line-height: 1.5rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+`;
+
+export const AsideNote = styled(Text)`
+  font-size: 0.8125rem;
+  line-height: 1.125rem;
+  color: var(--muted-foreground);
+`;
+
+export const AsideRule = styled(Box)`
+  border-top: 1px solid var(--border);
 `;

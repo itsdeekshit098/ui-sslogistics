@@ -9,7 +9,6 @@ import {
   useRef,
   useState,
   type FC,
-  type KeyboardEvent as ReactKeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
 import { AlertCircleIcon, AlertTriangleIcon, BadgeCheckIcon, XIcon } from "../../icons";
@@ -19,6 +18,7 @@ import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useSheetExit } from "../../hooks/useSheetExit";
 import { useDragToDismiss } from "../../hooks/useDragToDismiss";
 import { media } from "../../tokens/media";
+import { keepTabInside } from "../../utils/keepTabInside";
 import type { Tone } from "../../styles/tone";
 import {
   Body,
@@ -263,9 +263,9 @@ export const Modal: FC<ModalProps> = ({
             {resolvedIcon && <TitleIcon $tone={tone} aria-hidden="true">{resolvedIcon}</TitleIcon>}
             {title}
           </ModalTitle>
-          {description && <Description>{description}</Description>}
+          {description && <Description as={typeof description === "string" ? "p" : "div"}>{description}</Description>}
         </Header>
-        <Body data-ui="modal-body" aria-busy={busy || undefined}>
+        <Body data-ui="modal-body" $spaced aria-busy={busy || undefined}>
           {error && (
             <ErrorSlot>
               <Alert tone="danger" scrollIntoView>
@@ -380,31 +380,6 @@ export const ModalContent: FC<ModalContentProps> = ({ children, ...rest }) => {
     }, 80);
   };
 
-  // Trap Tab/Shift+Tab focus within the dialog so keyboard focus can't
-  // escape into the page behind the overlay while it's open.
-  const handleKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
-    if (e.key !== "Tab" || !contentRef.current) return;
-
-    const focusable = contentRef.current.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
-    );
-    if (focusable.length === 0) return;
-
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    const active = document.activeElement;
-
-    if (e.shiftKey) {
-      if (active === first || active === contentRef.current) {
-        e.preventDefault();
-        last.focus();
-      }
-    } else if (active === last) {
-      e.preventDefault();
-      first.focus();
-    }
-  };
-
   return (
     <Content
       {...rest}
@@ -424,7 +399,8 @@ export const ModalContent: FC<ModalContentProps> = ({ children, ...rest }) => {
         e.stopPropagation();
         takePressStartedInside();
       }}
-      onKeyDown={handleKeyDown}
+      // Tab stays in the dialog while it is open.
+      onKeyDown={keepTabInside}
       // Capture, so pickers drawn in a popover outside this box still count.
       onInput={markEdited}
       onClickCapture={(e) => {

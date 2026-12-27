@@ -150,6 +150,8 @@ export interface LoanSummary {
   /** Closed and foreclosed loans together. */
   closedLoans?: number;
   openFundings: number;
+  /** Open money lent out, counted for its tab only. */
+  openLent?: number;
   fundingPrincipalOutstanding: number;
 }
 

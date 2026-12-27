@@ -41,6 +41,7 @@ describe("vehicleKeywords", () => {
   it("gives the number, make and model as search words", () => {
     expect(vehicleKeywords({ vehicle_number: "KA01", company: "Tata", model: "Ace" })).toEqual([
       "KA01",
+      "KA 01",
       "Tata",
       "Ace",
     ]);
@@ -49,6 +50,7 @@ describe("vehicleKeywords", () => {
   it("drops a missing make or model instead of passing null", () => {
     expect(vehicleKeywords({ vehicle_number: "KA01", company: null, model: undefined })).toEqual([
       "KA01",
+      "KA 01",
     ]);
   });
 });

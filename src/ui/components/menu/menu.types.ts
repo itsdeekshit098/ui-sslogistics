@@ -15,6 +15,7 @@ export interface MenuItem {
   disabledReason?: string;
   /** Draws a divider above this item. */
   separatorBefore?: boolean;
+  "data-testid"?: string;
 }
 
 /** What the trigger must spread onto the element that opens the menu. */

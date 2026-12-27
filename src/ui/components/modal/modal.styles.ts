@@ -1,10 +1,10 @@
 import type { CSSProperties } from "react";
 import styled, { css } from "styled-components";
 import { keyframes } from "styled-components";
-import { color, fontSize, fontWeight, motion, phone, phoneType, radius, shadow, space, zIndex } from "../../tokens/tokens";
+import { color, desktop, desktopType, fontSize, fontWeight, motion, phone, phoneType, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
 import { toneColors, type Tone } from "../../styles/tone";
-import { locked, phoneText } from "../../styles/mixins";
+import { desktopText, locked, onHover, phoneText } from "../../styles/mixins";
 import { sheetBackdropMotion, sheetPanelMotion, sheetTiming } from "../../styles/sheetMotion";
 
 /*
@@ -68,6 +68,11 @@ export const Overlay = styled.div<{ $nested: boolean; $placement: "center" | "ri
       justify-content: center !important;
       padding: 0 !important;
       ${sheetBackdropMotion(true)}
+    }
+
+    ${media.desktop} {
+      backdrop-filter: blur(3px);
+      padding: ${p.$placement === "center" ? space[8] : "0"};
     }
   `)}
 `;
@@ -163,6 +168,15 @@ export const Content = styled.div.attrs<{ $maxWidth?: string; $height?: string; 
       }
     }
 
+    /* Desktop: a white box on 10px corners; the shadow is its edge. */
+    ${media.desktop} {
+      max-width: var(--modal-max-width, 520px);
+      &[data-placement="center"] {
+        border-width: 0;
+        max-height: calc(100dvh - 4rem);
+      }
+    }
+
     @media (prefers-reduced-motion: reduce) {
       animation-duration: 1ms !important;
       animation-iteration-count: 1 !important;
@@ -212,6 +226,29 @@ export const CloseButton = styled.button`
         height: 1.25rem;
       }
     }
+
+    ${media.desktop} {
+      top: ${space[4]};
+      right: ${space[5]};
+      width: ${space[9]};
+      height: ${space[9]};
+      padding: 0;
+      border-radius: ${desktop.radiusControl};
+      color: ${color.mutedForeground};
+      opacity: 1;
+      ${onHover(css`
+        background-color: ${color.muted};
+        color: ${color.foreground};
+      `)}
+      &:focus-visible {
+        outline: 2px solid ${color.ring};
+        outline-offset: 0;
+      }
+      & svg {
+        width: 1.125rem;
+        height: 1.125rem;
+      }
+    }
   `)}
 `;
 
@@ -224,6 +261,12 @@ export const Header = styled.div`
     padding: ${space[6]} ${space[6]} ${space[2]};
     text-align: left;
     flex-shrink: 0;
+
+    /* Clear of the close button at its right. */
+    ${media.desktop} {
+      gap: ${space[0.5]};
+      padding: ${space[5]} 4.25rem ${space[3]} ${space[6]};
+    }
   `)}
 `;
 
@@ -238,6 +281,11 @@ export const Title = styled.h2`
     line-height: 1;
     color: ${color.foreground};
     margin: 0;
+
+    ${media.desktop} {
+      ${desktopText(desktopType.dialog)}
+      letter-spacing: 0;
+    }
   `)}
 `;
 
@@ -255,10 +303,14 @@ export const Description = styled.p`
     font-size: ${fontSize.sm};
     color: ${color.mutedForeground};
     margin: 0;
+
+    ${media.desktop} {
+      ${desktopText(desktopType.body)}
+    }
   `)}
 `;
 
-export const Body = styled.div`
+export const Body = styled.div<{ $spaced?: boolean }>`
   ${locked(css`
     flex: 1;
     overflow-y: auto;
@@ -270,7 +322,21 @@ export const Body = styled.div`
     ${media.narrow} {
       padding: 0 1rem 1rem !important;
     }
+
+    /* The 4px above the first field keeps its focus ring from being cut. */
+    ${media.desktop} {
+      padding: ${space[1]} ${space[6]} ${space[6]};
+      ${desktopText(desktopType.body)}
+    }
   `)}
+  /* A dialog that draws its own body spaces what it holds. */
+  ${(p) => p.$spaced && css`
+    ${media.desktop} {
+      display: flex;
+      flex-direction: column;
+      gap: ${space[4]};
+    }
+  `}
 `;
 
 /**
@@ -340,6 +406,12 @@ export const Footer = styled.div`
         background-color: ${color.card};
       }
     }
+
+    ${media.desktop} {
+      gap: ${space[2]};
+      padding: ${space[4]} ${space[6]};
+      background-color: ${desktop.foot};
+    }
   `)}
 `;
 
@@ -388,6 +460,10 @@ export const FooterEnd = styled.div`
     display: flex;
     gap: ${space[3]};
     margin-left: auto;
+
+    ${media.desktop} {
+      gap: ${space[2]};
+    }
 
     ${media.narrow} {
       flex: 1 1 100%;

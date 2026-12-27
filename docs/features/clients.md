@@ -18,9 +18,7 @@ A client is who our vehicles run for, and what they owe. Each has a **statement*
 
 **While loading,** the list's summary tiles and the client page's tiles are shown with placeholders for their figures.
 
-**List** (`/admin/clients`): summary tiles (total clients, total outstanding, clients with dues, advance held), a search (name, location, GST), a Filters button (client type, "Owes money") that opens a drawer, with a count and "Clear all", and one row or card per client with type, vehicles, outstanding and last payment. Hover a row for Edit and Delete. The "Owes money" filter counts and pages only the clients that owe.
-
-**Detail** (`/admin/clients/<id>`): name and type, "Add Bill" and "Record Payment", tiles for outstanding, total billed and total received, then tabs **Statement** (every entry with a running balance, newest first; a reversed entry is struck through), **Contacts** (not shown for an individual) and **Vehicles** (deployments).
+**Desktop:** see [desktop-pages.md](desktop-pages.md#clients).
 
 **Phone (390px):** the list has two tiles (To collect, Clients who owe "3 of 4"), **All / Owes money / Inactive** with counts, and one row per client: name, "Chennai · last paid 20 Nov", and what is owed (or "₹X advance" / "Settled" in green). The detail page has the name with a green call button for the main contact (the only contact if none is marked, or the person themselves for an individual; no button without a number), then the outstanding card with Add bill and Record payment, then tabs: Statement rows, Contacts (person, role, email, Main contact badge, call button) and Vehicles (plate or "2 × Bus", what it is, "₹85,000 a month · from 1 Nov", Ended / Not in fleet). Tapping a contact or vehicle offers Edit and Remove. Forms are bottom sheets. The "⋯" in the top bar has Edit details, Mark not active (or Mark active) and Delete client. Delete is grey when it isn't possible, with the reason: "Not possible: there are bills or payments", or "Not possible until you remove the 2 contacts and 1 vehicle". Undone entries count.
 

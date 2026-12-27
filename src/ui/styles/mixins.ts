@@ -1,7 +1,7 @@
 import { css, type RuleSet } from "styled-components";
 import { media } from "../tokens/media";
 import type { Keyframes } from "styled-components";
-import { color, fontSize, lineHeight, motion, phone, type PhoneTypeStep } from "../tokens/tokens";
+import { color, fontSize, lineHeight, motion, phone, type DesktopTypeStep, type PhoneTypeStep } from "../tokens/tokens";
 
 /**
  * Font size plus its matching line height (Tailwind's `text-sm`, `text-xs`…).
@@ -33,6 +33,14 @@ export const phoneText = (step: PhoneTypeStep) => css`
   font-size: ${step.size};
   line-height: ${step.leading};
   font-weight: ${step.weight};
+`;
+
+/** One step of the desktop type ramp (`desktopType` in tokens.ts). Use inside `onDesktop`. */
+export const desktopText = (step: DesktopTypeStep) => css`
+  font-size: ${step.size};
+  line-height: ${step.leading};
+  font-weight: ${step.weight};
+  ${step.tracking && `letter-spacing: ${step.tracking};`}
 `;
 
 /** Colour/background/border changes ease in over the standard duration. */
@@ -160,5 +168,28 @@ export const customScrollbar = css`
 export const stack = (gap: string) => css`
   & > :not(:last-child) {
     margin-block-end: ${gap};
+  }
+`;
+
+/**
+ * A form's desktop grid, for the box around all its fields: six columns, filled
+ * in the order each `FormField` gives with `wideAt`. Put `wideRow` on the
+ * phone's own rows inside it so they step aside.
+ */
+export const wideForm = css`
+  @media (width >= 48rem) {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: start;
+    gap: 1rem;
+    & > * {
+      margin-block: 0;
+    }
+  }
+`;
+
+export const wideRow = css`
+  @media (width >= 48rem) {
+    display: contents;
   }
 `;

@@ -1,5 +1,5 @@
 import { tripInputProblem, validateCostItems } from "@/app/api/external-trips/trip.utils";
-import { parseId } from "@/app/api/loans/loans.utils";
+import { isValidDateString, parseId } from "@/app/api/loans/loans.utils";
 import { checkClashes } from "./trip-clash.utils";
 import { after } from "next/server";
 import { parsePageParams } from "@/lib/pagination";
@@ -27,6 +27,15 @@ function todayStr(): string {
   return todayInIndia();
 }
 
+/** Rows read at a time when adding up a list. */
+const TOTALS_PAGE = 1000;
+
+/** The `.or()` that finds a trip by its customer, phone or either place. */
+function searchFilter(search: string): string {
+  const pattern = likeOrPattern(search);
+  return ["customer_name", "customer_phone", "from_location", "to_location"].map((column) => `${column}.ilike.${pattern}`).join(",");
+}
+
 // ─── GET ───
 
 export async function GET(req: Request) {
@@ -40,6 +49,12 @@ export async function GET(req: Request) {
     const fromDate = searchParams.get("from_date");
     const toDate = searchParams.get("to_date");
     const search = searchParams.get("search")?.trim();
+    // Trips with any day between the two, unlike from_date/to_date, which look at the first day only.
+    const daysFrom = searchParams.get("days_from");
+    const daysTo = searchParams.get("days_to");
+    for (const day of [daysFrom, daysTo]) {
+      if (day !== null && !isValidDateString(day)) return apiError("Invalid date", 400);
+    }
     const upcoming = searchParams.get("upcoming") === "true";
     const { from: offset, to: rangeEnd, pageSize } = parsePageParams(searchParams, {
       defaultPageSize: 10,
@@ -135,6 +150,12 @@ export async function GET(req: Request) {
     if (status && VALID_STATUSES.includes(status as TripBookingStatus)) {
       dataQuery = dataQuery.eq("status", status);
     }
+    const idParam = searchParams.get("id");
+    if (idParam !== null) {
+      const id = parseId(idParam);
+      if (id === null) return apiError("Invalid booking id", 400);
+      dataQuery = dataQuery.eq("id", id);
+    }
     const vehicleParam = searchParams.get("vehicle_id");
     if (vehicleParam !== null) {
       const vehicleId = parseId(vehicleParam);
@@ -153,13 +174,14 @@ export async function GET(req: Request) {
         dataQuery = dataQuery.lte("start_date", toDate);
       }
     }
+    // The trip's last day (its first, when it has no other) is on or after the start of the range.
+    const runsInto = daysFrom ? `end_date.gte.${daysFrom},and(end_date.is.null,start_date.gte.${daysFrom})` : null;
+    if (daysTo) dataQuery = dataQuery.lte("start_date", daysTo);
+    if (runsInto) dataQuery = dataQuery.or(runsInto);
     if (search) {
       // Raw text in an .or() string is parsed as filter syntax: a comma
       // 500s, and crafted text can add its own OR conditions.
-      const pattern = likeOrPattern(search);
-      dataQuery = dataQuery.or(
-        `customer_name.ilike.${pattern},customer_phone.ilike.${pattern}`,
-      );
+      dataQuery = dataQuery.or(searchFilter(search));
     }
 
     const { data, error, count } = await dataQuery;
@@ -168,10 +190,37 @@ export async function GET(req: Request) {
       return serverError(error);
     }
 
+    // What the trips in the list add up to, all pages of them.
+    let listTotals;
+    if (searchParams.get("include_list_totals") === "true") {
+      let received = 0;
+      let cost = 0;
+      for (let start = 0; ; start += TOTALS_PAGE) {
+        let q = supabaseAdmin
+          .from("trip_bookings")
+          .select("total_cost, amount_received")
+          .eq("status", "completed")
+          .order("id", { ascending: true })
+          .range(start, start + TOTALS_PAGE - 1);
+        if (daysTo) q = q.lte("start_date", daysTo);
+        if (runsInto) q = q.or(runsInto);
+        if (search) q = q.or(searchFilter(search));
+        const { data: rows, error: totalsError } = await q;
+        if (totalsError) return serverError(totalsError);
+        for (const row of rows ?? []) {
+          received += Number(row.amount_received ?? 0);
+          cost += Number(row.total_cost ?? 0);
+        }
+        if ((rows ?? []).length < TOTALS_PAGE) break;
+      }
+      listTotals = { received, cost, profit: received - cost };
+    }
+
     return apiSuccess({
       data: data || [],
       total: count ?? 0,
       summary,
+      ...(listTotals ? { list_totals: listTotals } : {}),
     });
   } catch (err: unknown) {
     return handleApiError(err);

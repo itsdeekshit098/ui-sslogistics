@@ -3,6 +3,7 @@
 
 import type {
   SalaryRow,
+  SalaryPayments,
   SalaryTotals,
 } from "@/components/salariesPage/salariesPage.types";
 import { monthRange } from "../driver-attendance/driver-attendance.utils";
@@ -232,6 +233,24 @@ export function totalsFor(rows: SalaryRow[]): SalaryTotals {
     totals.net_pay += row.net_pay;
   }
   return totals;
+}
+
+/** Who the month has been paid to. A driver with no pay worked out is neither paid nor waiting. */
+export function paymentsFor(rows: SalaryRow[]): SalaryPayments {
+  const payments: SalaryPayments = { unpaid_count: 0, unpaid_total: 0, paid_count: 0, paid_total: 0 };
+  for (const row of rows) {
+    if (row.is_settled) {
+      payments.paid_count += 1;
+      payments.paid_total += row.amount_paid ?? 0;
+    } else if (row.net_pay != null) {
+      payments.unpaid_count += 1;
+      // More advances than pay: nothing is handed over, and it carries on.
+      payments.unpaid_total += Math.max(row.net_pay, 0);
+    }
+  }
+  payments.unpaid_total = roundToPaise(payments.unpaid_total);
+  payments.paid_total = roundToPaise(payments.paid_total);
+  return payments;
 }
 
 export interface PayTypeRow {

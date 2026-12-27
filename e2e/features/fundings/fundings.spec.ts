@@ -14,13 +14,13 @@ test.describe("New private funding — validation", () => {
     const fundings = new FundingsPage(page);
     await fundings.openFundingsTab();
     await page.getByTestId("loans-primary-action-btn").click();
-    await expect(page.getByRole("heading", { name: "New Private Funding" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Add a private loan" })).toBeVisible();
 
-    await page.getByRole("dialog").getByRole("button", { name: "Save Funding" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
 
-    await expect(page.getByText("Funder is required")).toBeVisible();
-    await expect(page.getByText("Enter the amount borrowed")).toBeVisible();
-    await expect(page.getByText("Enter the rate")).toBeVisible();
+    await expect(page.getByText("Choose who lent it")).toBeVisible();
+    await expect(page.getByText("Enter an amount greater than zero")).toBeVisible();
+    await expect(page.getByText("Enter the interest")).toBeVisible();
   });
 });
 
@@ -33,15 +33,15 @@ test.describe("New private funding — creates and computes interest", () => {
     await fundings.openFundingsTab();
     await page.getByTestId("loans-primary-action-btn").click();
 
-    await fundings.pickTypeahead("Funder", LENDER_NAME, LENDER_NAME);
-    await humanFill(page.getByLabel("Amount Borrowed"), "100000");
-    await pickDate(page, page.getByLabel("Date Borrowed"), "2026-06-10");
-    await humanFill(page.getByLabel("Rate (%)"), "2");
-    await page.getByRole("dialog").getByRole("button", { name: "Save Funding" }).click();
-    await expect(page.getByRole("heading", { name: "New Private Funding" })).toBeHidden();
+    await fundings.pickTypeahead("Who lent it", LENDER_NAME, LENDER_NAME);
+    await humanFill(page.getByLabel(/^Amount\s*\*?$/), "100000");
+    await pickDate(page, page.getByLabel(/^Date\s*\*?$/), "2026-06-10");
+    await humanFill(page.getByLabel(/^Interest\s*\*?$/), "2");
+    await page.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+    await expect(page.getByRole("heading", { name: "Add a private loan" })).toBeHidden();
 
-    await page.getByText(LENDER_NAME).click();
-    await expect(page.getByText("Principal Outstanding")).toBeVisible();
+    await page.getByRole("link", { name: LENDER_NAME }).click();
+    await expect(page.getByText("Principal left")).toBeVisible();
     await expect(page.getByText("₹1,00,000").first()).toBeVisible();
   });
 });
@@ -51,35 +51,28 @@ test.describe("Funding detail — entries, reversal, rate change", () => {
     await installFundingsMocks(page, { seedFunding: true });
     await page.goto(`/admin/fundings/${FUNDING_ID}`);
 
-    await page.getByRole("button", { name: "Pay Interest" }).click();
-    await expect(page.getByRole("heading", { name: "Pay Interest" })).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Record" }).click();
-    await expect(page.getByRole("heading", { name: "Pay Interest" })).toBeHidden();
+    await page.getByRole("button", { name: "Pay interest" }).click();
+    const pay = page.getByRole("dialog", { name: `Pay interest to ${LENDER_NAME}` });
+    await pay.getByRole("button", { name: "Save" }).click();
+    await expect(pay).toBeHidden();
 
-    await page.getByRole("tab", { name: "Entries" }).click();
-    await expect(page.getByText("Paid interest")).toBeVisible();
-    // The opening PRINCIPAL_TAKEN entry also has its own "Reverse" button —
-    // scope to this entry's row specifically.
-    await page
-      .getByRole("row", { name: /Paid interest/ })
-      .getByRole("button", { name: "Reverse" })
-      .click();
-    await expect(page.getByRole("heading", { name: "Reverse Entry" })).toBeVisible();
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Reverse", exact: true })
-      .click();
-    await expect(page.getByRole("heading", { name: "Reverse Entry" })).toBeHidden();
+    await page.getByRole("tab", { name: /^Entries/ }).click();
+    await page.getByRole("row", { name: /Paid interest/ }).getByRole("button", { name: /^More actions for/ }).click();
+    await page.getByRole("menuitem", { name: "Undo this entry" }).click();
+    const undo = page.getByRole("dialog", { name: "Undo this entry?" });
+    await expect(undo).toContainText("goes back to interest left to pay");
+    await undo.getByRole("button", { name: "Undo entry" }).click();
+    await expect(undo).toBeHidden();
+    await expect(page.getByText(/Paid interest · undone/)).toBeVisible();
 
-    await page.getByRole("button", { name: "Change Rate" }).click();
-    await expect(page.getByRole("heading", { name: "Change Rate" })).toBeVisible();
-    await humanFill(page.getByLabel("New Rate (%)"), "2.5");
-    await pickDate(page, page.getByLabel("Effective From"), "2026-08-01");
-    await page.getByRole("dialog").getByRole("button", { name: "Save Rate" }).click();
-    await expect(page.getByRole("heading", { name: "Change Rate" })).toBeHidden();
-
-    await page.getByRole("tab", { name: "Rate History" }).click();
-    await expect(page.getByText("2.5%").first()).toBeVisible();
+    await page.getByRole("tab", { name: /^Rate changes/ }).click();
+    await page.getByRole("button", { name: "Change the rate" }).click();
+    const rate = page.getByRole("dialog", { name: "Change the interest rate" });
+    await humanFill(rate.getByLabel("New interest"), "2.5");
+    await pickDate(page, rate.getByLabel("From"), "2026-08-01");
+    await rate.getByRole("button", { name: "Save rate" }).click();
+    await expect(rate).toBeHidden();
+    await expect(page.getByRole("row", { name: /2\.5% a month/ })).toBeVisible();
   });
 
   test("on a phone: Pay interest in the top bar, a tap on the entry reverses it, the rate from its button", async ({ page }) => {

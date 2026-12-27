@@ -17,9 +17,7 @@ Every bus, car, truck and container the office runs: what it is, who owns it, wh
 
 ## The screen
 
-**Desktop list.** A table of vehicles with search, filters and a notice when papers need attention. Each row opens the vehicle's page; its documents and photos open from the row.
-
-**Desktop page.** Tiles for when each of the five dated papers ends, the last mileage and the repair spend, then diesel, repairs, trips and (admins) loans.
+**Desktop.** See [desktop-pages.md](desktop-pages.md#vehicles).
 
 **Phone list.** One row per vehicle: number, what it is, and a red or yellow line only when a paper has ended or ends within 30 days.
 

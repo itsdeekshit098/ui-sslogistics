@@ -76,7 +76,7 @@ If a primitive is almost right, extend it with a prop. Don't fork it inside a fe
 
 - **Feature code** (`src/components`, `src/app`) has no Tailwind, no `cn()` and no `style=`. Build a screen from library components; where it needs its own look, write a styled-component in `componentName.styled.ts` next to the `.tsx` (`styled(Box)`, `styled(Button)`, …, imported from `@ui/components/…`). Conditional looks are transient props (`$active`) read in the template; a continuously changing value is a `$prop` turned into a CSS variable with `.attrs`. **The UI library** (`src/ui`) is styled-components only, in `*.styles.ts`, inside `@layer ui`, with no app imports. A new shared component needs its folder, a test in `test/ui/` and a gallery story.
 - Use theme tokens only (`var(--card)`, `var(--muted-foreground)`, `var(--border)`, `var(--destructive)`, `var(--success-subtle-foreground)`, `--m-*` for phone shapes). Raw hex is allowed only for the module `accent` from `navConfig`. Every screen must read well in **dark mode**: the `.dark` class is set from `globals.css`; a dark-only rule is `&:is(.dark *) { … }`.
-- **Phone is `@media (width < 48rem)` and desktop pixels never change.** In a `.styled.ts` put phone rules in that media query (or `onPhone(css…)` from `@ui/styles/mixins`); inside `src/ui` use `onPhone`. Use `useIsMobile()` only when the two layouts are genuinely different trees, and hide the wrong one with CSS so nothing flashes before hydration. The server render assumes desktop.
+- **Phone is `@media (width < 48rem)`. A phone change must not move the desktop, nor a desktop change the phone.** In a `.styled.ts` put phone rules in that media query (or `onPhone(css…)` from `@ui/styles/mixins`); inside `src/ui` use `onPhone`. Use `useIsMobile()` only when the two layouts are genuinely different trees, and hide the wrong one with CSS so nothing flashes before hydration. The server render assumes desktop.
 - Phone follows the approved design (`.claude/rules/phone-layout.md`): a bottom bar, one card of rows per list (tap a row for its actions), full-width `SegmentedControl` filters with counts, record pages with tiles and tabs, no "…" truncation except free text clamped to two lines. When the Flutter screen and the web phone screen differ, follow the design and change both.
 - Anything shown only on hover (row actions, Mark Paid, Reverse) must also be reachable by touch, either in the card's "⋯" sheet (`mobileOnly`) or always visible on phones.
 
@@ -114,7 +114,7 @@ If a primitive is almost right, extend it with a prop. Don't fork it inside a fe
 - Pure logic in `<name>.utils.ts` gets a test in `test/components/<name>/<name>.utils.test.ts`.
 - A changed primitive gets its test in `test/ui/components/<name>.test.tsx` (or `test/ui/patterns/`) updated.
 - A new flow gets a mocked Playwright spec in `e2e/features/<module>/`, with fixtures and `installXMocks(page)` in `e2e/fixtures/` (see `e2e/README.md`). Cover the role variants that change what is on screen.
-- Layout work: run `npm run visual:baseline` **before** you start and `npm run visual:compare` after. Any desktop diff is a bug.
+- Layout work: run `npm run visual:baseline` **before** you start and `npm run visual:compare` after. Any difference on the side you did not mean to change is a bug.
 
 ## 9. Verify, then document
 

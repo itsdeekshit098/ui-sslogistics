@@ -5,6 +5,8 @@ export type AuditAction =
   | "CREATE_VEHICLE"
   | "UPDATE_VEHICLE"
   | "DELETE_VEHICLE"
+  // Out of maintenance when its repair was marked fixed
+  | "VEHICLE_BACK_ON_ROAD"
   | "UPLOAD_DOCUMENT"
   | "DELETE_DOCUMENT"
   | "CREATE_DIESEL_RECORD"

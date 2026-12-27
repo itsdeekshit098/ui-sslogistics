@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, radius, space } from "../../tokens/tokens";
-import { onPhone } from "../../styles/mixins";
+import { color, desktop, radius, space } from "../../tokens/tokens";
+import { onDesktop, onPhone } from "../../styles/mixins";
 
 /**
  * A bordered surface that holds a section of a page: a filter bar and a list,
@@ -23,5 +23,9 @@ export const Root = styled.section<{ $padded: boolean }>`
     border-radius: 0;
     background-color: transparent;
     padding: 0;
+  `)}
+
+  ${onDesktop(css`
+    border-radius: ${desktop.radiusCard};
   `)}
 `;

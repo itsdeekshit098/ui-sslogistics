@@ -11,7 +11,9 @@ import { Text } from "@ui/components/text";
 import { ListRow } from "@ui/mobile/listRow";
 import { BusIcon, CheckIcon } from "@ui/icons";
 import type { TripBookingWithDetails } from "./tripBookingsPage.types";
-import { PHASE_LABEL, balanceDue, shortDay, spacedPlate, tripDays, tripPhase, type TripPhase } from "./tripBookingsPhone.utils";
+import { statusLabel } from "@/lib/statusLabels";
+import { spacedPlate } from "@ui/utils/spacedPlate";
+import { PHASE_LABEL, balanceDue, shortDay, tripDays, tripPhase, type TripPhase } from "./tripBookingsPhone.utils";
 import { Bar, BarFill } from "./tripBookingsPhone.styled";
 import {
   Body,
@@ -33,11 +35,11 @@ import {
 } from "./tripDetailSheet.styled";
 
 const PHASE_BADGE: Record<TripPhase, BadgeProps["variant"]> = {
-  booked: "secondary",
-  on_road: "success-subtle",
-  ended: "warning-subtle",
-  completed: "secondary",
-  cancelled: "destructive-subtle",
+  booked: statusLabel("trip", "upcoming", { phone: true }).variant,
+  on_road: statusLabel("trip", "on_road", { phone: true }).variant,
+  ended: statusLabel("trip", "to_close", { phone: true }).variant,
+  completed: statusLabel("trip", "completed", { phone: true }).variant,
+  cancelled: statusLabel("trip", "cancelled", { phone: true }).variant,
 };
 
 const PHASE_WORD: Record<TripPhase, string> = { ...PHASE_LABEL, booked: "Booked", completed: "Closed" };

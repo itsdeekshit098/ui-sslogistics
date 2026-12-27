@@ -3,10 +3,12 @@
 import { useState, type FormEvent } from "react";
 import { callApi } from "@/lib/callApi";
 import { newPasswordProblem, PASSWORD_MIN_LENGTH } from "@/lib/passwordRules";
+import { Alert } from "@ui/components/alert";
 import { Button } from "@ui/components/button";
 import { FormField } from "@ui/components/formField";
 import { PasswordInput } from "@ui/components/passwordInput";
-import { Box2, Box3, Box4, Paragraph2, Row, StyledButton2, StyledForm, StyledImage, StyledSpinner } from "../login/page.styled";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { Box4, LoginForm2, Paragraph2, PasswordCard, PasswordHead, PasswordPage, Star, SubmitButton, StyledImage, StyledSpinner } from "../login/page.styled";
 import { PageTitle, SignOutRow } from "./page.styled";
 
 /** A full load, so the server and the page both start again with the new session. */
@@ -22,6 +24,11 @@ export default function ChangePasswordPage() {
   const [errors, setErrors] = useState<{ password?: string; again?: string }>({});
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Desktop says what is wrong while typing; a phone under the field, on saving.
+  const isMobile = useIsMobile();
+  const tooShort = !isMobile && !errors.password && password !== "" && password.length < PASSWORD_MIN_LENGTH;
+  const different = !isMobile && !errors.again && again !== "" && again !== password;
+  const star = <Star aria-hidden="true"> *</Star>;
 
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -51,22 +58,23 @@ export default function ChangePasswordPage() {
   };
 
   return (
-    <Row>
-      <Box2>
-        <Box3>
+    <PasswordPage>
+      <PasswordCard>
+        <PasswordHead>
           <StyledImage src="/logo/sslogo.png" alt="Sri Srinivasa Logo" width={280} height={50} priority />
           <PageTitle level={1}>Choose your password</PageTitle>
           <Paragraph2>The one you were given works only this once. Pick one that only you know.</Paragraph2>
-        </Box3>
+        </PasswordHead>
 
         {error && <Box4 role="alert">{error}</Box4>}
 
-        <StyledForm onSubmit={save} noValidate>
-          <FormField label="New password" htmlFor="new-password" hint={`At least ${PASSWORD_MIN_LENGTH} characters`} error={errors.password}>
+        <LoginForm2 onSubmit={save} noValidate>
+          <FormField label={<>New password{star}</>} htmlFor="new-password" hint={isMobile ? `At least ${PASSWORD_MIN_LENGTH} characters` : undefined} error={errors.password}>
             {(control) => (
               <PasswordInput
                 {...control}
                 autoComplete="new-password"
+                placeholder={isMobile ? undefined : `${PASSWORD_MIN_LENGTH} characters or more`}
                 value={password}
                 disabled={busy}
                 onChange={(e) => {
@@ -76,7 +84,8 @@ export default function ChangePasswordPage() {
               />
             )}
           </FormField>
-          <FormField label="Type it again" htmlFor="new-password-again" error={errors.again}>
+          {tooShort && <Alert tone="warning">Use {PASSWORD_MIN_LENGTH} characters or more.</Alert>}
+          <FormField label={<>Type it again{star}</>} htmlFor="new-password-again" error={errors.again}>
             {(control) => (
               <PasswordInput
                 {...control}
@@ -90,17 +99,18 @@ export default function ChangePasswordPage() {
               />
             )}
           </FormField>
-          <StyledButton2 type="submit" disabled={busy}>
+          {different && <Alert tone="warning">The two passwords are not the same.</Alert>}
+          <SubmitButton type="submit" disabled={busy}>
             {busy && <StyledSpinner size="sm" />}
             {busy ? "Saving…" : "Save password"}
-          </StyledButton2>
-        </StyledForm>
+          </SubmitButton>
+        </LoginForm2>
         <SignOutRow>
           <Button variant="ghost" disabled={busy} onClick={signOut}>
             Sign out
           </Button>
         </SignOutRow>
-      </Box2>
-    </Row>
+      </PasswordCard>
+    </PasswordPage>
   );
 }

@@ -66,14 +66,14 @@ describe("BankAccountModal", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("shows 'Add Bank Account' title in create mode and loads entities", async () => {
+  it("shows the add title in create mode and loads entities", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
     renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    expect(screen.getByText("Add Bank Account")).toBeInTheDocument();
-    await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
+    expect(screen.getByText("Add a bank account")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText(/account holder/i)).not.toBeDisabled());
   });
 
-  it("shows 'Edit Bank Account' and pre-fills the form when editing", async () => {
+  it("shows the edit title and pre-fills the form when editing", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
     const account: BankAccount = {
       id: 5,
@@ -89,7 +89,7 @@ describe("BankAccountModal", () => {
     renderWithStore(
       <BankAccountModal isOpen accountToEdit={account} onClose={vi.fn()} onSuccess={vi.fn()} />,
     );
-    expect(screen.getByText("Edit Bank Account")).toBeInTheDocument();
+    expect(screen.getByText("Edit account")).toBeInTheDocument();
     expect(screen.getByDisplayValue("123456789012")).toBeInTheDocument();
     expect(screen.getByDisplayValue("Main")).toBeInTheDocument();
   });
@@ -97,36 +97,36 @@ describe("BankAccountModal", () => {
   it("shows validation errors and does not submit when required fields are missing", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
     renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByLabelText(/account holder/i)).not.toBeDisabled());
 
-    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save account/i }));
 
-    expect(await screen.findByText("Holder is required")).toBeInTheDocument();
-    expect(screen.getByText("Bank is required")).toBeInTheDocument();
-    expect(screen.getByText(/enter a valid account number/i)).toBeInTheDocument();
+    expect(await screen.findByText("Choose the account holder")).toBeInTheDocument();
+    expect(screen.getByText("Choose the bank")).toBeInTheDocument();
+    expect(screen.getByText("Enter 6 to 20 digits")).toBeInTheDocument();
   });
 
   it("rejects an account number that is not 6-20 digits", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
     renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByLabelText(/account holder/i)).not.toBeDisabled());
 
     fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "HDFC" } });
     fireEvent.change(screen.getByLabelText(/account number/i), { target: { value: "123" } });
-    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save account/i }));
 
-    expect(await screen.findByText(/enter a valid account number/i)).toBeInTheDocument();
+    expect(await screen.findByText("Enter 6 to 20 digits")).toBeInTheDocument();
   });
 
   it("rejects an invalid IFSC code format", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
     renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByLabelText(/account holder/i)).not.toBeDisabled());
 
     fireEvent.change(screen.getByLabelText(/ifsc/i), { target: { value: "NOTVALID" } });
-    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save account/i }));
 
-    expect(await screen.findByText(/enter a valid ifsc code/i)).toBeInTheDocument();
+    expect(await screen.findByText(/An IFSC has 11 characters/)).toBeInTheDocument();
   });
 
   it("submits a valid form via POST and calls onSuccess + onClose", async () => {
@@ -144,10 +144,10 @@ describe("BankAccountModal", () => {
     const onSuccess = vi.fn();
     const onClose = vi.fn();
     renderWithStore(<BankAccountModal isOpen onClose={onClose} onSuccess={onSuccess} />);
-    await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByLabelText(/account holder/i)).not.toBeDisabled());
 
     // Combobox for holder: select the first option.
-    fireEvent.focus(screen.getByLabelText(/held by/i));
+    fireEvent.focus(screen.getByLabelText(/account holder/i));
     fireEvent.click(screen.getByRole("option", { name: /acme corp/i }));
 
     fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "HDFC" } });
@@ -155,7 +155,7 @@ describe("BankAccountModal", () => {
       target: { value: "123456789012" },
     });
 
-    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save account/i }));
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalledWith({ id: 9 }));
     expect(onClose).toHaveBeenCalled();
@@ -199,9 +199,9 @@ describe("BankAccountModal", () => {
     renderWithStore(
       <BankAccountModal isOpen accountToEdit={account} onClose={vi.fn()} onSuccess={vi.fn()} />,
     );
-    await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByLabelText(/account holder/i)).not.toBeDisabled());
 
-    fireEvent.click(screen.getByRole("button", { name: /update/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save changes/i }));
 
     await waitFor(() => {
       const putCall = fetchMock.mock.calls.find((c) => c[0] === "/api/bank-accounts");
@@ -225,15 +225,15 @@ describe("BankAccountModal", () => {
 
     const onClose = vi.fn();
     renderWithStore(<BankAccountModal isOpen onClose={onClose} onSuccess={vi.fn()} />);
-    await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByLabelText(/account holder/i)).not.toBeDisabled());
 
-    fireEvent.focus(screen.getByLabelText(/held by/i));
+    fireEvent.focus(screen.getByLabelText(/account holder/i));
     fireEvent.click(screen.getByRole("option", { name: /acme corp/i }));
     fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "HDFC" } });
     fireEvent.change(screen.getByLabelText(/account number/i), {
       target: { value: "123456789012" },
     });
-    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save account/i }));
 
     expect(await screen.findByText("Duplicate account")).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
@@ -250,10 +250,10 @@ describe("BankAccountModal", () => {
   it("opens the inline Add Entity modal from the typeahead footer", async () => {
     vi.stubGlobal("fetch", mockEntitiesFetch());
     renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByLabelText(/account holder/i)).not.toBeDisabled());
 
-    fireEvent.focus(screen.getByLabelText(/held by/i));
-    fireEvent.click(screen.getByRole("button", { name: /add new firm or person/i }));
+    fireEvent.focus(screen.getByLabelText(/account holder/i));
+    fireEvent.click(screen.getByRole("button", { name: /add a new firm or person/i }));
 
     expect(screen.getByTestId("entity-modal-stub")).toBeInTheDocument();
   });
@@ -276,13 +276,13 @@ describe("BankAccountModal", () => {
     const { store } = renderWithStore(<BankAccountModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
     // Another form (Add Loan, Add Client) already loaded the accounts.
     await store.dispatch(bankAccountsList.load());
-    await waitFor(() => expect(screen.getByLabelText(/held by/i)).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByLabelText(/account holder/i)).not.toBeDisabled());
 
-    fireEvent.focus(screen.getByLabelText(/held by/i));
+    fireEvent.focus(screen.getByLabelText(/account holder/i));
     fireEvent.click(screen.getByRole("option", { name: /acme corp/i }));
     fireEvent.change(screen.getByLabelText("Bank"), { target: { value: "HDFC" } });
     fireEvent.change(screen.getByLabelText(/account number/i), { target: { value: "123456789012" } });
-    fireEvent.click(screen.getByRole("button", { name: /^add$/i }));
+    fireEvent.click(screen.getByRole("button", { name: /save account/i }));
 
     await waitFor(() => expect(store.getState().bankAccounts.list).toEqual([{ id: 9, bank_name: "HDFC" }]));
   });

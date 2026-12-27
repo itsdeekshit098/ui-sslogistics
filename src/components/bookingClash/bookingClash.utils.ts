@@ -1,5 +1,6 @@
 import type { BusyWith, SeenClash, TripClash } from "@/components/tripBookingsPage/tripBookingsPage.types";
-import { shortDay, spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { spacedPlate } from "@ui/utils/spacedPlate";
+import { shortDay } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
 
 /** "Sun 13 Dec", or "Sat 12 Dec to Mon 14 Dec". */
 export function clashDays(start: string, end: string | null): string {

@@ -1,6 +1,6 @@
 import { css } from "styled-components";
-import { color, fontWeight, phone, phoneType, radius, shadow, space } from "../tokens/tokens";
-import { colorTransition, onDesktop, onHover, onPhone, phoneText, tapArea, text } from "./mixins";
+import { color, desktop, desktopType, fontWeight, phone, phoneType, radius, shadow, space } from "../tokens/tokens";
+import { colorTransition, desktopText, onDesktop, onHover, onPhone, phoneText, tapArea, text } from "./mixins";
 import { media } from "../tokens/media";
 
 /*
@@ -26,6 +26,15 @@ export const segmentTrack = css`
     background-color: ${phone.segTrack};
     position: relative;
     isolation: isolate;
+  `)}
+
+  /* Desktop: no track, a row of separate boxes. */
+  ${onDesktop(css`
+    flex-wrap: wrap;
+    gap: ${space[2]};
+    padding: 0;
+    border-radius: 0;
+    background-color: transparent;
   `)}
 `;
 
@@ -87,6 +96,31 @@ export const segment = css<{ $active: boolean }>`
       transition-duration: 0s;
     }
   `)}
+
+  /* Desktop: a 36px box with a firm edge; the picked one is tinted blue. */
+  ${(p) =>
+    onDesktop(css`
+      justify-content: center;
+      min-height: ${desktop.chip};
+      padding-block: 0;
+      border: 1px solid ${p.$active ? color.primary : desktop.lineStrong};
+      border-radius: ${desktop.radiusControl};
+      background-color: ${p.$active ? desktop.selected : desktop.raised};
+      color: ${p.$active ? desktop.selectedForeground : desktop.neutralForeground};
+      box-shadow: none;
+      ${desktopText(desktopType.strong)}
+      white-space: nowrap;
+      ${onHover(css`
+        &:not(:disabled) {
+          border-color: ${color.primary};
+        }
+      `)}
+      &:focus-visible {
+        outline: 3px solid ${desktop.selectedRing};
+        outline-offset: 1px;
+        box-shadow: none;
+      }
+    `)}
 `;
 
 export type SegmentSize = "sm" | "default" | "lg";
@@ -99,6 +133,10 @@ export const segmentSize = css<{ $size?: SegmentSize; $fullWidth?: boolean }>`
       padding-inline: ${space[2]};
       padding-block: ${space[0.5]};
       ${text("xs")}
+      ${onDesktop(css`
+        min-height: ${space[8]};
+        ${desktopText(desktopType.smallStrong)}
+      `)}
     `}
   ${(p) =>
     p.$size === "lg" &&
@@ -106,6 +144,10 @@ export const segmentSize = css<{ $size?: SegmentSize; $fullWidth?: boolean }>`
       padding-inline: ${space[4]};
       padding-block: ${space[2.5]};
       ${text("base")}
+      ${onDesktop(css`
+        min-height: ${space[11]};
+        ${desktopText(desktopType.strong)}
+      `)}
     `}
   ${(p) =>
     p.$fullWidth &&
@@ -119,6 +161,10 @@ export const segmentSize = css<{ $size?: SegmentSize; $fullWidth?: boolean }>`
       ${media.smallPhone} {
         padding-inline: ${space[1]};
       }
+      /* A form's choice: equal boxes as tall as a field. */
+      ${onDesktop(css`
+        min-height: ${space[10]};
+      `)}
     `}
 `;
 

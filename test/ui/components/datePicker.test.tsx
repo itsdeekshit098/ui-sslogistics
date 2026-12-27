@@ -229,6 +229,11 @@ describe("DatePicker", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("is marked invalid by a form field's aria-invalid too", () => {
+    render(<DatePicker today={TODAY} aria-invalid />);
+    expect(trigger()).toHaveAttribute("aria-invalid", "true");
+  });
+
   it("marks an invalid field", () => {
     render(<DatePicker today={TODAY} invalid />);
     expect(trigger()).toHaveAttribute("aria-invalid", "true");

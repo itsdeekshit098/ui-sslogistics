@@ -1,8 +1,8 @@
 import styled, { css } from "styled-components";
 import Link from "next/link";
-import { color, fontWeight, leading, space, tracking } from "../../tokens/tokens";
+import { color, desktopType, fontWeight, leading, space, tracking } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
-import { colorTransition, onDesktop, onPhone, onSm, text } from "../../styles/mixins";
+import { colorTransition, desktopText, onDesktop, onPhone, onSm, text } from "../../styles/mixins";
 import { Button } from "../../components/button";
 
 /** The whole block. On phones the top bar already carries the page name, so a list page's header is hidden. */
@@ -33,6 +33,9 @@ export const BackLink = styled(Link)`
 
   ${onDesktop(css`
     display: inline-flex;
+    gap: ${space[1.5]};
+    margin-bottom: ${space[2]};
+    font-weight: ${fontWeight.medium};
   `)}
 `;
 
@@ -51,7 +54,8 @@ export const Row = styled.div`
   `)}
 
   ${onDesktop(css`
-    gap: ${space[4]};
+    align-items: flex-start;
+    gap: ${space[6]};
   `)}
 `;
 
@@ -74,6 +78,10 @@ export const TitleRow = styled.div`
     align-items: center;
     gap: ${space[2]};
   }
+
+  ${onDesktop(css`
+    gap: ${space[3]};
+  `)}
 `;
 
 export const Title = styled.h1`
@@ -85,7 +93,7 @@ export const Title = styled.h1`
   }
 
   ${onDesktop(css`
-    ${text("3xl")}
+    ${desktopText(desktopType.title)}
   `)}
 `;
 
@@ -97,7 +105,8 @@ export const Description = styled.p`
   }
 
   ${onDesktop(css`
-    ${text("base")}
+    margin-top: ${space[0.5]};
+    ${desktopText(desktopType.body)}
   `)}
 `;
 
@@ -117,6 +126,13 @@ export const Actions = styled.div<{ $tiles: boolean }>`
 
   ${onSm(css`
     width: auto;
+  `)}
+
+  /* Buttons keep their words on one line; the title gives way first. */
+  ${onDesktop(css`
+    flex-shrink: 0;
+    max-width: 70%;
+    justify-content: flex-end;
   `)}
 
   ${(p) =>

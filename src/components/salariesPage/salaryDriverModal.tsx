@@ -14,9 +14,9 @@ import { Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle } from "@ui
 import { Spinner } from "@ui/components/spinner";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { WalletIcon } from "@ui/icons";
-import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { payTypeHelp, undoSalaryEntryWords } from "./salariesPhone.utils";
 import { SettleSheet } from "./settleSheet";
+import { payProblem, savePay, sendSalary } from "./salaryRequests";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
 import { MonthPicker } from "@ui/components/monthPicker";
@@ -24,20 +24,8 @@ import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { addMonths, todayInIndia } from "@/lib/dateOnly";
 import { formatCurrency, formatDate, formatMonth } from "@/lib/format";
-import {
-  PAY_TYPES,
-  SALARY_DESCRIPTION_MAX_LENGTH,
-  type CreateSalaryEntryPayload,
-  type PayType,
-  type SalaryDriverDetail,
-  type SalaryEntry,
-  type SalaryEntryType,
-  type SetPayTypePayload,
-  type SettleSalaryPayload,
-  type SetSalaryPayload,
-  type SetTripCountPayload,
-} from "./salariesPage.types";
-import { Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Grid2, Heading2, Paragraph10, Paragraph11, Paragraph12, Paragraph13, Paragraph14, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Paragraph6, Paragraph7, Paragraph8, Paragraph9, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row15, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAlertTriangleIcon, StyledBadge, StyledButton, StyledButton2, StyledButton3, StyledButton4, StyledDisclosure, StyledList, StyledList2, StyledMoney, StyledMoney2, StyledMoney3, Text10, Text11, Text12, Text13, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledModalContent } from "./salaryDriverModal.styled";
+import { PAY_TYPES, SALARY_DESCRIPTION_MAX_LENGTH, type CreateSalaryEntryPayload, type PayType, type SalaryDriverDetail, type SalaryEntry, type SalaryEntryType, type SettleSalaryPayload, type SetTripCountPayload } from "./salariesPage.types";
+import { Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Grid, Grid2, Heading2, Paragraph11, Paragraph12, Paragraph13, Paragraph14, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Paragraph6, Paragraph7, Paragraph8, Paragraph9, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAlertTriangleIcon, StyledBadge, StyledButton, StyledButton2, StyledButton3, StyledButton4, StyledDisclosure, StyledList, StyledList2, StyledMoney, StyledMoney2, StyledMoney3, Text10, Text11, Text12, Text13, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, StyledModalContent } from "./salaryDriverModal.styled";
 
 export interface SalaryDriverModalProps {
   /** Null closes the modal. */
@@ -53,11 +41,6 @@ const ENTRY_LABEL: Record<SalaryEntryType, string> = {
   ADVANCE: "Advance",
   DEDUCTION: "Deduction",
 };
-
-async function send(url: string, body: unknown): Promise<string | null> {
-  const result = await callApi(url, { method: "POST", body, fallbackError: "Failed to save" });
-  return result.ok ? null : result.error;
-}
 
 /** A carried-in shortfall is stored as a deduction but is owed to the driver, so it isn't called one. */
 const entryLabel = (entry: SalaryEntry) =>
@@ -122,7 +105,6 @@ const SalaryDriverBody: React.FC<
   }, [load]);
 
   const saved = useSavedToast();
-  const isMobile = useIsMobile();
   // Every section calls this once the server has accepted its change.
   const afterChange = async (message: string) => {
     saved(message, "Saved");
@@ -196,7 +178,7 @@ const SalaryDriverBody: React.FC<
       )}
       <ModalHeader>
         <ModalTitle>{row.name}</ModalTitle>
-        <ModalDescription>{isMobile ? [formatMonth(month), payRate].filter(Boolean).join(" · ") : formatMonth(month)}</ModalDescription>
+        <ModalDescription>{[formatMonth(month), payRate].filter(Boolean).join(" · ")}</ModalDescription>
       </ModalHeader>
 
       <PayHero detail={detail} />
@@ -205,12 +187,10 @@ const SalaryDriverBody: React.FC<
         {/* On a phone the figures and entries come first and the settle
             button closes the sheet, where a thumb reaches it. */}
         <Stack2>
-          {!isMobile && settlementSection}
           <PayBreakdown detail={detail} />
-          {isMobile && entriesSection}
+          {entriesSection}
           <PaySetupSection
             detail={detail}
-            driverId={driverId}
             month={month}
             onSaved={afterChange}
             busy={busy}
@@ -226,8 +206,7 @@ const SalaryDriverBody: React.FC<
               onBusyChange={onBusyChange}
             />
           )}
-          {!isMobile && entriesSection}
-          {isMobile && settlementSection}
+          {settlementSection}
         </Stack2>
       </ModalBody>
     </>
@@ -237,7 +216,6 @@ const SalaryDriverBody: React.FC<
 // ─── The one number that matters, up top ───
 
 function PayHero({ detail }: { detail: SalaryDriverDetail }) {
-  const isMobile = useIsMobile();
   const { row, settlement } = detail;
   // Whether there is a figure to show at all — a monthly salary for MONTHLY,
   // or a rate for PER_TRIP. row.monthly_salary alone would always read as
@@ -276,7 +254,7 @@ function PayHero({ detail }: { detail: SalaryDriverDetail }) {
         )}
         {hasBasis && (
           <StyledBadge variant={settlement ? "success-subtle" : "warning-subtle"}>
-            {settlement ? "✓ Paid" : isMobile ? "To pay" : "Unsettled"}
+            {settlement ? "✓ Paid" : "To pay"}
           </StyledBadge>
         )}
       </Row2>
@@ -422,7 +400,6 @@ function SettlementSection({
   const [error, setError] = useState<string | null>(null);
   const [confirmUndo, setConfirmUndo] = useState(false);
   const [undoError, setUndoError] = useState<string | null>(null);
-  const isMobile = useIsMobile();
 
   const startSettling = () => {
     setAmount(Math.max(netPay, 0));
@@ -430,8 +407,6 @@ function SettlementSection({
     setError(null);
     setOpen(true);
   };
-
-  const gap = amount != null ? Math.round((amount - netPay) * 100) / 100 : null;
 
   const save = async () => {
     if (amount == null || amount < 0) {
@@ -446,7 +421,7 @@ function SettlementSection({
       amount_paid: amount,
       note: note.trim() || null,
     };
-    const failure = await send(`/api/driver-salaries/${driverId}/settle`, payload);
+    const failure = await sendSalary(`/api/driver-salaries/${driverId}/settle`, payload);
     if (failure) {
       setSaving(false);
       onBusyChange(false);
@@ -579,7 +554,6 @@ function SettlementSection({
 
   return (
     <Box6 forwardedAs="section">
-      {isMobile && (
         <SettleSheet
           open={open}
           driverName={row.name}
@@ -598,73 +572,12 @@ function SettlementSection({
           onClose={() => setOpen(false)}
           onSave={() => void save()}
         />
-      )}
-      {open && !isMobile ? (
-        <Box7>
-          <Paragraph9>
-            Settle {formatMonth(month)}&apos;s pay
-          </Paragraph9>
-          {/* Unmarked days are paid, not cut, so say so before the money goes out. */}
-          {row.pay_type !== "PER_TRIP" && row.unmarked_days > 0 && (
-            <Alert tone="warning">
-              {row.unmarked_days} {row.unmarked_days === 1 ? "day has" : "days have"} no
-              attendance marked. {row.unmarked_days === 1 ? "It is" : "They are"} being paid in
-              full. Mark attendance first if the driver was absent.
-            </Alert>
-          )}
-          <FormField label="Amount actually paid (₹)">
-            {(control) => (
-              <MoneyInput
-                {...control}
-                min={0}
-                autoFocus
-                disabled={busy}
-                value={amount}
-                onValueChange={(v) => {
-                  setAmount(v);
-                  setError(null);
-                }}
-              />
-            )}
-          </FormField>
-          {gap != null && gap !== 0 && (
-            <Paragraph10
-              $gap={Boolean(gap > 0)}
-            >
-              {gap > 0
-                ? `You're paying ${formatCurrency(gap)} more than owed — that will carry forward to ${formatMonth(addMonths(month, 1))} as an advance against next month's pay.`
-                : `You're paying ${formatCurrency(Math.abs(gap))} less than owed — that will be added to ${formatMonth(addMonths(month, 1))}'s pay.`}
-            </Paragraph10>
-          )}
-          <FormField label="Note (optional)">
-            {(control) => (
-              <Input
-                {...control}
-                maxLength={SALARY_DESCRIPTION_MAX_LENGTH}
-                disabled={busy}
-                placeholder="e.g. paid full amount in cash"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            )}
-          </FormField>
-          <ErrorNote message={error} />
-          <Row8>
-            <Button variant="ghost" size="sm" disabled={busy} onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button size="sm" disabled={busy} onClick={save}>
-              {saving ? "Saving…" : "Confirm paid"}
-            </Button>
-          </Row8>
-        </Box7>
-      ) : (
         <>
           <StyledButton3
             disabled={busy || row.net_pay == null || detail.is_provisional}
             onClick={startSettling}
           >
-            {isMobile && row.net_pay != null && !detail.is_provisional
+            {row.net_pay != null && !detail.is_provisional
               ? `Mark ${formatMonth(month).split(" ")[0]} paid · ${formatCurrency(Math.max(row.net_pay, 0))}`
               : "Mark paid"}
           </StyledButton3>
@@ -678,7 +591,6 @@ function SettlementSection({
                 : "Record what was actually handed over — any gap carries to next month automatically."}
           </Paragraph11>
         </>
-      )}
     </Box6>
   );
 }
@@ -701,21 +613,18 @@ const PAY_TYPE_LABEL: Record<PayType, string> = {
  */
 function PaySetupSection({
   detail,
-  driverId,
   month,
   onSaved,
   busy,
   onBusyChange,
 }: {
   detail: SalaryDriverDetail;
-  driverId: number;
   month: string;
   onSaved: (message: string) => Promise<void>;
   busy: boolean;
   onBusyChange: (busy: boolean) => void;
 }) {
   const { row } = detail;
-  const isMobile = useIsMobile();
   const [editing, setEditing] = useState(
     row.pay_type === "PER_TRIP" ? row.rate_per_trip == null : row.monthly_salary == null,
   );
@@ -739,12 +648,9 @@ function PaySetupSection({
   const hasAnyBasis = row.pay_type === "PER_TRIP" ? row.rate_per_trip != null : row.monthly_salary != null;
 
   const save = async () => {
-    if (amount == null || amount < 0 || (payType === "PER_TRIP" && amount <= 0)) {
-      setError(payType === "PER_TRIP" ? "Enter a rate greater than zero" : "Enter the monthly salary");
-      return;
-    }
-    if (!fromMonth) {
-      setError("Choose the month it starts from");
+    const problem = payProblem(payType, amount, fromMonth);
+    if (problem || amount == null || !fromMonth) {
+      setError(problem);
       return;
     }
     // Locked from the click until the sheet behind has reloaded, so a second
@@ -754,42 +660,12 @@ function PaySetupSection({
     onBusyChange(true);
     setError(null);
 
-    // The pay-type switch and the figure are two separate rows/tables
-    // (driver_pay_types vs driver_salary_rates), so a change of type is
-    // always sent first — setting a rate for a driver who is still MONTHLY
-    // would be refused by the rates route, and vice versa.
-    if (payType !== row.pay_type) {
-      const typePayload: SetPayTypePayload = {
-        pay_type: payType,
-        effective_month: fromMonth,
-        ...(payType === "PER_TRIP" ? { rate_per_trip: amount } : {}),
-      };
-      const typeFailure = await send(`/api/driver-salaries/${driverId}/pay-type`, typePayload);
-      if (typeFailure) {
-        setSaving(false);
-        onBusyChange(false);
-        setError(typeFailure);
-        return;
-      }
-    }
-
-    // MONTHLY always needs its rate on driver_salary_rates, whether or not
-    // the type itself changed — this is also how an existing MONTHLY driver
-    // gets a raise. PER_TRIP's rate was already sent above as part of the
-    // pay-type row (driver_pay_types.rate_per_trip is the one place it
-    // lives), so there is nothing further to save here for PER_TRIP.
-    if (payType === "MONTHLY") {
-      const salaryPayload: SetSalaryPayload = {
-        monthly_salary: amount,
-        effective_month: fromMonth,
-      };
-      const salaryFailure = await send(`/api/driver-salaries/${driverId}/rates`, salaryPayload);
-      if (salaryFailure) {
-        setSaving(false);
-        onBusyChange(false);
-        setError(salaryFailure);
-        return;
-      }
+    const failure = await savePay(row, payType, amount, fromMonth);
+    if (failure) {
+      setSaving(false);
+      onBusyChange(false);
+      setError(failure);
+      return;
     }
 
     setEditing(false);
@@ -815,7 +691,7 @@ function PaySetupSection({
       {editing && (
         <Box7>
           <Stack3>
-            <Label>{isMobile ? "How is this driver paid?" : "Paid"}</Label>
+            <Label>How is this driver paid?</Label>
             <Grid role="radiogroup" aria-label="Pay type">
               {PAY_TYPES.map((option) => {
                 const active = payType === option;
@@ -828,8 +704,8 @@ function PaySetupSection({
                     disabled={busy}
                     onClick={() => {
                       setPayType(option);
-                      // A month's salary is not a rate for a trip, so a phone doesn't carry one into the other.
-                      if (isMobile && option !== payType) {
+                      // A month's salary is not a rate for a trip, so one is never carried into the other.
+                      if (option !== payType) {
                         setAmount(option === row.pay_type ? (option === "PER_TRIP" ? row.rate_per_trip : row.monthly_salary) : null);
                         setError(null);
                       }
@@ -843,7 +719,7 @@ function PaySetupSection({
             </Grid>
           </Stack3>
           <Grid2>
-            <FormField label={isMobile ? (payType === "PER_TRIP" ? "Rate for each trip" : "Monthly salary") : payType === "PER_TRIP" ? "Rate (₹ per trip)" : "Salary (₹ per month)"}>
+            <FormField label={payType === "PER_TRIP" ? "Rate for each trip" : "Monthly salary"}>
               {(control) => (
                 <MoneyInput
                   {...control}
@@ -857,7 +733,7 @@ function PaySetupSection({
                 />
               )}
             </FormField>
-            <FormField label={isMobile ? "Starting from" : "From month"}>
+            <FormField label="Starting from">
               {(control) => (
                 <MonthPicker
                   {...control}
@@ -869,7 +745,7 @@ function PaySetupSection({
               )}
             </FormField>
           </Grid2>
-          {isMobile && <Alert tone="primary">{payTypeHelp(payType)}</Alert>}
+          <Alert tone="primary">{payTypeHelp(payType)}</Alert>
           <Paragraph12>
             {payType !== row.pay_type
               ? `Switches this driver to ${PAY_TYPE_LABEL[payType].toLowerCase()} from that month onward. Earlier months keep how they were paid.`
@@ -883,7 +759,7 @@ function PaySetupSection({
               </Button>
             )}
             <Button size="sm" disabled={busy} onClick={save}>
-              {saving ? "Saving…" : isMobile ? "Save pay" : "Save"}
+              {saving ? "Saving…" : "Save pay"}
             </Button>
           </Row8>
         </Box7>
@@ -959,7 +835,7 @@ function TripCountSection({
     onBusyChange(true);
     setError(null);
     const payload: SetTripCountPayload = { period_month: month, trip_count: count };
-    const failure = await send(`/api/driver-salaries/${driverId}/trip-count`, payload);
+    const failure = await sendSalary(`/api/driver-salaries/${driverId}/trip-count`, payload);
     if (failure) {
       setSaving(false);
       onBusyChange(false);
@@ -1087,7 +963,7 @@ function EntriesSection({
       period_month: month,
       description: description.trim() || null,
     };
-    const failure = await send(`/api/driver-salaries/${driverId}/entries`, payload);
+    const failure = await sendSalary(`/api/driver-salaries/${driverId}/entries`, payload);
     if (failure) {
       setSaving(false);
       onBusyChange(false);
@@ -1100,21 +976,20 @@ function EntriesSection({
     onBusyChange(false);
   };
 
-  const isMobile = useIsMobile();
-  const undoing = isMobile ? detail.entries.find((e) => e.id === confirmReverse) : undefined;
+  const undoing = detail.entries.find((e) => e.id === confirmReverse);
 
-  const entryNote = (entry: SalaryEntry) => (isMobile ? ledgerNote(entry.description) : entry.description);
+  const entryNote = (entry: SalaryEntry) => ledgerNote(entry.description);
 
   const reverse = async (entry: SalaryEntry) => {
     setSaving(true);
     onBusyChange(true);
     setReverseError(null);
-    const failure = await send(
+    const failure = await sendSalary(
       `/api/driver-salaries/${driverId}/entries/${entry.id}/reverse`,
       {},
     );
-    // A phone's sheet stays open to show why it was refused.
-    if (!failure || !isMobile) setConfirmReverse(null);
+    // The sheet stays open to show why it was refused.
+    if (!failure) setConfirmReverse(null);
     if (failure) {
       setSaving(false);
       onBusyChange(false);
@@ -1255,44 +1130,24 @@ function EntriesSection({
                     {entry.is_carry_forward && (
                       <Badge variant="warning-subtle">Carried in</Badge>
                     )}
-                    {entry.is_reversed && <Badge variant="outline">{isMobile ? "Undone" : "Reversed"}</Badge>}
-                    {entry.is_reversal && <Badge variant="outline">{isMobile ? "Correction" : "Reversal"}</Badge>}
+                    {entry.is_reversed && <Badge variant="outline">{"Undone"}</Badge>}
+                    {entry.is_reversal && <Badge variant="outline">{"Correction"}</Badge>}
                   </Row14>
                   <Box9>
                     {formatDate(entry.entry_date)}
                     {entryNote(entry) && ` · ${entryNote(entry)}`}
                   </Box9>
                 </Box8>
-                {canReverse &&
-                  (confirmReverse === entry.id && !isMobile ? (
-                    <Row15>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => setConfirmReverse(null)}
-                      >
-                        Keep
-                      </Button>
-                      <StyledButton
-                        variant="outline"
-                        size="sm"
-                        disabled={busy}
-                        onClick={() => void reverse(entry)}
-                      >
-                        Reverse
-                      </StyledButton>
-                    </Row15>
-                  ) : (
+                {canReverse && (
                     <StyledButton4
                       variant="ghost"
                       size="sm"
                       disabled={busy}
                       onClick={() => setConfirmReverse(entry.id)}
                     >
-                      {isMobile ? "Undo" : "Reverse"}
+                      Undo
                     </StyledButton4>
-                  ))}
+                  )}
               </Row13>
             );
           })}

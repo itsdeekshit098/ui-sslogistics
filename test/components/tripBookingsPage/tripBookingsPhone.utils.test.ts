@@ -80,7 +80,9 @@ describe("cancelBookingWords", () => {
       lines: ["Fri 18 Dec · Kakatiya Textiles", "TS 09 UB 4521 · Srinivas Goud"],
       warning: "You received ₹5,000 as advance. Cancelling does not return it. Settle that with the customer.",
       text: "It moves to Cancelled in the trip filters. You can’t undo this.",
+      wideText: "The trip moves to Cancelled. You can’t undo this.",
       confirmText: "Cancel booking",
+      keepText: "Keep booking",
     });
   });
 

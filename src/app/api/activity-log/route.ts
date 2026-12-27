@@ -9,7 +9,7 @@ import {
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireStrictAdminAuth, requireSuperAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
-import { applyLogFilters, readLogFilters, withSubjectNames } from "./activity-log.utils";
+import { applyLogFilters, findSubjects, readLogFilters, withSubjectNames } from "./activity-log.utils";
 
 /**
  * Nothing more recent than this may ever be purged, whatever cutoff the caller
@@ -21,6 +21,7 @@ const MIN_RETENTION_DAYS = 60;
 /**
  * GET — Fetch activity logs with pagination.
  * Query params: ?page=1&limit=30, and to filter: person (name or email),
+ * search (who did it, or a vehicle, driver or client), area (see LOG_AREAS),
  * kind (create|update|delete), from and to (YYYY-MM-DD, India days).
  */
 export async function GET(req: NextRequest) {
@@ -32,11 +33,13 @@ export async function GET(req: NextRequest) {
     const limit = Math.min(200, parseWholeNumber(req.nextUrl.searchParams.get("limit"), 30));
     const offset = (page - 1) * limit;
     const filters = readLogFilters(req.nextUrl.searchParams);
+    const subjects = filters.search ? await findSubjects(filters.search) : [];
 
     // Fetch total count
     const { count, error: countErr } = await applyLogFilters(
       supabaseAdmin.from("activity_log").select("id", { count: "exact", head: true }),
       filters,
+      subjects,
     );
 
     if (countErr) {
@@ -47,6 +50,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await applyLogFilters(
       supabaseAdmin.from("activity_log").select("*"),
       filters,
+      subjects,
     )
       .order("created_at", { ascending: false })
       .range(offset, offset + limit - 1);

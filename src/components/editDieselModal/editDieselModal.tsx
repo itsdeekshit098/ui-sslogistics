@@ -5,7 +5,11 @@ import { driversList as storedDrivers } from "@/store/lists";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { Alert } from "@ui/components/alert";
 import { useOptionalToast } from "@ui/components/toast";
-import { FormField } from "@ui/components/formField";
+import { FormField, WideSlot } from "@ui/components/formField";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { FormNotice } from "@ui/patterns/formNotice";
+import { FigureBar } from "@ui/patterns/recordParts";
+import { plateText } from "@ui/utils/spacedPlate";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { EditDieselModalProps } from "./editDieselModal.types";
@@ -65,19 +69,20 @@ const EditDieselForm: React.FC<{
     setFieldErrors((prev) => ({ ...prev, [id]: "" }));
   };
 
+  const isMobile = useIsMobile();
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
     if (!formData.driverName.trim())
-      errors.driverName = "Driver name is required";
-    if (!formData.fuelLitres) errors.fuelLitres = "Fuel is required";
+      errors.driverName = isMobile ? "Driver name is required" : "Choose the driver";
+    if (!formData.fuelLitres) errors.fuelLitres = isMobile ? "Fuel is required" : "Enter the litres";
     else if (parseFloat(formData.fuelLitres) <= 0)
-      errors.fuelLitres = "Must be > 0";
+      errors.fuelLitres = isMobile ? "Must be > 0" : "Enter more than 0";
     if (formData.pricePerL && parseFloat(formData.pricePerL) < 0)
-      errors.pricePerL = "Must be ≥ 0";
+      errors.pricePerL = isMobile ? "Must be ≥ 0" : "Enter 0 or more";
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setSubmitError("Please fix the validation errors below.");
+      setSubmitError(isMobile ? "Please fix the validation errors below." : null);
       return;
     }
 
@@ -130,15 +135,22 @@ const EditDieselForm: React.FC<{
   return (
     <>
       <ModalHeader>
-        <ModalTitle>Edit Diesel Entry</ModalTitle>
+        <ModalTitle>{isMobile ? "Edit Diesel Entry" : "Edit diesel"}</ModalTitle>
         <StyledModalDescription>
-          Update editable fields for this record.
+          {isMobile
+            ? "Update editable fields for this record."
+            : `${plateText(record.vehicles?.vehicle_number ?? "")} · ${formatDate(record.fill_date)} · ${Number(record.current_odo).toLocaleString("en-IN")} km`}
         </StyledModalDescription>
       </ModalHeader>
       <ModalBody>
         <Box2>
         {/* Read-only info */}
-        <Box3>
+        {!isMobile && (
+          <Alert tone="info">
+            The vehicle, date and odometer reading stay fixed, because mileage is worked out from them. If one is wrong, delete this fill and add it again.
+          </Alert>
+        )}
+        {isMobile && <Box3>
           <Paragraph>
             <Text2>Vehicle:</Text2>{" "}
             {record.vehicles?.vehicle_number || `#${record.vehicle_id}`}
@@ -153,10 +165,10 @@ const EditDieselForm: React.FC<{
             <Text2>Odo:</Text2>{" "}
             {record.current_odo} km
           </Paragraph>
-        </Box3>
+        </Box3>}
 
         {/* Error */}
-        {submitError && (
+        {isMobile && submitError && (
           <Alert tone="danger" scrollIntoView>
             {submitError}
           </Alert>
@@ -165,7 +177,7 @@ const EditDieselForm: React.FC<{
         {/* Editable Fields */}
         <Box5>
           {/* Driver */}
-          <FormField label="Driver Name" required htmlFor="driverName" error={fieldErrors.driverName}>
+          <FormField wideAt={1} wideSpan={6} wideLabel="Driver" label="Driver Name" required htmlFor="driverName" error={fieldErrors.driverName}>
             <Combobox disabled={loading}
               id="driverName"
               data-testid="components-editDieselModal-editDieselModal-driver-typeahead"
@@ -190,7 +202,7 @@ const EditDieselForm: React.FC<{
                 [d.phone, d.place].filter(Boolean).join(" \u00b7 ") || undefined
               }
               getOptionKeywords={(d) => [d.name, d.phone || "", d.place || ""]}
-              placeholder="Search drivers..."
+              placeholder={isMobile ? "Search drivers..." : "Choose a driver"}
               loading={driverList.loading}
               loadingMessage="Loading drivers…"
               emptyMessage={listEmptyMessage(driverList.error, "No drivers found.")}
@@ -205,7 +217,7 @@ const EditDieselForm: React.FC<{
                   onClick={() => setShowAddDriver(true)}
                 >
                   <UserPlusIcon size={14} />
-                  Add New Driver
+                  {isMobile ? "Add New Driver" : "Add a driver"}
                 </Row>
               }
             />
@@ -213,7 +225,7 @@ const EditDieselForm: React.FC<{
 
           {/* Fuel & Price */}
           <Grid>
-            <FormField label="Fuel Added (Litres)" required htmlFor="fuelLitres" error={fieldErrors.fuelLitres}>
+            <FormField wideAt={2} wideSpan={3} wideLabel="Litres" label="Fuel Added (Litres)" required htmlFor="fuelLitres" error={fieldErrors.fuelLitres}>
               {(control) => (
                 <Input {...control} disabled={loading}
                   data-testid="components-editDieselModal-editDieselModal-input-2"
@@ -227,7 +239,7 @@ const EditDieselForm: React.FC<{
                 />
               )}
             </FormField>
-            <FormField label="Price per L (₹)" htmlFor="pricePerL" error={fieldErrors.pricePerL}>
+            <FormField wideAt={3} wideSpan={3} wideLabel="Price per litre" label="Price per L (₹)" htmlFor="pricePerL" error={fieldErrors.pricePerL}>
               {(control) => (
                 <Input {...control} disabled={loading}
                   data-testid="components-editDieselModal-editDieselModal-input-3"
@@ -244,18 +256,23 @@ const EditDieselForm: React.FC<{
           </Grid>
 
           {/* Computed Amount */}
-          {computedAmount && (
+          {!isMobile && (
+            <WideSlot at={4}>
+              <FigureBar items={[{ label: "Total paid", value: formatAmount(computedAmount ?? 0) }]} />
+            </WideSlot>
+          )}
+          {isMobile && computedAmount && (
             <Box7>
               Amount: <Text4>{formatAmount(computedAmount)}</Text4>
             </Box7>
           )}
 
           {/* Station */}
-          <FormField label="Fuel Station" htmlFor="station">
+          <FormField wideAt={5} wideSpan={2} wideLabel="Fuel station" optional label="Fuel Station" htmlFor="station">
             {(control) => (
               <Input {...control} disabled={loading}
                 data-testid="components-editDieselModal-editDieselModal-input-4"
-                placeholder="Station Name / Location"
+                placeholder={isMobile ? "Station Name / Location" : "Name or place"}
                 value={formData.station}
                 onChange={handleChange}
               />
@@ -264,7 +281,7 @@ const EditDieselForm: React.FC<{
 
           {/* Payment & Receipt */}
           <Grid>
-            <FormField label="Payment Method">
+            <FormField wideAt={6} wideSpan={2} wideLabel="Paid by" optional label="Payment Method">
               {(control) => (
                 <Select disabled={loading}
                   data-testid="components-editDieselModal-editDieselModal-select-1"
@@ -277,22 +294,22 @@ const EditDieselForm: React.FC<{
                   }
                 >
                   <SelectTrigger {...control}>
-                    <SelectValue placeholder="Select Payment" />
+                    <SelectValue placeholder={isMobile ? "Select Payment" : "Choose"} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Cash">Cash</SelectItem>
                     <SelectItem value="Card">Card</SelectItem>
                     <SelectItem value="UPI">UPI</SelectItem>
-                    <SelectItem value="Fleet">Fleet Card</SelectItem>
+                    <SelectItem value="Fleet">{isMobile ? "Fleet Card" : "Fleet card"}</SelectItem>
                   </SelectContent>
                 </Select>
               )}
             </FormField>
-            <FormField label="Receipt Number" htmlFor="receiptNumber">
+            <FormField wideAt={7} wideSpan={2} wideLabel="Receipt number" optional label="Receipt Number" htmlFor="receiptNumber">
               {(control) => (
                 <Input {...control} disabled={loading}
                   data-testid="components-editDieselModal-editDieselModal-input-5"
-                  placeholder="Receipt / Bill No."
+                  placeholder={isMobile ? "Receipt / Bill No." : undefined}
                   value={formData.receiptNumber}
                   onChange={handleChange}
                 />
@@ -301,10 +318,10 @@ const EditDieselForm: React.FC<{
           </Grid>
 
           {/* Notes */}
-          <FormField label="Notes" htmlFor="notes">
+          <FormField wideAt={8} wideSpan={6} optional label="Notes" htmlFor="notes">
             {(control) => (
               <Textarea {...control} disabled={loading}
-                placeholder="Any additional notes..."
+                placeholder={isMobile ? "Any additional notes..." : undefined}
                 value={formData.notes}
                 onChange={handleChange}
                 rows={2}
@@ -313,14 +330,14 @@ const EditDieselForm: React.FC<{
           </FormField>
         </Box5>
 
-        {/* Footer */}
+        {!isMobile && <FormNotice problems={Object.values(fieldErrors).filter(Boolean).length} error={submitError} onRetry={handleSubmit} retrying={loading} />}
         </Box2>
       </ModalBody>
 
       <ModalFooter
         secondaryAction={{ label: "Cancel", "data-testid": "components-editDieselModal-editDieselModal-button-1" }}
         primaryAction={{
-          label: loading ? "Updating..." : "Update Record",
+          label: isMobile ? (loading ? "Updating..." : "Update Record") : loading ? "Saving…" : "Save changes",
           onClick: handleSubmit,
           icon: <SaveIcon size={16} />,
           loading,

@@ -4,17 +4,17 @@ import { FormField } from "@ui/components/formField";
 import { useCallback, useEffect, useState } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { useSavedToast } from "@/hooks/useSavedToast";
-import { UploadCloudIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Textarea } from "@ui/components/textarea";
-import { CardDescription, CardHeader } from "@ui/components/card";
+import { CardHeader } from "@ui/components/card";
 import { SettingsCardSkeleton } from "@/components/settingsCardSkeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { SmartphoneIcon } from "@ui/icons";
 import { ListRow } from "@ui/mobile/listRow";
-import { AppVersionSettingsCard, AppVersionStatusBanner, Paragraph2, Row, StyledCardContent, StyledCardFooter } from "./appVersionSettings.styled";
+import { AppVersionDesktop } from "./appVersionDesktop";
+import { AppVersionSettingsCard, Paragraph2, StyledCardContent, StyledCardFooter } from "./appVersionSettings.styled";
 
 interface AppVersionConfig {
   minAndroidVersionCode: number | null;
@@ -60,7 +60,7 @@ export function AppVersionSettings() {
     void requestConfig().then(applyConfig);
   };
 
-  const save = async (nextVersionCode: number | null) => {
+  const save = async (nextVersionCode: number | null, message: string) => {
     setSaving(true);
     setError(null);
     const result = await callApi("/api/admin/settings/app-version", {
@@ -79,7 +79,26 @@ export function AppVersionSettings() {
       setError(result.error);
     }
     setSaving(false);
+    return result.ok;
   };
+
+  if (!isMobile) {
+    return (
+      <AppVersionDesktop
+        loading={loading}
+        loadError={config ? null : error}
+        onRetry={retry}
+        lowest={config?.minAndroidVersionCode ?? null}
+        shownMessage={config?.forceUpdateMessage ?? null}
+        saving={saving}
+        error={config ? error : null}
+        onSave={(lowest, text) => {
+          setMessage(text);
+          return save(lowest, text);
+        }}
+      />
+    );
+  }
 
   if (loading) return <SettingsCardSkeleton label="Loading app version" />;
   if (error && !config) return <ErrorState description={error} onRetry={retry} />;
@@ -91,14 +110,13 @@ export function AppVersionSettings() {
 
   return (
     <AppVersionSettingsCard data-testid="app-version-settings-card">
-      {isMobile ? (
         <CardHeader>
           <ListRow
             variant="bare"
             testId="app-version-status-banner"
             icon={<SmartphoneIcon size={20} />}
             tone={isOn ? "warning" : "primary"}
-            title={isMobile ? "Force app update" : "Required app version"}
+            title="Force app update"
             lines={[
               isOn
                 ? `Enforced. Builds below ${config?.minAndroidVersionCode} must update before they can be used.`
@@ -106,29 +124,8 @@ export function AppVersionSettings() {
             ]}
           />
         </CardHeader>
-      ) : (
-      <CardHeader>
-        <Row>
-          <UploadCloudIcon size={20} />
-          Force App Update
-        </Row>
-        <CardDescription>
-          Blocks the Android app with a non-dismissible update popup for anyone on a build older
-          than the minimum version code below. Leave blank to disable enforcement.
-        </CardDescription>
-      </CardHeader>
-      )}
       <StyledCardContent>
-        {!isMobile && <AppVersionStatusBanner
-          $isOn={Boolean(isOn)}
-          data-testid="app-version-status-banner"
-        >
-          {isOn
-            ? `Force update is ON — builds below versionCode ${config?.minAndroidVersionCode} are blocked.`
-            : "Force update is OFF — no minimum version enforced."}
-        </AppVersionStatusBanner>}
-
-        <FormField label={isMobile ? "Lowest Android version allowed" : "Minimum Android versionCode"} htmlFor="min-version-code" error={!isValidVersionCode ? "Must be a positive whole number, or blank." : undefined}>
+        <FormField label="Lowest Android version allowed" htmlFor="min-version-code" error={!isValidVersionCode ? "Must be a positive whole number, or blank." : undefined}>
           {(control) => (
             <Input {...control}
               type="number"
@@ -142,7 +139,7 @@ export function AppVersionSettings() {
           )}
         </FormField>
 
-        <FormField label={isMobile ? "Message people will see" : "Message shown to users (optional)"} htmlFor="app-version-message">
+        <FormField label="Message people will see" htmlFor="app-version-message">
           {(control) => (
             <Textarea {...control}
               placeholder="A new version is available. Please update to continue."
@@ -158,7 +155,7 @@ export function AppVersionSettings() {
       <StyledCardFooter>
         <Button
           variant="default"
-          onClick={() => save(parsedVersionCode)}
+          onClick={() => save(parsedVersionCode, message)}
           disabled={saving || !isValidVersionCode}
           data-testid="app-version-save"
         >
@@ -167,11 +164,11 @@ export function AppVersionSettings() {
         {isOn && (
           <Button
             variant="destructive"
-            onClick={() => save(null)}
+            onClick={() => save(null, message)}
             disabled={saving}
             data-testid="app-version-clear"
           >
-            {isMobile ? "Stop enforcing" : "Clear (disable enforcement)"}
+            Stop enforcing
           </Button>
         )}
       </StyledCardFooter>

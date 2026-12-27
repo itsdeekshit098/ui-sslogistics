@@ -1,5 +1,6 @@
+import { isValidDateString } from "@/app/api/loans/loans.utils";
 import { supabaseAdmin } from "@/lib/supabase";
-import { likeOrPattern } from "@/lib/escapeLike";
+import { escapeLike, likeOrPattern, plateOrFilter, plateSpellings } from "@/lib/escapeLike";
 import { logger } from "@/lib/logger";
 
 /** The action verbs each filter choice covers. */
@@ -9,36 +10,86 @@ export const ACTION_KINDS = {
   delete: ["DELETE_", "REVERSE_", "UNSETTLE_", "PURGE_"],
 } as const;
 
+/** The part of the work each area covers, by the start of the table an entry is about. */
+export const LOG_AREAS = {
+  trips: ["trip_bookings", "external_trips"],
+  vehicles: ["vehicle"],
+  repairs: ["diesel", "repair", "part_options", "technician", "specialization", "vendor"],
+  drivers: ["drivers"],
+  attendance: ["driver_attendance", "driver_shift"],
+  money: ["driver_salar", "driver_pay", "driver_trip", "loan", "lender", "funding", "client", "entities", "bank", "attachments"],
+  signins: ["auth.", "driver_login"],
+  settings: ["system_settings", "lookup", "activity_log"],
+} as const;
+
 export interface LogFilters {
   person: string;
+  /** Who did it, or the vehicle, driver or client it was done to. */
+  search?: string;
+  area?: keyof typeof LOG_AREAS | null;
   kind: keyof typeof ACTION_KINDS | null;
   /** YYYY-MM-DD, India days, both inclusive. */
   from: string | null;
   to: string | null;
 }
 
-const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
 /** The filters on a request. A value that makes no sense is ignored. */
 export function readLogFilters(params: URLSearchParams): LogFilters {
   const kind = params.get("kind") ?? "";
-  const day = (value: string | null) =>
-    value && DAY.test(value) && !Number.isNaN(Date.parse(value)) ? value : null;
+  const area = params.get("area") ?? "";
+  const day = (value: string | null) => (isValidDateString(value) ? value : null);
   return {
     person: (params.get("person") ?? "").trim().slice(0, 100),
+    search: (params.get("search") ?? "").trim().slice(0, 100),
+    area: Object.hasOwn(LOG_AREAS, area) ? (area as LogFilters["area"]) : null,
     kind: kind in ACTION_KINDS ? (kind as LogFilters["kind"]) : null,
     from: day(params.get("from")),
     to: day(params.get("to")),
   };
 }
 
+/** Enough to cover any real search, without building an endless filter. */
+const MOST_MATCHES = 100;
+
+/**
+ * The conditions that find an entry by the vehicle, driver or client it is
+ * about. Many entries keep only an id, so the names are looked up first.
+ */
+export async function findSubjects(search: string): Promise<string[]> {
+  const byName = await Promise.all(
+    NAMED.map(async ({ table, column, key }) => {
+      const query = supabaseAdmin.from(table).select("id");
+      const { data, error } = await (table === "vehicles"
+        ? query.or(plateOrFilter(column, search)).limit(MOST_MATCHES)
+        : query.ilike(column, `%${escapeLike(search)}%`).limit(MOST_MATCHES));
+      if (error) throw error;
+      const ids = ((data ?? []) as { id: number }[]).map((row) => row.id);
+      if (ids.length === 0) return [];
+      const list = ids.join(",");
+      return [`details->>${key}.in.(${list})`, `and(table_name.eq.${table},record_id.in.(${list}))`];
+    }),
+  );
+  // A deleted record is only known by the name kept in the entry itself.
+  const kept = ["vehicle_number", "name", "driver_name", "label", "targetEmail"].flatMap((key) =>
+    (key === "vehicle_number" ? plateSpellings(search) : [search]).map((text) => `details->>${key}.ilike.${likeOrPattern(text)}`),
+  );
+  return [...kept, ...byName.flat()];
+}
+
 /** The same conditions for the count and for the page of rows. */
-export function applyLogFilters<Q>(query: Q, filters: LogFilters): Q {
+export function applyLogFilters<Q>(query: Q, filters: LogFilters, subjects: string[] = []): Q {
   /* eslint-disable @typescript-eslint/no-explicit-any */
   let q = query as any;
   if (filters.person) {
     const pattern = likeOrPattern(filters.person);
     q = q.or(`user_display_name.ilike.${pattern},user_email.ilike.${pattern}`);
+  }
+  if (filters.search) {
+    const pattern = likeOrPattern(filters.search);
+    q = q.or([`user_display_name.ilike.${pattern}`, `user_email.ilike.${pattern}`, ...subjects].join(","));
+  }
+  if (filters.area) {
+    q = q.or(LOG_AREAS[filters.area].map((start) => `table_name.like.${start.replace(/_/g, "\\_")}%`).join(","));
   }
   if (filters.kind) {
     q = q.or(ACTION_KINDS[filters.kind].map((verb) => `action.like.${verb.replace("_", "\\_")}%`).join(","));

@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
 import { animation, spin } from "../../tokens/keyframes";
-import { color, fontSize, fontWeight, shadow, mix, radius, space } from "../../tokens/tokens";
-import { colorTransition, onSm, text } from "../../styles/mixins";
+import { color, desktop, desktopType, fontSize, fontWeight, shadow, mix, radius, space } from "../../tokens/tokens";
+import { colorTransition, desktopText, onDesktop, onHover, onSm, text } from "../../styles/mixins";
 import { Button } from "../button";
 import { LoaderIcon } from "../../icons";
 import { SelectTrigger } from "../select";
@@ -111,6 +111,12 @@ export const Controls = styled.div`
   `)}
 `;
 
+const pageBox = css`
+  height: ${desktop.chip};
+  border-radius: ${desktop.radiusControl};
+  ${desktopText(desktopType.strong)}
+`;
+
 /** Previous / next: a tinted square, 40px on phones and 32px from sm up. */
 export const Arrow = styled(Button)`
   @layer ui {
@@ -145,6 +151,17 @@ export const Arrow = styled(Button)`
   ${onSm(css`
     height: ${space[8]};
     width: ${space[8]};
+  `)}
+
+  ${onDesktop(css`
+    ${pageBox}
+    width: ${desktop.chip};
+    border: 1px solid ${desktop.lineStrong};
+    background-color: ${desktop.raised};
+    color: ${color.foreground};
+    ${onHover(css`
+      background-color: ${color.muted};
+    `)}
   `)}
 `;
 
@@ -218,4 +235,19 @@ export const PageButton = styled(Button)<{ $active: boolean }>`
   ${onSm(css`
     display: flex;
   `)}
+
+  ${(p) =>
+    onDesktop(css`
+      ${pageBox}
+      min-width: ${desktop.chip};
+      border: 1px solid ${p.$active ? color.primary : "transparent"};
+      ${p.$active &&
+      css`
+        &,
+        &:hover {
+          background-color: ${desktop.selected};
+          color: ${desktop.selectedForeground};
+        }
+      `}
+    `)}
 `;

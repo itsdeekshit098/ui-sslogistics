@@ -1,3 +1,4 @@
+import { statusLabel } from "@/lib/statusLabels";
 import type { BadgeProps } from "@ui/components/badge";
 import { formatDate, formatDayMonth } from "@/lib/format";
 import type { WarrantyItem } from "./warrantyPage.types";
@@ -27,11 +28,25 @@ export function warrantyBadge(
   item: Pick<WarrantyItem, "warranty_expiry" | "warranty_status">,
   today: string,
 ): { label: string; variant: NonNullable<BadgeProps["variant"]> } {
-  if (item.warranty_status === "expired") return { label: "Expired", variant: "destructive-subtle" };
+  if (item.warranty_status === "expired") return statusLabel("warranty", "ended", { phone: true });
   if (item.warranty_status === "expiring_soon") {
     const left = Math.max(0, daysBetween(today, item.warranty_expiry));
     const label = left === 0 ? "Ends today" : left === 1 ? "1 day left" : `${left} days left`;
     return { label, variant: "warning-subtle" };
   }
-  return { label: "Active", variant: "success-subtle" };
+  return statusLabel("warranty", "active", { phone: true });
+}
+
+/** "145 days left", "Ends today" or "Ended 12 days ago". */
+export function daysLeftText(item: Pick<WarrantyItem, "warranty_expiry">, today: string): string {
+  const left = daysBetween(today, item.warranty_expiry);
+  if (left === 0) return "Ends today";
+  const days = Math.abs(left) === 1 ? "1 day" : `${Math.abs(left)} days`;
+  return left > 0 ? `${days} left` : `Ended ${days} ago`;
+}
+
+/** "1 month", "12 months": the stored unit is always plural. */
+export function warrantyLength(item: Pick<WarrantyItem, "warranty_duration" | "warranty_duration_unit">): string {
+  const one = item.warranty_duration === 1;
+  return `${item.warranty_duration} ${one ? item.warranty_duration_unit.replace(/s$/, "") : item.warranty_duration_unit}`;
 }

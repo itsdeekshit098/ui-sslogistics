@@ -200,7 +200,7 @@ test.describe("phone layout", () => {
 test("desktop has no phone chrome", async ({ page }) => {
   await installSmokeMocks(page);
   await page.goto("/admin");
-  await expect(page.getByTestId("admin-dashboard-card-loans")).toBeVisible();
+  await expect(page.getByTestId("desktop-home")).toBeVisible();
   await expect(page.getByTestId("mobile-dashboard")).toHaveCount(0);
   await expect(page.getByTestId("admin-mobile-topbar")).toHaveCount(0);
   await expect(page.getByTestId("admin-bottom-nav")).toHaveCount(0);

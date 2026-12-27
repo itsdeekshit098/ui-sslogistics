@@ -360,6 +360,17 @@ export async function installClientsMocks(page: Page): Promise<MockApi> {
       });
     }
 
+    if (path === "/api/clients" && method === "PUT") {
+      const values = body as Partial<Client> & { id: number };
+      const client = store.clients.get(values.id);
+      if (client) Object.assign(client, values);
+      return route.fulfill({
+        status: client ? 200 : 404,
+        contentType: "application/json",
+        body: JSON.stringify(client ? successfulJson({ client }) : { success: false, error: "Client not found" }),
+      });
+    }
+
     if (path === "/api/clients" && method === "DELETE") {
       const id = Number(url.searchParams.get("id"));
       const result = store.deleteClient(id);

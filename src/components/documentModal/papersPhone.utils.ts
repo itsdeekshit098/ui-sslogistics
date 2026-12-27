@@ -2,7 +2,8 @@ import { daysUntil, paperWhen } from "@/components/vehicleDetailPage/vehicleDeta
 import type { ConfirmPhoneWords } from "@ui/patterns/confirmModal";
 import { deleteWords } from "@/lib/confirmWords";
 import { formatDate } from "@/lib/format";
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { statusLabel } from "@/lib/statusLabels";
+import { spacedPlate } from "@ui/utils/spacedPlate";
 import { DATED_PAPERS, paperState, type PaperInfo, type PaperState } from "@/lib/datedPapers";
 import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 
@@ -76,11 +77,11 @@ export function datedPapers(v: Vehicle, today: string): DatedPaper[] {
     const status = v[at.status];
     const file = url ? (url.split("/").pop() ?? null) : null;
     const base = { key, name, file, start: start ?? null, end: end ?? null, used: termUsed(start, end, today), left: end ? timeLeftLong(end, today) : null };
-    if (!url) return { ...base, state: "missing", badge: "Not uploaded", used: null, left: null };
-    if (!end) return { ...base, state: "undated", badge: "No dates" };
-    if (status === "expired") return { ...base, state: "expired", badge: "Expired" };
+    if (!url) return { ...base, state: "missing", badge: statusLabel("paper", "missing", { phone: true }).label, used: null, left: null };
+    if (!end) return { ...base, state: "undated", badge: statusLabel("paper", "undated", { phone: true }).label };
+    if (status === "expired") return { ...base, state: "expired", badge: statusLabel("paper", "ended", { phone: true }).label };
     if (status === "expiring_soon") return { ...base, state: "due", badge: paperWhen(end, today) };
-    return { ...base, state: "ok", badge: "Valid" };
+    return { ...base, state: "ok", badge: statusLabel("paper", "fine", { phone: true }).label };
   };
   const rank: Record<DatedState, number> = { expired: 0, due: 1, missing: 2, undated: 3, ok: 4 };
   return DATED_PAPERS.map(one).sort((a, b) => rank[a.state] - rank[b.state] || (a.end ?? "").localeCompare(b.end ?? ""));

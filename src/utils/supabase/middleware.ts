@@ -5,6 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { canRoleAccessPage, isAdmin, isValidRole } from "@/lib/routePermissions";
 import { AUTH_UNAVAILABLE, AUTH_UNAVAILABLE_MESSAGE, AuthUnavailableError } from "@/lib/authOutage";
 import { getMaintenanceStatus } from "@/lib/systemSettings";
+import { safeReturnPath } from "@/lib/returnPath";
 import { getCachedUser } from "@/utils/supabase/userCache";
 
 // Routes that must stay reachable even while maintenance mode is on, so
@@ -156,6 +157,9 @@ export async function updateSession(request: NextRequest) {
       if (!authUnavailable && request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"))) {
         url.searchParams.set("reason", "session_expired");
       }
+      // Signing in then comes back to this page (Home needs no reminder).
+      const next = safeReturnPath(request.nextUrl.pathname + request.nextUrl.search);
+      if (next) url.searchParams.set("next", next);
       return NextResponse.redirect(url);
     }
 
@@ -198,13 +202,16 @@ export async function updateSession(request: NextRequest) {
 
     // ── Page-level RBAC for /admin/* routes ──────────────────
     // Even though the user has a valid role, they may not be
-    // allowed to view this specific page. Redirect to dashboard.
+    // allowed to view this specific page. Redirect to Home, naming the
+    // page so desktop can say why (AccessGate).
     if (
       isAdminRoute &&
       !canRoleAccessPage(request.nextUrl.pathname, role)
     ) {
       const url = request.nextUrl.clone();
       url.pathname = "/admin";
+      url.search = "";
+      url.searchParams.set("denied", request.nextUrl.pathname);
       return NextResponse.redirect(url);
     }
   }

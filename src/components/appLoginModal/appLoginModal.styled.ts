@@ -9,6 +9,9 @@ import { color, radius } from "@ui/tokens/tokens";
 
 export const Content = styled(ModalContent)`
   max-width: 28rem;
+  @media (width >= 48rem) {
+    max-width: 32.5rem;
+  }
 `;
 
 export const Stack = styled(Box)`
@@ -24,6 +27,12 @@ export const Buttons = styled(Box)`
   & > * {
     flex: 1 1 auto;
   }
+  @media (width >= 48rem) {
+    justify-content: flex-end;
+    & > * {
+      flex: 0 0 auto;
+    }
+  }
 `;
 
 export const Label = styled(Paragraph)`
@@ -33,13 +42,6 @@ export const Label = styled(Paragraph)`
   color: ${color.mutedForeground};
 `;
 
-/** A form card draws its title on phones only; a computer needs the words here. */
-export const DesktopLabel = styled(Label)`
-  @media (width < 48rem) {
-    display: none;
-  }
-`;
-
 /** An email or a password on a line of its own; it wraps rather than being cut. */
 export const Value = styled(Paragraph)`
   margin: 0;
@@ -47,6 +49,10 @@ export const Value = styled(Paragraph)`
   line-height: 1.5rem;
   font-weight: 600;
   overflow-wrap: anywhere;
+  @media (width >= 48rem) {
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+  }
 `;
 
 /** Wide spacing and a fixed-width face, since it is read out and typed by hand. */
@@ -59,6 +65,11 @@ export const Password = styled(Value)`
   letter-spacing: 0.04em;
   text-align: center;
   user-select: all;
+  @media (width >= 48rem) {
+    padding: 0.25rem 0.5rem;
+    border-radius: ${radius.base};
+    font-size: 1rem;
+  }
 `;
 
 export const Note = styled(Alert)`

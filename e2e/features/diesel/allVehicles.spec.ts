@@ -43,13 +43,13 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 800, height: 900 
     await page.setViewportSize(viewport);
     await page.goto("/admin/diesel-records");
 
-    await expect(page.getByText("Latest fills, all vehicles")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Diesel", exact: true })).toBeVisible();
     await expect(page.getByText("Select a Vehicle")).toHaveCount(0);
     expect(requests[0]).not.toContain("vehicle_id");
 
     await page.getByTestId("diesel-vehicle-filter-2").filter({ visible: true }).click();
 
-    await expect(page.getByText("Records for KA01AB1234")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Diesel · KA 01 AB 1234" })).toBeVisible();
     await expect(page).toHaveURL(/vehicle_id=2/);
     expect(requests.at(-1)).toContain("vehicle_id=2");
   });

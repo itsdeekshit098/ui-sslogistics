@@ -46,10 +46,14 @@ for (const [screen, viewport] of [
     await page.goto("/admin/vehicles/5");
 
     if (screen === "desktop") {
-      await expect(page.getByText("40 L · ₹3,800")).toBeVisible();
-      await expect(page.getByText("Expired", { exact: true })).toHaveCount(2);
-      for (const paper of ["FC", "Insurance", "Permit", "Pollution", "Road tax"]) await expect(page.getByText(`${paper} valid until`)).toBeVisible();
-      await expect(page.getByText("No repairs recorded.")).toBeVisible();
+      await expect(page.getByRole("gridcell", { name: "40 L" })).toBeVisible();
+      await expect(page.getByRole("gridcell", { name: "₹3,800" })).toBeVisible();
+      // Insurance has dates but no file, so only the permit counts as ended.
+      const papers = page.getByRole("region", { name: "Papers" });
+      await expect(papers.getByText("1 ended · 5 not added")).toBeVisible();
+      await expect(papers.getByText(/^Ended \d+ days ago$/)).toBeVisible();
+      for (const paper of ["FC", "Insurance", "Pollution", "Road tax"]) await expect(papers.getByRole("button", { name: paper, exact: true })).toBeVisible();
+      await expect(page.getByText("No repairs recorded for this vehicle.")).toBeVisible();
     } else {
       // A phone shows each history under its own tab; the fill is a row under Diesel.
       await expect(page.getByTestId("vehicle-tile-mileage")).not.toContainText("no fills yet");

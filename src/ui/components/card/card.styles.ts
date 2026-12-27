@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, fontSize, fontWeight, radius, shadow, space } from "../../tokens/tokens";
-import { onPhone, onSm, text } from "../../styles/mixins";
+import { color, desktopType, fontSize, fontWeight, radius, shadow, space } from "../../tokens/tokens";
+import { desktopText, onDesktop, onPhone, onSm, text } from "../../styles/mixins";
 
 export const StyledCard = styled.div`
   @layer ui {
@@ -40,6 +40,13 @@ export const StyledCardHeader = styled.div`
   ${onSm(css`
     padding: ${space[6]};
   `)}
+
+  ${onDesktop(css`
+    padding: ${space[4]} ${space[5]} ${space[3]};
+    & > :not(:last-child) {
+      margin-block-end: ${space[0.5]};
+    }
+  `)}
 `;
 
 export const StyledCardTitle = styled.h3`
@@ -49,6 +56,11 @@ export const StyledCardTitle = styled.h3`
     font-weight: ${fontWeight.semibold};
     letter-spacing: -0.025em;
   }
+
+  ${onDesktop(css`
+    ${desktopText(desktopType.section)}
+    letter-spacing: 0;
+  `)}
 `;
 
 export const StyledCardDescription = styled.p`
@@ -67,6 +79,10 @@ export const StyledCardContent = styled.div`
     padding: ${space[6]};
     padding-top: 0;
   `)}
+
+  ${onDesktop(css`
+    padding: 0 ${space[5]} ${space[5]};
+  `)}
 `;
 
 export const StyledCardFooter = styled.div`
@@ -79,5 +95,9 @@ export const StyledCardFooter = styled.div`
   ${onSm(css`
     padding: ${space[6]};
     padding-top: 0;
+  `)}
+
+  ${onDesktop(css`
+    padding: 0 ${space[5]} ${space[5]};
   `)}
 `;

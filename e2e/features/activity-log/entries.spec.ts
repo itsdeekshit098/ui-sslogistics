@@ -32,7 +32,7 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await page.goto("/admin/activity-log");
 
     const row = page.getByTestId("activity-log-entry-1");
-    await expect(row).toContainText("KA01AB1234");
+    await expect(row).toContainText(/KA\s?01\s?AB\s?1234/);
     await expect(row.getByText(LONG_NOTE)).toBeHidden();
 
     await row.locator("summary").click();

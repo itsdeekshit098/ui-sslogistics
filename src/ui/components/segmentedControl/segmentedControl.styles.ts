@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import styled, { css } from "styled-components";
-import { color, fontWeight, mix, radius, space } from "../../tokens/tokens";
-import { text } from "../../styles/mixins";
+import { color, desktopType, fontWeight, mix, radius, space } from "../../tokens/tokens";
+import { desktopText, onDesktop, text } from "../../styles/mixins";
 import { fullWidthTrack, segment, segmentSize, segmentThumb, segmentTrack, type SegmentSize } from "../../styles/segment";
 
 export const Track = styled.div<{ $fullWidth?: boolean }>`
@@ -54,6 +54,16 @@ export const Count = styled.span<{ $active: boolean; $warning?: boolean }>`
         text-align: center;
       `}
   }
+
+  /* Desktop: the count is a lighter echo of the name. */
+  ${(p) =>
+    !p.$warning &&
+    onDesktop(css`
+      ${desktopText(desktopType.body)}
+      font-weight: ${fontWeight.medium};
+      color: inherit;
+      opacity: 0.78;
+    `)}
 `;
 
 /** The sliding card behind the selected segment (phones only). */

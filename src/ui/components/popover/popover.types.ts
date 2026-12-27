@@ -6,6 +6,8 @@ export interface PopoverProps extends Omit<HTMLAttributes<HTMLDivElement>, "chil
   onOpenChange: (open: boolean) => void;
   /** The element the popup is attached to (usually the button that opened it). */
   anchor: HTMLElement | null;
+  /** Line the popup up with this element instead (the anchor still gets focus back). */
+  alignTo?: HTMLElement | null;
   placement?: Placement;
   /** Match the anchor's width instead of sizing to the content. */
   matchAnchorWidth?: boolean;

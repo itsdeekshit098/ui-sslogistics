@@ -795,6 +795,31 @@ describe("GET /api/vehicles — query checks", () => {
     expect(row).not.toHaveProperty("rc_status");
   });
 
+  it("sort=papers puts the most overdue vehicle first, pages after sorting and counts each chip", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    const row = (id: number, status: string, dates: object = {}) => ({ id, status, ...dates });
+    const old = "2020-01-01";
+    mockSupabaseAdmin({
+      vehicles: [{ data: [row(1, "Active"), row(2, "Idle", { fc_end_date: old }), row(3, "Active", { fc_end_date: old, insurance_end_date: old }), row(4, "Maintenance", { tax_end_date: "2999-01-01" })], error: null }],
+    });
+    const { GET } = await importRoute();
+
+    const { data } = await (await GET(new NextRequest("http://localhost/api/vehicles?sort=papers&page=1&pageSize=3"))).json();
+
+    expect(data.data.map((v: { id: number }) => v.id)).toEqual([3, 2, 1]);
+    expect(data.total).toBe(4);
+    expect(data.chips).toEqual({ all: 4, papers_due: 2, active: 2, idle: 1, maintenance: 1 });
+  });
+
+  it("finds vehicles whose paper was never uploaded", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    const supa = okList();
+    const { GET } = await importRoute();
+
+    expect((await GET(new NextRequest("http://localhost/api/vehicles?permitStatus=missing"))).status).toBe(200);
+    expect(builderOf(supa).is.mock.calls[0]).toEqual(["permit_url", null]);
+  });
+
   describe("before sql/56 is applied", () => {
     const missing = { data: null, error: { code: "42703", message: "column vehicles.permit_end_date does not exist" }, count: null };
     const get = async (query: string, answers: unknown[]) => {
@@ -858,7 +883,27 @@ describe("GET /api/vehicles — query checks", () => {
 
     await GET(new NextRequest("http://localhost/api/vehicles?search=" + encodeURIComponent("KA\\_1")));
 
-    expect(builderOf(supa).ilike.mock.calls[0]).toEqual(["vehicle_number", "%KA\\\\\\_1%"]);
+    const filter = builderOf(supa).or.mock.calls[0][0] as string;
+    // Each LIKE escape is itself escaped inside the quoted .or() value.
+    expect(filter).toContain(String.raw`vehicle_number.ilike."%KA\\\\\\_1%"`);
+  });
+
+  it("counts a plate saved with spaces when it is typed without them", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin(
+      { vehicles: [{ data: [], error: null, count: 1 }] },
+      {
+        get_vehicles_summary: [
+          { data: [{ total_count: 0, active_count: 0 }], error: null },
+          { data: [{ total_count: 1, active_count: 1 }], error: null },
+        ],
+      },
+    );
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest("http://localhost/api/vehicles?search=AP39KJ"));
+
+    expect((await res.json()).data.stats).toMatchObject({ total: 1, active: 1 });
   });
 
   it("asks for the stats at the same time as the list, not after it", async () => {

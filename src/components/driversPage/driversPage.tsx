@@ -21,6 +21,10 @@ import type { Driver } from "./driversPage.types";
 import type { AttendanceDay } from "@/components/attendancePage/attendancePage.types";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { DriverPhoneRow } from "./driverPhoneRow";
+import { callApi } from "@/lib/callApi";
+import { DriversDesktop, type DriverChip, type DriverCounts } from "./driversDesktop";
+import { Modal } from "@ui/components/modal";
+import { Paragraph } from "@ui/components/text";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Badge } from "@ui/components/badge";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
@@ -48,6 +52,7 @@ const DEFAULT_PAGE_SIZE = 10;
 
 export function DriversPage() {
   const { toast } = useOptionalToast();
+  const isMobile = useIsMobile();
   const saved = useSavedToast();
   const { userRole, loading: authLoading } = useAuth();
   const dispatch = useAppDispatch();
@@ -60,6 +65,8 @@ export function DriversPage() {
   const [searchQuery, setSearchQuery] = useState(initialSearch);
   // What the list is showing: changing any of these loads it again.
   const [query, setQuery] = useState({ search: initialSearch, page: 1, pageSize: DEFAULT_PAGE_SIZE });
+  // From 768px: the active drivers, or those who left.
+  const [chip, setChip] = useState<DriverChip>("active");
   const { search: debouncedSearch, page, pageSize } = query;
 
   const params = new URLSearchParams({
@@ -68,10 +75,14 @@ export function DriversPage() {
     pageSize: String(pageSize),
   });
   if (debouncedSearch) params.set("search", debouncedSearch);
+  if (!isMobile) {
+    params.set("state", chip);
+    params.set("include_counts", "true");
+  }
 
-  const list = useLoadData<{ data: Driver[]; total: number }>(
+  const list = useLoadData<{ data: Driver[]; total: number; counts?: DriverCounts }>(
     authLoading ? null : `/api/drivers?${params}`,
-    { fallbackError: "Failed to fetch drivers" },
+    { fallbackError: "Failed to fetch drivers", group: isMobile ? undefined : chip },
   );
   const drivers = list.data?.data ?? [];
   const total = list.data?.total ?? 0;
@@ -80,7 +91,6 @@ export function DriversPage() {
 
   // On a phone each row shows today's shifts, from the same roll call the
   // Attendance page reads (its "today" is the server's, in IST).
-  const isMobile = useIsMobile();
   const day = useLoadData<AttendanceDay>(authLoading || !isMobile ? null : "/api/driver-attendance");
   const marks = new Map((day.data?.drivers ?? []).map((d) => [d.driver_id, d]));
 
@@ -88,6 +98,8 @@ export function DriversPage() {
   const [driverToEdit, setDriverToEdit] = useState<Driver | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<Driver | null>(null);
+  // From 768px: the driver being marked not active, asked about first.
+  const [offTarget, setOffTarget] = useState<Driver | null>(null);
   // Phones: the driver whose "Shifts a day" sheet is open.
   const [shiftDriver, setShiftDriver] = useState<{ driver_id: number; name: string; shift_count: 1 | 2 | 3 } | null>(null);
   const [loginDriver, setLoginDriver] = useState<Driver | null>(null);
@@ -130,12 +142,23 @@ export function DriversPage() {
     });
     if (!result.ok) {
       toast({ title: result.error, tone: "danger" });
-      return;
+      return false;
     }
     saved(driver.is_active ? "Marked not active" : "Marked active");
     // Driver pickers elsewhere load the list again.
     dispatch(driversList.clear());
     reload();
+    return true;
+  };
+
+  /** "Yes, open them": the list narrows to the driver who is already there, whose details open. */
+  const openExisting = async (existing: { id: number; name: string; is_active: boolean }) => {
+    setChip(existing.is_active ? "active" : "inactive");
+    setSearchQuery(existing.name);
+    setQuery((q) => ({ ...q, search: existing.name, page: 1 }));
+    const found = await callApi<{ data: Driver[] }>(`/api/drivers?include_inactive=true&pageSize=200&search=${encodeURIComponent(existing.name)}`);
+    const driver = found.ok ? found.data.data.find((d) => d.id === existing.id) : undefined;
+    if (driver) handleEdit(driver);
   };
 
   const handleDelete = async () => {
@@ -152,8 +175,136 @@ export function DriversPage() {
   };
 
   if (authLoading) return <PageSkeleton variant="admin" />;
-  if (error && drivers.length === 0)
+  if (isMobile && error && drivers.length === 0)
     return <ErrorState title="Error" description={error} onRetry={reload} />;
+
+  const overlays = (
+    <>
+      <AddDriverModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        onSuccess={handleSuccess}
+        onOpenExisting={isMobile || !canManage ? undefined : openExisting}
+        driverToEdit={driverToEdit}
+        mode="standalone"
+      />
+
+      <ShiftCountModal
+        driver={shiftDriver}
+        month={(day.data?.date ?? todayInIndia()).slice(0, 7)}
+        onClose={() => setShiftDriver(null)}
+        onSaved={() => day.reload()}
+      />
+      <AppLoginModal driver={loginDriver} onClose={() => setLoginDriver(null)} onChanged={reload} />
+      <ConfirmModal
+        isOpen={!!deleteTarget && !(remove.error && !isMobile)}
+        onClose={() => {
+          setDeleteTarget(null);
+          remove.clearError();
+        }}
+        onConfirm={handleDelete}
+        title="Delete Driver"
+        description={`Are you sure you want to delete ${deleteTarget?.name}? This action cannot be undone.`}
+        confirmText="Delete"
+        isLoading={remove.loading}
+        error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords("driver", {
+              name: deleteTarget.name,
+              lines: [driverPlaceLine(deleteTarget)],
+              text: isMobile ? "Only possible while they have no trips, attendance, pay or app login. Otherwise mark them not active." : "This is for someone added by mistake, with nothing recorded for them.",
+            }),
+            initials: deleteTarget.name,
+            tone: deleteTarget.is_active ? "success" : "neutral",
+          }
+        }
+      />
+      {/* Refused from 768px: what stands in the way, and what to do instead. */}
+      <Modal
+        open={!isMobile && !!deleteTarget && !!remove.error}
+        onOpenChange={(open) => {
+          if (open) return;
+          setDeleteTarget(null);
+          remove.clearError();
+        }}
+        title={`${deleteTarget?.name ?? "This driver"} can’t be deleted`}
+        width={480}
+        secondaryAction={{ label: "Close" }}
+        primaryAction={
+          deleteTarget?.is_active
+            ? {
+                label: "Mark not active",
+                onClick: () => {
+                  setOffTarget(deleteTarget);
+                  setDeleteTarget(null);
+                  remove.clearError();
+                },
+              }
+            : undefined
+        }
+      >
+        <Paragraph>{remove.error}</Paragraph>
+        <Paragraph>That history must stay. A driver marked not active keeps it, and stops showing in new trips, attendance and diesel.</Paragraph>
+      </Modal>
+      <ConfirmModal
+        isOpen={!!offTarget}
+        onClose={() => setOffTarget(null)}
+        onConfirm={async () => {
+          if (offTarget && (await toggleStatus(offTarget))) setOffTarget(null);
+        }}
+        isLoading={toggle.loading}
+        title="Mark not active"
+        description=""
+        phone={
+          offTarget && {
+            title: `Mark ${offTarget.name} not active?`,
+            name: offTarget.name,
+            lines: [driverPlaceLine(offTarget)],
+            text: "They are signed out, and their app login stops working. They no longer show when you book a trip, mark attendance or add diesel. Their past trips, attendance and pay stay as they are. You can make them active again at any time.",
+            confirmText: "Mark not active",
+            keepText: "Keep active",
+            initials: offTarget.name,
+          }
+        }
+      />
+    </>
+  );
+
+  if (!isMobile) {
+    return (
+      <>
+        <DriversDesktop
+          drivers={drivers}
+          total={total}
+          counts={list.data?.counts}
+          chip={chip}
+          onChip={(next) => {
+            setChip(next);
+            setQuery((q) => ({ ...q, page: 1 }));
+          }}
+          loading={fetching}
+          error={error}
+          onRetry={reload}
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          onClearSearch={clearSearch}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+          canAdd={canEdit}
+          canManage={canManage}
+          onAdd={handleAddNew}
+          onEdit={handleEdit}
+          onLogin={setLoginDriver}
+          onToggle={(d) => (d.is_active ? setOffTarget(d) : void toggleStatus(d))}
+          onDelete={setDeleteTarget}
+        />
+        {overlays}
+      </>
+    );
+  }
 
   return (
     <Box2>
@@ -359,45 +510,7 @@ export function DriversPage() {
         </Box6>
       </Box3>
 
-      <AddDriverModal
-        isOpen={showModal}
-        onClose={() => setShowModal(false)}
-        onSuccess={handleSuccess}
-        driverToEdit={driverToEdit}
-        mode="standalone"
-      />
-
-      <ShiftCountModal
-        driver={shiftDriver}
-        month={(day.data?.date ?? todayInIndia()).slice(0, 7)}
-        onClose={() => setShiftDriver(null)}
-        onSaved={() => day.reload()}
-      />
-      <AppLoginModal driver={loginDriver} onClose={() => setLoginDriver(null)} onChanged={reload} />
-      <ConfirmModal
-        isOpen={!!deleteTarget}
-        onClose={() => {
-          setDeleteTarget(null);
-          remove.clearError();
-        }}
-        onConfirm={handleDelete}
-        title="Delete Driver"
-        description={`Are you sure you want to delete ${deleteTarget?.name}? This action cannot be undone.`}
-        confirmText="Delete"
-        isLoading={remove.loading}
-        error={remove.error}
-        phone={
-          deleteTarget && {
-            ...deleteWords("driver", {
-              name: deleteTarget.name,
-              lines: [driverPlaceLine(deleteTarget)],
-              text: "Only possible while they have no trips, attendance, pay or app login. Otherwise mark them not active.",
-            }),
-            initials: deleteTarget.name,
-            tone: deleteTarget.is_active ? "success" : "neutral",
-          }
-        }
-      />
+      {overlays}
     </Box2>
   );
 }

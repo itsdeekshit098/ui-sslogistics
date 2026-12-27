@@ -125,6 +125,10 @@ export async function GET(req: Request) {
       Math.max(1, Number(searchParams.get("pageSize")) || 50),
     );
     const search = searchParams.get("search")?.trim() ?? "";
+    // The desktop's two chips: one state at a time, and how many each holds.
+    const state = pickerOnly ? null : searchParams.get("state");
+    if (state !== null && state !== "active" && state !== "inactive") return apiError("Invalid state. Allowed values: active, inactive", 400);
+    const withCounts = !pickerOnly && searchParams.get("include_counts") === "true";
 
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
@@ -136,15 +140,19 @@ export async function GET(req: Request) {
       .order("name", { ascending: true });
 
     if (own) query = query.eq("id", own.id);
-    if (!includeInactive) {
+    if (state) {
+      query = query.eq("is_active", state === "active");
+    } else if (!includeInactive) {
       query = query.eq("is_active", true);
     }
 
+    let matching: string | null = null;
     if (search) {
       const pattern = likeOrPattern(search);
       const fields = `name.ilike.${pattern},phone.ilike.${pattern},place.ilike.${pattern}`;
       // Matching on a licence number would tell a driver whose it is.
-      query = query.or(pickerOnly ? fields : `${fields},dl_number.ilike.${pattern}`);
+      matching = pickerOnly ? fields : `${fields},dl_number.ilike.${pattern}`;
+      query = query.or(matching);
     }
 
     query = query.range(from, to);
@@ -155,13 +163,26 @@ export async function GET(req: Request) {
       return serverError(error);
     }
 
+    let counts: { active: number; inactive: number } | undefined;
+    if (withCounts) {
+      const countOf = (active: boolean) => {
+        const q = supabaseAdmin.from("drivers").select("id", { count: "exact", head: true }).eq("is_active", active);
+        return matching ? q.or(matching) : q;
+      };
+      const [on, off] = await Promise.all([countOf(true), countOf(false)]);
+      if (on.error || off.error) return serverError(on.error ?? off.error);
+      counts = { active: on.count ?? 0, inactive: off.count ?? 0 };
+    }
+    const extra = counts ? { counts } : {};
+
     // Admins, who manage logins, also learn which drivers have one.
-    if (!isAdmin(authUser.role)) return apiSuccess({ data: data ?? [], total: count ?? 0 });
+    if (!isAdmin(authUser.role)) return apiSuccess({ data: data ?? [], total: count ?? 0, ...extra });
     const rows = (data ?? []) as unknown as { id: number }[];
     const withLogin = await driversWithLogin(rows.map((row) => row.id));
     return apiSuccess({
       data: withLogin ? rows.map((row) => ({ ...row, has_login: withLogin.has(row.id) })) : rows,
       total: count ?? 0,
+      ...extra,
     });
   } catch (err: unknown) {
     return handleApiError(err);
@@ -245,6 +266,7 @@ export async function POST(req: Request) {
             name: row.name,
             place: row.place,
             phone: row.phone,
+            dl_number: row.dl_number,
             is_active: row.is_active,
           })),
         },
@@ -486,10 +508,11 @@ export async function DELETE(req: Request) {
       }
     }
 
-    const { error } = await supabaseAdmin
+    const { data: removed, error } = await supabaseAdmin
       .from("drivers")
       .delete()
-      .eq("id", id);
+      .eq("id", id)
+      .select("name");
 
     if (error) {
       return serverError(error);
@@ -503,7 +526,7 @@ export async function DELETE(req: Request) {
         userDisplayName: authUser.displayName,
         tableName: "drivers",
         recordId: id,
-        details: { deleted: true },
+        details: { deleted: true, name: removed?.[0]?.name },
       });
     });
 

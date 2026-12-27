@@ -5,11 +5,14 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 interface MaintenanceState {
   maintenanceMode: boolean;
   message: string | null;
+  /** The server has said the app is live (false until it has said anything). */
+  live: boolean;
 }
 
 const MaintenanceContext = createContext<MaintenanceState>({
   maintenanceMode: false,
   message: null,
+  live: false,
 });
 
 /**
@@ -26,6 +29,7 @@ export const MaintenanceProvider = ({ children }: { children: React.ReactNode })
   const [state, setState] = useState<MaintenanceState>({
     maintenanceMode: false,
     message: null,
+    live: false,
   });
 
   useEffect(() => {
@@ -38,6 +42,7 @@ export const MaintenanceProvider = ({ children }: { children: React.ReactNode })
           setState({
             maintenanceMode: parsed.maintenanceMode,
             message: parsed.message ?? null,
+            live: !parsed.maintenanceMode,
           });
         }
       } catch {

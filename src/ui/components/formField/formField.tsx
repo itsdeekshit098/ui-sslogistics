@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId } from "react";
-import { ErrorText, FieldLabel, Hint, Required, Root } from "./formField.styles";
-import type { FormControlProps, FormFieldProps } from "./formField.types";
+import { useEffect, useId, type ReactNode } from "react";
+import { useIsMobile } from "../../hooks/useIsMobile";
+import { ErrorText, FieldLabel, Hint, Optional, Required, Root, Slot } from "./formField.styles";
+import type { FormControlProps, FormFieldProps, WideSpan } from "./formField.types";
 
 /**
  * One labelled form control with its hint and error. It replaces the
@@ -12,13 +13,20 @@ import type { FormControlProps, FormFieldProps } from "./formField.types";
  */
 export function FormField({
   label,
+  wideLabel,
   required,
+  optional = false,
   hint,
-  error,
+  error: givenError,
+  wideRequired,
+  wideAt,
+  wideSpan = 2,
   children,
   htmlFor,
   ...props
 }: FormFieldProps) {
+  const isMobile = useIsMobile();
+  const error = !isMobile && wideRequired && typeof givenError === "string" && givenError.endsWith("is required") ? wideRequired : givenError;
   const generatedId = useId();
   const id = htmlFor ?? generatedId;
   const hintId = `${id}-hint`;
@@ -49,15 +57,16 @@ export function FormField({
   });
 
   return (
-    <Root data-ui="form-field" {...props}>
+    <Root data-ui="form-field" $at={wideAt} $span={wideSpan} {...props}>
       <FieldLabel htmlFor={id}>
-        {label}
+        {isMobile ? label : (wideLabel ?? label)}
         {required && (
           <>
             {" "}
             <Required aria-hidden="true">*</Required>
           </>
         )}
+        {optional && !required && <Optional aria-hidden="true"> (optional)</Optional>}
       </FieldLabel>
       {typeof children === "function" ? children(control) : children}
       {error ? (
@@ -67,5 +76,14 @@ export function FormField({
       ) : null}
       {hint ? <Hint id={hintId}>{hint}</Hint> : null}
     </Root>
+  );
+}
+
+/** Anything else in a `wideForm` grid: a warning, a heading, the worked-out total. Adds nothing on a phone. */
+export function WideSlot({ at, span = 6, children }: { at: number; span?: WideSpan; children: ReactNode }) {
+  return (
+    <Slot $at={at} $span={span}>
+      {children}
+    </Slot>
   );
 }

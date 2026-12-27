@@ -16,6 +16,10 @@ export interface ConfirmPhoneWords {
   text: string;
   /** Names the action: "Cancel booking", never "Confirm". */
   confirmText: string;
+  /** From 768px, the safe button's own words: "Keep booking". Default "Keep it". */
+  keepText?: string;
+  /** From 768px, instead of `text`, where that names something only the phone has. `null` leaves it out. */
+  wideText?: string | null;
 }
 
 export interface ConfirmPhoneView extends ConfirmPhoneWords {
@@ -41,10 +45,13 @@ export interface ConfirmModalProps {
   error?: string | null;
   icon?: ReactNode;
   children?: ReactNode;
+  /** From 768px, a small box naming what the action touches ("Client", "Advance"). */
+  facts?: { label: string; value: ReactNode }[];
   /**
-   * Below 768px, a sheet that shows the record, what will happen, and
-   * "Keep it" beside one red button. `title`, `description`, `confirmText`,
-   * `cancelText`, `icon` and `children` are then for wider screens only.
+   * The record, what will happen, and "Keep it" beside one red button: a sheet
+   * below 768px, a dialog above it. `title`, `description`, `confirmText`,
+   * `cancelText` and `icon` are then not shown; `children` still is, on wide
+   * screens only.
    */
   phone?: ConfirmPhoneView | null;
 }

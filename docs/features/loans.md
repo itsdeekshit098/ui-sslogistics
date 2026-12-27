@@ -25,23 +25,13 @@ Loans are locked to admins on every method, **reading included** (`requireStrict
 
 **While loading,** the summary cards are shown with placeholders for their figures, here and on the loan and funding pages.
 
-Top to bottom on desktop:
-
-1. **Header** "Loans" with a primary button. The button follows the tab: "New Loan" on Loans, "Add Funding" on Private Fundings, "Lend Money" on Lent Out; none on the calendar.
-2. **Five summary tiles** across all *active* loans (the filters below do not change them): Total Outstanding, Monthly EMI Outgo, Due This Month, Overdue (count, with the amount underneath), Active Loans. Clicking the Overdue tile when it is not "None" switches to the loans list with "Overdue only" on.
-3. **Tabs:** Loans, Private Fundings, Lent Out, EMI Calendar. The last three load the first time they are opened.
-4. **Search box** — "Search by loan number or collateral…", applied half a second after typing stops.
-5. **Filters** button opposite the search box. It opens a drawer with Status (All / Active / Closed / Foreclosed), "Overdue only", loan type, borrower, lender and **Sort by** ("Ending soonest", the default, or "Newest first"); nothing changes until Apply. The button counts the filters in use (not the sort), and "Clear all" removes them.
-6. **The table**, one row per loan: Type (with loan number underneath), In Whose Name (Firm or Person), Lender / Collateral (vehicle number or collateral text), EMI, Paid (`3 / 36 - 33 rem` with a progress bar), Outstanding, Next EMI (date and "in 3 days"; red with "N overdue" when something is late), Last EMI (date and "in 5 months" for active loans), Status badge.
-7. **Pagination** — 10 rows by default, page size selectable.
-
-Clicking a row opens the loan. Row actions (Documents for everyone who can see the page; Edit and Delete for admins) appear on hover or keyboard focus. Delete asks for confirmation.
-
-Empty states: "No loans yet" with a "New Loan" button when nothing exists; "No loans match" with a "Clear filters" button when filters or search hide everything.
+**Desktop:** see [desktop-pages.md](desktop-pages.md#loans). The search covers lender, loan number, vehicle and what was pledged. Filters: status, overdue only, loan type, borrower, lender and order ("Ending soonest" first).
 
 **Phone (390px):** the list shows the active loans. Under it, a **Closed loans** row with their count opens the closed and foreclosed ones, with "Back to active loans" above them. A search looks at every loan. Filters has Active, Closed and foreclosed, All loans, Closed and Foreclosed. The filters open as a bottom sheet; loans are one list of rows (lender, vehicle plate or loan type, outstanding, and "Overdue 3 days" in red, "Due in 2 days" in amber or the next date). The EMI calendar is a month grid with a dot under each EMI date and that month's EMIs listed below, overdue first. The loan page has a head, tiles and tabs; **Record payment** in the top bar opens "Record EMI payment" with the amount on the button ("Record ₹20,000").
 
 ### Detail — `/admin/loans/[id]`
+
+The facts below hold on both; the desktop layout and its button names are in [desktop-pages.md](desktop-pages.md#loans).
 
 - **Header:** lender name (or loan type), a status badge, and one line of facts: type · "in the name of …" · vehicle or collateral · loan number · "Disbursed X of Y principal" (only when they differ) · "Debits from <account> (mandate type)". A back link returns to the list.
 - **Header buttons — Prepayment, Charge, Foreclose** — appear only for admins and only while the loan is Active.
@@ -52,7 +42,7 @@ Empty states: "No loans yet" with a "New Loan" button when nothing exists; "No l
 - **Tab "Schedule":** one row per installment — #, Due Date (with "in 3 days" / "2 days ago" while unsettled), Amount, Paid, Status (Paid, Partly paid, Overdue, Pending, Waived, Bounced), and an Action column with **Mark Paid** (not on paid or waived rows), **Bounced**, or **Clear** (when an installment is flagged).
 - **Tab "Payments":** newest first with date, type (EMI, Prepayment, Foreclosure, Charge / Penalty, Adjustment; a "Reversal" badge on correcting rows), notes, amount, reference or method, and a **Reverse** button. A reversed payment and its reversal both stay listed; the reversed one is struck through.
 
-The Mark Paid, Bounced, Clear and Reverse buttons are invisible until you hover or tab to a row on desktop, so a 60-row schedule isn't a wall of buttons. On a touch device (no hover) they are always visible. On phones the schedule and payments become cards, with payments as a timeline.
+On phones the schedule and payments become cards, with payments as a timeline.
 
 ### EMI Calendar tab
 
@@ -60,7 +50,7 @@ A month picker (arrows and a month calendar) with the month's total due. Dates a
 
 ### Private Fundings and Lent Out tabs
 
-Lists of money borrowed from private funders and money lent to individuals, filtered and sorted from a Filters drawer, opening `/admin/fundings/[id]`. They are kept on separate tabs and never added together. These have their own rules; see `.claude/rules/database-and-money.md` and (when written) a fundings page here.
+Lists of money borrowed from private funders and money lent to individuals, filtered and sorted from the Filters pop-up, opening `/admin/fundings/[id]`. They are kept on separate tabs and never added together. These have their own rules; see `.claude/rules/database-and-money.md` and (when written) a fundings page here.
 
 ## Flows
 

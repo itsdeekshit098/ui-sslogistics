@@ -115,10 +115,20 @@ describe("GET /api/clients", () => {
     const supa = mockSupabaseAdmin({
       clients: [
         { data: [], error: null, count: 0 }, // paginated list
-        { data: [{ id: 1, is_active: true }, { id: 2, is_active: false }], error: null }, // summary
+        { data: [{ id: 1, name: "Acme", is_active: true }, { id: 2, name: "Zen", is_active: false }], error: null }, // summary
       ],
       client_balances: [
-        { data: [{ outstanding: 500, advance_amount: 0 }, { outstanding: -100, advance_amount: 100 }], error: null },
+        {
+          data: [
+            { client_id: 1, outstanding: 500, advance_amount: 0, last_payment_date: "2020-01-01" },
+            { client_id: 2, outstanding: -100, advance_amount: 100, last_payment_date: "2020-01-01" },
+          ],
+          error: null,
+        },
+      ],
+      client_ledger_entries: [
+        { data: [{ id: 5, client_id: 2, amount: 700 }, { id: 6, client_id: 1, amount: 50 }], error: null },
+        { data: [{ reverses_entry_id: 6 }], error: null },
       ],
     });
     const { GET } = await importRoute();
@@ -134,9 +144,54 @@ describe("GET /api/clients", () => {
         totalOutstanding: 500,
         totalAdvance: 100,
         clientsWithDues: 1,
+        lateAmount: 500,
+        lateClients: ["Acme"],
+        // The undone ₹50 is left out.
+        receivedThisMonth: 700,
+        receivedFrom: ["Zen"],
       }),
     );
     expect(supa.callCount("clients")).toBe(2);
+  });
+
+  it("puts who owes the most first with sort=owed, across pages", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      clients: [
+        { data: [{ id: 1 }, { id: 2 }, { id: 3 }], error: null },
+        { data: [{ id: 3, name: "C" }], error: null },
+      ],
+      client_balances: [
+        { data: [{ client_id: 1, outstanding: 0 }, { client_id: 2, outstanding: 900 }, { client_id: 3, outstanding: 40 }], error: null },
+      ],
+      client_deployments: [{ data: [], error: null }],
+    });
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest("http://localhost/api/clients?sort=owed&page=2&page_size=1"));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.total).toBe(3);
+    expect(body.data.data.map((c: { id: number }) => c.id)).toEqual([3]);
+  });
+
+  it("lists only clients who owe nothing with settled=true", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      clients: [
+        { data: [{ id: 1 }, { id: 2 }], error: null },
+        { data: [{ id: 1, name: "A" }], error: null },
+      ],
+      client_balances: [{ data: [{ client_id: 2, outstanding: 900 }], error: null }],
+      client_deployments: [{ data: [], error: null }],
+    });
+    const { GET } = await importRoute();
+
+    const body = await (await GET(new NextRequest("http://localhost/api/clients?settled=true"))).json();
+
+    expect(body.data.total).toBe(1);
+    expect(body.data.data[0].name).toBe("A");
   });
 
   it("surfaces a 500 when the list query errors", async () => {

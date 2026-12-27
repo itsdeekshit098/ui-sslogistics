@@ -18,16 +18,8 @@ import { IconTile } from "@ui/mobile/iconTile";
 import { CheckIcon, ChevronRightIcon, ClockIcon, PhoneIcon, PlusIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { TripDetailSheet } from "./tripDetailSheet";
 import type { TripBookingSummary, TripBookingWithDetails } from "./tripBookingsPage.types";
-import {
-  balanceDue,
-  groupTrips,
-  spacedPlate,
-  statusLine,
-  telHref,
-  tripDays,
-  tripPhase,
-  type TripTab,
-} from "./tripBookingsPhone.utils";
+import { spacedPlate } from "@ui/utils/spacedPlate";
+import { balanceDue, groupTrips, statusLine, telHref, tripDays, tripPhase, type TripTab } from "./tripBookingsPhone.utils";
 import {
   ActionButton,
   Amount,

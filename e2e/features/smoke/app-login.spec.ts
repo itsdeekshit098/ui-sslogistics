@@ -37,7 +37,10 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       if (viewport.width < 768) {
         await page.getByText("Ravi Kumar").filter({ visible: true }).first().click();
         await page.getByRole("dialog").getByText("App login", { exact: true }).click();
-      } else await page.getByTestId("drivers-login-btn-1").click();
+      } else {
+        await page.getByTestId("drivers-more-1").click();
+        await page.getByTestId("drivers-login-btn-1").click();
+      }
     };
     await open();
     await page.getByRole("dialog").getByLabel(/Email/).fill("ravi@example.test");

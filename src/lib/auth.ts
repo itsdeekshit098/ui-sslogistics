@@ -113,3 +113,20 @@ export async function requireSuperAdminAuth(): Promise<AuthUser> {
   }
   return user;
 }
+
+/**
+ * The id of the session this request came with, so a list of devices can say
+ * "this device". For display only: it is read from the cookie, not checked.
+ */
+export async function getCurrentSessionId(): Promise<string | null> {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getSession();
+    const payload = data.session?.access_token.split(".")[1];
+    if (!payload) return null;
+    const { session_id } = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { session_id?: unknown };
+    return typeof session_id === "string" ? session_id : null;
+  } catch {
+    return null;
+  }
+}

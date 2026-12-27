@@ -1,6 +1,7 @@
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 import type { CSSProperties } from "react";
-import { color, radius, shadow, space, zIndex } from "../../tokens/tokens";
+import { color, desktop, radius, shadow, space, zIndex } from "../../tokens/tokens";
+import { onDesktop } from "../../styles/mixins";
 import type { PopoverPosition } from "../../hooks/usePopoverPosition";
 
 interface Props {
@@ -41,4 +42,8 @@ export const Surface = styled.div.attrs<Props>((p) => ({
     box-shadow: ${shadow.md};
     outline-style: none;
   }
+
+  ${onDesktop(css`
+    box-shadow: ${desktop.menuShadow};
+  `)}
 `;

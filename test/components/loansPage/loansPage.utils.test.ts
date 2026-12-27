@@ -139,16 +139,15 @@ describe("foreclosureNotice", () => {
 });
 
 describe("loanStatusParam", () => {
-  it("lists every loan on desktop, and only the running ones on a phone", () => {
-    expect(loanStatusParam("", false, false)).toBe("");
-    expect(loanStatusParam("", true, false)).toBe("ACTIVE");
+  it("lists the running loans until a status is picked", () => {
+    expect(loanStatusParam("", false)).toBe("ACTIVE");
   });
-  it("searches every loan on a phone", () => {
-    expect(loanStatusParam("", true, true)).toBe("");
+  it("searches every loan", () => {
+    expect(loanStatusParam("", true)).toBe("");
   });
   it("keeps a picked status", () => {
-    expect(loanStatusParam(CLOSED_LOANS, true, false)).toBe("CLOSED,FORECLOSED");
-    expect(loanStatusParam("ALL", true, false)).toBe("");
-    expect(loanStatusParam("CLOSED", false, false)).toBe("CLOSED");
+    expect(loanStatusParam(CLOSED_LOANS, false)).toBe("CLOSED,FORECLOSED");
+    expect(loanStatusParam("ALL", false)).toBe("");
+    expect(loanStatusParam("CLOSED", true)).toBe("CLOSED");
   });
 });

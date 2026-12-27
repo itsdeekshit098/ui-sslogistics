@@ -2,6 +2,7 @@
 
 import { Alert } from "@ui/components/alert";
 import styled from "styled-components";
+import { wideForm } from "@ui/styles/mixins";
 import { Box } from "@ui/components/box";
 import { Paragraph, Text } from "@ui/components/text";
 import { List, ListItem } from "@ui/components/list";
@@ -61,6 +62,7 @@ export const Stack2 = styled(Box)`
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  ${wideForm}
 `;
 
 export const StyledText = styled(Text)`
@@ -76,6 +78,9 @@ export const StyledText2 = styled(Text)`
 
 export const StyledModalContent = styled(ModalContent)`
   max-width: 32rem;
+  @media (width >= 48rem) {
+    max-width: 35rem;
+  }
   padding: 0;
 `;
 

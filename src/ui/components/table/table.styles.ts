@@ -1,6 +1,6 @@
-import styled from "styled-components";
-import { color, fontWeight, mix, space } from "../../tokens/tokens";
-import { colorTransition, text } from "../../styles/mixins";
+import styled, { css } from "styled-components";
+import { color, desktop, desktopType, fontWeight, mix, space } from "../../tokens/tokens";
+import { colorTransition, desktopText, onDesktop, text } from "../../styles/mixins";
 
 /** The scroll container the table sits in. */
 export const Scroller = styled.div`
@@ -80,6 +80,12 @@ export const HeadCell = styled.th`
       padding-right: 0;
     }
   }
+
+  ${onDesktop(css`
+    height: 2.375rem;
+    background-color: ${desktop.tableHead};
+    ${desktopText(desktopType.smallStrong)}
+  `)}
 `;
 
 export const Cell = styled.td`
@@ -91,6 +97,10 @@ export const Cell = styled.td`
       padding-right: 0;
     }
   }
+
+  ${onDesktop(css`
+    padding-block: ${space[3]};
+  `)}
 `;
 
 export const Caption = styled.caption`

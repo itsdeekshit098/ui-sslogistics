@@ -664,3 +664,17 @@ export const FilterIcon = createIcon(
     <path d="M4 5h16l-6 7.5V19l-4-2v-4.5L4 5z" />
   </>,
 );
+export const CopyIcon = createIcon(
+  "CopyIcon",
+  <>
+    <rect x="9" y="9" width="12" height="12" rx="3" />
+    <path d="M5.5 15H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v.5" />
+  </>,
+);
+export const BanIcon = createIcon(
+  "BanIcon",
+  <>
+    <circle cx="12" cy="12" r="9.5" />
+    <path d="M5.3 5.3l13.4 13.4" />
+  </>,
+);

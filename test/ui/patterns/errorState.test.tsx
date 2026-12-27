@@ -4,7 +4,13 @@ import { render, screen, fireEvent, cleanup } from "@testing-library/react";
 import { ErrorState } from "@ui/patterns/errorState";
 import { styleOf, isInUiLayer } from "@test/uiStyles";
 
-afterEach(cleanup);
+const screenSize = vi.hoisted(() => ({ phone: true }));
+vi.mock("@ui/hooks/useIsMobile", () => ({ useIsMobile: () => screenSize.phone }));
+
+afterEach(() => {
+  cleanup();
+  screenSize.phone = true;
+});
 
 describe("ErrorState", () => {
   it("renders default title and description", () => {
@@ -13,6 +19,17 @@ describe("ErrorState", () => {
     expect(screen.getByTestId("error-state-description")).toHaveTextContent(
       /couldn.t load the data/i,
     );
+  });
+
+  it("has its own words on desktop, and no spinning icon until it is trying", () => {
+    screenSize.phone = false;
+    const { container, rerender } = render(<ErrorState onRetry={() => {}} />);
+    expect(screen.getByTestId("error-state-title")).toHaveTextContent("The list did not load");
+    expect(screen.getByTestId("error-state-description")).toHaveTextContent("Your data is safe. Check the internet and try again.");
+    expect(screen.getByTestId("error-state-retry-btn")).toHaveTextContent("Try again");
+    expect(container.querySelector("button svg")).toBeNull();
+    rerender(<ErrorState onRetry={() => {}} retrying />);
+    expect(container.querySelector("button svg")).not.toBeNull();
   });
 
   it("renders custom title/description when given", () => {

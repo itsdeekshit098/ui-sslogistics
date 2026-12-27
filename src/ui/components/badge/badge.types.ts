@@ -13,7 +13,8 @@ export type BadgeVariant =
   | "success-subtle"
   | "warning-subtle"
   | "destructive-subtle"
-  | "info-subtle";
+  | "info-subtle"
+  | "neutral-subtle";
 
 export interface BadgeProps extends HTMLAttributes<HTMLDivElement> {
   variant?: BadgeVariant;

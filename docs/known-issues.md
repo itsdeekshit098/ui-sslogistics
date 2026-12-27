@@ -5,7 +5,6 @@ Bugs and gaps that are **confirmed but not yet fixed**, so they are not rediscov
 | Area | Issue | Where | How it was found | Severity |
 |---|---|---|---|---|
 | Uploads | The screens allow 10 MB, but the host refuses a request over about 4.5 MB. Web photos are now shrunk first; a PDF, text or Excel file over that, and any large photo from the Flutter app, still fails on the live site. | `src/app/api/attachments/route.ts`, `src/app/api/vehicles/documents/route.ts`, the app's upload sheets | Upload review, 10 Dec 2026; the limit is from the host's documentation, not tried live | Medium — upload fails |
-| Diesel | Deleting a fill leaves the next record's `prev_odo` and `distance` pointing at the deleted one. | `src/app/api/diesel-records/route.ts` DELETE | Code review, 30 Nov 2026 | Medium — wrong figures |
 | Dependencies | `npm audit` still reports high and moderate issues (`ws`, `firebase-admin` chain and others). The critical ones are fixed. | `package.json` | Upgrade, 30 Nov 2026 | Low to medium |
 | Vehicles | The edit form warns in the console when a vehicle has no company or model (`value` is null). | `src/components/vehicleFormFields/vehicleFormFields.tsx` | Live check, 30 Nov 2026 | Low — console only |
 | Loans | The payment limit on an installment is checked before inserting, so two simultaneous submits could overpay it. | `src/app/api/loans/[id]/payments/route.ts` | Code review, 30 Nov 2026 | Low |

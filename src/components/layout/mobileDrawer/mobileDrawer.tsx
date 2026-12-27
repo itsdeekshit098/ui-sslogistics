@@ -17,18 +17,12 @@ import { AppVersion } from "@/components/appVersion";
 import { useAuth } from "@/context/AuthContext";
 import { useHomeSummary } from "@/hooks/useHomeSummary";
 import { homeCounts } from "@/components/mobileDashboard/mobileDashboard.utils";
+import { roleLabel } from "@/lib/roleLabels";
 import type { UserRole } from "@/lib/routePermissions";
 import { matchNavItem, phoneNavSections } from "../navConfig";
 import { bottomNavItems } from "../mobileBottomNav/mobileBottomNav.constants";
 import type { MobileDrawerProps } from "./mobileDrawer.types";
 import { MenuBar, MenuBody, MenuTitle, Panel, SettingLabel, SettingRow } from "./mobileDrawer.styled";
-
-const ROLE_LABEL: Record<string, string> = {
-  superadmin: "Super admin",
-  admin: "Admin",
-  staff: "Staff",
-  driver: "Driver",
-};
 
 const THEME_OPTIONS = [
   { key: "system", label: "Auto" },
@@ -77,7 +71,7 @@ export function MobileDrawer({ open, onClose, counts: givenCounts }: MobileDrawe
   const sections = phoneNavSections(role, bottomNavItems(role).map((tab) => tab.href));
   const activeHref = matchNavItem(pathname)?.item.href;
   const name = user?.displayName || user?.email || "User";
-  const roleLine = userRole ? (ROLE_LABEL[userRole] ?? userRole) : undefined;
+  const roleLine = roleLabel(userRole);
 
   return createPortal(
     <Panel

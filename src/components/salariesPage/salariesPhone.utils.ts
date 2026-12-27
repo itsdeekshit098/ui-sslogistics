@@ -1,3 +1,4 @@
+import { statusLabel } from "@/lib/statusLabels";
 import type { BadgeProps } from "@ui/components/badge";
 import type { ConfirmPhoneWords } from "@ui/patterns/confirmModal";
 import { STAYS_CROSSED_OUT } from "@/lib/confirmWords";
@@ -43,9 +44,9 @@ export function salaryLines(row: SalaryRow): string[] {
 
 /** Paid or not, for a driver whose pay has been worked out. */
 export function salaryBadge(row: SalaryRow): { label: string; variant: NonNullable<BadgeProps["variant"]> } | null {
-  if (row.is_settled) return { label: "Paid", variant: "success-subtle" };
+  if (row.is_settled) return statusLabel("salary", "paid", { phone: true });
   if (row.net_pay == null) return null;
-  return { label: "To pay", variant: "warning-subtle" };
+  return statusLabel("salary", "to_pay", { phone: true });
 }
 
 /** What a driver with no pay worked out needs next. */

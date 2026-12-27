@@ -4,6 +4,7 @@ import { vendorsList } from "@/store/lists";
 import { phoneDigits } from "@/lib/phone";
 import { useAppDispatch } from "@/store/hooks";
 import { useOptionalToast } from "@ui/components/toast";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { FormField } from "@ui/components/formField";
 import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
@@ -19,6 +20,7 @@ const AddVendorForm: React.FC<{
   onClose: () => void;
   onSuccess: AddVendorModalProps["onSuccess"];
 }> = ({ onClose, onSuccess }) => {
+  const isMobile = useIsMobile();
   const { toast } = useOptionalToast();
   const dispatch = useAppDispatch();
   const [formData, setFormData] = useState({
@@ -43,11 +45,11 @@ const AddVendorForm: React.FC<{
     const errors: Record<string, string> = {};
 
     if (!formData.name.trim()) {
-      errors.name = "Vendor name is required";
+      errors.name = isMobile ? "Vendor name is required" : "Enter the name";
     }
 
     if (formData.phone.trim() && !PHONE_REGEX.test(formData.phone.trim())) {
-      errors.phone = "Invalid phone (10 digits starting with 6-9)";
+      errors.phone = isMobile ? "Invalid phone (10 digits starting with 6-9)" : "Enter a 10-digit mobile number";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -68,7 +70,7 @@ const AddVendorForm: React.FC<{
       fallbackError: "Failed to create vendor",
     });
     if (result.ok) {
-      toast({ title: "Vendor added", tone: "success" });
+      toast({ title: isMobile ? "Vendor added" : "Shop added", tone: "success" });
       // Every vendor dropdown shows the new vendor at once.
       dispatch(vendorsList.add(result.data.vendor));
       onSuccess(result.data.vendor);
@@ -82,15 +84,15 @@ const AddVendorForm: React.FC<{
   return (
     <>
       <ModalHeader>
-        <ModalTitle>Add New Vendor</ModalTitle>
+        <ModalTitle>{isMobile ? "Add New Vendor" : "Add a shop"}</ModalTitle>
         <ModalDescription>
-          Add a vendor/supplier for spare parts.
+          {isMobile ? "Add a vendor/supplier for spare parts." : "A place you buy spare parts from."}
         </ModalDescription>
       </ModalHeader>
 
       <ModalBody>
         <Stack>
-          <FormField label="Vendor Name" required htmlFor="name" error={fieldErrors.name}>
+          <FormField wideLabel="Shop name" label="Vendor Name" required htmlFor="name" error={fieldErrors.name}>
             {(control) => (
               <Input {...control} disabled={loading}
                 placeholder="e.g. AutoParts India"
@@ -114,7 +116,7 @@ const AddVendorForm: React.FC<{
             )}
           </FormField>
 
-          <FormField label="Location" htmlFor="location">
+          <FormField wideLabel="Place" label="Location" htmlFor="location">
             {(control) => (
               <Input {...control} disabled={loading}
                 placeholder="e.g. Chennai"
@@ -134,7 +136,7 @@ const AddVendorForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Adding..." : "Add Vendor", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: isMobile ? (loading ? "Adding..." : "Add Vendor") : loading ? "Saving…" : "Save shop", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
     </>
   );

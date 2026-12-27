@@ -50,16 +50,27 @@ describe("ConfirmModal", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Network down");
   });
 
-  it("is a narrow 448px dialog with even padding, locked against caller classes", () => {
+  it("is a narrow dialog whose width is locked against caller classes", () => {
     render(<ConfirmModal {...base} />);
     const dialog = screen.getByRole("dialog");
     expect(hasLockedRule(dialog)).toBe(true);
     expect(dialog.getAttribute("style")).toBeNull();
   });
 
-  it("gives the two buttons equal width and fills the destructive one with red", () => {
+  it("shows what the action touches above the words, when given", () => {
+    render(<ConfirmModal {...base} facts={[{ label: "Client", value: "Kakatiya Textiles" }, { label: "Advance", value: "₹5,000" }]} />);
+    expect(screen.getByTestId("confirm-facts")).toHaveTextContent("ClientKakatiya TextilesAdvance₹5,000");
+    expect(screen.getByRole("dialog", { name: "Delete loan" })).toBeInTheDocument();
+  });
+
+  it("keeps the centred layout with two equal buttons below 768px", () => {
+    screenIs(true);
     render(<ConfirmModal {...base} />);
     expect(styleOf(screen.getByTestId("components-confirmModal-confirmModal-button-1")).flex).toBe("1");
+  });
+
+  it("fills the destructive button with red", () => {
+    render(<ConfirmModal {...base} />);
     expect(styleOf(screen.getByTestId("components-confirmModal-confirmModal-button-2"))["background-color"]).toBe("var(--destructive)");
   });
 });
@@ -101,10 +112,18 @@ describe("ConfirmModal on a phone", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Already completed");
   });
 
-  it("leaves a wider screen its own dialog", () => {
+  it("shows the same words on a wider screen, with the record in a box", () => {
     render(<ConfirmModal {...base} confirmText="Delete" phone={phone} />);
-    expect(screen.getByText("Cannot be undone.")).toBeInTheDocument();
-    expect(screen.queryByText("Keep it")).toBeNull();
+    expect(screen.getByRole("dialog", { name: phone.title })).toBeInTheDocument();
+    expect(screen.getByTestId("confirm-record")).toHaveTextContent(phone.name);
+    expect(screen.getByRole("button", { name: "Keep it" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: phone.confirmText })).toBeInTheDocument();
+  });
+
+  it("lets a wider screen say it differently", () => {
+    render(<ConfirmModal {...base} phone={{ ...phone, keepText: "Keep booking", wideText: "It moves to Cancelled." }} />);
+    expect(screen.getByRole("button", { name: "Keep booking" })).toBeInTheDocument();
+    expect(screen.getByText("It moves to Cancelled.")).toBeInTheDocument();
   });
 
   it("keeps the dialog as it was on a phone when no phone words are given", () => {

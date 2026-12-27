@@ -4,6 +4,22 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/phone-redesign`, not yet pushed)
 
+- **New desktop look, first part (web, 768px and wider):** new corners, buttons, fields, chips, tables, cards and pop-ups in light and dark. Filters open in a pop-up in the middle of the screen. Number plates on lists read "KA 01 AB 1234". Page layouts come in later parts; the phone is unchanged. See [0043](decisions/0043-one-desktop-look.md).
+- **New desktop look, second part (web, 768px and wider):** a new menu with names and red counts, and a top bar with Search, Add, notifications and your account. Home now says what needs you today, with names, instead of a grid of tiles. Drivers have their own Home. New sign-in, first-password and maintenance pages. See [0044](decisions/0044-desktop-menu-home-and-pages-you-cant-open.md).
+- **New desktop look, finished (web, 768px and wider):** every page now follows the new design: trips, vehicles and papers, diesel, repairs, warranty, mechanics, drivers, attendance, salaries, loans, clients, firms, bank accounts, activity log, sessions and settings. See [desktop-pages.md](features/desktop-pages.md).
+- **A fixed repair asks where the vehicle is (web, desktop):** when the vehicle is marked Maintenance, marking its repair fixed asks "Back on the road" or "Still in maintenance". Nothing changes by itself. See [0045](decisions/0045-a-fixed-repair-asks-where-the-vehicle-is.md).
+- **Activity log (web, desktop):** can be searched by person, vehicle, driver or client, and filtered by part of the app. Repeated entries are one line that opens.
+- **Sessions (web, desktop):** can be searched, and show which devices a person is signed in on.
+- **Changing a per-trip driver's rate (web):** the new rate is now saved. It used to say "Pay saved" and send nothing.
+- **Pressing a save button twice (web):** two presses at the same instant are now sent once.
+- **Activity log:** a deleted driver or mechanic keeps the name in the log (entries from before this show only a number). On a desktop it says "firm or person" where it said "entity".
+- **Deleting a diesel fill (web):** the next fill's distance is worked out again.
+- **"⋯" menus on the website:** no longer open past the right edge of the screen.
+- **Search finds more (web and phone):** loans by lender and by vehicle, trips by place, and a number plate typed with or without spaces.
+- **A link to one trip (web, desktop):** opens Trips showing that trip, not the whole list.
+- **Signing in again (web, desktop):** goes back to the page you were on.
+- **A page you can't open (web, desktop):** says who it is for, instead of going to Home without a word.
+- **After maintenance (web):** the page opens the app by itself.
 - **A driver already on a trip (web and phone):** booking or assigning a driver who has a trip on any of those days now asks first, as for a vehicle. If both are busy, one question shows both, each with its trip. See [0042](decisions/0042-a-busy-driver-is-asked-about-too.md).
 - **Assign a driver on a phone (web):** opens a list of drivers, not the whole booking form. Drivers on another trip those days come last, with that trip. Only the driver changes. Staff, who can't edit bookings, have no Assign button.
 - **Trip dates on a phone (web):** one field and one calendar: tap the first day, then the last. It reads "Sat 12 – Mon 14 Dec", "3 days".

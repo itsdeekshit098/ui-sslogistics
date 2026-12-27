@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, fontWeight, mix, phone, phoneType, radius, space } from "../../tokens/tokens";
-import { colorTransition, focusRing, onHover, onPhone, phoneText, text } from "../../styles/mixins";
+import { color, desktop, desktopType, fontWeight, mix, phone, phoneType, radius, space } from "../../tokens/tokens";
+import { colorTransition, desktopText, focusRing, onDesktop, onHover, onPhone, phoneText, text } from "../../styles/mixins";
 import type { BadgeVariant } from "./badge.types";
 
 interface StyleProps {
@@ -41,6 +41,11 @@ const variants: Record<BadgeVariant, ReturnType<typeof css>> = {
     20,
   ),
   "info-subtle": subtle(color.info, color.infoSubtle, color.infoSubtleForeground, 20),
+  "neutral-subtle": css`
+    border-color: transparent;
+    background-color: ${desktop.neutral};
+    color: ${desktop.neutralForeground};
+  `,
 };
 
 export const StyledBadge = styled.div<StyleProps>`
@@ -74,6 +79,22 @@ export const StyledBadge = styled.div<StyleProps>`
     font-weight: ${fontWeight.semibold};
     white-space: nowrap;
   `)}
+
+  /* Desktop: a 24px label, 13px semibold on 6px corners, no edge line (only
+     the outline variant has one). */
+  ${(p) =>
+    onDesktop(css`
+      min-height: ${desktop.label};
+      border-width: ${p.$variant === "outline" ? "1px" : "0"};
+      padding-inline: ${space[2]};
+      ${desktopText(desktopType.smallStrong)}
+      white-space: nowrap;
+      ${p.$variant === "secondary" &&
+      css`
+        background-color: ${desktop.neutral};
+        color: ${desktop.neutralForeground};
+      `}
+    `)}
 `;
 
 export const Dot = styled.span`

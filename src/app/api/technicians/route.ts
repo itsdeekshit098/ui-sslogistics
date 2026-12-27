@@ -233,10 +233,11 @@ export async function DELETE(req: Request) {
       );
     }
 
-    const { error } = await supabaseAdmin
+    const { data: removed, error } = await supabaseAdmin
       .from("technicians")
       .delete()
-      .eq("id", Number(id));
+      .eq("id", Number(id))
+      .select("name");
 
     if (error) {
       return serverError(error);
@@ -250,7 +251,7 @@ export async function DELETE(req: Request) {
         userDisplayName: authUser.displayName,
         tableName: "technicians",
         recordId: Number(id),
-        details: { deleted: true },
+        details: { deleted: true, name: removed?.[0]?.name },
       });
     });
 

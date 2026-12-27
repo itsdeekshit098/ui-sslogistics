@@ -247,7 +247,7 @@ describe("DELETE /api/technicians", () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       repair_records: [{ count: 0, error: null }],
-      technicians: [{ error: null }],
+      technicians: [{ data: [{ name: "Mahesh" }], error: null }],
     });
     const { DELETE } = await importRoute();
 
@@ -255,7 +255,7 @@ describe("DELETE /api/technicians", () => {
 
     expect(res.status).toBe(200);
     expect(logActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "DELETE_TECHNICIAN", recordId: 1 }),
+      expect.objectContaining({ action: "DELETE_TECHNICIAN", recordId: 1, details: { deleted: true, name: "Mahesh" } }),
     );
   });
 });

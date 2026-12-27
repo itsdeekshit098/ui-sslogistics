@@ -5,7 +5,7 @@ import { Badge } from "@ui/components/badge";
 import { Highlight } from "@ui/components/highlight";
 import { ListRow } from "@ui/mobile/listRow";
 import { vehicleTypeIcon } from "@/components/vehicleTypeIcon";
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { spacedPlate } from "@ui/utils/spacedPlate";
 import type { Vehicle } from "./vehiclesPage.types";
 import { vehiclePapersLine, vehicleRowStatus, vehicleSpecLine } from "./vehiclePhoneRow.utils";
 import { Plate, TitleLine } from "./vehiclePhoneRow.styled";

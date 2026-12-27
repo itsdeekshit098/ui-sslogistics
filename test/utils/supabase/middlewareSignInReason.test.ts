@@ -28,11 +28,11 @@ describe("a signed-out visit to an admin page", () => {
     const res = await open("/admin/vehicles?tab=all", "sb-abc-auth-token=stale");
     const to = new URL(res.headers.get("location")!);
     expect(to.pathname).toBe("/login");
-    expect(to.search).toBe("?reason=session_expired");
+    expect(to.search).toBe("?reason=session_expired&next=%2Fadmin%2Fvehicles%3Ftab%3Dall");
   });
 
-  it("goes to plain sign-in for someone who was never signed in", async () => {
-    const res = await open("/admin/vehicles?tab=all");
+  it("goes to sign-in with no reason for someone who was never signed in", async () => {
+    const res = await open("/admin");
     const to = new URL(res.headers.get("location")!);
     expect(to.pathname).toBe("/login");
     expect(to.search).toBe("");
@@ -52,6 +52,14 @@ describe("when Supabase can't be reached", () => {
 
   it("still never opens an admin page, and does not claim the session ended", async () => {
     const to = new URL((await open("/admin/loans", "sb-abc-auth-token=live")).headers.get("location")!);
-    expect(to.pathname + to.search).toBe("/login");
+    expect(to.pathname + to.search).toBe("/login?next=%2Fadmin%2Floans");
+  });
+});
+
+describe("a page the role may not open", () => {
+  it("goes to Home naming the page, without its search", async () => {
+    getCachedUser.mockResolvedValue({ id: "u", app_metadata: { role: "staff" } });
+    const to = new URL((await open("/admin/salaries?month=2026-12")).headers.get("location")!);
+    expect(to.pathname + to.search).toBe("/admin?denied=%2Fadmin%2Fsalaries");
   });
 });

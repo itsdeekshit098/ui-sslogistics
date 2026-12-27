@@ -1,12 +1,10 @@
 "use client";
 
 import { FormCard } from "@ui/components/formCard";
-import { bankAccountsList, entitiesList, lendersList } from "@/store/lists";
-import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
-import { vehicleKeywords, vehicleLabel } from "@/lib/vehicleLabel";
-import { useOptionalToast } from "@ui/components/toast";
-import React, { useCallback, useState } from "react";
-import { callApi } from "@/lib/callApi";
+import { listEmptyMessage } from "@/hooks/useStoredList";
+import { useVehicleLabel } from "@/hooks/useVehicleLabel";
+import { vehicleKeywords } from "@/lib/vehicleLabel";
+import React, { useState } from "react";
 import { PlusIcon, SaveIcon } from "@ui/icons";
 import { Input } from "@ui/components/input";
 import { FormField } from "@ui/components/formField";
@@ -41,182 +39,49 @@ import {
   type Loan,
 } from "@/components/loansPage/loansPage.types";
 import { todayInIndia } from "@/lib/dateOnly";
-import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
-import { applyLoanField } from "./loanModal.utils";
+import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
+import { useLoanForm } from "./loanModal.hooks";
+import { LoanFormDesktop } from "./loanFormDesktop";
 import type { LoanModalProps } from "./loanModal.types";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { StyledAlert, StyledFormField, StyledFormGrid, Text2, StyledModalContent } from "./loanModal.styled";
-
-interface FormState {
-  loanType: string;
-  borrowerEntityId: string;
-  lenderId: string;
-  loanNumber: string;
-  vehicleId: string;
-  collateralDescription: string;
-  principalAmount: number | null;
-  disbursedAmount: number | null;
-  interestRate: number | null;
-  processingFee: number | null;
-  startDate: string;
-  firstEmiDate: string;
-  emiAmount: number | null;
-  emiDayOfMonth: number | null;
-  totalInstallments: number | null;
-  outstandingOverride: number | null;
-  debitAccountId: string;
-  mandateType: MandateType | "";
-  notes: string;
-}
-
-function initialState(loan?: Loan | null): FormState {
-  return {
-    loanType: loan?.loan_type ?? "",
-    borrowerEntityId: loan ? String(loan.borrower_entity_id) : "",
-    lenderId: loan?.lender_id ? String(loan.lender_id) : "",
-    loanNumber: loan?.loan_number ?? "",
-    vehicleId: loan?.vehicle_id ? String(loan.vehicle_id) : "",
-    collateralDescription: loan?.collateral_description ?? "",
-    principalAmount: loan ? loan.principal_amount : null,
-    disbursedAmount: loan?.disbursed_amount ?? null,
-    interestRate: loan?.interest_rate ?? null,
-    processingFee: loan?.processing_fee ?? null,
-    startDate: loan?.start_date ?? "",
-    firstEmiDate: loan?.first_emi_date ?? "",
-    emiAmount: loan ? loan.emi_amount : null,
-    emiDayOfMonth: loan ? loan.emi_day_of_month : null,
-    totalInstallments: loan ? loan.total_installments : null,
-    outstandingOverride: loan?.outstanding_override ?? null,
-    debitAccountId: loan?.debit_account_id ? String(loan.debit_account_id) : "",
-    mandateType: (loan?.mandate_type as MandateType | null) ?? "",
-    notes: loan?.notes ?? "",
-  };
-}
 
 const LoanForm: React.FC<{
   loanToEdit?: Loan | null;
   onClose: () => void;
   onSuccess: () => void;
 }> = ({ loanToEdit, onClose, onSuccess }) => {
+  const labelVehicle = useVehicleLabel();
   const vehicleEmptyMessage = useVehicleEmptyMessage();
-  const { toast } = useOptionalToast();
-  const isEdit = !!loanToEdit;
-
-  const isMobile = useIsMobile();
-  const [form, setForm] = useState<FormState>(() => initialState(loanToEdit));
-  // Vehicles are only offered as collateral; the shared store holds the whole
-  // fleet and the typeahead filters it client-side.
-  const { vehicles, loading: vehiclesLoading } = useVehicles();
-  const entityList = useStoredList(entitiesList);
-  const lenderList = useStoredList(lendersList, { filter: (l) => l.lender_kind === "INSTITUTION" });
-  const bankAccountList = useStoredList(bankAccountsList);
+  const {
+    isEdit,
+    form,
+    setField,
+    fieldErrors,
+    loading,
+    submitError,
+    handleSubmit,
+    vehicles,
+    vehiclesLoading,
+    entityList,
+    lenderList,
+    bankAccountList,
+    optionsLoading,
+  } = useLoanForm({ loanToEdit, onClose, onSuccess });
   const entities = entityList.list;
   const lenders = lenderList.list;
   const bankAccounts = bankAccountList.list;
-  // Until all three lists arrive the pickers read "Loading…" rather than
-  // "No entities found." — an empty list and a missing one look the same.
-  const optionsLoading = entityList.loading || lenderList.loading || bankAccountList.loading;
-  const [loading, setLoading] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
 
   const [showAddEntity, setShowAddEntity] = useState(false);
   const [showAddLender, setShowAddLender] = useState(false);
   const [showAddAccount, setShowAddAccount] = useState(false);
-
-  const setField = useCallback(
-    <K extends keyof FormState>(key: K, value: FormState[K]) => {
-      setForm((prev) => applyLoanField(prev, key, value));
-      setFieldErrors((prev) => {
-        const cleared = { ...prev, [key]: "" };
-        // A field filled in for the person is no longer "required" or invalid.
-        const after = applyLoanField(form, key, value);
-        if (after.firstEmiDate !== form.firstEmiDate) cleared.firstEmiDate = "";
-        if (after.emiDayOfMonth !== form.emiDayOfMonth) cleared.emiDayOfMonth = "";
-        return cleared;
-      });
-    },
-    [form],
-  );
-
-  const handleSubmit = async () => {
-    const errors: Record<string, string> = {};
-
-    if (!form.loanType) errors.loanType = "Loan type is required";
-    if (!form.borrowerEntityId) errors.borrowerEntityId = "Borrower is required";
-    if (form.principalAmount == null || form.principalAmount <= 0) {
-      errors.principalAmount = "Enter the principal amount";
-    }
-    if (!form.startDate) errors.startDate = "Start date is required";
-    if (!form.firstEmiDate) errors.firstEmiDate = "First EMI date is required";
-    if (form.firstEmiDate && form.startDate && form.firstEmiDate < form.startDate) {
-      errors.firstEmiDate = "First EMI cannot be before the start date";
-    }
-    if (form.emiAmount == null || form.emiAmount <= 0) {
-      errors.emiAmount = "Enter the EMI amount";
-    }
-    const day = form.emiDayOfMonth;
-    if (day == null || day < 1 || day > 31) {
-      errors.emiDayOfMonth = "EMI day must be between 1 and 31";
-    }
-    const total = form.totalInstallments;
-    if (total == null || total < 1) {
-      errors.totalInstallments = "Enter the number of installments";
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      return;
-    }
-
-    setLoading(true);
-    setSubmitError(null);
-
-    const payload: Record<string, unknown> = {
-      loan_type: form.loanType,
-      borrower_entity_id: Number(form.borrowerEntityId),
-      lender_id: form.lenderId ? Number(form.lenderId) : null,
-      loan_number: form.loanNumber.trim() || null,
-      vehicle_id: form.vehicleId ? Number(form.vehicleId) : null,
-      collateral_description: form.collateralDescription.trim() || null,
-      principal_amount: form.principalAmount,
-      disbursed_amount: form.disbursedAmount,
-      interest_rate: form.interestRate,
-      processing_fee: form.processingFee,
-      start_date: form.startDate,
-      first_emi_date: form.firstEmiDate,
-      emi_amount: form.emiAmount,
-      emi_day_of_month: day,
-      total_installments: total,
-      outstanding_override: form.outstandingOverride,
-      debit_account_id: form.debitAccountId ? Number(form.debitAccountId) : null,
-      mandate_type: form.mandateType || null,
-      notes: form.notes.trim() || null,
-    };
-
-    if (isEdit) payload.id = loanToEdit!.id;
-
-    const result = await callApi("/api/loans", {
-      method: isEdit ? "PUT" : "POST",
-      body: payload,
-      fallbackError: "Failed to save loan",
-    });
-    if (result.ok) {
-      toast({ title: isEdit ? "Loan updated" : "Loan added", tone: "success" });
-      onSuccess();
-      onClose();
-    } else {
-      setSubmitError(result.error);
-    }
-    setLoading(false);
-  };
 
   const today = todayInIndia();
 
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{isMobile ? (isEdit ? "Edit loan" : "Add loan") : isEdit ? "Edit Loan" : "New Loan"}</ModalTitle>
+        <ModalTitle>{isEdit ? "Edit loan" : "Add loan"}</ModalTitle>
         <ModalDescription>
           {isEdit
             ? "Changing the EMI terms rebuilds the remaining schedule. Installments already paid against are left untouched."
@@ -308,7 +173,7 @@ const LoanForm: React.FC<{
               options={vehicles}
               value={form.vehicleId}
               onValueChange={(val) => setField("vehicleId", val)}
-              getOptionLabel={(v) => vehicleLabel(v)}
+              getOptionLabel={labelVehicle}
               getOptionKeywords={vehicleKeywords}
               getOptionValue={(v) => String(v.id)}
               getOptionDescription={(v) =>
@@ -326,7 +191,7 @@ const LoanForm: React.FC<{
               <Input
                 {...control}
                 disabled={loading}
-                placeholder={isMobile ? "e.g. land, gold" : "e.g. land survey no., gold, vehicle not in fleet"}
+                placeholder="e.g. land, gold"
                 value={form.collateralDescription}
                 onChange={(e) => setField("collateralDescription", e.target.value)}
               />
@@ -557,7 +422,7 @@ const LoanForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : isMobile ? "Save loan" : isEdit ? "Update Loan" : "Save Loan", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: loading ? "Saving..." : "Save loan", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
 
       <EntityModal
@@ -591,21 +456,18 @@ const LoanForm: React.FC<{
   );
 };
 
-const LoanModal: React.FC<LoanModalProps> = ({
-  isOpen,
-  loanToEdit,
-  onClose,
-  onSuccess,
-}) => (
-  <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-    <StyledModalContent>
-      {/* Mounted only while open so form state resets between records. */}
-      {isOpen && (
-        <LoanForm loanToEdit={loanToEdit} onClose={onClose} onSuccess={onSuccess} />
-      )}
-    </StyledModalContent>
-  </Modal>
-);
+function LoanModal({ isOpen, loanToEdit, onClose, onSuccess }: LoanModalProps) {
+  const isMobile = useIsMobile();
+  if (!isMobile) return isOpen ? <LoanFormDesktop loanToEdit={loanToEdit} onClose={onClose} onSuccess={onSuccess} /> : null;
+  return (
+    <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <StyledModalContent>
+        {/* Mounted only while open so form state resets between records. */}
+        {isOpen && <LoanForm loanToEdit={loanToEdit} onClose={onClose} onSuccess={onSuccess} />}
+      </StyledModalContent>
+    </Modal>
+  );
+}
 
 export { LoanModal };
 export default LoanModal;

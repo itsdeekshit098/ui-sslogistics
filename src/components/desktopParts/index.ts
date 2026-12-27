@@ -1,0 +1,1 @@
+export * from "./desktopParts.styled";

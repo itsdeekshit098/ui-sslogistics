@@ -3,8 +3,8 @@
 import { Alert } from "@ui/components/alert";
 import { FormField } from "@ui/components/formField";
 import styled from "styled-components";
+import { wideForm, wideRow } from "@ui/styles/mixins";
 import { Box } from "@ui/components/box";
-import { Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
 import { SelectTrigger } from "@ui/components/select";
 import { Input } from "@ui/components/input";
@@ -16,23 +16,17 @@ export const Stack = styled(Box)`
   flex-direction: column;
   gap: 1rem;
   margin-top: 1rem;
-`;
-
-export const StyledText = styled(Text)`
-  color: var(--destructive);
-  margin-left: 0.125rem;
-`;
-
-export const StyledText2 = styled(Text)`
-  font-size: 0.75rem;
-  color: var(--destructive);
-  margin-top: 0.125rem;
+  @media (width >= 48rem) {
+    margin-top: 0;
+  }
+  ${wideForm}
 `;
 
 export const Row = styled(Box)`
   display: flex;
   flex-wrap: wrap;
   gap: 1rem;
+  ${wideRow}
 `;
 
 export const Row2 = styled(Box)`
@@ -79,7 +73,7 @@ export const StyledSelectTrigger = styled(SelectTrigger)`
 export const StyledInput = styled(Input)`
   cursor: default;
   background-color: var(--muted);
-  border-color: var(--border);
+  border-color: var(--field-line);
 `;
 
 export const StyledTextarea = styled(Textarea)`
@@ -89,6 +83,9 @@ export const StyledTextarea = styled(Textarea)`
 
 export const StyledModalContent = styled(ModalContent)`
   max-width: 42rem;
+  @media (width >= 48rem) {
+    max-width: 40rem;
+  }
   padding: 0;
 `;
 

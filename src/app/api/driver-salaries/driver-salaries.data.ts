@@ -21,6 +21,7 @@ import {
   daysInMonth,
   elapsedDays,
   payTypeForMonth,
+  paymentsFor,
   roundToPaise,
   salaryForMonth,
   sumLiveEntries,
@@ -153,6 +154,11 @@ function groupBy<T extends { driver_id: number }>(rows: T[]): Map<number, T[]> {
   return map;
 }
 
+interface SettledRef {
+  amount_paid: number | string;
+  created_at: string;
+}
+
 function buildRow(
   driver: DriverRef,
   attendance: AttendanceMonthDriver | undefined,
@@ -162,7 +168,7 @@ function buildRow(
   entries: EntryRow[],
   month: string,
   today: string,
-  isSettled: boolean,
+  settlement: SettledRef | null,
 ): SalaryRow {
   const { payType, ratePerTrip } = payTypeForMonth(payTypeRows, month);
   const { advances, deductions, owed_from_last_month } = sumLiveEntries(entries);
@@ -187,7 +193,9 @@ function buildRow(
     deductions,
     owed_from_last_month,
     carry_forward_in: carryForwardIn(entries),
-    is_settled: isSettled,
+    is_settled: settlement != null,
+    settled_at: settlement?.created_at ?? null,
+    amount_paid: settlement ? Number(settlement.amount_paid) : null,
   };
 
   if (payType === "PER_TRIP") {
@@ -253,7 +261,7 @@ export async function loadSalarySheet(month: string): Promise<SalarySheet> {
         .eq("period_month", monthStart),
       supabaseAdmin
         .from("driver_salary_settlements")
-        .select("driver_id")
+        .select("driver_id, amount_paid, created_at")
         .eq("period_month", monthStart),
       supabaseAdmin
         .from("driver_pay_types")
@@ -297,7 +305,7 @@ export async function loadSalarySheet(month: string): Promise<SalarySheet> {
   const entriesByDriver = groupBy((entriesData ?? []) as DriverEntryRow[]);
   const payTypesByDriver = groupBy((payTypesRes.data ?? []) as DriverPayTypeRow[]);
   const tripCountsByDriver = groupBy((tripCountsRes.data ?? []) as DriverTripCountRow[]);
-  const settledDrivers = new Set((settlementsRes.data ?? []).map((s) => s.driver_id as number));
+  const settlements = new Map(((settlementsRes.data ?? []) as (SettledRef & { driver_id: number })[]).map((s) => [s.driver_id, s]));
   const attendanceByDriver = new Map(attendance.drivers.map((d) => [d.driver_id, d]));
 
   const drivers: DriverRef[] = attendance.drivers.map((d) => ({
@@ -330,7 +338,7 @@ export async function loadSalarySheet(month: string): Promise<SalarySheet> {
       entriesByDriver.get(driver.id) ?? [],
       month,
       attendance.today,
-      settledDrivers.has(driver.id),
+      settlements.get(driver.id) ?? null,
     ),
   );
 
@@ -341,6 +349,7 @@ export async function loadSalarySheet(month: string): Promise<SalarySheet> {
     is_provisional: monthRange(month).to >= attendance.today,
     drivers: rows,
     totals: totalsFor(rows),
+    payments: paymentsFor(rows),
   };
 }
 
@@ -478,7 +487,7 @@ export async function loadDriverSalary(
       rawEntries,
       month,
       attendance.today,
-      settlementRow != null,
+      settlementRow,
     ),
     rates,
     payTypes,

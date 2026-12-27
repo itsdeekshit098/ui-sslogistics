@@ -3,10 +3,8 @@
 import { FormField } from "@ui/components/formField";
 import styled, { css, type RuleSet } from "styled-components";
 import { Box } from "@ui/components/box";
-import { Button } from "@ui/components/button";
 import { Heading, Paragraph, Text } from "@ui/components/text";
-import { Badge } from "@ui/components/badge";
-import { ActivityIcon, RefreshCwIcon, Trash2Icon, AlertTriangleIcon } from "@ui/icons";
+import { AlertTriangleIcon } from "@ui/icons";
 import { Card } from "@ui/components/card";
 import { Input } from "@ui/components/input";
 import { SelectTrigger } from "@ui/components/select";
@@ -85,54 +83,6 @@ export const Row = styled(Box)`
   }
 `;
 
-export const StyledBadge = styled(Badge)`
-  padding-inline: 0.75rem;
-  padding-block: 0.25rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  --tw-font-weight: 500;
-  font-weight: 500;
-  white-space: nowrap;
-  @media (width < 48rem) {
-    margin-right: auto;
-  }
-  @media (width < 48rem) {
-    padding-inline: 9px;
-  }
-  @media (width < 48rem) {
-    padding-block: 0.25rem;
-  }
-  @media (width < 48rem) {
-    font-size: 0.6875rem;
-  }
-`;
-
-export const StyledActivityIcon = styled(ActivityIcon)`
-  margin-right: 0.375rem;
-`;
-
-export const AppAdminActivityLogButton2 = styled(Button)`
-  @media (width < 48rem) {
-    height: 2.5rem;
-  }
-  @media (width < 48rem) {
-    width: 2.5rem;
-  }
-  @media (width < 48rem) {
-    padding-inline: 0rem;
-  }
-`;
-
-export const StyledRefreshCwIcon = styled(RefreshCwIcon)<{ $refreshing?: boolean }>`
-  margin-right: 0.5rem;
-  ${(p) => (p.$refreshing) && css`
-    animation: spin 1s linear infinite;
-  `}
-  @media (width < 48rem) {
-    margin-right: 0rem;
-  }
-`;
-
 export const Text2 = styled(Text)`
   @media (width < 48rem) {
     position: absolute;
@@ -144,31 +94,6 @@ export const Text2 = styled(Text)`
     clip-path: inset(50%);
     white-space: nowrap;
     border-width: 0;
-  }
-`;
-
-export const AppAdminActivityLogButton3 = styled(Button)`
-  color: var(--destructive);
-  &:hover {
-    @media (hover: hover) {
-      color: var(--destructive);
-    }
-  }
-  @media (width < 48rem) {
-    height: 2.5rem;
-  }
-  @media (width < 48rem) {
-    width: 2.5rem;
-  }
-  @media (width < 48rem) {
-    padding-inline: 0rem;
-  }
-`;
-
-export const StyledTrash2Icon = styled(Trash2Icon)`
-  margin-right: 0.5rem;
-  @media (width < 48rem) {
-    margin-right: 0rem;
   }
 `;
 

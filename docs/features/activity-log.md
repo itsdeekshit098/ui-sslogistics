@@ -1,6 +1,6 @@
 # Activity log
 
-**Filters:** person (name or email), what happened (added, changed, deleted or reversed) and a date range, on the web and in the app. Entries about a driver, vehicle or client show the current name.
+**Filters:** person (name or email; on desktop also a vehicle, driver or client), the part of the app (desktop), what happened (added, changed, deleted or reversed) and a date range, on the web and in the app. Entries about a driver, vehicle or client show the current name.
 
 ## Purpose
 
@@ -17,15 +17,15 @@ Staff can't read it because entries record salaries, loan and funding amounts an
 
 ## The screen
 
-Desktop: title, entry count, **Refresh**, **Clear Old Logs**, then the entries (newest first) under day headings ("Today", "Yesterday", "Fri, 27 Nov", India time), and paging laid out like the other lists (20 a page by default).
+Desktop: see [desktop-pages.md](desktop-pages.md#activity-log). Repeated entries are one line there; every entry is still reachable.
 
-Each entry is one row: an icon for the part of the system (truck, fuel, wallet…) coloured by what was done (green added, blue changed, amber undone or reversed, red removed), what was done in words ("Reversed loan payment"), what it was done to (a vehicle number or name, else the record it belongs to such as "Driver #107"), who did it and the time. Opening a row shows every recorded field in full, including long text.
+On a phone each entry is one row: an icon for the part of the system coloured by what was done (green added, blue changed, amber undone or reversed, red removed), what was done in words, what it was done to, who did it and the time, under day headings (India time). Opening a row shows every recorded field in full.
 
-Phone (390px): the same rows under a "Search person" box, a Filters button and a "⋯" menu (Refresh, and for a super admin Clear old logs); more entries load as you scroll.
+The phone list has a "Search person" box, a Filters button and a "⋯" menu (Refresh, and for a super admin Clear old logs); more entries load as you scroll.
 
 Mobile app: the same labels, colours and day headings, as cards that open in place.
 
-While loading: the first load and a new page show a skeleton of the list (the page also scrolls back to the top of the list); **Refresh** keeps the rows on screen, dimmed, and the button reads "Refreshing…" and can't be pressed again. On a phone, more entries load at the end of the list with "Loading…" and the ones already shown stay. The mobile app shows a spinner on its refresh button and a thin progress bar under the title.
+While loading: the first load and a new page show a skeleton of the list (the page also scrolls back to the top of the list); **Refresh** keeps the rows on screen, dimmed. On a phone, more entries load at the end of the list with "Loading…" and the ones already shown stay. The mobile app shows a spinner on its refresh button and a thin progress bar under the title.
 
 ## Flows
 
@@ -52,4 +52,3 @@ While loading: the first load and a new page show a skeleton of the list (the pa
 ## Not built / open questions
 
 - Showing the previous value beside the new one (needs the update routes to record it).
-- No search or filter.

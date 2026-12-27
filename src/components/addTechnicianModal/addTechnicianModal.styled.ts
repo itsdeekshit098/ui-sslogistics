@@ -2,6 +2,7 @@
 
 import { Alert } from "@ui/components/alert";
 import styled, { css } from "styled-components";
+import { wideForm } from "@ui/styles/mixins";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
 import { Input } from "@ui/components/input";
@@ -14,23 +15,13 @@ export const Stack = styled(Box)`
   display: flex;
   flex-direction: column;
   gap: 1.25rem;
+  ${wideForm}
 `;
 
 export const Stack2 = styled(Box)`
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-`;
-
-export const StyledText = styled(Text)`
-  color: var(--destructive);
-  margin-left: 0.125rem;
-`;
-
-export const StyledText2 = styled(Text)`
-  color: var(--destructive);
-  font-size: 0.75rem;
-  margin-top: 0.25rem;
 `;
 
 export const StyledLabel = styled(Label)`
@@ -95,6 +86,9 @@ export const Row5 = styled(Box)`
   display: flex;
   gap: 0.5rem;
   margin-top: 0.5rem;
+  @media (width >= 48rem) {
+    margin-top: 0;
+  }
 `;
 
 export const StyledInput3 = styled(Input)`
@@ -107,6 +101,9 @@ export const StyledButton = styled(Button)`
 
 export const StyledModalContent = styled(ModalContent)`
   max-width: 32rem;
+  @media (width >= 48rem) {
+    max-width: 35rem;
+  }
   padding: 0;
 `;
 

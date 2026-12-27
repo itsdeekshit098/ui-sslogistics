@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { escapeLike } from "@/lib/escapeLike";
+import { escapeLike, plateOrFilter } from "@/lib/escapeLike";
 
 describe("escapeLike", () => {
   it("escapes a percent sign", () => {
@@ -24,5 +24,17 @@ describe("escapeLike", () => {
 
   it("returns an empty string unchanged", () => {
     expect(escapeLike("")).toBe("");
+  });
+});
+
+describe("plateOrFilter", () => {
+  it("finds a plate typed with or without spaces, saved with or without them", () => {
+    const either = 'vehicle_number.ilike."%AP39KJ3465%",vehicle_number.ilike."%AP 39 KJ 3465%"';
+    expect(plateOrFilter("vehicle_number", "AP39KJ3465")).toBe(either);
+    expect(plateOrFilter("vehicle_number", "AP 39 KJ 3465").split(",").sort()).toEqual(either.split(",").sort());
+  });
+
+  it("keeps the text as typed, and quotes a comma", () => {
+    expect(plateOrFilter("vehicle_number", "a,b")).toBe('vehicle_number.ilike."%a,b%"');
   });
 });

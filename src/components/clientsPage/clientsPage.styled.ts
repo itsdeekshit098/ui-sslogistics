@@ -1,6 +1,5 @@
 "use client";
 
-import { SelectTrigger } from "@ui/components/select";
 import styled from "styled-components";
 import { Box } from "@ui/components/box";
 import { UserIcon, Building2Icon } from "@ui/icons";
@@ -102,18 +101,6 @@ export const Box2 = styled(Box)`
   }
 `;
 
-export const Grid = styled(Box)`
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.75rem;
-  @media (width >= 40rem) {
-    gap: 1rem;
-  }
-  @media (width >= 80rem) {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-`;
-
 export const Box3 = styled(Box)`
   overflow: hidden;
   border-radius: var(--radius);
@@ -166,7 +153,7 @@ export const Box4 = styled(Box)`
 `;
 
 export const ClientsSearchInput = styled(Input)`
-  background-color: var(--background);
+  background-color: var(--d-field);
   @media (width < 48rem) {
     background-color: var(--card);
   }
@@ -180,24 +167,6 @@ export const Box5 = styled(Box)`
 `;
 
 /** What sits opposite the search box: "Clear all" and the Filters button. */
-export const ToolbarActions = styled(Box)`
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: 0.5rem;
-  margin-left: auto;
-  /* Phone search fields are 46px tall; the button beside them matches. */
-  @media (width < 48rem) {
-    [data-ui-filter-button] {
-      height: 2.875rem;
-    }
-  }
-`;
-
 /** The drawer's pickers fill its width. */
-export const DrawerSelectTrigger = styled(SelectTrigger)`
-  width: 100%;
-`;
-
 /** Holds the phone filter chips, so the panel's phone rule (no side padding on its children) leaves the chips' own edge padding alone. */
 export const PhoneChips = styled(Box)``;

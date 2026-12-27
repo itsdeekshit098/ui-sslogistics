@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
 import { toneColors } from "../../styles/tone";
-import { color, palette, phone, phoneType } from "../../tokens/tokens";
-import { focusRing, phoneText } from "../../styles/mixins";
+import { color, desktop, desktopType, palette, phone, phoneType } from "../../tokens/tokens";
+import { desktopText, focusRing, onDesktop, phoneText } from "../../styles/mixins";
 
 export const Root = styled.div`
   @layer ui {
@@ -55,6 +55,11 @@ export const NavButton = styled.button`
       ${focusRing}
     }
   }
+  ${onDesktop(css`
+    width: ${desktop.chip};
+    height: ${desktop.chip};
+    border-radius: ${desktop.radiusControl};
+  `)}
 `;
 
 export const Grid = styled.div`
@@ -133,4 +138,11 @@ export const Day = styled.button<{ $end: boolean; $today: boolean }>`
       opacity: 0.35;
     }
   }
+  ${onDesktop(css`
+    height: ${desktop.chip};
+    border-radius: ${desktop.radiusControl};
+    cursor: pointer;
+    ${desktopText(desktopType.body)}
+    font-weight: 500;
+  `)}
 `;

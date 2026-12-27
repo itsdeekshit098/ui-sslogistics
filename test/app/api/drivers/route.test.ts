@@ -58,6 +58,31 @@ describe("GET /api/drivers", () => {
     expect(body.data.data.map((d: { has_login: boolean }) => d.has_login)).toEqual([false, true]);
   });
 
+  it("lists one state at a time and counts both", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      drivers: [
+        { data: [{ id: 3, name: "Kiran" }], error: null, count: 1 },
+        { data: null, error: null, count: 6 },
+        { data: null, error: null, count: 1 },
+      ],
+      driver_logins: [{ data: [], error: null }],
+    });
+    const { GET } = await importRoute();
+    const body = await (await GET(new NextRequest("http://localhost/api/drivers?state=inactive&include_counts=true"))).json();
+    expect(body.data.counts).toEqual({ active: 6, inactive: 1 });
+    expect(body.data.total).toBe(1);
+  });
+
+  it("400s on a state it doesn't know, and sends no counts unless asked", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({ drivers: [{ data: [], error: null, count: 0 }], driver_logins: [{ data: [], error: null }] });
+    const { GET } = await importRoute();
+    expect((await GET(new NextRequest("http://localhost/api/drivers?state=gone"))).status).toBe(400);
+    const body = await (await GET(new NextRequest("http://localhost/api/drivers"))).json();
+    expect(body.data).not.toHaveProperty("counts");
+  });
+
   it("still lists drivers before sql/57 is applied", async () => {
     requireUserAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
@@ -647,14 +672,14 @@ describe("DELETE /api/drivers", () => {
 
   it("deletes the driver and logs the audit entry when nothing blocks it", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
-    mockSupabaseAdmin({ ...zeroCountFor(), drivers: [{ error: null }] });
+    mockSupabaseAdmin({ ...zeroCountFor(), drivers: [{ data: [{ name: "Ravi" }], error: null }] });
     const { DELETE } = await importRoute();
 
     const res = await DELETE(new NextRequest("http://localhost/api/drivers?id=1"));
 
     expect(res.status).toBe(200);
     expect(logActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "DELETE_DRIVER", recordId: 1 }),
+      expect.objectContaining({ action: "DELETE_DRIVER", recordId: 1, details: { deleted: true, name: "Ravi" } }),
     );
   });
 

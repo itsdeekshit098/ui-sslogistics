@@ -163,6 +163,9 @@ export interface TripBookingFilters {
   toDate: string;
   search: string;
   upcoming: boolean;
+  /** Desktop: trips with any day between these two. */
+  daysFrom?: string;
+  daysTo?: string;
   page: number;
   pageSize: number;
 }
@@ -188,8 +191,16 @@ export interface TripBookingSummary {
   totalProfit: number;
 }
 
+/** What the completed trips in a list add up to, all pages. */
+export interface TripListTotals {
+  received: number;
+  cost: number;
+  profit: number;
+}
+
 export interface TripBookingListResponse {
   data: TripBookingWithDetails[];
   total: number;
   summary?: TripBookingSummary;
+  list_totals?: TripListTotals;
 }

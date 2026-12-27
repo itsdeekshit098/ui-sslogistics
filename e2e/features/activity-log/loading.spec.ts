@@ -53,22 +53,20 @@ test("another page shows the skeleton until it arrives", async ({ page }) => {
   await expect(page.getByTestId("activity-log-skeleton")).toBeHidden();
 });
 
-test("Refresh keeps the rows, says it is refreshing, and can't be pressed twice", async ({ page }) => {
+test("Refresh keeps the rows on screen until the new ones arrive", async ({ page }) => {
   await installSmokeMocks(page);
   const log = await mockLog(page);
   await page.goto("/admin/activity-log");
   await expect(page.getByTestId("activity-log-entry-1")).toBeVisible();
 
   log.state.hold = true;
-  const refresh = page.getByTestId("app-admin-activity-log-button-2");
-  await refresh.click();
+  await page.getByTestId("activity-log-more").click();
+  await page.getByTestId("app-admin-activity-log-button-2").click();
 
-  await expect(refresh).toBeDisabled();
-  await expect(refresh).toContainText("Refreshing…");
   await expect(page.getByTestId("activity-log-entry-1")).toBeVisible();
   await expect(page.locator('[aria-busy="true"]').first()).toBeVisible();
 
   log.release();
-  await expect(refresh).toBeEnabled();
-  await expect(refresh).toContainText("Refresh");
+  await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
+  await expect(page.getByTestId("activity-log-entry-1")).toBeVisible();
 });

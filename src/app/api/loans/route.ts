@@ -6,7 +6,7 @@ import { todayInIndia } from "@/lib/dateOnly";
 import { buildLoanSummary as buildSummary, fetchLoanBalances, type LoanBalance } from "@/services/loanSummary";
 import { logActivity } from "@/lib/activityLog";
 import { parsePageParams } from "@/lib/pagination";
-import { likeOrPattern } from "@/lib/escapeLike";
+import { escapeLike, likeOrPattern, plateOrFilter } from "@/lib/escapeLike";
 import {
   LOAN_NOTES_MAX_LENGTH,
   LOAN_SORTS,
@@ -58,6 +58,20 @@ const EMPTY_BALANCE: Omit<LoanBalance, "loan_id"> = {
   final_due_date: null,
   last_payment_date: null,
 };
+
+/** The lenders and vehicles a search text matches, so a loan is found by either. */
+async function searchedParties(search: string) {
+  const [lenders, vehicles] = await Promise.all([
+    supabaseAdmin.from("lenders").select("id").ilike("name", `%${escapeLike(search)}%`),
+    supabaseAdmin.from("vehicles").select("id").or(plateOrFilter("vehicle_number", search)),
+  ]);
+  const idsOf = (rows: { id: number }[] | null) => (rows ?? []).map((row) => Number(row.id));
+  return {
+    error: lenders.error ?? vehicles.error,
+    lenderIds: idsOf(lenders.data),
+    vehicleIds: idsOf(vehicles.data),
+  };
+}
 
 // ─── GET — paginated list ───
 
@@ -120,9 +134,12 @@ export async function GET(req: Request) {
     if (ids.debit_account_id) query = query.eq("debit_account_id", ids.debit_account_id);
     if (search) {
       const pattern = likeOrPattern(search);
-      query = query.or(
-        `loan_number.ilike.${pattern},collateral_description.ilike.${pattern}`,
-      );
+      const parties = await searchedParties(search);
+      if (parties.error) return serverError(parties.error);
+      const matches = [`loan_number.ilike.${pattern}`, `collateral_description.ilike.${pattern}`];
+      if (parties.lenderIds.length > 0) matches.push(`lender_id.in.(${parties.lenderIds.join(",")})`);
+      if (parties.vehicleIds.length > 0) matches.push(`vehicle_id.in.(${parties.vehicleIds.join(",")})`);
+      query = query.or(matches.join(","));
     }
 
     if (sortInDb) query = query.range(from, to);

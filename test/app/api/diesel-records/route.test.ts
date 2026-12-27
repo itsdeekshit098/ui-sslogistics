@@ -50,6 +50,35 @@ describe("GET /api/diesel-records", () => {
   });
 });
 
+describe("GET /api/diesel-records totals", () => {
+  const fill = { fill_date: "2026-11-01T04:00:00Z", fuel_litres: 40, amount: 3800, kml: null, cycle_distance: null, cycle_fuel: null };
+
+  it("adds up one vehicle's fills when asked", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      diesel_records: [
+        { data: [], error: null, count: 0 },
+        { data: [fill, { ...fill, fuel_litres: 60, amount: 5700.5, kml: 5, cycle_distance: 300, cycle_fuel: 60 }], error: null },
+      ],
+    });
+    const { GET } = await importRoute();
+
+    const { data } = await (await GET(new NextRequest("http://localhost/api/diesel-records?vehicle_id=1&include_totals=true"))).json();
+
+    expect(data.totals).toEqual({ litres: 100, amount: 9500.5, average_kml: 5, since: fill.fill_date });
+  });
+
+  it("leaves them out otherwise", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({ diesel_records: [{ data: [], error: null, count: 0 }] });
+    const { GET } = await importRoute();
+
+    const { data } = await (await GET(new NextRequest("http://localhost/api/diesel-records?vehicle_id=1"))).json();
+
+    expect(data).not.toHaveProperty("totals");
+  });
+});
+
 describe("GET /api/diesel-records with a bad vehicle_id", () => {
   it.each(["abc", "1.5", "-1"])("answers 400, not 500, for %s", async (id) => {
     requireUserAuth.mockResolvedValue(ADMIN_USER);
@@ -548,6 +577,9 @@ describe("DELETE /api/diesel-records", () => {
       diesel_records: [
         { data: { id: 2, vehicle_id: 1, driver_name: "Ravi", fill_type: "partial", fuel_litres: 5, current_odo: 1100, cycle_id: 1 }, error: null },
         { error: null }, // delete
+        { data: { id: 1, current_odo: 1000 }, error: null }, // the fill before
+        { data: { id: 3, current_odo: 1300 }, error: null }, // the fill after
+        { error: null }, // the fill after, measured from the one before
         { data: { id: 3, current_odo: 1300, fuel_litres: 15, amount: 1500 }, error: null }, // next closing fill
         { data: { id: 1, current_odo: 1000, fill_date: "2026-11-01" }, error: null }, // opening fill
         { data: [], error: null }, // nothing left between them
@@ -560,7 +592,9 @@ describe("DELETE /api/diesel-records", () => {
     const res = await DELETE(new NextRequest("http://localhost/api/diesel-records?id=2"));
 
     expect(res.status).toBe(200);
-    expect(mock.callCount("diesel_records")).toBe(6); // the last one writes the new figures
+    expect(mock.callCount("diesel_records")).toBe(9); // the last one writes the new figures
+    const linked = mock.from.mock.results[4].value as { update: { mock: { calls: unknown[][] } } };
+    expect(linked.update.mock.calls[0][0]).toEqual({ prev_odo: 1000, distance: 300 });
     expect(mock.callCount("vehicles")).toBe(1);
   });
 });

@@ -8,18 +8,17 @@ export class ClientsPage {
 
   async openNewClientModal(): Promise<void> {
     await this.page.goto("/admin/clients");
-    // The page's own button is "Add Client"; the modal it opens is titled
-    // "New Client" (vs. "Edit Client" when editing an existing one).
+    // Wide screens only: a phone keeps its own form.
     await this.page.getByTestId("clients-add-btn").click();
-    await expect(this.page.getByRole("heading", { name: "New Client" })).toBeVisible();
+    await expect(this.page.getByRole("heading", { name: "Add a client" })).toBeVisible();
   }
 
-  /** Default mode is COMPANY, so "Company Name" is the field under test. */
+  /** Company is chosen to start with. */
   async createClient(clientName: string): Promise<void> {
     await this.openNewClientModal();
-    await humanFill(this.page.getByLabel("Company Name"), clientName);
-    await this.page.getByRole("dialog").getByRole("button", { name: "Save Client" }).click();
-    await expect(this.page.getByRole("heading", { name: "New Client" })).toBeHidden();
+    await humanFill(this.page.getByRole("dialog").getByLabel(/^Name/), clientName);
+    await this.page.getByRole("dialog").getByRole("button", { name: "Save client" }).click();
+    await expect(this.page.getByRole("heading", { name: "Add a client" })).toBeHidden();
   }
 }
 

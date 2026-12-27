@@ -197,6 +197,16 @@ export async function installEntitiesMocks(page: Page): Promise<MockApi> {
       });
     }
 
+    const usage = /^\/api\/entities\/(\d+)\/usage$/.exec(path);
+    if (usage) {
+      const inUse = [...loans.values()].filter((loan) => loan.borrower_entity_id === Number(usage[1])).length;
+      return route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify(successfulJson({ vehicles: 0, loans: inUse, fundings: 0, firms: 0, clients: 0, bankAccounts: 0 })),
+      });
+    }
+
     if (path === "/api/entities" && method === "DELETE") {
       const id = Number(url.searchParams.get("id"));
       const entity = entities.get(id);

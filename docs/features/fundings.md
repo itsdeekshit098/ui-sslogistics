@@ -16,9 +16,7 @@ Money handled outside a bank: **borrowed** from a private funder (the "Private F
 
 ## The screen
 
-**List** (Loans page, "Private Fundings" and "Lent Out" tabs): one row or card per funding with the funder (or borrower), principal outstanding, current rate, monthly interest and interest due. A **Filters** button above the list opens a drawer with Status (All / Open / Settled), Funder (Private Fundings only) and **Sort by**; each tab keeps its own, the button counts the filters in use (not the sort), and "Clear all" removes them. The mobile app has the same sheet behind the button beside the search box. The button at the top is "Add Funding" or "Lend Money" depending on the tab.
-
-**Detail** (`/admin/fundings/<id>`): the name, an Open/Settled badge and "2.5% per month · since 1 Sept 2026"; four buttons (Pay Interest, Repay Principal, Borrow More, Change Rate); tiles for principal outstanding, interest accrued, interest due and total owed; then three tabs: **Interest** (one card per month: days, average principal, rate, interest, balance), **Entries** (the ledger; a reversed entry is struck through and its reversal shows a "Reversal of #n" badge) and **Rate History**. Hover a row in Entries to get **Reverse** (a touch screen always shows it).
+**Desktop:** see [desktop-pages.md](desktop-pages.md#loans). Borrowed and lent are separate tabs, each with its own filters (status, lender, order).
 
 **Phone (390px):** on a funding's page, **Repay principal** and **Pay interest** (Recover principal and Receive interest on money lent) stay in a fixed bar above the bottom bar; **Borrow more** (Lend more) and **Change rate** are two buttons under the head. Summary tiles scroll sideways like the Flutter app; each form has its own title (Pay interest, Repay principal, Borrow more; or Receive interest, Recover principal, Lend more), who it is with, one line of help such as "₹4,00,000 is left. Interest drops from the day it is repaid.", and a button that names it ("Save repayment"); Entries is a vertical timeline. Long unbroken text (a reference number) wraps instead of running off the screen.
 

@@ -1,5 +1,5 @@
 import styled, { css } from "styled-components";
-import { space } from "../../tokens/tokens";
+import { desktop, space } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
 
 const WIDTH = { narrow: "48rem", default: "90rem", full: "none" } as const;
@@ -18,8 +18,10 @@ export const Root = styled.div<{ $width: PageWidth }>`
   }
 
   ${media.desktop} {
-    ${css`
-      padding-inline: ${space[8]};
+    ${(p) => css`
+      padding-inline: ${desktop.gutter};
+      gap: ${desktop.gap};
+      ${p.$width === "default" && `max-width: ${desktop.pageMax};`}
     `}
   }
 `;

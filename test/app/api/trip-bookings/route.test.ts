@@ -408,8 +408,23 @@ describe("GET /api/trip-bookings — search text", () => {
     expect(res.status).toBe(200);
     const builder = supa.from.mock.results.at(-1)!.value as { or: { mock: { calls: unknown[][] } } };
     expect(builder.or.mock.calls[0][0]).toBe(
-      'customer_name.ilike."%Ravi,id.gt.0%",customer_phone.ilike."%Ravi,id.gt.0%"',
+      ["customer_name", "customer_phone", "from_location", "to_location"]
+        .map((column) => `${column}.ilike."%Ravi,id.gt.0%"`)
+        .join(","),
     );
+  });
+});
+
+describe("GET /api/trip-bookings — one booking", () => {
+  it("narrows the list to the id asked for, and refuses one that isn't an id", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({ trip_bookings: [{ data: [], error: null, count: 0 }] });
+    const { GET } = await importRoute();
+
+    expect((await GET(new NextRequest("http://localhost/api/trip-bookings?id=40"))).status).toBe(200);
+    const builder = supa.from.mock.results.at(-1)!.value as { eq: { mock: { calls: unknown[][] } } };
+    expect(builder.eq.mock.calls).toContainEqual(["id", 40]);
+    expect((await GET(new NextRequest("http://localhost/api/trip-bookings?id=1.5"))).status).toBe(400);
   });
 });
 
@@ -609,5 +624,34 @@ describe("a driver who already has a trip on those days", () => {
     const { res, queries } = await send("PUT", { id: 9, ...change }, [{ data: stored }, { data: { id: 9 } }]);
     expect(res.status).toBe(200);
     expect(queries).toHaveLength(2);
+  });
+});
+
+describe("GET /api/trip-bookings for the desktop list", () => {
+  it("keeps trips with any day in the range, and refuses a date that is not one", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({ trip_bookings: [{ data: [], error: null, count: 0 }] });
+    const { GET } = await importRoute();
+
+    expect((await GET(new NextRequest("http://localhost/api/trip-bookings?days_from=2026-12-01&days_to=2026-12-31"))).status).toBe(200);
+    const list = supa.from.mock.results[0].value;
+    expect(list.lte.mock.calls).toContainEqual(["start_date", "2026-12-31"]);
+    expect(list.or.mock.calls[0][0]).toBe("end_date.gte.2026-12-01,and(end_date.is.null,start_date.gte.2026-12-01)");
+    expect((await GET(new NextRequest("http://localhost/api/trip-bookings?days_from=2026-02-30"))).status).toBe(400);
+  });
+
+  it("adds up every completed trip in the list when asked", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      trip_bookings: [
+        { data: [], error: null, count: 0 },
+        { data: [{ total_cost: 4000, amount_received: 9000 }, { total_cost: 700.5, amount_received: null }], error: null },
+      ],
+    });
+    const { GET } = await importRoute();
+
+    const { data } = await (await GET(new NextRequest("http://localhost/api/trip-bookings?include_stats=false&include_list_totals=true"))).json();
+
+    expect(data.list_totals).toEqual({ received: 9000, cost: 4700.5, profit: 4299.5 });
   });
 });

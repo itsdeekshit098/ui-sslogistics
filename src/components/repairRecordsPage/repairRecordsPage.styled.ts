@@ -54,25 +54,6 @@ export const Box3 = styled(Box)`
   color: var(--destructive);
 `;
 
-export const Box4 = styled(Box)`
-  border-radius: var(--radius);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--success);
-  @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in oklab, var(--success) 20%, transparent);
-  }
-  background-color: var(--success);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--success) 10%, transparent);
-  }
-  padding-inline: 1rem;
-  padding-block: 0.75rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  color: var(--success);
-`;
-
 export const StyledCardHeader = styled(CardHeader)`
   padding: 1rem;
   @media (width >= 40rem) {
@@ -218,11 +199,9 @@ export const StyledSelectTrigger = styled(SelectTrigger)``;
 
 export const StyledDatePicker = styled(DatePicker)`
   background-color: var(--background);
-`;
-
-export const StyledText = styled(Text)`
-  font-size: 1rem;
-  font-weight: 600;
+  @media (width >= 48rem) {
+    background-color: var(--d-field);
+  }
 `;
 
 export const StyledZapIcon = styled(ZapIcon)`
@@ -256,23 +235,19 @@ export const StyledText5 = styled(Text)`
   font-weight: 500;
 `;
 
-export const Stack3 = styled(Box)`
+export const Stack3 = styled(Box)<{ $wide?: boolean }>`
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
+  @media (width >= 48rem) {
+    ${(p) => p.$wide && "grid-column: 1 / -1;"}
+  }
 `;
 
 export const StyledLabel = styled(Label)`
   font-size: 0.8125rem;
   font-weight: 600;
   color: var(--foreground);
-`;
-
-export const Grid = styled(Box)`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(190px, calc(50% - 0.375rem)), 1fr));
-  gap: 0.75rem;
-  width: 100%;
 `;
 
 export const Row5 = styled(Text)<{ $categoryElectrical?: boolean }>`
@@ -289,4 +264,9 @@ export const Row5 = styled(Text)<{ $categoryElectrical?: boolean }>`
     background-color: rgba(249, 115, 22, 0.12);
   `}
   flex-shrink: 0;
+`;
+
+/** A phone number, never broken across lines. */
+export const OneLine = styled(Text)`
+  white-space: nowrap;
 `;

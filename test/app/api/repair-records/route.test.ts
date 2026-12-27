@@ -439,3 +439,37 @@ describe("DELETE /api/repair-records", () => {
     expect(supa.callCount("repair_parts")).toBe(2);
   });
 });
+
+describe("what the desktop adds to /api/repair-records", () => {
+  it("answers what is still open only when asked", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({
+      repair_records: [
+        { data: [], error: null, count: 0 },
+        { data: [{ vehicle_id: 1, repair_date: "2026-11-28", issues: ["Brakes"], category: "mechanical", vehicles: { vehicle_number: "TS08UA7733", status: "Maintenance" } }], error: null },
+      ],
+    });
+    const { GET } = await importRoute();
+
+    const { data } = await (await GET(new NextRequest("http://localhost/api/repair-records?include_summary=false&include_open=true"))).json();
+
+    expect(supa.callCount("repair_records")).toBe(2);
+    expect(data.open).toMatchObject({ still_open: { count: 1 }, off_road: { vehicles: 1, since: "2026-11-28" } });
+  });
+
+  it("logs finished work as fixed, and refuses a status it does not know", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({
+      vehicles: [{ data: { id: 1, vehicle_number: "TS08UA7733" }, error: null }],
+      technicians: [{ data: { id: 1, is_active: true }, error: null }],
+      repair_records: [{ data: { id: 5 }, error: null }],
+    });
+    const { POST } = await importRoute();
+    const url = "http://localhost/api/repair-records";
+
+    expect((await POST(jsonRequest(url, "POST", { ...VALID_RECORD, status: "Closed" }))).status).toBe(201);
+    const insert = supa.from.mock.results[supa.from.mock.calls.findIndex(([table]) => table === "repair_records")].value.insert;
+    expect(insert.mock.calls[0][0]).toMatchObject([{ status: "Closed" }]);
+    expect((await POST(jsonRequest(url, "POST", { ...VALID_RECORD, status: "Done" }))).status).toBe(400);
+  });
+});

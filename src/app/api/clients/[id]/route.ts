@@ -63,6 +63,22 @@ export async function GET(
         .eq("client_id", id),
     ]);
 
+    // Bills still standing: an undone one leaves the count, as it leaves the balance.
+    const [{ data: bills }, { data: undone }] = await Promise.all([
+      supabaseAdmin
+        .from("client_ledger_entries")
+        .select("id")
+        .eq("client_id", id)
+        .eq("entry_type", "BILL")
+        .is("reverses_entry_id", null),
+      supabaseAdmin
+        .from("client_ledger_entries")
+        .select("reverses_entry_id")
+        .eq("client_id", id)
+        .not("reverses_entry_id", "is", null),
+    ]);
+    const undoneIds = new Set((undone ?? []).map((row) => row.reverses_entry_id as number));
+
     if (contactsErr) return serverError(contactsErr);
     if (deploymentsErr) return serverError(deploymentsErr);
     if (entriesErr) return serverError(entriesErr);
@@ -82,6 +98,7 @@ export async function GET(
       contacts: contacts ?? [],
       deployments: deployments ?? [],
       fleet_mix: fleetMix,
+      bill_count: (bills ?? []).filter((row) => !undoneIds.has(row.id as number)).length,
       delete_block: deleteBlock({
         entries: entryCount ?? 0,
         contacts: contacts?.length ?? 0,

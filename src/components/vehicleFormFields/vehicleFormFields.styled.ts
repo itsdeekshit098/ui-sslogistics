@@ -1,6 +1,7 @@
 "use client";
 
 import styled from "styled-components";
+import { wideForm, wideRow } from "@ui/styles/mixins";
 import { Box } from "@ui/components/box";
 import { Text, Paragraph } from "@ui/components/text";
 import { Button } from "@ui/components/button";
@@ -15,6 +16,7 @@ export const Box2 = styled(Box)`
   @media (max-width: 639.98px) {
     gap: 0.75rem;
   }
+  ${wideForm}
 `;
 
 export const Grid = styled(Box)`
@@ -24,6 +26,7 @@ export const Grid = styled(Box)`
   @media (width >= 40rem) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  ${wideRow}
 `;
 
 export const Text2 = styled(Text)`

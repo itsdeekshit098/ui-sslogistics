@@ -1,5 +1,5 @@
 import styled, { css } from "styled-components";
-import { color, control, fontWeight, radius, space } from "../../tokens/tokens";
+import { color, control, desktop, fontWeight, radius, space } from "../../tokens/tokens";
 import { colorTransition, focusRing, onDesktop, onHover, onPhone, text } from "../../styles/mixins";
 import type { FieldSize } from "./input.types";
 
@@ -51,6 +51,17 @@ export const fieldStyles = css`
   }
 `;
 
+/** From 768px a field is white (the page's own colour in dark) and what is typed stands out from its label. */
+export const desktopField = css`
+  &:not(:disabled):not(:has(input:disabled)) {
+    background-color: ${desktop.field};
+  }
+  font-weight: ${fontWeight.medium};
+  &::placeholder {
+    font-weight: ${fontWeight.normal};
+  }
+`;
+
 /** Only added when a size is asked for. Goes after the phone/desktop rules so it wins over them. */
 const sizeStyles = (p: { $fieldSize?: FieldSize }) =>
   p.$fieldSize &&
@@ -86,6 +97,7 @@ export const StyledInput = styled.input<{ $fieldSize?: FieldSize }>`
   ${onDesktop(css`
     height: ${control.height};
     ${text("sm")}
+    ${desktopField}
   `)}
 
   ${sizeStyles}
@@ -150,6 +162,7 @@ export const InputBox = styled.div<{ $disabled: boolean; $fieldSize?: FieldSize 
   ${onDesktop(css`
     height: ${control.height};
     ${text("sm")}
+    ${desktopField}
   `)}
 
   ${sizeStyles}
@@ -169,6 +182,7 @@ export const InnerInput = styled.input<{ $ownClear?: boolean }>`
 
     &::placeholder {
       color: ${color.placeholderForeground};
+      font-weight: ${fontWeight.normal};
     }
 
     &:disabled {

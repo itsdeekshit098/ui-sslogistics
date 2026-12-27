@@ -58,7 +58,7 @@ for (const [screen, viewport] of [
     await page.getByRole("button", { name: "Previous day" }).click();
 
     await page.waitForURL(/\/login\?reason=session_expired/);
-    await expect(page.getByText(/Your session ended/)).toBeVisible();
+    await expect(page.getByText(/Your session ended/).filter({ visible: true })).toBeVisible();
     // The page itself never drew an error; it went via the one sign-out screen.
     expect([...seen]).not.toContain("error");
     expect([...seen]).toContain("signing-out");

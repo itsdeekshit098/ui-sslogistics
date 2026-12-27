@@ -24,7 +24,7 @@ Title "Drivers — Manage your fleet drivers and their details." One list, no de
 
 ### Desktop (768px and wider)
 
-A single panel: a search box ("Search by name, phone, place or DL...") and an **Add Driver** button (hidden from anyone who can't add), then a table — Name, Phone, Place, DL Number, Status (Active/Inactive badge) — with, for admin/superadmin only, row actions: **Deactivate**/**Activate**, **Edit**, **App login**, **Delete**. Inactive drivers are hidden by default; a toggle shows them (the API's `include_inactive` flag). Pagination below the table.
+See [desktop-pages.md](desktop-pages.md#drivers-and-app-login). **Active** and **Not active** are filters with counts; only admins have Edit, Mark not active, App login and Delete in the ⋯ menu.
 
 ### Phone (below 768px)
 

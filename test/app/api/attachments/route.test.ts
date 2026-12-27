@@ -234,6 +234,25 @@ describe("POST /api/attachments", () => {
     );
   });
 
+  it("refuses a caption over 60 characters before anything is stored", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({ vehicles: [{ data: { id: 1 }, error: null }] });
+    const { POST } = await importRoute();
+
+    const res = await POST(
+      formDataRequest("http://localhost/api/attachments", {
+        owner_type: "vehicle",
+        owner_id: "1",
+        caption: "x".repeat(61),
+        file: makeFile("a.jpg", "image/jpeg"),
+      }),
+    );
+
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe("caption must be at most 60 characters");
+    expect(supa.storageUploadCallCount("attachments")).toBe(0);
+  });
+
   it("surfaces a 500 when the storage upload itself fails", async () => {
     requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(

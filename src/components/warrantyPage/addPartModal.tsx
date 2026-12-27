@@ -21,7 +21,8 @@ import { Combobox } from "@ui/components/combobox";
 import { AddVendorModal } from "@/components/addVendorModal";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { computeExpiryDateFromStrings as computeExpiryDate } from "@/utils/warrantyExpiry";
-import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
+import { useVehicleLabel } from "@/hooks/useVehicleLabel";
+import { vehicleKeywords } from "@/lib/vehicleLabel";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
@@ -48,6 +49,7 @@ const AddPartForm: React.FC<{
   onVendorAdded,
   onPartAdded,
 }) => {
+  const labelVehicle = useVehicleLabel();
   const vehicleEmptyMessage = useVehicleEmptyMessage();
   const { toast } = useOptionalToast();
   const dispatch = useAppDispatch();
@@ -155,9 +157,7 @@ const AddPartForm: React.FC<{
                 setFieldErrors((p) => ({ ...p, vehicleId: "" }));
               }}
               getOptionValue={(v) => v.id.toString()}
-              getOptionLabel={(v) =>
-                vehicleLabel(v)
-              }
+              getOptionLabel={labelVehicle}
               getOptionKeywords={vehicleKeywords}
               placeholder="Search vehicle..."
               emptyMessage={vehicleEmptyMessage}

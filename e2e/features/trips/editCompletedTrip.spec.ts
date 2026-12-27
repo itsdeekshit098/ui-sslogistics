@@ -53,15 +53,17 @@ for (const [screen, viewport] of [
       await page.getByTestId("trip-card-7").getByRole("button").first().click();
       await page.getByTestId("trip-sheet-edit-7").click();
     } else {
+      await page.getByRole("tab", { name: /Completed/ }).click();
+      await page.getByTestId("trip-bookings-more-7").click();
       await page.getByTestId("trip-bookings-edit-btn-7").click();
     }
 
     const dialog = page.getByRole("dialog");
-    await expect(dialog.getByText("Edit Completed Trip")).toBeVisible();
-    await dialog.getByLabel(/Total Amount Received/).fill("2100");
+    await expect(dialog.getByText(screen === "phone" ? "Edit Completed Trip" : "Correct a completed trip")).toBeVisible();
+    await dialog.getByLabel(screen === "phone" ? /Total Amount Received/ : /Received in total/).fill("2100");
     if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/edit-${screen}.png` });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await dialog.getByRole("button", { name: "Update Trip" }).click();
+    await dialog.getByRole("button", { name: screen === "phone" ? "Update Trip" : "Save changes" }).click();
 
     await expect(dialog).toBeHidden();
     expect(saved).toMatchObject({

@@ -2,7 +2,7 @@
 
 import { deleteWords } from "@/lib/confirmWords";
 import { repairPartsLine, repairTitle, repairWorkLine } from "./repairPhoneRow";
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { plateText, spacedPlate } from "@ui/utils/spacedPlate";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useOpenFromLink } from "@/hooks/useOpenFromLink";
 import { formatAmount } from "@/lib/format";
@@ -17,7 +17,7 @@ import { callApi, downloadFile } from "@/lib/callApi";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
-import { Trash2Icon, PencilIcon, InboxIcon, FolderOpenIcon, CheckCircleIcon, DownloadIcon, SlidersHorizontalIcon, WrenchIcon } from "@ui/icons";
+import { Trash2Icon, PencilIcon, InboxIcon, CheckCircleIcon, DownloadIcon, SlidersHorizontalIcon, WrenchIcon } from "@ui/icons";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Card } from "@ui/components/card";
 import { ListTable } from "@ui/patterns/enterpriseTable";
@@ -32,12 +32,14 @@ import { Combobox } from "@ui/components/combobox";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
-import { StatCard } from "@ui/patterns/statCard";
 import { SummaryCard } from "@ui/mobile/summaryCard";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { PhoneBarButton } from "@ui/components/floatingActionButton";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { Money } from "@ui/components/money";
+import type { OpenRepairs } from "@/app/api/repair-records/repair.open";
+import { MarkFixedModal } from "@/components/markFixedModal";
+import { RepairsDesktop } from "./repairsDesktop";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { RepairPhoneRow } from "./repairPhoneRow";
 import { useVehicleEmptyMessage, useVehicles } from "@/hooks/useVehicles";
@@ -47,8 +49,9 @@ import type {
   RepairCategory,
   RepairStatus,
 } from "./repairRecordsPage.types";
-import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
-import { Box2, Box3, Box4, Box5, Box6, RepairRecordsExportBtn, Row, Row2, Stack, StyledBadge, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledDatePicker, StyledSelectTrigger, Text3, Text4, Row4, Stack3, StyledLabel, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText5, StyledZapIcon, Grid, Row5 } from "./repairRecordsPage.styled";
+import { useVehicleLabel } from "@/hooks/useVehicleLabel";
+import { vehicleKeywords } from "@/lib/vehicleLabel";
+import { Box2, Box3, Box5, Box6, RepairRecordsExportBtn, Row, Row2, Stack, StyledBadge, StyledButton, StyledButton2, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledDatePicker, StyledSelectTrigger, Text3, Text4, Row4, Stack3, StyledLabel, StyledSettingsIcon, StyledText2, StyledText3, StyledText5, StyledZapIcon, Row5 } from "./repairRecordsPage.styled";
 import { todayInIndia } from "@/lib/dateOnly";
 import { formatDate } from "@/lib/format";
 
@@ -60,15 +63,18 @@ const RepairModal = lazyModal(() => import("@/components/repairModal").then((m) 
 
 const DEFAULT_PAGE_SIZE = 10;
 
-const fmtCurrency = (n: number) =>
-  `₹${n.toLocaleString("en-IN", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
-
 /** The issue lists before /api/repair-issues answers. */
 const NO_ISSUES: Record<string, string[]> = { electrical: [], mechanical: [] };
 
 export function RepairRecordsPage() {
+  const labelVehicle = useVehicleLabel();
   const vehicleEmptyMessage = useVehicleEmptyMessage();
   const { toast } = useOptionalToast();
+  const isMobile = useIsMobile();
+  // The desktop's "still open" and "off the road" figures.
+  const [openNow, setOpenNow] = useState<OpenRepairs | null>(null);
+  // The repair the "Is this repair fixed?" dialog is about; `saved` when its form already saved it.
+  const [fixing, setFixing] = useState<{ repair: RepairRecordWithVehicle; saved: boolean } | null>(null);
   const { userRole, loading: authLoading } = useAuth();
   const canEdit = canEditRole(userRole);
   // Edit/delete are admin-tier only (staff can add but not modify existing records).
@@ -112,7 +118,6 @@ export function RepairRecordsPage() {
   const [recordsLoading, setRecordsLoading] = useState(true);
   const [isDownloading, setIsDownloading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const msgTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(() => () => { if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current); }, []);
 
@@ -193,8 +198,9 @@ export function RepairRecordsPage() {
       if (cat) params.set("category", cat);
       if (st) params.set("status", st);
       if (!includeSummary) params.set("include_summary", "false");
+      else if (!isMobile) params.set("include_open", "true");
 
-      const result = await callApi<{ data: RepairRecordWithVehicle[]; total: number; summary?: RepairSummary }>(
+      const result = await callApi<{ data: RepairRecordWithVehicle[]; total: number; summary?: RepairSummary; open?: OpenRepairs }>(
         `/api/repair-records?${params}`,
       );
       if (!isLatest()) return;
@@ -205,6 +211,7 @@ export function RepairRecordsPage() {
         if (result.data.summary) {
           setSummary(result.data.summary);
         }
+        if (result.data.open) setOpenNow(result.data.open);
 
         // Sync state on success
         setSelectedVehicleId(vid);
@@ -221,7 +228,7 @@ export function RepairRecordsPage() {
       }
       setRecordsLoading(false);
     },
-    [selectedVehicleId, page, pageSize, fromDate, toDate, category, status, startRequest],
+    [selectedVehicleId, page, pageSize, fromDate, toDate, category, status, startRequest, isMobile],
   );
 
   // Initial fetch
@@ -309,15 +316,15 @@ export function RepairRecordsPage() {
 
     const result = await downloadFile(`/api/repair-records/export?${params}`, "repair_records.csv");
     if (msgTimeoutRef.current) clearTimeout(msgTimeoutRef.current);
-    if (result.ok && isMobile) {
-      // A phone says so in a toast rather than pushing the page down for 3 s.
+    if (result.ok) {
       toast({ title: "Repair records downloaded", tone: "success" });
-    } else if (result.ok) {
-      setSuccessMsg("Download completed successfully.");
-      msgTimeoutRef.current = setTimeout(() => setSuccessMsg(null), 3000);
     } else {
-      setError("Failed to download repair records.");
-      msgTimeoutRef.current = setTimeout(() => setError(null), 3000);
+      if (isMobile) {
+        setError("Failed to download repair records.");
+        msgTimeoutRef.current = setTimeout(() => setError(null), 3000);
+      } else {
+        toast({ title: "The file did not download", description: result.error, tone: "danger" });
+      }
     }
     setIsDownloading(false);
   };
@@ -369,7 +376,6 @@ export function RepairRecordsPage() {
   };
 
   const filteredRecords = records;
-  const isMobile = useIsMobile();
   // Open and fixed counts from the last summary not narrowed by status, so a
   // tab keeps its count while another tab is shown.
   const [statusCounts, setStatusCounts] = useState({ open: 0, fixed: 0 });
@@ -401,8 +407,212 @@ export function RepairRecordsPage() {
   );
 
   if (authLoading) return <PageSkeleton variant="admin" />;
-  if (error && vehicles.length === 0)
+  if (isMobile && error && vehicles.length === 0)
     return <ErrorState title="Error" description={error} onRetry={fetchRecords} />;
+
+  const overlays = (
+    <>
+      {/* ── Filter Drawer ── */}
+        <FilterDrawer
+          open={drawerOpen}
+          title={isMobile ? undefined : "Filter repairs"}
+          onClose={() => setDrawerOpen(false)}
+          onApply={applyDrawerFilters}
+          onClear={clearAllFilters}
+        >
+          <Stack3 $wide>
+            <StyledLabel>{isMobile ? "Category" : "Kind"}</StyledLabel>
+            {isMobile ? (
+            <Select
+              value={drawerFilters.category || "all"}
+              onValueChange={(v) =>
+                setDrawerFilters((p) => ({
+                  ...p,
+                  category: (v === "all" ? "" : v) as RepairCategory | "",
+                }))
+              }
+            >
+              <StyledSelectTrigger>
+                <SelectValue placeholder="All Categories" />
+              </StyledSelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Categories</SelectItem>
+                <SelectItem value="electrical">Electrical</SelectItem>
+                <SelectItem value="mechanical">Mechanical</SelectItem>
+              </SelectContent>
+            </Select>
+            ) : (
+              <SegmentedControl
+                fullWidth
+                aria-label="Kind"
+                idPrefix="repair-filter-category"
+                items={[{ key: "all", label: "All" }, { key: "mechanical", label: "Mechanical" }, { key: "electrical", label: "Electrical" }]}
+                value={drawerFilters.category || "all"}
+                onValueChange={(v) => setDrawerFilters((p) => ({ ...p, category: (v === "all" ? "" : v) as RepairCategory | "" }))}
+              />
+            )}
+          </Stack3>
+
+          <Stack3 $wide>
+            <StyledLabel>{isMobile ? "Status" : "Is it fixed?"}</StyledLabel>
+            {isMobile ? (
+            <Select
+              value={drawerFilters.status || "all"}
+              onValueChange={(v) =>
+                setDrawerFilters((p) => ({
+                  ...p,
+                  status: (v === "all" ? "" : v) as RepairStatus | "",
+                }))
+              }
+            >
+              <StyledSelectTrigger>
+                <SelectValue placeholder="All Statuses" />
+              </StyledSelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Statuses</SelectItem>
+                <SelectItem value="Open">Open</SelectItem>
+                <SelectItem value="Closed">Closed</SelectItem>
+              </SelectContent>
+            </Select>
+            ) : (
+              <SegmentedControl
+                fullWidth
+                aria-label="Is it fixed?"
+                idPrefix="repair-filter-status"
+                items={[{ key: "all", label: "All" }, { key: "Open", label: "Open" }, { key: "Closed", label: "Fixed" }]}
+                value={drawerFilters.status || "all"}
+                onValueChange={(v) => setDrawerFilters((p) => ({ ...p, status: (v === "all" ? "" : v) as RepairStatus | "" }))}
+              />
+            )}
+          </Stack3>
+
+          <Stack3>
+            <StyledLabel htmlFor="repair-filter-from-date">{isMobile ? "From Date" : "From"}</StyledLabel>
+            <StyledDatePicker
+              id="repair-filter-from-date"
+              today={todayInIndia()}
+              clearable
+              value={drawerFilters.fromDate || null}
+              onValueChange={(v) => setDrawerFilters((p) => ({ ...p, fromDate: v ?? "" }))}
+            />
+          </Stack3>
+
+          <Stack3>
+            <StyledLabel htmlFor="repair-filter-to-date">{isMobile ? "To Date" : "To"}</StyledLabel>
+            <StyledDatePicker
+              id="repair-filter-to-date"
+              today={todayInIndia()}
+              clearable
+              value={drawerFilters.toDate || null}
+              onValueChange={(v) => setDrawerFilters((p) => ({ ...p, toDate: v ?? "" }))}
+            />
+          </Stack3>
+        </FilterDrawer>
+
+      {/* ─── Create / Edit Modal ─── */}
+      {modalMode === "create" ? (
+        <RepairModal
+          isOpen={modalOpen}
+          onClose={() => setModalOpen(false)}
+          onSuccess={fetchRecords}
+          vehicles={vehicles}
+          technicians={technicians}
+          specializations={specializations}
+          repairOptions={repairOptions}
+          onIssueAdded={handleIssueAdded}
+          onFixed={canManage ? (repair) => setFixing({ repair, saved: true }) : undefined}
+          mode="create"
+          defaultVehicleId={selectedVehicleId}
+        />
+      ) : (
+        editRecord && (
+          <RepairModal
+            isOpen={modalOpen}
+            onClose={() => setModalOpen(false)}
+            onSuccess={fetchRecords}
+            vehicles={vehicles}
+            technicians={technicians}
+            specializations={specializations}
+            repairOptions={repairOptions}
+            onIssueAdded={handleIssueAdded}
+          onFixed={canManage ? (repair) => setFixing({ repair, saved: true }) : undefined}
+            mode="edit"
+            record={editRecord}
+          />
+        )
+      )}
+
+      {/* ─── Delete Confirm Modal ─── */}
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => {
+          setDeleteTarget(null);
+          remove.clearError();
+        }}
+        onConfirm={handleDelete}
+        title="Delete Repair Record"
+        description={`Are you sure you want to delete this ${deleteTarget?.category} repair record? This action cannot be undone.`}
+        confirmText="Delete"
+        isLoading={remove.loading}
+        error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords("repair", {
+              name: repairTitle(deleteTarget),
+              lines: [deleteTarget.vehicles?.vehicle_number ? spacedPlate(deleteTarget.vehicles.vehicle_number) : null, repairWorkLine(deleteTarget), repairPartsLine(deleteTarget)],
+              text: deleteTarget.parts?.length ? "It is removed from the repair list. Its parts go too, with their warranty." : "It is removed from the repair list.",
+            }),
+            icon: <WrenchIcon size={20} />,
+            tone: deleteTarget.status === "Closed" ? "neutral" : "warning",
+          }
+        }
+      />
+      <MarkFixedModal
+        repair={fixing?.repair ?? null}
+        saved={fixing?.saved}
+        onClose={() => setFixing(null)}
+        onChanged={() => fetchRecords()}
+      />
+    </>
+  );
+
+  if (!isMobile) {
+    return (
+      <>
+        <RepairsDesktop
+          vehicles={vehicles}
+          vehiclesLoading={vehicleListLoading}
+          vehicleEmptyMessage={vehicleEmptyMessage}
+          vehicleId={selectedVehicleId}
+          onVehicle={handleVehicleChange}
+          records={records}
+          summary={summary}
+          open={openNow}
+          loading={recordsLoading}
+          error={error}
+          onRetry={() => void fetchRecords()}
+          filterCount={activeFilterCount}
+          onOpenFilters={openDrawer}
+          onClearAll={() => (selectedVehicleId ? handleVehicleChange("") : clearAllFilters())}
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+          canAdd={canEdit}
+          canManage={canManage}
+          addDisabled={vehiclesLoading}
+          exporting={isDownloading}
+          onExport={handleDownload}
+          onAdd={openCreate}
+          onFixed={(repair) => setFixing({ repair, saved: false })}
+          onEdit={openEdit}
+          onDelete={setDeleteTarget}
+        />
+        {overlays}
+      </>
+    );
+  }
 
   return (
     <Box2>
@@ -427,13 +637,6 @@ export function RepairRecordsPage() {
         <Box3>
           {error}
         </Box3>
-      )}
-
-      {/* Success */}
-      {successMsg && (
-        <Box4>
-          {successMsg}
-        </Box4>
       )}
 
       {isMobile && (
@@ -462,86 +665,12 @@ export function RepairRecordsPage() {
         />
       )}
 
-      {/* Summary KPI Cards Grid */}
-      {!isMobile && (recordsLoading || summary.totalCount > 0) && (
-        <Grid
-          aria-busy={recordsLoading}
-          data-testid="repair-records-summary"
-        >
-          {/* Card 1: Total Cost */}
-          <StatCard
-            title="Total Cost"
-            loading={recordsLoading}
-            value={fmtCurrency(summary.totalCost)}
-            icon={<StyledText>₹</StyledText>}
-            iconBgColor="rgba(59, 130, 246, 0.12)"
-            iconColor="var(--primary)"
-            highlightColor="var(--primary)"
-          />
-
-          {/* Card 2: Total Repairs */}
-          <StatCard
-            title="Total Repairs"
-            loading={recordsLoading}
-            value={summary.totalCount}
-            icon={<InboxIcon size={14} />}
-            iconBgColor="rgba(6, 182, 212, 0.12)"
-            iconColor="var(--info)"
-            highlightColor="var(--info)"
-          />
-
-          {/* Card 3: Open Repairs */}
-          <StatCard
-            title="Open Repairs"
-            loading={recordsLoading}
-            value={summary.openCount}
-            icon={<FolderOpenIcon size={14} />}
-            iconBgColor="rgba(245, 158, 11, 0.12)"
-            iconColor="var(--warning)"
-            highlightColor="var(--warning)"
-          />
-
-          {/* Card 4: Closed Repairs */}
-          <StatCard
-            title="Closed Repairs"
-            loading={recordsLoading}
-            value={summary.closedCount}
-            icon={<CheckCircleIcon size={14} />}
-            iconBgColor="rgba(16, 185, 129, 0.12)"
-            iconColor="var(--success)"
-            highlightColor="var(--success)"
-          />
-
-          {/* Card 5: Electrical */}
-          <StatCard
-            title="Electrical"
-            loading={recordsLoading}
-            value={fmtCurrency(summary.electricalCost)}
-            icon={<StyledZapIcon size={14} />}
-            iconBgColor="rgba(56, 189, 248, 0.12)"
-            iconColor="var(--info)"
-            highlightColor="var(--info)"
-          />
-
-          {/* Card 6: Mechanical */}
-          <StatCard
-            title="Mechanical"
-            loading={recordsLoading}
-            value={fmtCurrency(summary.mechanicalCost)}
-            icon={<StyledSettingsIcon size={14} />}
-            iconBgColor="rgba(249, 115, 22, 0.12)"
-            iconColor="var(--warning-subtle-foreground)"
-            highlightColor="var(--warning-subtle-foreground)"
-          />
-        </Grid>
-      )}
-
       {/* Records Card */}
       {true && (
         <Card className="ss-panel">
           <StyledCardHeader>
             <Stack>
-              {isMobile && (
+              {(
                 <SegmentedControl
                   aria-label="Show"
                   idPrefix="repairs-status"
@@ -557,7 +686,7 @@ export function RepairRecordsPage() {
               )}
               {!isMobile && <StyledCardTitle>
                 Repair History for {selectedVehicle ? (
-                  <StyledText2>{selectedVehicle.vehicle_number}</StyledText2>
+                  <StyledText2>{plateText(selectedVehicle.vehicle_number)}</StyledText2>
                 ) : (
                   "All Vehicles"
                 )}
@@ -576,9 +705,7 @@ export function RepairRecordsPage() {
                     value={selectedVehicleId}
                     onValueChange={handleVehicleChange}
                     getOptionValue={(v) => v.id.toString()}
-                    getOptionLabel={(v) =>
-                      vehicleLabel(v)
-                    }
+                    getOptionLabel={labelVehicle}
                     getOptionKeywords={vehicleKeywords}
                     placeholder={
                       vehiclesLoading ? "Loading vehicles..." : isMobile ? "Search vehicle" : "Search vehicle..."
@@ -648,7 +775,7 @@ export function RepairRecordsPage() {
                               number={row.vehicles.vehicle_number}
                               makeModel={[row.vehicles.company, row.vehicles.model].filter(Boolean).join(" ")}
                             >
-                              <Text4>{row.vehicles.vehicle_number}</Text4>
+                              <Text4>{plateText(row.vehicles.vehicle_number)}</Text4>
                             </PhoneVehicle>
                           ) : (
                             <Text4>—</Text4>
@@ -788,136 +915,7 @@ export function RepairRecordsPage() {
         </Card>
       )}
 
-      {/* ── Filter Drawer ── */}
-        <FilterDrawer
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          onApply={applyDrawerFilters}
-          onClear={clearAllFilters}
-        >
-          <Stack3>
-            <StyledLabel>Category</StyledLabel>
-            <Select
-              value={drawerFilters.category || "all"}
-              onValueChange={(v) =>
-                setDrawerFilters((p) => ({
-                  ...p,
-                  category: (v === "all" ? "" : v) as RepairCategory | "",
-                }))
-              }
-            >
-              <StyledSelectTrigger>
-                <SelectValue placeholder="All Categories" />
-              </StyledSelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Categories</SelectItem>
-                <SelectItem value="electrical">Electrical</SelectItem>
-                <SelectItem value="mechanical">Mechanical</SelectItem>
-              </SelectContent>
-            </Select>
-          </Stack3>
-
-          <Stack3>
-            <StyledLabel>Status</StyledLabel>
-            <Select
-              value={drawerFilters.status || "all"}
-              onValueChange={(v) =>
-                setDrawerFilters((p) => ({
-                  ...p,
-                  status: (v === "all" ? "" : v) as RepairStatus | "",
-                }))
-              }
-            >
-              <StyledSelectTrigger>
-                <SelectValue placeholder="All Statuses" />
-              </StyledSelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Statuses</SelectItem>
-                <SelectItem value="Open">Open</SelectItem>
-                <SelectItem value="Closed">Closed</SelectItem>
-              </SelectContent>
-            </Select>
-          </Stack3>
-
-          <Stack3>
-            <StyledLabel htmlFor="repair-filter-from-date">From Date</StyledLabel>
-            <StyledDatePicker
-              id="repair-filter-from-date"
-              today={todayInIndia()}
-              clearable
-              value={drawerFilters.fromDate || null}
-              onValueChange={(v) => setDrawerFilters((p) => ({ ...p, fromDate: v ?? "" }))}
-            />
-          </Stack3>
-
-          <Stack3>
-            <StyledLabel htmlFor="repair-filter-to-date">To Date</StyledLabel>
-            <StyledDatePicker
-              id="repair-filter-to-date"
-              today={todayInIndia()}
-              clearable
-              value={drawerFilters.toDate || null}
-              onValueChange={(v) => setDrawerFilters((p) => ({ ...p, toDate: v ?? "" }))}
-            />
-          </Stack3>
-        </FilterDrawer>
-
-      {/* ─── Create / Edit Modal ─── */}
-      {modalMode === "create" ? (
-        <RepairModal
-          isOpen={modalOpen}
-          onClose={() => setModalOpen(false)}
-          onSuccess={fetchRecords}
-          vehicles={vehicles}
-          technicians={technicians}
-          specializations={specializations}
-          repairOptions={repairOptions}
-          onIssueAdded={handleIssueAdded}
-          mode="create"
-          defaultVehicleId={selectedVehicleId}
-        />
-      ) : (
-        editRecord && (
-          <RepairModal
-            isOpen={modalOpen}
-            onClose={() => setModalOpen(false)}
-            onSuccess={fetchRecords}
-            vehicles={vehicles}
-            technicians={technicians}
-            specializations={specializations}
-            repairOptions={repairOptions}
-            onIssueAdded={handleIssueAdded}
-            mode="edit"
-            record={editRecord}
-          />
-        )
-      )}
-
-      {/* ─── Delete Confirm Modal ─── */}
-      <ConfirmModal
-        isOpen={!!deleteTarget}
-        onClose={() => {
-          setDeleteTarget(null);
-          remove.clearError();
-        }}
-        onConfirm={handleDelete}
-        title="Delete Repair Record"
-        description={`Are you sure you want to delete this ${deleteTarget?.category} repair record? This action cannot be undone.`}
-        confirmText="Delete"
-        isLoading={remove.loading}
-        error={remove.error}
-        phone={
-          deleteTarget && {
-            ...deleteWords("repair", {
-              name: repairTitle(deleteTarget),
-              lines: [deleteTarget.vehicles?.vehicle_number ? spacedPlate(deleteTarget.vehicles.vehicle_number) : null, repairWorkLine(deleteTarget), repairPartsLine(deleteTarget)],
-              text: deleteTarget.parts?.length ? "It is removed from the repair list. Its parts go too, with their warranty." : "It is removed from the repair list.",
-            }),
-            icon: <WrenchIcon size={20} />,
-            tone: deleteTarget.status === "Closed" ? "neutral" : "warning",
-          }
-        }
-      />
+      {overlays}
     </Box2>
   );
 }

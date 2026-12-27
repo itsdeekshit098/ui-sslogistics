@@ -3,7 +3,7 @@
 import { Money } from "@ui/components/money";
 import { PackageIcon } from "@ui/icons";
 import { ListRow } from "@ui/mobile/listRow";
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { spacedPlate } from "@ui/utils/spacedPlate";
 import type { WarrantyItem } from "./warrantyPage.types";
 import { coverLine, warrantyBadge } from "./warrantyPhoneRow.utils";
 

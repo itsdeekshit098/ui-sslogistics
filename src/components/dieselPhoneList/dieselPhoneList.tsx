@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import type { DieselRecordWithVehicle } from "@/app/admin/diesel-records/dieselRecords.types";
-import { dayHeading, shortDay, spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { spacedPlate } from "@ui/utils/spacedPlate";
+import { dayHeading, shortDay } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
 import { formatCurrency, formatCurrencyPrecise } from "@/lib/format";
 import { SpokenOnly } from "@/components/phoneList";
 import { ListRow } from "@ui/mobile/listRow";

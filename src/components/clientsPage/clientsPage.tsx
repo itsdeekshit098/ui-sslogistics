@@ -3,12 +3,7 @@
 import { deleteWords } from "@/lib/confirmWords";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { labelFromCode } from "@/lib/format";
-import { Button } from "@ui/components/button";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
-import { FilterButton } from "@ui/patterns/filterButton";
-import { FormField } from "@ui/components/formField";
-import { Checkbox } from "@ui/components/checkbox";
-import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { useOptionalToast } from "@ui/components/toast";
 import React, { useEffect, useRef, useState } from "react";
@@ -17,11 +12,10 @@ import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
 import { useRouter, useSearchParams } from "next/navigation";
-import { PencilIcon, Trash2Icon, Building2Icon, AlertTriangleIcon, HandCoinsIcon, CheckCircleIcon, SearchIcon, UserIcon } from "@ui/icons";
+import { PencilIcon, Trash2Icon, Building2Icon, SearchIcon, UserIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { Badge } from "@ui/components/badge";
-import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
 import { Pagination } from "@ui/components/pagination";
@@ -37,8 +31,11 @@ import { FilterChips } from "@ui/mobile/filterChips";
 import { SummaryCard } from "@ui/mobile/summaryCard";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { todayInIndia } from "@/lib/dateOnly";
+import { LedgerEntryForm } from "@/components/clientDetailPage/ledgerEntryForm";
+import { ClientDeleteDesktop } from "./clientDeleteDesktop";
+import { ClientFilterFields, ClientsDesktop, NO_CLIENT_FILTERS, type ClientFilters } from "./clientsDesktop";
 import { ClientPhoneRow } from "./clientPhoneRow";
-import { Box2, Box3, Box4, Box5, ClientsSearchInput, Grid, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledUserIcon, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger, PhoneChips } from "./clientsPage.styled";
+import { Box2, Box3, Box4, Box5, ClientsSearchInput, Row, Row2, Row3, Stack, StyledBuilding2Icon, StyledUserIcon, Text2, Text3, Text4, Text5, PhoneChips } from "./clientsPage.styled";
 
 const ClientModal = lazyModal(() => import("@/components/clientModal").then((m) => m.ClientModal));
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
@@ -52,10 +49,10 @@ export function ClientsPage() {
 
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [hasDues, setHasDues] = useState(false);
-  const [partyKind, setPartyKind] = useState("");
-  // Phone only: the "Inactive" segment.
-  const [inactiveOnly, setInactiveOnly] = useState(false);
+  const [filters, setFilters] = useState<ClientFilters>(NO_CLIENT_FILTERS);
+  const { show, partyKind, clientType } = filters;
+  const hasDues = show === "owes";
+  const inactiveOnly = show === "inactive";
   const isMobile = useIsMobile();
 
   // The phone Search screen opens a list with ?search=… already typed.
@@ -80,12 +77,16 @@ export function ClientsPage() {
   if (debouncedSearch) params.set("search", debouncedSearch);
   if (hasDues) params.set("has_dues", "true");
   if (partyKind) params.set("party_kind", partyKind);
+  if (clientType) params.set("client_type", clientType);
   if (inactiveOnly) params.set("is_active", "false");
+  if (show === "settled") params.set("settled", "true");
+  // The one who owes the most is first on a wide screen; a phone lists by name.
+  if (!isMobile) params.set("sort", "owed");
 
   const list = useLoadData<{ data: Client[]; total: number; summary?: ClientSummary }>(
     authLoading ? null : `/api/clients?${params}`,
     // All / Owes money / Inactive: another one shows loading rows, not the old ones.
-    { fallbackError: "Failed to load clients", group: inactiveOnly ? "inactive" : hasDues ? "owes" : "all" },
+    { fallbackError: "Failed to load clients", group: show },
   );
   // The last answer stays on screen while a new search or page loads.
   const clients = list.data?.data ?? [];
@@ -109,23 +110,20 @@ export function ClientsPage() {
     };
   }, [searchQuery, debouncedSearch]);
 
-  const activeFilterCount = [partyKind, hasDues].filter(Boolean).length;
+  const activeFilterCount = [show !== "all", partyKind, clientType].filter(Boolean).length;
 
-  // What the drawer shows while it is open; nothing changes until Apply.
+  // What the pop-up shows while it is open; nothing changes until Show results.
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [draft, setDraft] = useState({ partyKind: "", hasDues: false });
+  const [draft, setDraft] = useState<ClientFilters>(NO_CLIENT_FILTERS);
 
-  const openFilters = () => {
-    setDraft({ partyKind, hasDues });
-    setFiltersOpen(true);
-  };
-
-  const applyFilters = (next: { partyKind: string; hasDues: boolean }) => {
-    setPartyKind(next.partyKind as typeof partyKind);
-    setHasDues(next.hasDues);
+  const applyFilters = (next: ClientFilters) => {
+    setFilters(next);
     setPage(1);
     setFiltersOpen(false);
   };
+
+  // A bill or payment recorded straight from the list, on a wide screen.
+  const [entry, setEntry] = useState<{ client: Client; kind: "BILL" | "PAYMENT" } | null>(null);
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -247,7 +245,60 @@ export function ClientsPage() {
     },
   ];
 
+  const openAdd = () => {
+    setClientToEdit(null);
+    setShowModal(true);
+  };
+
   if (authLoading) return <PageSkeleton variant="admin" />;
+
+  if (!isMobile) {
+    return (
+      <>
+        <ClientsDesktop
+          clients={clients}
+          total={total}
+          summary={summary}
+          loading={fetching}
+          error={error}
+          onRetry={reload}
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          filterCount={activeFilterCount}
+          onOpenFilters={() => {
+            setDraft(filters);
+            setFiltersOpen(true);
+          }}
+          onClearAll={() => {
+            clearSearch();
+            applyFilters(NO_CLIENT_FILTERS);
+          }}
+          onShowOwing={() => applyFilters({ ...filters, show: "owes" })}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+          canManage={canManage}
+          onAdd={openAdd}
+          onEdit={(client) => {
+            setClientToEdit(client);
+            setShowModal(true);
+          }}
+          onDelete={setDeleteTarget}
+          onEntry={(client, kind) => setEntry({ client, kind })}
+        />
+        <FilterDrawer open={filtersOpen} title="Filter clients" onClose={() => setFiltersOpen(false)} onApply={() => applyFilters(draft)} onClear={() => applyFilters(NO_CLIENT_FILTERS)}>
+          <ClientFilterFields value={draft} onChange={setDraft} />
+        </FilterDrawer>
+        <ClientModal isOpen={showModal} clientToEdit={clientToEdit} onClose={() => setShowModal(false)} onSuccess={reload} />
+        {entry && <LedgerEntryForm client={entry.client} balance={entry.client.balance} kind={entry.kind} onClose={() => setEntry(null)} onSaved={reload} />}
+        {deleteTarget && <ClientDeleteDesktop client={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={reload} onChanged={reload} />}
+      </>
+    );
+  }
 
   if (error && clients.length === 0) {
     return (
@@ -263,18 +314,15 @@ export function ClientsPage() {
         primaryAction={
           canManage
             ? {
-                label: isMobile ? "Add" : "Add Client",
+                label: "Add",
                 testId: "clients-add-btn",
-                onClick: () => {
-                  setClientToEdit(null);
-                  setShowModal(true);
-                },
+                onClick: openAdd,
               }
             : undefined
         }
       />
 
-      {isMobile && (summary || fetching) && (
+      {(summary || fetching) && (
         <SummaryCard
           testId="clients-summary"
           loading={fetching}
@@ -288,81 +336,13 @@ export function ClientsPage() {
         />
       )}
 
-      {!isMobile && (summary || fetching) && (
-        <Grid data-testid="clients-summary">
-          <StatCard
-            title="Total Clients"
-            loading={fetching}
-            value={summary?.totalClients}
-            icon={<Building2Icon size={18} />}
-          />
-          <StatCard
-            title="Total Outstanding"
-            loading={fetching}
-            value={<Money value={summary?.totalOutstanding ?? 0} />}
-            icon={<HandCoinsIcon size={18} />}
-            tone={summary && summary.totalOutstanding > 0 ? "critical" : "neutral"}
-            onClick={
-              summary && summary.totalOutstanding > 0
-                ? () => {
-                    setHasDues(true);
-                    setPage(1);
-                  }
-                : undefined
-            }
-          />
-          <StatCard
-            title="Clients with Dues"
-            loading={fetching}
-            value={summary?.clientsWithDues}
-            icon={<AlertTriangleIcon size={18} />}
-          />
-          <StatCard
-            title="Advance Held"
-            loading={fetching}
-            value={<Money value={summary?.totalAdvance ?? 0} />}
-            icon={<CheckCircleIcon size={18} />}
-            tone="positive"
-          />
-        </Grid>
-      )}
-
-      <FilterDrawer
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        onApply={() => applyFilters(draft)}
-        onClear={() => applyFilters({ partyKind: "", hasDues: false })}
-      >
-        <FormField label="Client type" htmlFor="client-filter-kind">
-          <Select
-            value={draft.partyKind || "all"}
-            onValueChange={(v) => setDraft((prev) => ({ ...prev, partyKind: v === "all" ? "" : v }))}
-          >
-            <DrawerSelectTrigger id="client-filter-kind">
-              <SelectValue />
-            </DrawerSelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All clients</SelectItem>
-              <SelectItem value="COMPANY">Companies</SelectItem>
-              <SelectItem value="INDIVIDUAL">Individuals</SelectItem>
-            </SelectContent>
-          </Select>
-        </FormField>
-        <Checkbox
-          checked={draft.hasDues}
-          onCheckedChange={(owes) => setDraft((prev) => ({ ...prev, hasDues: owes }))}
-        >
-          Owes money
-        </Checkbox>
-      </FilterDrawer>
-
       <Box3 className="ss-panel">
         <PhoneSearch label="Search clients" active={searchQuery !== ""} onCancel={clearSearch}>
           <Row3>
             <Box4>
               <ClientsSearchInput
                 data-testid="clients-search-input"
-                placeholder={isMobile ? "Search client or GST" : "Search by name, location or GST..."}
+                placeholder={"Search client or GST"}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 icon={<SearchIcon size={16} />}
@@ -371,36 +351,24 @@ export function ClientsPage() {
                 onClear={clearSearch}
               />
             </Box4>
-
-            {!isMobile && <ToolbarActions>
-              {activeFilterCount > 0 && (
-                <Button variant="ghost" size="sm" onClick={() => applyFilters({ partyKind: "", hasDues: false })}>
-                  Clear all
-                </Button>
-              )}
-              <FilterButton onClick={openFilters} showLabel="desktop" count={activeFilterCount} />
-            </ToolbarActions>}
           </Row3>
         </PhoneSearch>
-        {isMobile && (
-          <PhoneChips>
-          <FilterChips
-            label="Show"
-            testIdPrefix="clients-show"
-            value={inactiveOnly ? "inactive" : hasDues ? "owes" : "all"}
-            onChange={(key) => {
-              setHasDues(key === "owes");
-              setInactiveOnly(key === "inactive");
-              setPage(1);
-            }}
-            items={[
-              { key: "all", label: "All", count: summary?.totalClients },
-              { key: "owes", label: "Owes money", count: summary?.clientsWithDues },
-              { key: "inactive", label: "Not active", count: summary ? summary.totalClients - summary.activeClients : undefined },
-            ]}
-          />
-          </PhoneChips>
-        )}
+        <PhoneChips>
+        <FilterChips
+          label="Show"
+          testIdPrefix="clients-show"
+          value={inactiveOnly ? "inactive" : hasDues ? "owes" : "all"}
+          onChange={(key) => {
+            setFilters({ ...NO_CLIENT_FILTERS, show: key as ClientFilters["show"] });
+            setPage(1);
+          }}
+          items={[
+            { key: "all", label: "All", count: summary?.totalClients },
+            { key: "owes", label: "Owes money", count: summary?.clientsWithDues },
+            { key: "inactive", label: "Not active", count: summary ? summary.totalClients - summary.activeClients : undefined },
+          ]}
+        />
+        </PhoneChips>
 
         <Box5>
           {!fetching && clients.length === 0 ? (
@@ -421,14 +389,11 @@ export function ClientsPage() {
               onAction={
                 debouncedSearch || hasDues
                   ? () => {
-                      setHasDues(false);
+                      setFilters(NO_CLIENT_FILTERS);
                       clearSearch();
                     }
                   : canManage
-                    ? () => {
-                        setClientToEdit(null);
-                        setShowModal(true);
-                      }
+                    ? openAdd
                     : undefined
               }
               icon={Building2Icon}

@@ -21,3 +21,5 @@ export interface SessionUser {
 export interface SessionsPageProps {
   className?: string;
 }
+
+export type SessionAction = "ban" | "unban" | "revoke" | "resetPassword";

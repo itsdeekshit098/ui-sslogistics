@@ -31,3 +31,18 @@ export function applyLoanField<T extends LoanDateTerms, K extends keyof T>(
   }
   return next;
 }
+
+/** What the EMIs come to, beside the form. `short` when they do not even cover the loan. */
+export function loanSums(principal: number | null, emi: number | null, howMany: number | null): { total: number | null; extra: number | null; short: boolean } {
+  if (!emi || !howMany || emi <= 0 || howMany <= 0) return { total: null, extra: null, short: false };
+  const total = Math.round(emi * howMany * 100) / 100;
+  if (!principal || principal <= 0) return { total, extra: null, short: false };
+  const short = total < principal;
+  return { total, extra: short ? null : Math.round((total - principal) * 100) / 100, short };
+}
+
+/** "More details" starts open when the loan already has something in it. */
+export function moreDetailsOpen(loan?: Partial<Record<"loan_number" | "interest_rate" | "processing_fee" | "disbursed_amount" | "outstanding_override" | "collateral_description" | "notes", unknown>> | null): boolean {
+  if (!loan) return false;
+  return [loan.loan_number, loan.interest_rate, loan.processing_fee, loan.disbursed_amount, loan.outstanding_override, loan.collateral_description, loan.notes].some((v) => v != null && v !== "");
+}

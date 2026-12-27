@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { phone, phoneType } from "../../tokens/tokens";
-import { phoneText, tapArea } from "../../styles/mixins";
+import { desktop, desktopType, phone, phoneType, space } from "../../tokens/tokens";
+import { colorTransition, desktopText, onDesktop, onHover, phoneText, tapArea } from "../../styles/mixins";
 
 export const Row = styled.div`
   @layer ui {
@@ -15,6 +15,14 @@ export const Row = styled.div`
       display: none;
     }
   }
+
+  /* Desktop: chips wrap onto a second line; nothing scrolls sideways. */
+  ${onDesktop(css`
+    flex-wrap: wrap;
+    overflow: visible;
+    margin-inline: 0;
+    padding-inline: 0;
+  `)}
 `;
 
 export const Chip = styled.button<{ $on: boolean }>`
@@ -55,5 +63,46 @@ export const Chip = styled.button<{ $on: boolean }>`
       outline: 2px solid var(--ring);
       outline-offset: 2px;
     }
+  }
+
+  /* Desktop: a 36px box with a firm edge; the picked one is tinted blue. */
+  ${(p) =>
+    onDesktop(css`
+      height: ${desktop.chip};
+      padding-inline: ${space[3]};
+      border-radius: ${desktop.radiusControl};
+      ${desktopText(desktopType.strong)}
+      ${colorTransition}
+      &,
+      &:is(.dark *) {
+        border-color: ${p.$on ? "var(--primary)" : desktop.lineStrong};
+        background-color: ${p.$on ? desktop.selected : desktop.raised};
+        color: ${p.$on ? desktop.selectedForeground : desktop.neutralForeground};
+      }
+      ${onHover(css`
+        &:not(:disabled) {
+          border-color: var(--primary);
+        }
+      `)}
+      &:focus-visible {
+        outline: 3px solid ${desktop.selectedRing};
+        outline-offset: 1px;
+      }
+    `)}
+`;
+
+/** The name and its count, from 768px. */
+export const Words = styled.span`
+  @layer ui {
+    display: inline-flex;
+    gap: 0.4375rem;
+  }
+`;
+
+/** The number after the name, lighter than it. */
+export const Count = styled.span`
+  @layer ui {
+    font-weight: 500;
+    opacity: 0.78;
   }
 `;

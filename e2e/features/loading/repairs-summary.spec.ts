@@ -3,6 +3,9 @@ import { installSmokeMocks } from "../../fixtures/smoke.fixtures";
 import { successfulJson } from "../../fixtures/mockEnvelope";
 
 /** The summary cards are on screen while the totals load, with placeholders for the figures. */
+/** One in each of the three desktop tiles, where the figure goes. */
+const SKELETONS = 3;
+
 for (const [screen, viewport] of [
   ["desktop", { width: 1280, height: 800 }],
   ["phone", { width: 390, height: 844 }],
@@ -20,8 +23,8 @@ for (const [screen, viewport] of [
     await page.goto("/admin/repair-records");
     const cards = page.getByTestId("repair-records-summary");
     // A phone shows the navy card: what was spent, then open, fixed and all repairs; a desktop three tiles.
-    await expect(cards.getByText(screen === "phone" ? "Spent" : "Total Cost")).toBeVisible();
-    await expect(cards.locator('[data-ui="skeleton"]')).toHaveCount(screen === "phone" ? 4 : 6);
+    await expect(cards.getByText(screen === "phone" ? "Spent" : "Spent on repairs")).toBeVisible();
+    await expect(cards.locator('[data-ui="skeleton"]')).toHaveCount(screen === "phone" ? 4 : SKELETONS);
 
     await expect.poll(() => held.length).toBe(1);
     await held[0].fulfill({
@@ -50,7 +53,7 @@ for (const [screen, viewport] of [
 
     // Another page: the totals aren't asked for again, but the cards load with the list.
     await page.getByRole("button", { name: "Next page" }).click();
-    await expect(cards.locator('[data-ui="skeleton"]')).toHaveCount(6);
+    await expect(cards.locator('[data-ui="skeleton"]')).toHaveCount(SKELETONS);
 
     await expect.poll(() => held.length).toBe(2);
     await held[1].fulfill({

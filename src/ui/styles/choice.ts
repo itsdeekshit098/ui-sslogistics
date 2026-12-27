@@ -1,6 +1,6 @@
-import styled from "styled-components";
-import { color, space } from "../tokens/tokens";
-import { text } from "./mixins";
+import styled, { css } from "styled-components";
+import { color, desktopType, space } from "../tokens/tokens";
+import { desktopText, onDesktop, text } from "./mixins";
 
 /* Shared by Checkbox, Radio and their groups: hint and error lines, headings. */
 
@@ -18,6 +18,10 @@ export const Note = styled.span<{ $error: boolean }>`
     ${text("xs")}
     color: ${(p) => (p.$error ? color.destructive : color.mutedForeground)};
   }
+
+  ${onDesktop(css`
+    ${desktopText(desktopType.small)}
+  `)}
 `;
 
 export const HiddenText = styled.span`

@@ -1,4 +1,4 @@
-import { prepareUpload } from "@/lib/prepareUpload";
+import { SHRINK_OVER_BYTES, prepareUpload } from "@/lib/prepareUpload";
 import { useState } from "react";
 import { DatePicker } from "@ui/components/datePicker";
 import { todayInIndia } from "@/lib/dateOnly";
@@ -13,22 +13,21 @@ import { FormField } from "@ui/components/formField";
 import { ListRow } from "@ui/mobile/listRow";
 import { CameraIcon, EyeIcon, FileTextIcon, UploadCloudIcon } from "@ui/icons";
 import { formatDate } from "@/lib/format";
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
-import { Trash2Icon } from "@ui/icons";
+import { plateText, spacedPlate } from "@ui/utils/spacedPlate";
 import { DocumentModalProps } from "./documentModal.types";
 import { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
-import { Skeleton } from "@ui/components/skeleton";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { DocumentPreviewModal, vehicleDocumentUrl } from "@/components/documentPreviewModal";
 import { PhoneDownloadLink } from "@/components/phoneViewerHead";
-import { Box } from "@ui/components/box";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { getVehicleTypeLabel } from "@/components/vehiclesPage/vehiclesPage.utils";
 import { paperWhen } from "@/components/vehicleDetailPage/vehicleDetailPhone.utils";
+import { OnePaperDesktop } from "./onePaperDesktop";
+import { PapersDesktop } from "./papersDesktop";
 import { PapersPhone } from "./papersPhone";
 import { deletePaperWords } from "./papersPhone.utils";
 import { Text } from "@ui/components/text";
-import { Box2, Box3, Box4, ComponentsDocumentModalDocumentModalButton1, ComponentsDocumentModalDocumentModalButton2, Grid, Paragraph2, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, StyledFileInput, StyledModalContent, StyledUploadCloudIcon, Text2, StyledEyeIcon, UploadChoices, UploadChoice, DateGrid, DeleteButton, FileHead, FileTile, FileKind, FileText, FileTitle, FileLine, FileButtons, CardHeading } from "./documentModal.styled";
+import { Paragraph2, StyledFileInput, UploadChoices, UploadChoice, DateGrid, DeleteButton, FileHead, FileTile, FileKind, FileText, FileTitle, FileLine, FileButtons, CardHeading } from "./documentModal.styled";
 
 interface DocumentApiResponse {
   error?: string;
@@ -93,8 +92,8 @@ export function DocumentModal({
 
   // The dated papers come first and RC last: its card is shorter, with no dates under it.
   const docTypes = [
-    ...DATED_PAPERS.map((p) => ({ key: p.url as string, ...DOC_WORDS[p.key], dateFields: { start: p.start, end: p.end }, status: p.status })),
-    { key: "rc_url", label: "Registration (RC)", short: "RC", dateFields: undefined, status: undefined },
+    ...DATED_PAPERS.map((p) => ({ key: p.url as string, name: p.name as string, ...DOC_WORDS[p.key], dateFields: { start: p.start, end: p.end }, status: p.status })),
+    { key: "rc_url", name: "RC", label: "Registration (RC)", short: "RC", dateFields: undefined, status: undefined },
   ];
 
   const handleDateChange = async (field: string, value: string) => {
@@ -153,8 +152,14 @@ export function DocumentModal({
     );
     const file = await prepareUpload(e.target.files[0]);
 
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setErrorMsg(`Upload failed: "${file.name}" exceeds the 10 MB limit`);
+    // The host refuses a bigger request, so say so before sending. A photo was made smaller just above.
+    const limit = isMobile ? MAX_UPLOAD_BYTES : SHRINK_OVER_BYTES;
+    if (file.size > limit) {
+      setErrorMsg(
+        isMobile
+          ? `Upload failed: "${file.name}" exceeds the 10 MB limit`
+          : `“${file.name}” is ${(file.size / 1024 / 1024).toFixed(1)} MB. A PDF can be up to 4 MB. Save it smaller, or add a photo of the paper.`,
+      );
       input.value = "";
       setLoadingFields((prev) => prev.filter((key) => key !== documentType));
       return;
@@ -279,7 +284,7 @@ export function DocumentModal({
       />
   );
 
-  const singleKey = only ?? (isMobile ? picked : null);
+  const singleKey = only ?? picked;
   const single = singleKey ? docTypes.find((d) => d.key === singleKey) : undefined;
   // Opened from the Papers sheet, × goes back to it rather than closing both.
   const closeSingle = only ? onClose : () => setPicked(null);
@@ -315,6 +320,37 @@ export function DocumentModal({
         ))}
       </DateGrid>
     );
+
+    const preview = previewFile && (
+      <DocumentPreviewModal isOpen onClose={() => setPreviewFile(null)} filePath={previewFile.path} label={previewFile.label} />
+    );
+    if (!isMobile)
+      return (
+        <>
+          <OnePaperDesktop
+            open={isOpen}
+            title={single.label}
+            name={single.name}
+            short={single.short}
+            plate={plateText(localVehicle.vehicle_number)}
+            filePath={filePath}
+            start={single.dateFields ? dateValue(single.dateFields.start) : null}
+            end={end}
+            dated={Boolean(single.dateFields)}
+            status={status ?? null}
+            renew={renewing}
+            busy={isLoading}
+            error={errorMsg}
+            onDate={(which, value) => single.dateFields && void handleDateChange(single.dateFields[which], value ?? "")}
+            onFile={(e) => void handleUpload(e, single.key)}
+            onView={() => filePath && handleView(filePath, single.label)}
+            onDelete={() => filePath && setDeleteDocTarget({ key: single.key, filePath })}
+            onClose={closeSingle}
+          />
+          {deleteConfirm}
+          {preview}
+        </>
+      );
 
     return (
       <Modal open={isOpen} onOpenChange={closeSingle}>
@@ -507,153 +543,17 @@ export function DocumentModal({
   }
 
   return (
-    <Modal open={isOpen} onOpenChange={onClose}>
-      <StyledModalContent>
-        <Box2 className="scrollbar-custom">
-          <ModalHeader>
-            <ModalTitle>Document Management</ModalTitle>
-            <ModalDescription>
-              Documents for {localVehicle.vehicle_number} |{" "}
-              {localVehicle.company} {localVehicle.model}
-            </ModalDescription>
-          </ModalHeader>
-
-          {errorMsg && (
-            <Row2>
-              <Text>{errorMsg}</Text>
-              <StyledButton
-                variant="ghost"
-                size="icon"
-                onClick={() => setErrorMsg(null)}
-              >
-                &times;
-              </StyledButton>
-            </Row2>
-          )}
-
-          <Grid>
-            {docTypes.map((doc) => {
-              const filePath = localVehicle[doc.key as keyof Vehicle] as
-                | string
-                | undefined;
-              const isLoading = loadingFields.includes(doc.key);
-
-              return (
-                <Stack key={doc.key}>
-                  <Box>
-                    <Row3 level={4}>{doc.label}</Row3>
-                  </Box>
-
-                  {isLoading ? (
-                    <Box3>
-                      <Skeleton width="100%" height="100%" borderRadius="8px" />
-                    </Box3>
-                  ) : filePath ? (
-                    <Row4>
-                      <ComponentsDocumentModalDocumentModalButton1
-                        data-testid="components-documentModal-documentModal-button-1"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleView(filePath, doc.label)}
-                      >
-                        <StyledEyeIcon size={16} />
-                        View
-                      </ComponentsDocumentModalDocumentModalButton1>
-                      <ComponentsDocumentModalDocumentModalButton2
-                        data-testid="components-documentModal-documentModal-button-2"
-                        variant="outline"
-                        size="icon"
-                        aria-label={`Delete ${doc.label}`}
-                        title={`Delete ${doc.label}`}
-                        onClick={() =>
-                          setDeleteDocTarget({ key: doc.key, filePath })
-                        }
-                        disabled={isLoading}
-                      >
-                        <Trash2Icon size={16} />
-                      </ComponentsDocumentModalDocumentModalButton2>
-                    </Row4>
-                  ) : (
-                    <Box>
-                      <Stack2>
-                        <StyledFileInput
-                          accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif"
-                          onChange={(e) => handleUpload(e, doc.key)}
-                          disabled={isLoading}
-                        />
-                        <StyledUploadCloudIcon size={20} />
-                        <Text2>
-                          Upload Document
-                        </Text2>
-                      </Stack2>
-                    </Box>
-                  )}
-
-                  {doc.dateFields && (
-                    <Stack3>
-                      <Row5>
-                        <Box4 forwardedAs="label">Start</Box4>
-                        <DatePicker
-                          aria-label={`${doc.label} start date`}
-                          value={
-                            (localVehicle[
-                              doc.dateFields.start as keyof Vehicle
-                            ] as string | undefined) ?? null
-                          }
-                          disabled={!filePath}
-                          today={todayInIndia()}
-                          min={MIN_DATE}
-                          max={MAX_DATE}
-                          clearable
-                          onValueChange={(value) =>
-                            handleDateChange(doc.dateFields!.start, value ?? "")
-                          }
-                        />
-                      </Row5>
-                      <Row5>
-                        <Box4 forwardedAs="label">End</Box4>
-                        <DatePicker
-                          aria-label={`${doc.label} end date`}
-                          value={
-                            (localVehicle[
-                              doc.dateFields.end as keyof Vehicle
-                            ] as string | undefined) ?? null
-                          }
-                          disabled={!filePath}
-                          today={todayInIndia()}
-                          min={MIN_DATE}
-                          max={MAX_DATE}
-                          clearable
-                          onValueChange={(value) =>
-                            handleDateChange(doc.dateFields!.end, value ?? "")
-                          }
-                        />
-                      </Row5>
-                      {!filePath && (
-                        <Paragraph2>
-                          Upload the document to set validity dates.
-                        </Paragraph2>
-                      )}
-                    </Stack3>
-                  )}
-                </Stack>
-              );
-            })}
-          </Grid>
-        </Box2>
-      </StyledModalContent>
-
-{deleteConfirm}
-
-      {/* In-app document preview — renders via server-side proxy, never exposes Supabase URLs */}
-      {previewFile && (
-        <DocumentPreviewModal
-          isOpen={!!previewFile}
-          onClose={() => setPreviewFile(null)}
-          filePath={previewFile.path}
-          label={previewFile.label}
-        />
-      )}
-    </Modal>
+    <>
+      <PapersDesktop
+        open={isOpen}
+        vehicle={localVehicle}
+        today={todayInIndia()}
+        error={errorMsg}
+        onOpen={setPicked}
+        onClose={onClose}
+      />
+      {deleteConfirm}
+      {previewFile && <DocumentPreviewModal isOpen onClose={() => setPreviewFile(null)} filePath={previewFile.path} label={previewFile.label} />}
+    </>
   );
 }

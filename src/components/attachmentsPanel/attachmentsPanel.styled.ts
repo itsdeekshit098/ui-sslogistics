@@ -592,3 +592,62 @@ export const Hint = styled(Paragraph)`
   font-size: 0.75rem;
   color: var(--muted-foreground);
 `;
+
+/* A named place for a photo, on a desktop. */
+export const PlaceTile = styled(Box)<{ $busy: boolean }>`
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 8rem;
+  border: 1.5px dashed var(--input);
+  border-radius: var(--d-radius-box);
+  background-color: var(--d-foot);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--d-selected-foreground);
+  opacity: ${(p) => (p.$busy ? 0.6 : 1)};
+  &:hover {
+    border-color: var(--primary);
+  }
+  &:focus-within {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+`;
+
+/** Adds a paper to a list, from 768px: a wide box to click. */
+export const AddPaper = styled(PlaceTile)`
+  flex-direction: column;
+  gap: 0.25rem;
+  min-height: 0;
+  padding: 1.25rem 1rem;
+  text-align: center;
+`;
+
+export const AddPaperText = styled(Text)`
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--muted-foreground);
+`;
+
+export const PlaceInput = styled(FileInput)`
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+`;
+
+export const PlaceName = styled(Text)`
+  position: absolute;
+  left: 0.5rem;
+  bottom: 0.5rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: var(--radius);
+  background-color: var(--card);
+  font-size: 0.8125rem;
+  font-weight: 600;
+`;

@@ -1,9 +1,9 @@
 import styled, { css } from "styled-components";
-import { color, fontSize, fontWeight, mix, phoneType, radius, space } from "../../tokens/tokens";
+import { color, desktop, desktopType, fontSize, fontWeight, mix, phoneType, radius, space } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
-import { locked, phoneText } from "../../styles/mixins";
+import { desktopText, locked, phoneText } from "../../styles/mixins";
 import { Button } from "../../components/button";
-import { ModalContent } from "../../components/modal";
+import { ModalBody, ModalContent } from "../../components/modal";
 import { Spinner } from "../../components/spinner";
 import { SectionCard } from "../../mobile/sectionCard";
 import { Trash2Icon } from "../../icons";
@@ -130,5 +130,63 @@ export const WhatHappens = styled.p`
 export const KeepButton = styled(ActionButton)`
   && {
     flex: 0.7 1 0;
+  }
+`;
+
+// ── From 768px ──
+
+export const DesktopContent = styled(ModalContent)`
+  ${locked(css`
+    max-width: 480px;
+  `)}
+`;
+
+export const DesktopBody = styled(ModalBody)`
+  @layer ui {
+    display: flex;
+    flex-direction: column;
+    gap: ${space[4]};
+  }
+`;
+
+/** What the action touches: who, when, how much. */
+export const Facts = styled.dl`
+  @layer ui {
+    display: flex;
+    flex-direction: column;
+    gap: ${space[2]};
+    margin: 0;
+    padding: ${space[3.5]} ${space[4]};
+    border: 1px solid ${color.border};
+    border-radius: ${desktop.radiusBox};
+  }
+`;
+
+export const Fact = styled.div`
+  @layer ui {
+    display: flex;
+    justify-content: space-between;
+    gap: ${space[4]};
+    ${desktopText(desktopType.body)}
+    & > dt {
+      flex-shrink: 0;
+      color: ${color.mutedForeground};
+    }
+    & > dd {
+      margin: 0;
+      min-width: 0;
+      font-weight: ${fontWeight.semibold};
+      text-align: right;
+      overflow-wrap: anywhere;
+    }
+  }
+`;
+
+export const DesktopText = styled.p<{ $quiet?: boolean }>`
+  @layer ui {
+    margin: 0;
+    ${desktopText(desktopType.body)}
+    color: ${(p) => (p.$quiet ? color.mutedForeground : color.foreground)};
+    overflow-wrap: anywhere;
   }
 `;

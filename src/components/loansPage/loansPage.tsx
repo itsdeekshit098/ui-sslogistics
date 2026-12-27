@@ -1,102 +1,64 @@
 "use client";
 
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
-import { loanKindLine } from "./loanPhoneRow.utils";
-import { deleteWords } from "@/lib/confirmWords";
+import { plateText } from "@ui/utils/spacedPlate";
+import { TruncatedText } from "@ui/components/truncatedText";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { PhoneBarButton } from "@ui/components/floatingActionButton";
 import { labelFromCode } from "@/lib/format";
 import { entitiesList, lendersList } from "@/store/lists";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
-import { TruncatedText } from "@ui/components/truncatedText";
-import { useOptionalToast } from "@ui/components/toast";
-import { PeriodStepper } from "@ui/patterns/periodStepper";
 import React, { useEffect, useRef, useState } from "react";
-import { useChangeData } from "@/hooks/useChangeData";
 import { useLoadData } from "@/hooks/useLoadData";
 import { usePrefetchRoutes } from "@/hooks/usePrefetchRoutes";
 import { lazyModal } from "@/lib/lazyModal";
 import { useRouter, useSearchParams } from "next/navigation";
-import { CheckCircleIcon, PencilIcon, Trash2Icon, LandmarkIcon, AlertTriangleIcon, CalendarIcon, FileTextIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
+import { CheckCircleIcon, PencilIcon, Trash2Icon, LandmarkIcon, FileTextIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
-import { Badge } from "@ui/components/badge";
-import { MonthPicker } from "@ui/components/monthPicker";
 import { todayInIndia } from "@/lib/dateOnly";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { Tabs, tabPanelProps } from "@ui/components/tabs";
+import { tabPanelProps } from "@ui/components/tabs";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { SummaryCard } from "@ui/mobile/summaryCard";
 import { ListRow } from "@ui/mobile/listRow";
 import { SectionCard } from "@ui/mobile/sectionCard";
-import { StatCard } from "@ui/patterns/statCard";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { Money } from "@ui/components/money";
 import { FormField } from "@ui/components/formField";
 import { Checkbox } from "@ui/components/checkbox";
-import { Button } from "@ui/components/button";
-import { FilterButton } from "@ui/patterns/filterButton";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { Pagination } from "@ui/components/pagination";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
-import { Skeleton } from "@ui/components/skeleton";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { ListTable } from "@ui/patterns/enterpriseTable";
 import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
+import { LoanDeleteModal } from "@/components/loanDeleteModal";
+import { BankLoans, LoansDesktop, PrivateLoans, type LoansTab as TabKey } from "./loansDesktop";
+import { emiName, loanTypeWords, overdueEmis, soonUrl } from "./loansDesktop.utils";
+import { FundingFiltersDesktop, LoanFiltersDesktop, NO_FUNDING_FILTERS, NO_LOAN_FILTERS, type FundingFilterValues, type LoanFilterDraft } from "./loansFiltersDesktop";
+import { EmiCalendarDesktop } from "./emiCalendarDesktop";
 import { LoanMobileCard } from "./loanMobileCard";
 import { FundingMobileCard } from "./fundingMobileCard";
 import { EmiCalendarPhone } from "./emiCalendarPhone";
 import type { Entity } from "@/components/entitiesPage/entitiesPage.types";
-import {
-  getLoanStatusLabel,
-  type CalendarDay,
-  type Funding,
-  type FundingDirection,
-  type Lender,
-  type Loan,
-  type LoanSummary,
-} from "./loansPage.types";
-import {
-  FUNDING_SORT_OPTIONS,
-  LOAN_SORT_OPTIONS,
-  installmentStatusVariant,
-  CLOSED_LOANS,
-  calendarUrl,
-  fundingsUrl,
-  loanStatusParam,
-  monthBounds,
-  progressPercent,
-  relativeDueLabel,
-  shiftMonth,
-  type FundingSortKey,
-  type LoanSortKey,
-} from "./loansPage.utils";
-import {
-  formatCurrency,
-  formatDate,
-  formatDateCompact,
-  formatMonth,
-} from "@/lib/format";
-import { Text } from "@ui/components/text";
-import { Box10, Box13, Box14, Box15, Box16, Box17, Box18, Box2, Box5, Box6, Box7, Box8, Box9, Grid, LoansSearchInput, Paragraph2, Row, Row2, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledList, StyledLookupSelect, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, FilterCombobox, StyledBox3, SkeletonInstallment, ToolbarActions, DrawerSelectTrigger } from "./loansPage.styled";
+import { type CalendarDay, type CalendarInstallment, type Funding, type FundingDirection, type Lender, type Loan, type LoanSummary } from "./loansPage.types";
+import { FUNDING_SORT_OPTIONS, LOAN_SORT_OPTIONS, CLOSED_LOANS, calendarUrl, fundingsUrl, loanStatusParam, monthBounds, shiftMonth, type FundingSortKey, type LoanSortKey } from "./loansPage.utils";
+import { formatMonth } from "@/lib/format";
+import { Box10, Box5, Box6, Box7, Box8, Box9, LoansSearchInput, Row2, Stack, Text2, Text3, StyledLookupSelect, FilterCombobox, DrawerSelectTrigger } from "./loansPage.styled";
 
 const LoanModal = lazyModal(() => import("@/components/loanModal").then((m) => m.LoanModal));
 const FundingModal = lazyModal(() => import("@/components/fundingModal").then((m) => m.FundingModal));
-const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
+const LoanPayForm = lazyModal(() => import("@/components/loanDetailPage/loanPayForm").then((m) => m.LoanPayForm));
+const FundingEntryForm = lazyModal(() => import("@/components/fundingDetailPage/fundingForms").then((m) => m.FundingEntryForm));
 const LoanAttachmentsModal = lazyModal(() => import("@/components/loanAttachmentsModal").then((m) => m.LoanAttachmentsModal));
 
-type TabKey = "loans" | "fundings" | "lent" | "calendar";
+function tabFromLink(value: string | null | undefined): TabKey | null {
+  return value === "loans" || value === "fundings" || value === "lent" || value === "calendar" ? value : null;
+}
 
-const TABS = [
-  { key: "loans", label: "Loans" },
-  { key: "fundings", label: "Private Fundings" },
-  { key: "lent", label: "Lent Out" },
-  { key: "calendar", label: "EMI Calendar" },
-];
-
-/** The same tabs in words short enough to sit side by side at 390px. */
+/** Words short enough to sit side by side at 390px. */
 const PHONE_TABS = [
   { key: "loans", label: "Loans" },
   { key: "fundings", label: "Borrowed" },
@@ -104,39 +66,25 @@ const PHONE_TABS = [
   { key: "calendar", label: "Calendar" },
 ];
 
-interface LoanFilterDraft {
-  status: string;
-  overdueOnly: boolean;
-  loanType: string;
-  borrower: string;
-  lender: string;
-  sort: LoanSortKey;
+/** What the papers pop-up says under its title. */
+function papersLabel(loan: Loan, phone: boolean): string {
+  if (phone) return loan.loan_number ? `${labelFromCode(loan.loan_type)} · ${loan.loan_number}` : loan.loan_type;
+  return [loan.lenders?.name ?? loanTypeWords(loan.loan_type), loan.vehicles?.vehicle_number ? plateText(loan.vehicles.vehicle_number) : loan.loan_number].filter(Boolean).join(" · ");
 }
-
-const NO_LOAN_FILTERS: LoanFilterDraft = {
-  status: "",
-  overdueOnly: false,
-  loanType: "",
-  borrower: "",
-  lender: "",
-  sort: "ending_soon",
-};
-
-interface FundingFilterValues {
-  status: string;
-  funder: string;
-  sort: FundingSortKey;
-}
-
-const NO_FUNDING_FILTERS: FundingFilterValues = { status: "", funder: "", sort: "newest" };
 
 export function LoansPage() {
-  const { toast } = useOptionalToast();
   const router = useRouter();
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
 
-  const [activeTab, setActiveTab] = useState<TabKey>("loans");
+  // A link can open one tab (`?tab=calendar`, from Add and Home), also when this page is already open.
+  const linkedTab = tabFromLink(useSearchParams()?.get("tab"));
+  const [activeTab, setActiveTab] = useState<TabKey>(linkedTab ?? "loans");
+  const [seenLink, setSeenLink] = useState(linkedTab);
+  if (seenLink !== linkedTab) {
+    setSeenLink(linkedTab);
+    if (linkedTab) setActiveTab(linkedTab);
+  }
   const [loanFiltersOpen, setLoanFiltersOpen] = useState(false);
 
   const [page, setPage] = useState(1);
@@ -176,8 +124,10 @@ export function LoansPage() {
   const [fundingModalDirection, setFundingModalDirection] =
     useState<FundingDirection>("BORROWED");
 
+  const today = todayInIndia();
+
   // Defaults to the current month, so the tab opens on something useful.
-  const [calendarMonth, setCalendarMonth] = useState(() => monthBounds(new Date(todayInIndia())).from);
+  const [calendarMonth, setCalendarMonth] = useState(() => monthBounds(new Date(today)).from);
 
   // The other three tabs load when visited rather than up front — most sessions
   // only look at the loans list. Sorting is server-side: principal, rate and
@@ -194,6 +144,16 @@ export function LoansPage() {
     activeTab === "calendar" ? calendarUrl(calendarMonth) : null,
     { fallbackError: "Failed to load calendar" },
   );
+  // Desktop: what is late and what comes next, whatever month is on screen; and the ended loans, once asked for.
+  const soon = useLoadData<{ days: CalendarDay[] }>(!authLoading && !isMobile && (activeTab === "loans" || activeTab === "calendar") ? soonUrl(today) : null, {
+    fallbackError: "Failed to load the EMI dates",
+  });
+  const [closedOpen, setClosedOpen] = useState(false);
+  const closedList = useLoadData<{ data: Loan[]; total: number }>(!isMobile && closedOpen && activeTab === "loans" ? `/api/loans?status=${CLOSED_LOANS}&page_size=50&sort=newest` : null, {
+    fallbackError: "Failed to load closed loans",
+  });
+  const [payEmi, setPayEmi] = useState<CalendarInstallment | null>(null);
+  const [payFunding, setPayFunding] = useState<Funding | null>(null);
   const fundings = fundingList.data?.data ?? [];
   const lentFundings = lentList.data?.data ?? [];
   const calendarDays = calendar.data?.days ?? [];
@@ -216,7 +176,6 @@ export function LoansPage() {
   const [showFundingModal, setShowFundingModal] = useState(false);
 
   const [deleteTarget, setDeleteTarget] = useState<Loan | null>(null);
-  const remove = useChangeData();
 
   const [attachmentsTarget, setAttachmentsTarget] = useState<Loan | null>(null);
 
@@ -227,7 +186,7 @@ export function LoansPage() {
     include_summary: "true",
     sort: loanSort,
   });
-  const statusParam = loanStatusParam(statusFilter, isMobile, debouncedSearch !== "");
+  const statusParam = loanStatusParam(statusFilter, debouncedSearch !== "");
   if (statusParam) loanParams.set("status", statusParam);
   if (overdueOnly) loanParams.set("overdue_only", "true");
   if (loanTypeFilter) loanParams.set("loan_type", loanTypeFilter);
@@ -255,6 +214,13 @@ export function LoansPage() {
           : [],
   );
   const { error, reload: reloadLoans } = loanList;
+  /** After a save: the list, and on desktop everything else on the page that counts EMIs. */
+  const refresh = () => {
+    reloadLoans();
+    if (soon.data || soon.error) soon.reload();
+    if (closedList.data || closedList.error) closedList.reload();
+    if (calendar.data) calendar.reload();
+  };
 
   // Debounce search — matches the pattern in clientsPage.tsx.
   useEffect(() => {
@@ -271,7 +237,7 @@ export function LoansPage() {
   const changeMonth = (delta: number) => setCalendarMonth(shiftMonth(calendarMonth, delta));
 
   // Each tab fails on its own; one tab's error never covers another.
-  const closedView = isMobile && statusFilter === CLOSED_LOANS;
+  const closedView = statusFilter === CLOSED_LOANS;
   const closedCount = summary?.closedLoans ?? 0;
   const showLoans = (status: string) => {
     setStatusFilter(status);
@@ -331,23 +297,17 @@ export function LoansPage() {
   const editFundingDraft = (change: Partial<FundingFilterValues>) =>
     setFundingDraft((prev) => ({ ...prev, ...change }));
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
-    const result = await remove.send(`/api/loans?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
-    if (!result.ok) return;
-    toast({ title: "Loan deleted", tone: "success" });
-    setDeleteTarget(null);
-    reloadLoans();
-  };
-
+  // The cards are drawn by `mobileCard`; a list still needs one column.
+  // A phone draws the row itself; this first column is the title of the row's action sheet.
   const loanColumns: ColumnDef<Loan>[] = [
-    // Lender, type and number in one column, so the money columns fit the screen.
     {
       key: "lender",
       header: "Loan",
       cell: (loan) => (
         <Stack>
-          <Text2><TruncatedText text={loan.lenders?.name ?? "—"} maxWidth="11rem" /></Text2>
+          <Text2>
+            <TruncatedText text={loan.lenders?.name ?? "—"} maxWidth="11rem" />
+          </Text2>
           <Text3>
             <TruncatedText
               text={[labelFromCode(loan.loan_type), loan.vehicles?.vehicle_number ?? loan.collateral_description, loan.loan_number].filter(Boolean).join(" · ")}
@@ -357,99 +317,8 @@ export function LoansPage() {
         </Stack>
       ),
     },
-    {
-      key: "borrower",
-      header: "In Whose Name",
-      cell: (loan) => (
-        <Stack>
-          <Text><TruncatedText text={loan.entities?.name ?? "—"} maxWidth="9rem" /></Text>
-          {loan.entities && (
-            <Text3>
-              {loan.entities.entity_kind === "FIRM" ? "Firm" : "Person"}
-            </Text3>
-          )}
-        </Stack>
-      ),
-    },
-    {
-      key: "emi_amount",
-      header: "EMI",
-      align: "right",
-      cell: (loan) => <Money value={loan.emi_amount} />,
-    },
-    {
-      key: "outstanding",
-      header: "Outstanding",
-      align: "right",
-      cell: (loan) => (
-        <Text4>
-          <Money value={loan.balance.outstanding} />
-        </Text4>
-      ),
-    },
-    {
-      key: "next_due",
-      header: "Next EMI",
-      cell: (loan) => {
-        if (!loan.balance.next_due_date) {
-          return <Text5>—</Text5>;
-        }
-        const isOverdue = loan.balance.overdue_count > 0;
-        return (
-          <Stack3>
-            <Text6 $isOverdue={Boolean(isOverdue)}>
-              {formatDateCompact(loan.balance.next_due_date)}
-            </Text6>
-            <Text7
-              $isOverdue={Boolean(isOverdue)}
-            >
-              {isOverdue
-                ? `${loan.balance.overdue_count} overdue`
-                : relativeDueLabel(loan.balance.next_due_date)}
-            </Text7>
-          </Stack3>
-        );
-      },
-    },
-    {
-      key: "progress",
-      header: "Paid",
-      cell: (loan) => {
-        const paid = loan.balance.installments_paid;
-        const pct = progressPercent(paid, loan.total_installments);
-        return (
-          <Stack2>
-            <Text3>
-              {paid} / {loan.total_installments}
-              {loan.balance.installments_left > 0 && ` - ${loan.balance.installments_left} rem`}
-            </Text3>
-            <Box2>
-              <StyledBox3 $width={`${pct}%`} />
-            </Box2>
-            {loan.status === "FORECLOSED" && loan.closed_on ? (
-              <Text3 title={formatDate(loan.closed_on)}>
-                closed {formatDateCompact(loan.closed_on)}
-              </Text3>
-            ) : loan.balance.final_due_date && (
-              <Text3 title={formatDate(loan.balance.final_due_date)}>
-                ends {formatDateCompact(loan.balance.final_due_date)}
-              </Text3>
-            )}
-          </Stack2>
-        );
-      },
-    },
-    {
-      key: "status",
-      header: "Status",
-      mobile: "trailing",
-      cell: (loan) => (
-        <Badge variant={loan.status === "ACTIVE" ? "secondary" : "outline"}>
-          {getLoanStatusLabel(loan.status)}
-        </Badge>
-      ),
-    },
   ];
+  const fundingColumns: ColumnDef<Funding>[] = [{ key: "name", header: "Name", cell: (funding) => funding.lenders?.name ?? funding.counterparty?.name ?? "—" }];
 
   const loanActions: RowAction<Loan>[] = [
     {
@@ -475,78 +344,6 @@ export function LoansPage() {
       variant: "danger",
       hidden: () => !canManage,
       onClick: (loan) => setDeleteTarget(loan),
-    },
-  ];
-
-  const buildFundingColumns = (direction: FundingDirection): ColumnDef<Funding>[] => [
-    {
-      key: "counterparty",
-      header: direction === "LENT" ? "Borrower" : "Funder",
-      cell: (funding) =>
-        direction === "LENT" ? (
-          <Text2><TruncatedText text={funding.counterparty?.name ?? "—"} maxWidth="14rem" /></Text2>
-        ) : (
-          <Stack>
-            <Text2><TruncatedText text={funding.lenders?.name ?? "—"} maxWidth="14rem" /></Text2>
-            {funding.borrower && (
-              <Text3>
-                <TruncatedText text={`for ${funding.borrower.name}`} maxWidth="14rem" />
-              </Text3>
-            )}
-          </Stack>
-        ),
-    },
-    {
-      key: "principal",
-      header: "Principal Outstanding",
-      align: "right",
-      cell: (funding) => <Money value={funding.computed?.principal_outstanding} />,
-    },
-    {
-      key: "rate",
-      header: "Rate",
-      cell: (funding) => {
-        const rate = funding.current_rate;
-        if (!rate) return <Text5>—</Text5>;
-        if (funding.interest_mode === "FIXED") {
-          return `${formatCurrency(rate.fixed_interest_amount)}/mo`;
-        }
-        return `${rate.roi}% ${rate.roi_basis === "ANNUAL" ? "p.a." : "p.m."}`;
-      },
-    },
-    {
-      key: "monthly",
-      header: "Monthly Interest",
-      align: "right",
-      cell: (funding) => <Money value={funding.computed?.monthly_interest} precise />,
-    },
-    {
-      key: "due",
-      header: "Interest Till Date",
-      align: "right",
-      cell: (funding) => {
-        const due = funding.computed?.interest_due ?? 0;
-        return (
-          <Text4>
-            <Money value={due} precise tone={due > 0 ? "negative" : "neutral"} />
-          </Text4>
-        );
-      },
-    },
-    {
-      key: "since",
-      header: "Since",
-      cell: (funding) => formatDate(funding.start_date),
-    },
-    {
-      key: "status",
-      header: "Status",
-      mobile: "trailing",
-      cell: (funding) => (
-        <Badge variant={funding.status === "OPEN" ? "secondary" : "outline"}>
-          {funding.status === "OPEN" ? "Open" : "Settled"}
-        </Badge>
-      ),
     },
   ];
 
@@ -620,22 +417,185 @@ export function LoansPage() {
         onClick={openFundingFilters}
         testId="fundings-filters-phone"
       />
-      {!isMobile && (
-        <Row2>
-          <ToolbarActions>
-            {fundingFilterCount > 0 && (
-              <Button variant="ghost" size="sm" onClick={clearFundingFilters}>
-                Clear all
-              </Button>
-            )}
-            <FilterButton onClick={openFundingFilters} showLabel="desktop" count={fundingFilterCount} />
-          </ToolbarActions>
-        </Row2>
-      )}
     </>
   );
 
   if (authLoading) return <PageSkeleton variant="admin" />;
+
+  const addNew = () => {
+    if (activeTab === "fundings" || activeTab === "lent") {
+      setFundingModalDirection(activeTab === "lent" ? "LENT" : "BORROWED");
+      setShowFundingModal(true);
+    } else {
+      setLoanToEdit(null);
+      setShowLoanModal(true);
+    }
+  };
+
+  const showOverdueOnly = () => {
+    setActiveTab("loans");
+    setOverdueOnly(true);
+    setPage(1);
+  };
+
+  const clearAll = () => {
+    setSearchQuery("");
+    setDebouncedSearch("");
+    clearFilters();
+  };
+
+  const overlays = (
+    <>
+      <LoanModal
+        isOpen={showLoanModal}
+        loanToEdit={loanToEdit}
+        onClose={() => setShowLoanModal(false)}
+        onSuccess={refresh}
+      />
+
+      <FundingModal
+        isOpen={showFundingModal}
+        direction={fundingModalDirection}
+        onClose={() => setShowFundingModal(false)}
+        onSuccess={() => {
+          (fundingModalDirection === "LENT" ? lentList : fundingList).reload();
+          reloadLoans();
+        }}
+      />
+
+      <LoanDeleteModal loan={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={refresh} />
+
+      {attachmentsTarget && (
+        <LoanAttachmentsModal
+          isOpen={!!attachmentsTarget}
+          onClose={() => setAttachmentsTarget(null)}
+          loanId={attachmentsTarget.id}
+          loanLabel={papersLabel(attachmentsTarget, isMobile)}
+          canManage={canManage}
+        />
+      )}
+      {payEmi && (
+        <LoanPayForm
+          loan={{ id: payEmi.loan_id, name: emiName(payEmi), detail: payEmi.loan?.vehicles?.vehicle_number ? plateText(payEmi.loan.vehicles.vehicle_number) : payEmi.loan?.loan_number }}
+          type="EMI"
+          installment={payEmi}
+          firstUnpaid={overdueEmis(soon.data?.days).find((e) => e.loan_id === payEmi.loan_id)?.installment_no ?? null}
+          onClose={() => setPayEmi(null)}
+          onSaved={refresh}
+        />
+      )}
+      {payFunding && (
+        <FundingEntryForm
+          funding={payFunding}
+          type="INTEREST_PAID"
+          onClose={() => setPayFunding(null)}
+          onSaved={() => (payFunding.direction === "LENT" ? lentList : fundingList).reload()}
+        />
+      )}
+    </>
+  );
+
+  if (!isMobile) {
+    const lent = activeTab === "lent";
+    const people = lent ? lentList : fundingList;
+    return (
+      <LoansDesktop tab={activeTab} onTab={setActiveTab} summary={summary} canManage={canManage} onAdd={addNew}>
+        {activeTab === "loans" ? (
+          <BankLoans
+            loans={loans}
+            total={total}
+            summary={summary}
+            today={today}
+            soon={{ days: soon.data?.days, error: soon.error }}
+            loading={fetching}
+            error={error}
+            onRetry={refresh}
+            search={searchQuery}
+            onSearch={setSearchQuery}
+            narrowed={loansFiltered}
+            activeOnly={statusParam === "ACTIVE"}
+            filterCount={activeFilterCount}
+            onFilters={openFilters}
+            onClearFilters={clearFilters}
+            onClearAll={clearAll}
+            onOverdueOnly={showOverdueOnly}
+            page={page}
+            pageSize={pageSize}
+            onPage={setPage}
+            onPageSize={(size) => {
+              setPageSize(size);
+              setPage(1);
+            }}
+            closed={{
+              open: closedOpen,
+              loans: closedList.data?.data ?? [],
+              total: closedList.data?.total ?? 0,
+              loading: closedList.loading || (!closedList.data && !closedList.error),
+              error: closedList.error,
+              onToggle: () => setClosedOpen(!closedOpen),
+              onRetry: closedList.reload,
+            }}
+            canManage={canManage}
+            onAdd={addNew}
+            onPay={setPayEmi}
+            onPapers={setAttachmentsTarget}
+            onEdit={(loan) => {
+              setLoanToEdit(loan);
+              setShowLoanModal(true);
+            }}
+            onDelete={setDeleteTarget}
+          />
+        ) : activeTab === "calendar" ? (
+          <EmiCalendarDesktop
+            month={calendarMonth}
+            today={today}
+            days={calendarDays}
+            totalDue={calendar.data?.total_due ?? null}
+            loading={calendarLoading}
+            error={calendar.error}
+            onRetry={calendar.reload}
+            onMonth={setCalendarMonth}
+            onShift={changeMonth}
+            soon={soon.data?.days}
+            overdueAmount={summary?.overdueAmount ?? null}
+            onPay={canManage ? setPayEmi : undefined}
+          />
+        ) : (
+          <PrivateLoans
+            key={activeTab}
+            direction={lent ? "LENT" : "BORROWED"}
+            fundings={lent ? lentFundings : fundings}
+            loading={lent ? lentLoading : fundingsLoading}
+            error={people.error}
+            onRetry={people.reload}
+            filterCount={fundingFilterCount}
+            onFilters={openFundingFilters}
+            onClearFilters={clearFundingFilters}
+            canManage={canManage}
+            onAdd={addNew}
+            onPay={setPayFunding}
+          />
+        )}
+        <LoanFiltersDesktop open={loanFiltersOpen} value={draft} onChange={editDraft} onClose={() => setLoanFiltersOpen(false)} onApply={() => applyFilters(draft)} onClear={clearFilters} />
+        <FundingFiltersDesktop
+          open={fundingFiltersOpen}
+          lent={lent}
+          value={fundingDraft}
+          onChange={editFundingDraft}
+          onClose={() => setFundingFiltersOpen(false)}
+          onApply={() => {
+            setTabFilters(fundingDraft);
+            setFundingFiltersOpen(false);
+          }}
+          onClear={() => {
+            clearFundingFilters();
+            setFundingFiltersOpen(false);
+          }}
+        />
+        {overlays}
+      </LoansDesktop>
+    );
+  }
 
   return (
     <Box5>
@@ -645,30 +605,16 @@ export function LoansPage() {
         primaryAction={
           canManage
             ? {
-                label: isMobile
-                  ? "Add"
-                  : activeTab === "lent"
-                    ? "Lend Money"
-                    : activeTab === "fundings"
-                      ? "Add Funding"
-                      : "New Loan",
+                label: "Add",
                 testId: "loans-primary-action-btn",
-                onClick: () => {
-                  if (activeTab === "fundings" || activeTab === "lent") {
-                    setFundingModalDirection(activeTab === "lent" ? "LENT" : "BORROWED");
-                    setShowFundingModal(true);
-                  } else {
-                    setLoanToEdit(null);
-                    setShowLoanModal(true);
-                  }
-                },
+                onClick: addNew,
               }
             : undefined
         }
       />
 
       {/* On a phone: what is left to repay, the month's EMIs, and a red line for what is overdue. The calendar has its own month total. */}
-      {isMobile && (summary || fetching) && activeTab !== "calendar" && (
+      {(summary || fetching) && activeTab !== "calendar" && (
         <SummaryCard
           testId="loans-summary"
           loading={fetching}
@@ -685,93 +631,20 @@ export function LoansPage() {
               </>
             ) : null
           }
-          onAlertClick={() => {
-            setActiveTab("loans");
-            setOverdueOnly(true);
-            setPage(1);
-          }}
+          onAlertClick={showOverdueOnly}
         />
-      )}
-
-      {!isMobile && (summary || fetching) && (
-        <Grid data-testid="loans-summary">
-          <StatCard
-            title={isMobile ? "Outstanding" : "Total Outstanding"}
-            loading={fetching}
-            value={<Money value={summary?.totalOutstanding ?? 0} />}
-            icon={<LandmarkIcon size={18} />}
-          />
-          <StatCard
-            title={isMobile ? "EMIs this month" : "Monthly EMI Outgo"}
-            loading={fetching}
-            value={<Money value={summary?.totalMonthlyEmi ?? 0} />}
-            icon={<CalendarIcon size={18} />}
-          />
-          {/* Four tiles on a phone: the count due this month is in the EMI calendar. */}
-          {!isMobile && (
-            <StatCard
-              title="Due This Month"
-              loading={fetching}
-              value={summary?.dueThisMonth}
-              icon={<CalendarIcon size={18} />}
-            />
-          )}
-          <StatCard
-            title="Overdue"
-            loading={fetching}
-            value={
-              summary && summary.overdueCount > 0 ? (
-                isMobile ? <Money value={summary.overdueAmount} /> : summary.overdueCount
-              ) : (
-                "None"
-              )
-            }
-            subtext={
-              summary && summary.overdueCount > 0 && !isMobile ? (
-                <Money value={summary.overdueAmount} />
-              ) : undefined
-            }
-            icon={<AlertTriangleIcon size={18} />}
-            tone={summary && summary.overdueCount > 0 ? "critical" : "neutral"}
-            onClick={
-              summary && summary.overdueCount > 0
-                ? () => {
-                    setActiveTab("loans");
-                    setOverdueOnly(true);
-                    setPage(1);
-                  }
-                : undefined
-            }
-          />
-          <StatCard
-            title={isMobile ? "Active loans" : "Active Loans"}
-            loading={fetching}
-            value={summary?.activeLoans}
-            icon={<LandmarkIcon size={18} />}
-          />
-        </Grid>
       )}
 
       <Box6 className="ss-panel">
         <Box7>
-          {isMobile ? (
-            <SegmentedControl
-              aria-label="Show"
-              idPrefix="loans-tab"
-              fullWidth
-              items={PHONE_TABS}
-              value={activeTab}
-              onValueChange={(tab) => setActiveTab(tab as TabKey)}
-            />
-          ) : (
-            <Tabs
-              idPrefix="loans"
-              divider={false}
-              items={TABS}
-              value={activeTab}
-              onValueChange={(tab) => setActiveTab(tab as TabKey)}
-            />
-          )}
+          <SegmentedControl
+            aria-label="Show"
+            idPrefix="loans-tab"
+            fullWidth
+            items={PHONE_TABS}
+            value={activeTab}
+            onValueChange={(tab) => setActiveTab(tab as TabKey)}
+          />
         </Box7>
 
         <Box8
@@ -804,18 +677,9 @@ export function LoansPage() {
                       <SelectValue />
                     </DrawerSelectTrigger>
                     <SelectContent>
-                      {isMobile ? (
-                        <>
-                          <SelectItem value="all">Active</SelectItem>
-                          <SelectItem value={CLOSED_LOANS}>Closed and foreclosed</SelectItem>
-                          <SelectItem value="ALL">All loans</SelectItem>
-                        </>
-                      ) : (
-                        <>
-                          <SelectItem value="all">All statuses</SelectItem>
-                          <SelectItem value="ACTIVE">Active</SelectItem>
-                        </>
-                      )}
+                      <SelectItem value="all">Active</SelectItem>
+                      <SelectItem value={CLOSED_LOANS}>Closed and foreclosed</SelectItem>
+                      <SelectItem value="ALL">All loans</SelectItem>
                       <SelectItem value="CLOSED">Closed</SelectItem>
                       <SelectItem value="FORECLOSED">Foreclosed</SelectItem>
                     </SelectContent>
@@ -888,7 +752,7 @@ export function LoansPage() {
                   <Box10>
                     <LoansSearchInput
                       data-testid="loans-search-input"
-                      placeholder={isMobile ? "Search loans" : "Search by loan number or collateral..."}
+                      placeholder="Search loans"
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       icon={<SearchIcon size={16} />}
@@ -905,16 +769,6 @@ export function LoansPage() {
                   onClick={openFilters}
                   testId="loans-filters-phone"
                 />
-                {!isMobile && (
-                  <ToolbarActions>
-                    {activeFilterCount > 0 && (
-                      <Button variant="ghost" size="sm" onClick={clearFilters}>
-                        Clear all
-                      </Button>
-                    )}
-                    <FilterButton onClick={openFilters} showLabel="desktop" count={activeFilterCount} />
-                  </ToolbarActions>
-                )}
               </Row2>
 
               {closedView && (
@@ -932,9 +786,9 @@ export function LoansPage() {
 
               {!fetching && loans.length === 0 ? (
                 <EmptyState
-                  title={loansFiltered ? "No loans match" : isMobile && closedCount > 0 ? "No active loans" : "No loans yet"}
+                  title={loansFiltered ? "No loans match" : closedCount > 0 ? "No active loans" : "No loans yet"}
                   description={
-                    !loansFiltered && isMobile && closedCount > 0
+                    !loansFiltered && closedCount > 0
                       ? "Every loan is closed. They are listed below."
                       : loansFiltered
                       ? "Nothing fits the filters or search you've set. Clear them to see every loan."
@@ -973,7 +827,7 @@ export function LoansPage() {
                     onRowClick={(loan) => router.push(`/admin/loans/${loan.id}`)}
                     showActions={canManage}
                     rowActions={loanActions}
-                    mobileCard={(loan) => <LoanMobileCard loan={loan} today={todayInIndia()} />}
+                    mobileCard={(loan) => <LoanMobileCard loan={loan} today={today} />}
                   />
                   <Pagination
                     page={page}
@@ -990,7 +844,7 @@ export function LoansPage() {
               )}
 
               {/* Under a phone's list, unless a filter or a search has asked for something else. */}
-              {isMobile && !loansFiltered && closedCount > 0 && (
+              {!loansFiltered && closedCount > 0 && (
                 <SectionCard variant="list">
                   <ListRow
                     testId="loans-closed-row"
@@ -1006,14 +860,6 @@ export function LoansPage() {
             </Box9>
           ) : activeTab === "fundings" ? (
             <Box9>
-              {!isMobile && (
-                <Paragraph2>
-                  Money borrowed from private funders. Interest is simple and never
-                  compounds — it accrues day by day on whatever principal is still
-                  outstanding.
-                </Paragraph2>
-              )}
-
               {renderFundingToolbar()}
 
               {!fundingsLoading && fundings.length === 0 ? (
@@ -1035,7 +881,7 @@ export function LoansPage() {
                 />
               ) : (
                 <ListTable caption="Borrowed fundings"
-                  columns={buildFundingColumns("BORROWED")}
+                  columns={fundingColumns}
                   data={fundings}
                   rowKey={(funding) => String(funding.id)}
                   mobileCard={(funding) => <FundingMobileCard funding={funding} />}
@@ -1047,14 +893,6 @@ export function LoansPage() {
             </Box9>
           ) : activeTab === "lent" ? (
             <Box9>
-              {!isMobile && (
-                <Paragraph2>
-                  Money lent to individuals at an agreed rate. Interest is simple and
-                  never compounds — it accrues day by day on whatever principal is
-                  still out.
-                </Paragraph2>
-              )}
-
               {renderFundingToolbar()}
 
               {!lentLoading && lentFundings.length === 0 ? (
@@ -1076,7 +914,7 @@ export function LoansPage() {
                 />
               ) : (
                 <ListTable caption="Lent fundings"
-                  columns={buildFundingColumns("LENT")}
+                  columns={fundingColumns}
                   data={lentFundings}
                   rowKey={(funding) => String(funding.id)}
                   mobileCard={(funding) => <FundingMobileCard funding={funding} />}
@@ -1086,7 +924,7 @@ export function LoansPage() {
                 />
               )}
             </Box9>
-          ) : isMobile ? (
+          ) : (
             <EmiCalendarPhone
               month={calendarMonth}
               monthName={formatMonth(calendarMonth)}
@@ -1094,200 +932,16 @@ export function LoansPage() {
               totalDue={calendar.data?.total_due ?? null}
               loading={calendarLoading}
               error={calendar.error}
-              today={todayInIndia()}
+              today={today}
               onRetry={calendar.reload}
               onShift={changeMonth}
               onOpenLoan={(id) => router.push(`/admin/loans/${id}`)}
             />
-          ) : (
-            <Box9>
-              <Row5>
-                <PeriodStepper
-                  previousLabel="Previous month"
-                  nextLabel="Next month"
-                  onPrevious={() => changeMonth(-1)}
-                  onNext={() => changeMonth(1)}
-                >
-                  <Text8>
-                    {formatMonth(calendarMonth)}
-                  </Text8>
-                </PeriodStepper>
-
-                <Row6>
-                  <MonthPicker
-                    data-testid="loans-calendar-month-input"
-                    aria-label="Month"
-                    currentMonth={todayInIndia().slice(0, 7)}
-                    value={calendarMonth.slice(0, 7)}
-                    onValueChange={(month) => {
-                      if (month) setCalendarMonth(`${month}-01`);
-                    }}
-                  />
-                  <Box13>
-                    <Text5>Due: </Text5>
-                    <Text9>
-                      {calendarLoading || calendar.error ? "—" : <Money value={calendar.data?.total_due ?? 0} />}
-                    </Text9>
-                  </Box13>
-                </Row6>
-              </Row5>
-
-              {/* A different month is a different set of days, so the old ones
-                  are never left under the new month's name. */}
-              {calendarLoading ? (
-                <Box14 role="status" aria-label="Loading EMI calendar" data-testid="loans-calendar-loading">
-                  {[0, 1, 2].map((day) => (
-                    <Box15 key={day}>
-                      <Row7>
-                        <Skeleton width="9rem" height="1rem" />
-                        <Skeleton width="4.5rem" height="1rem" />
-                      </Row7>
-                      {[0, 1].map((row) => (
-                        <SkeletonInstallment key={row}>
-                          <Skeleton width="45%" height="0.875rem" />
-                          <Skeleton width="4rem" height="0.875rem" />
-                        </SkeletonInstallment>
-                      ))}
-                    </Box15>
-                  ))}
-                </Box14>
-              ) : calendar.error ? (
-                <ErrorState title="Couldn't load the calendar" description={calendar.error} onRetry={calendar.reload} />
-              ) : calendarDays.length === 0 ? (
-                <EmptyState
-                  title="Nothing due"
-                  description="No EMIs fall in this month, and nothing is overdue."
-                  icon={CalendarIcon}
-                />
-              ) : (
-                <Box14>
-                  {/* Overdue days surface first regardless of date, so what
-                      needs attention isn't buried mid-scroll in a long month. */}
-                  {[...calendarDays]
-                    .sort((a, b) => {
-                      if (a.is_overdue !== b.is_overdue) return a.is_overdue ? -1 : 1;
-                      return a.date.localeCompare(b.date);
-                    })
-                    .map((day) => {
-                      const isToday = day.date.slice(0, 10) === todayInIndia();
-                      return (
-                    <Box15
-                      key={day.date}
-                      $dayIsOverdue={Boolean(day.is_overdue)}
-                      $isToday={Boolean(!(day.is_overdue) && (isToday))}
-                    >
-                      <Row7>
-                        <Row>
-                          <Text9>
-                            {formatDate(day.date)}
-                          </Text9>
-                          {day.is_overdue && <Badge variant="destructive-subtle">Overdue</Badge>}
-                          {isToday && <Badge variant="info-subtle">Today</Badge>}
-                          <Text3>
-                            {relativeDueLabel(day.date)}
-                          </Text3>
-                        </Row>
-                        <Text9>
-                          <Money value={day.total} />
-                        </Text9>
-                      </Row7>
-
-                      <StyledList>
-                        {day.installments.map((installment) => (
-                          <Row8
-                            key={installment.id}
-                            onClick={() =>
-                              installment.loan &&
-                              router.push(`/admin/loans/${installment.loan.id}`)
-                            }
-                          >
-                            <Box16>
-                              <Box17>
-                                {installment.loan?.lenders?.name ??
-                                  installment.loan?.loan_type ??
-                                  "Loan"}
-                              </Box17>
-                              <Box18>
-                                {installment.loan?.entities?.name}
-                                {installment.loan?.vehicles?.vehicle_number
-                                  ? ` · ${installment.loan.vehicles.vehicle_number}`
-                                  : ""}
-                                {` · EMI ${installment.installment_no}`}
-                              </Box18>
-                            </Box16>
-                            <Row9>
-                              <Badge variant={installmentStatusVariant(installment.status)} dot>
-                                {installment.status}
-                              </Badge>
-                              <Text10>
-                                <Money value={installment.amount_remaining} />
-                              </Text10>
-                            </Row9>
-                          </Row8>
-                        ))}
-                      </StyledList>
-                    </Box15>
-                      );
-                    })}
-                </Box14>
-              )}
-            </Box9>
           )}
         </Box8>
       </Box6>
 
-      <LoanModal
-        isOpen={showLoanModal}
-        loanToEdit={loanToEdit}
-        onClose={() => setShowLoanModal(false)}
-        onSuccess={() => reloadLoans()}
-      />
-
-      <FundingModal
-        isOpen={showFundingModal}
-        direction={fundingModalDirection}
-        onClose={() => setShowFundingModal(false)}
-        onSuccess={() => (fundingModalDirection === "LENT" ? lentList.reload() : fundingList.reload())}
-      />
-
-      <ConfirmModal
-        isOpen={!!deleteTarget}
-        onClose={() => {
-          setDeleteTarget(null);
-          remove.clearError();
-        }}
-        onConfirm={handleDelete}
-        title="Delete Loan"
-        description="This removes the loan along with its entire schedule and payment history. This cannot be undone."
-        confirmText="Delete"
-        isLoading={remove.loading}
-        error={remove.error}
-        phone={
-          deleteTarget && {
-            ...deleteWords("loan", {
-              name: deleteTarget.lenders?.name ?? labelFromCode(deleteTarget.loan_type),
-              lines: [deleteTarget.vehicles?.vehicle_number ? spacedPlate(deleteTarget.vehicles.vehicle_number) : loanKindLine(deleteTarget), deleteTarget.loan_number],
-              text: "The loan and its EMI dates are removed. Only possible while no payment is recorded on it.",
-            }),
-            icon: <LandmarkIcon size={20} />,
-            tone: "primary",
-          }
-        }
-      />
-
-      {attachmentsTarget && (
-        <LoanAttachmentsModal
-          isOpen={!!attachmentsTarget}
-          onClose={() => setAttachmentsTarget(null)}
-          loanId={attachmentsTarget.id}
-          loanLabel={
-            attachmentsTarget.loan_number
-              ? `${labelFromCode(attachmentsTarget.loan_type)} · ${attachmentsTarget.loan_number}`
-              : attachmentsTarget.loan_type
-          }
-          canManage={canManage}
-        />
-      )}
+      {overlays}
     </Box5>
   );
 }

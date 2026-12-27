@@ -29,7 +29,7 @@ export function isHomeSummary(value: unknown): value is HomeSummary {
 const FRESH_MS = 30_000;
 
 /** The routes whose saves can change a figure in the summary. */
-const COUNTED_ROUTES = ["/api/trip-bookings", "/api/external-trips", "/api/driver-attendance", "/api/drivers", "/api/vehicles", "/api/loans", "/api/clients", "/api/diesel-records"];
+const COUNTED_ROUTES = ["/api/trip-bookings", "/api/external-trips", "/api/driver-attendance", "/api/drivers", "/api/vehicles", "/api/loans", "/api/clients", "/api/diesel-records", "/api/repair-records", "/api/fundings", "/api/driver-salaries"];
 
 /** Whether a save to this path can change a count on the bar, More or Home. */
 export function changesSummary(path: string): boolean {
@@ -37,10 +37,10 @@ export function changesSummary(path: string): boolean {
 }
 
 /**
- * Loads `GET /api/home/summary` for the phone chrome: Home draws it, and the
- * bottom bar and More take their red counts from it. Asked again when the
+ * Loads `GET /api/home/summary` for the signed-in pages: Home draws it, and
+ * the desktop menu, the phone's bottom bar and More take their red counts from it. Asked again when the
  * page changes (at most every 30 s), and straight after a save that can change
- * a count, so the bar never disagrees with the page above it. `enabled` is false on desktop, where nothing shows it.
+ * a count, so the bar never disagrees with the page above it.
  */
 export function HomeSummaryProvider({ enabled, path, children }: { enabled: boolean; path: string; children: ReactNode }) {
   const [state, setState] = useState<Omit<HomeSummaryState, "reload">>({ summary: null, error: null, loading: false });

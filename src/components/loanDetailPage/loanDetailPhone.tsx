@@ -10,7 +10,7 @@ import { FactList } from "@ui/mobile/factList";
 import { ListRow } from "@ui/mobile/listRow";
 import { RecordHero } from "@ui/mobile/recordHero";
 import { SectionCard } from "@ui/mobile/sectionCard";
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { spacedPlate } from "@ui/utils/spacedPlate";
 import { Struck } from "./loanDetailPhone.styled";
 import { Badge } from "@ui/components/badge";
 import { Box } from "@ui/components/box";

@@ -1,9 +1,10 @@
 import styled, { css, type RuleSet } from "styled-components";
 import {
   color,
+  desktop,
+  desktopType,
   fontSize,
   fontWeight,
-  leading,
   mix,
   motion,
   phone,
@@ -12,7 +13,7 @@ import {
   shadow,
   space,
 } from "../../tokens/tokens";
-import { colorTransition, onDesktop, phoneText, setLeading, stack, text, tapArea } from "../../styles/mixins";
+import { colorTransition, desktopText, onDesktop, phoneText, stack, text, tapArea } from "../../styles/mixins";
 import { toneColors, type Tone } from "../../styles/tone";
 
 type Align = "left" | "center" | "right";
@@ -30,7 +31,7 @@ export const Frame = styled.div<{ $maxHeight?: string | number }>`
     display: none;
     width: 100%;
     overflow: hidden;
-    border-radius: ${radius.base};
+    border-radius: ${desktop.radiusCard};
     border-width: 1px;
     border-style: solid;
     border-color: ${color.border};
@@ -82,16 +83,26 @@ export const HeadRow = styled.tr`
     border-bottom-style: solid;
     border-bottom-width: 1px;
     border-bottom-color: ${color.border};
-    background-color: ${color.muted};
+    background-color: ${desktop.tableHead};
+  }
+`;
+
+/* The first and last columns line up with the card's 20px edge. */
+const edgeCells = css`
+  padding-inline: ${space[3.5]};
+  &:first-child {
+    padding-left: ${space[5]};
+  }
+  &:last-child {
+    padding-right: ${space[5]};
   }
 `;
 
 const headCell = css`
-  background-color: ${color.muted};
-  padding-inline: ${space[4]};
-  padding-block: ${space[3]};
-  ${text("caption")}
-  font-weight: ${fontWeight.medium};
+  background-color: ${desktop.tableHead};
+  ${edgeCells}
+  padding-block: ${space[2.5]};
+  ${desktopText(desktopType.smallStrong)}
   color: ${color.mutedForeground};
 `;
 
@@ -144,7 +155,12 @@ export const BodyRow = styled.tr<{ $clickable: boolean; $striped: boolean; $css?
   @layer ui {
     border-bottom-style: solid;
     border-bottom-width: 1px;
-    border-bottom-color: ${color.border};
+    border-bottom-color: ${desktop.lineSoft};
+
+    &:last-child {
+      border-bottom-width: 0;
+    }
+
     ${colorTransition}
 
     ${(p) =>
@@ -154,12 +170,12 @@ export const BodyRow = styled.tr<{ $clickable: boolean; $striped: boolean; $css?
 
         @media (hover: hover) {
           &:hover {
-            background-color: ${color.muted};
+            background-color: ${desktop.foot};
           }
         }
       `}
 
-    ${(p) => p.$striped && `background-color: ${color.muted};`}
+    ${(p) => p.$striped && `background-color: ${desktop.foot};`}
   }
   /* A caller's own rules (rowCss / column css): unlayered, so they win over the layer above. */
   ${(p) => p.$css}
@@ -167,12 +183,12 @@ export const BodyRow = styled.tr<{ $clickable: boolean; $striped: boolean; $css?
 
 export const Td = styled.td<{ $dense: boolean; $align: Align; $css?: RuleSet<object> }>`
   @layer ui {
-    padding-block: ${(p) => (p.$dense ? space[2] : space[3.5])};
-    padding-inline: ${space[4]};
+    padding-block: ${(p) => (p.$dense ? space[2] : space[3])};
+    ${edgeCells}
     vertical-align: middle;
     /* Digits are the same width, so a column of amounts lines up. */
     font-variant-numeric: tabular-nums;
-    ${setLeading(leading.relaxed)}
+    line-height: ${desktopType.body.leading};
     color: ${color.foreground};
     text-align: ${(p) => p.$align};
   }
@@ -182,8 +198,8 @@ export const Td = styled.td<{ $dense: boolean; $align: Align; $css?: RuleSet<obj
 
 export const TdTrailing = styled.td<{ $dense: boolean }>`
   @layer ui {
-    padding-block: ${(p) => (p.$dense ? space[2] : space[3.5])};
-    padding-inline: ${space[4]};
+    padding-block: ${(p) => (p.$dense ? space[2] : space[3])};
+    ${edgeCells}
     text-align: right;
   }
 `;
@@ -242,15 +258,25 @@ export const SkeletonRow = styled.tr`
   @layer ui {
     border-bottom-style: solid;
     border-bottom-width: 1px;
-    border-bottom-color: ${color.border};
+    border-bottom-color: ${desktop.lineSoft};
   }
 `;
 
 export const SkeletonCell = styled.td`
   @layer ui {
-    padding-inline: ${space[4]};
-    padding-block: ${space[3.5]};
+    ${edgeCells}
+    padding-block: ${space[3]};
   }
+
+  /* Desktop: thin bars where the words will be; the row keeps its height. */
+  ${onDesktop(css`
+    & > [data-ui="skeleton"] {
+      width: 70%;
+      height: 14px;
+      margin-block: 9px;
+      border-radius: ${desktop.radiusTick};
+    }
+  `)}
 `;
 
 
@@ -261,12 +287,12 @@ export const ActionBtn = styled.button<{ $danger: boolean; $disabled: boolean }>
     /* A destructive action stands apart, so it is not hit while aiming for its neighbour. */
     margin-left: ${(p) => (p.$danger ? space[3] : "0")};
     display: inline-flex;
-    height: 2.125rem;
-    width: 2.125rem;
+    height: ${space[9]};
+    width: ${space[9]};
     flex-shrink: 0;
     align-items: center;
     justify-content: center;
-    border-radius: ${radius.base};
+    border-radius: ${desktop.radiusControl};
     transition-property: color, background-color, box-shadow;
     transition-timing-function: ${motion.easing};
     transition-duration: ${motion.duration};
@@ -286,17 +312,15 @@ export const ActionBtn = styled.button<{ $danger: boolean; $disabled: boolean }>
     ${(p) =>
       p.$danger
         ? css`
-            background-color: ${color.destructiveSubtle};
             color: ${color.destructive};
 
             @media (hover: hover) {
               &:hover {
-                background-color: ${mix(color.destructive, 20)};
+                background-color: ${color.destructiveSubtle};
               }
             }
           `
         : css`
-            background-color: ${color.muted};
             color: ${color.mutedForeground};
 
             @media (hover: hover) {
@@ -310,11 +334,6 @@ export const ActionBtn = styled.button<{ $danger: boolean; $disabled: boolean }>
     ${(p) =>
       !p.$disabled &&
       css`
-        @media (hover: hover) {
-          &:hover {
-            scale: 105%;
-          }
-        }
 
         &:active {
           scale: 95%;

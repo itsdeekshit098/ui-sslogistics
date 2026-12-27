@@ -22,6 +22,8 @@ Option 2, as asked in the brief for the phone design.
 - The entry itself still stays in the list, crossed out. Undoing never deletes a row.
 - The words live in each module's `*Phone.utils.ts`; the shared pieces are in `src/lib/confirmWords.ts`, and the sheet is `ConfirmModal` with `phone`.
 
+_27 Dec 2026: the new desktop screens say Undo too ([desktop-pages.md](../features/desktop-pages.md)). The server's messages still say "reversed"._
+
 ## What it costs
 
 - Someone who uses both screens meets two words for the same thing.

@@ -381,7 +381,8 @@ describe("DataTable styles (desktop)", () => {
     const th = screen.getByRole("columnheader", { name: /name/i });
     const css = styleOf(th);
     expect(css["text-transform"]).toBeUndefined();
-    expect(css["font-weight"]).toBe("500");
+    expect(css["font-weight"]).toBe("600");
+    expect(css["background-color"]).toBe("var(--d-table-head)");
     expect(css["text-align"]).toBe("right");
     expect(css.width).toBe("120px");
     expect(css.cursor).toBe("pointer");
@@ -390,7 +391,7 @@ describe("DataTable styles (desktop)", () => {
   it("sizes body cells by density", () => {
     const { rerender } = render(<DataTable columns={cols()} data={rows} rowKey={(r) => r.id} />);
     const cell = () => screen.getByText("Ravi").closest("td")!;
-    expect(styleOf(cell())["padding-block"]).toBe("var(--space-3-5)");
+    expect(styleOf(cell())["padding-block"]).toBe("var(--space-3)");
     rerender(<DataTable columns={cols()} data={rows} rowKey={(r) => r.id} dense />);
     expect(styleOf(cell())["padding-block"]).toBe("var(--space-2)");
   });

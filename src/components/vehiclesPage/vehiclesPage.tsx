@@ -1,6 +1,6 @@
 "use client";
 
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { spacedPlate } from "@ui/utils/spacedPlate";
 import { SlidersHorizontalIcon } from "@ui/icons";
 import { PhoneBarButton } from "@ui/components/floatingActionButton";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
@@ -59,14 +59,15 @@ import { Pagination } from "@ui/components/pagination";
 import { ListTable } from "@ui/patterns/enterpriseTable";
 import { TruncatedText } from "@ui/components/truncatedText";
 import { Badge } from "@ui/components/badge";
+import { VehiclesDesktop, type VehicleChip, type VehicleChipCounts } from "./vehiclesDesktop";
+import { DeleteVehicleModal } from "./deleteVehicleModal";
 import { VehiclePhoneRow } from "./vehiclePhoneRow";
-import { urgentDoc } from "./vehiclePhoneRow.utils";
 import { NoticeCard } from "@ui/mobile/noticeCard";
 import { useHomeSummary } from "@/hooks/useHomeSummary";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { Box } from "@ui/components/box";
 import { Input } from "@ui/components/input";
-import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledCardTitle, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text4, Text6, Text7, VehiclesFilterClearBtn, Row7, Stack3, StyledLabel, StyledText, Stack4, Text8, PhoneTools } from "./vehiclesPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, Heading2, Paragraph2, Paragraph3, Paragraph4, Row, Row2, Row3, Row4, Row5, Stack, Stack2, StyledButton2, StyledButton3, StyledCardContent, StyledCardHeader, StyledModalContent, StyledSelectTrigger, StyledSpinner, StyledTrash2Icon, Text2, Text3, Text6, Text7, Row7, Stack3, StyledLabel, StyledText, PhoneTools } from "./vehiclesPage.styled";
 
 /** Renders one document type's expiry badge + validity date range (used per-column on desktop, stacked on mobile). */
 function DocExpiryCell({
@@ -95,41 +96,14 @@ function DocExpiryCell({
   );
 }
 
-/** An expiry at a glance: what state it is in, and until when. */
-function ExpiryStack({
-  status,
-  start,
-  end,
-}: {
-  status: DocExpiryStatus | null | undefined;
-  start: string | null | undefined;
-  end: string | null | undefined;
-}) {
-  if (!start && !end) return <Text2>—</Text2>;
-  const label =
-    status === "expired" ? "Expired" : status === "expiring_soon" ? "Expiring soon" : status === "active" ? "Valid" : null;
-  return (
-    <Stack4 title={start ? `From ${formatDocDate(start)}` : undefined}>
-      {label && <Badge variant={getDocExpiryBadgeVariant(status) ?? "outline"}>{label}</Badge>}
-      <Text8>{end ? formatDocDate(end) : "No end date"}</Text8>
-    </Stack4>
-  );
-}
-
-/** Permit, pollution and road tax in one column: whichever needs looking at first. */
-const OTHER_PAPERS = DATED_PAPERS.filter((p) => p.key !== "fc" && p.key !== "insurance");
-
-function NextPaper({ vehicle }: { vehicle: Vehicle }) {
-  const doc = urgentDoc(vehicle, OTHER_PAPERS);
-  if (!doc) return <Text2>—</Text2>;
-  const label = doc.status === "expired" ? "expired" : doc.status === "expiring_soon" ? "expiring soon" : "valid";
-  return (
-    <Stack4 title={OTHER_PAPERS.map((p) => `${p.name}: ${vehicle[p.end] ? formatDocDate(vehicle[p.end]!) : "no end date"}`).join("\n")}>
-      <Badge variant={getDocExpiryBadgeVariant(doc.status) ?? "outline"}>{`${doc.name} ${label}`}</Badge>
-      <Text8>{formatDocDate(doc.end!)}</Text8>
-    </Stack4>
-  );
-}
+/** The same statuses in the desktop's words, with papers that have no file. */
+const WIDE_PAPER_OPTIONS = [
+  { value: "", label: "Any" },
+  { value: "active", label: "Fine" },
+  { value: "expiring_soon", label: "Ending soon" },
+  { value: "expired", label: "Ended" },
+  { value: "missing", label: "Not uploaded" },
+];
 
 /** A status to show for each paper, by its query parameter; empty means all. */
 type PaperFilters = Partial<Record<PaperFilter, string>>;
@@ -174,12 +148,7 @@ export function VehiclesPage() {
     expiring: summary?.needs_you.documents_expiring ?? 0,
   };
   const papersDue = papers.expired + papers.expiring;
-  const [stats, setStats] = useState({
-    total: 0,
-    active: 0,
-    maintenance: 0,
-    idle: 0,
-  });
+  const [chips, setChips] = useState<VehicleChipCounts | null>(null);
   const [searchQuery, setSearchQuery] = useState(
     searchParams.get("search") || "",
   );
@@ -311,7 +280,8 @@ export function VehiclesPage() {
       if (ft) params.set("fuelType", ft);
       setPaperParams(params, pfs);
       if (pd) params.set("papers", "due");
-      const result = await callApi<{ data: Vehicle[]; total: number; stats?: typeof stats }>(`/api/vehicles?${params}`);
+      if (!isMobile) params.set("sort", "papers");
+      const result = await callApi<{ data: Vehicle[]; total: number; chips?: VehicleChipCounts }>(`/api/vehicles?${params}`);
       if (requestIdRef.current !== requestId) return; // superseded by a newer request
       setLoading(false);
       if (!result.ok) {
@@ -323,7 +293,7 @@ export function VehiclesPage() {
 
       setVehicles(result.data.data ?? []);
       setTotal(result.data.total ?? 0);
-      if (result.data.stats) setStats(result.data.stats);
+      if (result.data.chips) setChips(result.data.chips);
 
       // Sync state on success
       setPage(p);
@@ -348,6 +318,7 @@ export function VehiclesPage() {
       paperFilters,
       papersOnly,
       syncUrl,
+      isMobile,
     ],
   );
 
@@ -458,6 +429,8 @@ export function VehiclesPage() {
   // Document Modal State
   const [isDocOpen, setIsDocOpen] = useState(false);
   const [docVehicle, setDocVehicle] = useState<Vehicle | null>(null);
+  /** Desktop: "Renew" on a vehicle with one paper to renew opens that paper. */
+  const [docOnly, setDocOnly] = useState<string | undefined>();
   const [isImagesOpen, setIsImagesOpen] = useState(false);
   const [imagesVehicle, setImagesVehicle] = useState<Vehicle | null>(null);
 
@@ -526,13 +499,379 @@ export function VehiclesPage() {
   };
 
   if (authLoading) return <PageSkeleton variant="admin" />;
-  if (fetchError && vehicles.length === 0)
+  if (isMobile && fetchError && vehicles.length === 0)
     return (
       <ErrorState
         title="Error"
         description={fetchError}
         onRetry={() => fetchVehicles()}
       />
+    );
+
+  const filterCount = (typeFilter !== "all" ? 1 : 0) + (ownerTypeFilter !== "" ? 1 : 0) + (ownerNameFilter !== "" ? 1 : 0) + (fuelTypeFilter !== "" ? 1 : 0) + paperFilterCount;
+  const chip: VehicleChip = papersOnly ? "papers" : ((statusFilter || "all") as VehicleChip);
+  const pickChip = (next: VehicleChip) => {
+    const status = next === "all" || next === "papers" ? "" : next;
+    setPapersOnly(next === "papers");
+    setStatusFilter(status);
+    fetchVehicles({ overridePapers: next === "papers", overrideStatus: status, overridePage: 1 });
+  };
+  const clearSearch = () => {
+    setSearchQuery("");
+    fetchVehicles({ overrideSearch: "", overridePage: 1 });
+  };
+
+  const overlays = (
+    <>
+      {/* Edit Vehicle Modal */}
+      <EditVehicleModal
+        isOpen={isEditOpen}
+        vehicle={editingVehicle}
+        onClose={() => setIsEditOpen(false)}
+        onSuccess={fetchVehiclesRefetch}
+      />
+
+      {/* Delete Confirmation Modal */}
+      {!isMobile && isDeleteOpen && deletingVehicle && (
+        <DeleteVehicleModal
+          vehicle={deletingVehicle}
+          onClose={() => setIsDeleteOpen(false)}
+          onDone={() => {
+            setIsDeleteOpen(false);
+            fetchVehiclesRefetch();
+          }}
+        />
+      )}
+      {isMobile && (
+        <Modal
+          open={isDeleteOpen}
+          onOpenChange={(open) => {
+            if (!isDeleting) setIsDeleteOpen(open);
+          }}
+        >
+          <StyledModalContent>
+            <Stack2>
+              <Box5>
+                <StyledTrash2Icon size={24} />
+              </Box5>
+              <Box>
+                <Heading2 level={3}>
+                  Delete Vehicle
+                </Heading2>
+                <Paragraph2>
+                  Are you sure you want to delete this vehicle? This action cannot
+                  be undone.
+                </Paragraph2>
+              </Box>
+              {deletingVehicle && (
+                <Box6>
+                  <Paragraph3>{deletingVehicle.vehicle_number}</Paragraph3>
+                  <Paragraph4>
+                    {deletingVehicle.company} {deletingVehicle.model}
+                  </Paragraph4>
+                </Box6>
+              )}
+              {deleteError && (
+                <Row4>
+                  <Text7>{deleteError}</Text7>
+                  <StyledButton2
+                    variant="ghost"
+                    size="icon"
+                    type="button"
+                    onClick={() => setDeleteError(null)}
+                  >
+                    <XIcon size={16} />
+                  </StyledButton2>
+                </Row4>
+              )}
+              <Row5>
+                <StyledButton3
+                  variant="outline"
+                  onClick={() => setIsDeleteOpen(false)}
+                  disabled={isDeleting}
+                >
+                  Cancel
+                </StyledButton3>
+                <StyledButton3
+                  data-testid="vehicles-delete-confirm-btn"
+                  variant="destructive"
+                  onClick={handleDeleteVehicle}
+                  disabled={isDeleting}
+                >
+                  {isDeleting && <StyledSpinner size="sm" />}
+                  {isDeleting ? "Deleting..." : "Delete Vehicle"}
+                </StyledButton3>
+              </Row5>
+            </Stack2>
+          </StyledModalContent>
+        </Modal>
+      )}
+
+      {/* Document Management Modal */}
+      <DocumentModal
+        isOpen={isDocOpen}
+        only={docOnly}
+        upload={docOnly !== undefined}
+        onClose={() => setIsDocOpen(false)}
+        vehicle={docVehicle}
+        onUpdate={(documentType, newUrl) => {
+          // A paper's status is computed server-side from its date columns:
+          // a local patch can't refresh it, so refetch.
+          const isExpiryDateField = !!documentType && isPaperDateField(documentType);
+
+          if (documentType && docVehicle) {
+            const value = newUrl || null;
+            setVehicles((prev) =>
+              prev.map((v) =>
+                v.id === docVehicle.id ? { ...v, [documentType]: value } : v,
+              ),
+            );
+            setDocVehicle((prev) =>
+              prev ? { ...prev, [documentType]: value } : null,
+            );
+          }
+          // Statuses are computed server-side, so a date change still needs
+          // the refetch on top of the local patch above (which keeps the open
+          // dialog from re-syncing to the old dates).
+          if (isExpiryDateField || !docVehicle) {
+            fetchVehiclesRefetch();
+          }
+        }}
+      />
+
+      {/* Vehicle Images Modal */}
+      {imagesVehicle && (
+        <VehicleImagesModal
+          isOpen={isImagesOpen}
+          onClose={() => setIsImagesOpen(false)}
+          vehicleId={imagesVehicle.id}
+          vehicleNumber={imagesVehicle.vehicle_number}
+          canManage={canManage}
+        />
+      )}
+
+      {/* Create Vehicle Modal */}
+      <CreateVehicleModal
+        isOpen={isCreateOpen}
+        onClose={() => setIsCreateOpen(false)}
+        onSuccess={fetchVehiclesRefetch}
+      />
+      {/* ── Filter Drawer ── */}
+      <FilterDrawer
+        open={isDrawerOpen}
+        title={isMobile ? undefined : "Filter vehicles"}
+        onClose={() => setIsDrawerOpen(false)}
+        onApply={applyDrawerFilters}
+        onClear={() => {
+          resetFilters();
+          setIsDrawerOpen(false);
+        }}
+      >
+        <Stack3>
+          <StyledLabel>{isMobile ? "Type of Vehicle" : "Vehicle type"}</StyledLabel>
+          <Select
+            value={drawerFilters.type}
+            onValueChange={(v) =>
+              setDrawerFilters((p) => ({
+                ...p,
+                type: v as VehicleType | "all",
+              }))
+            }
+          >
+            <StyledSelectTrigger>
+              <SelectValue placeholder="All Types" />
+            </StyledSelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{isMobile ? "All Types" : "Any type"}</SelectItem>
+              {VEHICLE_TYPES.map((t) => (
+                <SelectItem key={t.value} value={t.value}>
+                  {t.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Stack3>
+
+        <Stack3>
+          <StyledLabel>Status</StyledLabel>
+          <Select
+            value={drawerFilters.status || "all"}
+            onValueChange={(v) =>
+              setDrawerFilters((p) => ({
+                ...p,
+                status: v === "all" ? "" : v,
+              }))
+            }
+          >
+            <StyledSelectTrigger>
+              <SelectValue placeholder="All Statuses" />
+            </StyledSelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{isMobile ? "All Statuses" : "Any status"}</SelectItem>
+              <SelectItem value="Active">Active</SelectItem>
+              <SelectItem value="Maintenance">Maintenance</SelectItem>
+              <SelectItem value="Idle">Idle</SelectItem>
+            </SelectContent>
+          </Select>
+        </Stack3>
+
+        <Stack3>
+          <StyledLabel>Fuel</StyledLabel>
+          <Select
+            value={drawerFilters.fuelType || "all"}
+            onValueChange={(v) =>
+              setDrawerFilters((p) => ({
+                ...p,
+                fuelType: v === "all" ? "" : v,
+              }))
+            }
+          >
+            <StyledSelectTrigger>
+              <SelectValue placeholder="All Fuel Types" />
+            </StyledSelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{isMobile ? "All Fuel Types" : "Any fuel"}</SelectItem>
+              {FUEL_TYPES.map((f) => (
+                <SelectItem key={f.value} value={f.value}>
+                  {f.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Stack3>
+
+        {DATED_PAPERS.map((paper) => (
+          <Stack3 key={paper.key}>
+            <StyledLabel>{isMobile ? `${paper.name} Status` : paper.name}</StyledLabel>
+            <Select
+              value={drawerFilters.papers[paper.filter] || "all"}
+              onValueChange={(v) =>
+                setDrawerFilters((p) => ({
+                  ...p,
+                  papers: { ...p.papers, [paper.filter]: v === "all" ? "" : v },
+                }))
+              }
+            >
+              <StyledSelectTrigger>
+                <SelectValue placeholder="All" />
+              </StyledSelectTrigger>
+              <SelectContent>
+                {(isMobile ? DOC_EXPIRY_STATUS_OPTIONS : WIDE_PAPER_OPTIONS).map((o) => (
+                  <SelectItem key={o.value || "all"} value={o.value || "all"}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </Stack3>
+        ))}
+
+        <Stack3>
+          <StyledLabel>{isMobile ? "Owner Type" : "Whose vehicle"}</StyledLabel>
+          <Select
+            value={drawerFilters.ownerType || "all"}
+            onValueChange={(v) =>
+              setDrawerFilters((p) => ({
+                ...p,
+                ownerType: v === "all" ? "" : v,
+                // Clear a name that no longer belongs to the newly chosen type.
+                ownerName:
+                  v === "all"
+                    ? p.ownerName
+                    : owners.find((o) => o.name === p.ownerName)
+                          ?.owner_type === v
+                      ? p.ownerName
+                      : "",
+              }))
+            }
+          >
+            <StyledSelectTrigger>
+              <SelectValue placeholder="All Owner Types" />
+            </StyledSelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{isMobile ? "All Owner Types" : "Any"}</SelectItem>
+              {OWNER_TYPES.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {isMobile ? o.label : o.value === "OWN" ? "Ours" : "Outside owner"}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </Stack3>
+
+        <Stack3>
+          <StyledLabel>{isMobile ? "Owner Name" : "Owner"}</StyledLabel>
+          <Select
+            value={drawerFilters.ownerName || "all"}
+            onValueChange={(v) =>
+              setDrawerFilters((p) => ({
+                ...p,
+                ownerName: v === "all" ? "" : v,
+              }))
+            }
+          >
+            <StyledSelectTrigger>
+              <SelectValue placeholder="All Owners" />
+            </StyledSelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">{isMobile ? "All Owners" : "Any owner"}</SelectItem>
+              {owners
+                .filter(
+                  (o) =>
+                    drawerFilters.ownerType === "" ||
+                    o.owner_type === drawerFilters.ownerType,
+                )
+                .map((o) => (
+                  <SelectItem key={o.id} value={o.name}>
+                    {o.name}
+                  </SelectItem>
+                ))}
+            </SelectContent>
+          </Select>
+        </Stack3>
+      </FilterDrawer>
+    </>
+  );
+
+  if (!isMobile)
+    return (
+      <>
+        <VehiclesDesktop
+          vehicles={vehicles}
+          loading={loading}
+          error={fetchError}
+          chips={chips}
+          chip={chip}
+          onChip={pickChip}
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          onClearSearch={clearSearch}
+          filterCount={filterCount}
+          onOpenFilters={openDrawer}
+          onClearAll={resetFilters}
+          onRetry={() => void fetchVehicles()}
+          page={page}
+          pageSize={pageSize}
+          total={total}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+          canEdit={canEdit}
+          canManage={canManage}
+          onAdd={() => setIsCreateOpen(true)}
+          onPapers={(v, only) => {
+            setDocVehicle(v);
+            setDocOnly(only);
+            setIsDocOpen(true);
+          }}
+          onPhotos={(v) => {
+            setImagesVehicle(v);
+            setIsImagesOpen(true);
+          }}
+          onEdit={handleEditClick}
+          onDelete={handleDeleteClick}
+        />
+        {overlays}
+      </>
     );
 
   return (
@@ -550,24 +889,12 @@ export function VehiclesPage() {
       <Card className="ss-panel">
         <StyledCardHeader>
           <Stack>
-            {/* The phone top bar already says "Vehicles", so the panel
-                heading would only repeat it. */}
-            {!isMobile && (
-              <StyledCardTitle>
-                Vehicle List
-                {!loading && hasActiveFilters && (
-                  <Text4>
-                    ({total} of {stats.total})
-                  </Text4>
-                )}
-              </StyledCardTitle>
-            )}
             <Row2>
               <PhoneSearch label="Search vehicles" active={searchQuery !== ""} onCancel={() => { setSearchQuery(""); fetchVehicles({ overrideSearch: "", overridePage: 1 }); }}>
                 <Box3>
                   <Input
                     data-testid="vehicles-search-input"
-                    placeholder={isMobile ? "Search vehicle number" : "Search vehicle number..."}
+                    placeholder="Search vehicle number"
                     value={searchQuery}
                     onChange={(e) => {
                       setSearchQuery(e.target.value);
@@ -583,20 +910,6 @@ export function VehiclesPage() {
                   />
                 </Box3>
               </PhoneSearch>
-              {!isMobile && (
-                <StyledButton
-                  onClick={openDrawer}
-                  showLabel="desktop"
-                  count={
-                    (typeFilter !== "all" ? 1 : 0) +
-                    (statusFilter !== "" ? 1 : 0) +
-                    (ownerTypeFilter !== "" ? 1 : 0) +
-                    (ownerNameFilter !== "" ? 1 : 0) +
-                    (fuelTypeFilter !== "" ? 1 : 0) +
-                    paperFilterCount
-                  }
-                />
-              )}
               <PhoneBarButton
                 label="Filters"
                 icon={<SlidersHorizontalIcon size={22} />}
@@ -609,22 +922,9 @@ export function VehiclesPage() {
                 onClick={openDrawer}
                 testId="vehicles-filters-phone"
               />
-              {/* On a phone the Filters count says filters are on, and the sheet clears them. */}
-              {hasActiveFilters && !isMobile && (
-                <VehiclesFilterClearBtn
-                  data-testid="vehicles-filter-clear-btn"
-                  variant="ghost"
-                  size="sm"
-                  onClick={resetFilters}
-                  icon={<XIcon size={14} />}
-                >
-                  Clear
-                </VehiclesFilterClearBtn>
-              )}
             </Row2>
           </Stack>
-          {isMobile && (
-            <PhoneTools>
+          <PhoneTools>
               {(papersDue > 0 || papersOnly) && (
                 <NoticeCard
                   testId="vehicles-papers-notice"
@@ -649,8 +949,7 @@ export function VehiclesPage() {
                   }}
                 />
               )}
-            </PhoneTools>
-          )}
+          </PhoneTools>
         </StyledCardHeader>
         <StyledCardContent>
 
@@ -673,7 +972,7 @@ export function VehiclesPage() {
             rowClickable
             onRowClick={(row) => router.push(`/admin/vehicles/${row.id}`)}
             mobileCard={(row) => <VehiclePhoneRow vehicle={row} query={debouncedQuery} />}
-            columns={isMobile ? [
+            columns={[
               {
                 key: "vehicle_number",
                 header: "Vehicle No.",
@@ -797,109 +1096,6 @@ export function VehiclesPage() {
                   <DocExpiryCell label={p.name} status={row[p.status]} start={row[p.start]} end={row[p.end]} />
                 ),
               })),
-            ] : [
-              {
-                key: "vehicle_number",
-                header: "Vehicle",
-                cell: (row) => (
-                  <Stack4>
-                    <Text6>
-                      <Highlight text={row.vehicle_number} query={debouncedQuery} />
-                    </Text6>
-                    <Text8>
-                      <TruncatedText text={[row.company, row.model].filter(Boolean).join(" ") || "—"} maxWidth="9rem" />
-                    </Text8>
-                  </Stack4>
-                ),
-              },
-              {
-                key: "vehicle_type",
-                header: "Type",
-                cell: (row) => (
-                  <Stack4>
-                    <Row7>
-                      <VehicleTypeIcon vehicleType={row.vehicle_type} truckType={row.truck_type} />
-                      <StyledText>{getVehicleTypeLabel(row.vehicle_type)}</StyledText>
-                    </Row7>
-                    <Text8>
-                      <TruncatedText text={getVehicleSubDetail(row)} maxWidth="10rem" />
-                    </Text8>
-                  </Stack4>
-                ),
-              },
-              {
-                key: "status",
-                header: "Status",
-                cell: (row) => (
-                  <Badge
-                    variant={
-                      getStatusBadgeVariant(row.status) as
-                        | "default"
-                        | "destructive"
-                        | "secondary"
-                        | "outline"
-                    }
-                  >
-                    {row.status}
-                  </Badge>
-                ),
-              },
-              {
-                key: "fc_status",
-                header: "FC expiry",
-                cell: (row) => <ExpiryStack status={row.fc_status} start={row.fc_start_date} end={row.fc_end_date} />,
-              },
-              {
-                key: "insurance_status",
-                header: "Insurance expiry",
-                cell: (row) => <ExpiryStack status={row.insurance_status} start={row.insurance_start_date} end={row.insurance_end_date} />,
-              },
-              {
-                key: "other_papers",
-                header: "Other papers",
-                cell: (row) => <NextPaper vehicle={row} />,
-              },
-              {
-                key: "owner_name",
-                header: "Owner",
-                cell: (row) => (
-                  <Stack4>
-                    <TruncatedText text={row.owner_name || "—"} maxWidth="8rem" />
-                    <Text8>{getOwnerTypeLabel(row.owner_type)}</Text8>
-                  </Stack4>
-                ),
-              },
-              {
-                key: "documents",
-                header: "Files",
-                cell: (row) => (
-                  <Row3>
-                    <Button
-                      data-testid={`desktop-doc-btn-${row.id}`}
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setDocVehicle(row);
-                        setIsDocOpen(true);
-                      }}
-                      aria-label="Manage Docs"
-                    >
-                      Docs
-                    </Button>
-                    <Button
-                      data-testid={`desktop-images-btn-${row.id}`}
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => {
-                        setImagesVehicle(row);
-                        setIsImagesOpen(true);
-                      }}
-                    >
-                      Images
-                    </Button>
-                  </Row3>
-                ),
-              },
             ]}
             data={vehicles}
             rowKey={(row) => row.id.toString()}
@@ -982,298 +1178,7 @@ export function VehiclesPage() {
         </StyledCardContent>
       </Card>
 
-      {/* Edit Vehicle Modal */}
-      <EditVehicleModal
-        isOpen={isEditOpen}
-        vehicle={editingVehicle}
-        onClose={() => setIsEditOpen(false)}
-        onSuccess={fetchVehiclesRefetch}
-      />
-
-      {/* Delete Confirmation Modal */}
-      <Modal
-        open={isDeleteOpen}
-        onOpenChange={(open) => {
-          if (!isDeleting) setIsDeleteOpen(open);
-        }}
-      >
-        <StyledModalContent>
-          <Stack2>
-            <Box5>
-              <StyledTrash2Icon size={24} />
-            </Box5>
-            <Box>
-              <Heading2 level={3}>
-                Delete Vehicle
-              </Heading2>
-              <Paragraph2>
-                Are you sure you want to delete this vehicle? This action cannot
-                be undone.
-              </Paragraph2>
-            </Box>
-            {deletingVehicle && (
-              <Box6>
-                <Paragraph3>{deletingVehicle.vehicle_number}</Paragraph3>
-                <Paragraph4>
-                  {deletingVehicle.company} {deletingVehicle.model}
-                </Paragraph4>
-              </Box6>
-            )}
-            {deleteError && (
-              <Row4>
-                <Text7>{deleteError}</Text7>
-                <StyledButton2
-                  variant="ghost"
-                  size="icon"
-                  type="button"
-                  onClick={() => setDeleteError(null)}
-                >
-                  <XIcon size={16} />
-                </StyledButton2>
-              </Row4>
-            )}
-            <Row5>
-              <StyledButton3
-                variant="outline"
-                onClick={() => setIsDeleteOpen(false)}
-                disabled={isDeleting}
-              >
-                Cancel
-              </StyledButton3>
-              <StyledButton3
-                data-testid="vehicles-delete-confirm-btn"
-                variant="destructive"
-                onClick={handleDeleteVehicle}
-                disabled={isDeleting}
-              >
-                {isDeleting && <StyledSpinner size="sm" />}
-                {isDeleting ? "Deleting..." : "Delete Vehicle"}
-              </StyledButton3>
-            </Row5>
-          </Stack2>
-        </StyledModalContent>
-      </Modal>
-
-      {/* Document Management Modal */}
-      <DocumentModal
-        isOpen={isDocOpen}
-        onClose={() => setIsDocOpen(false)}
-        vehicle={docVehicle}
-        onUpdate={(documentType, newUrl) => {
-          // A paper's status is computed server-side from its date columns:
-          // a local patch can't refresh it, so refetch.
-          const isExpiryDateField = !!documentType && isPaperDateField(documentType);
-
-          if (documentType && docVehicle) {
-            const value = newUrl || null;
-            setVehicles((prev) =>
-              prev.map((v) =>
-                v.id === docVehicle.id ? { ...v, [documentType]: value } : v,
-              ),
-            );
-            setDocVehicle((prev) =>
-              prev ? { ...prev, [documentType]: value } : null,
-            );
-          }
-          // Statuses are computed server-side, so a date change still needs
-          // the refetch on top of the local patch above (which keeps the open
-          // dialog from re-syncing to the old dates).
-          if (isExpiryDateField || !docVehicle) {
-            fetchVehiclesRefetch();
-          }
-        }}
-      />
-
-      {/* Vehicle Images Modal */}
-      {imagesVehicle && (
-        <VehicleImagesModal
-          isOpen={isImagesOpen}
-          onClose={() => setIsImagesOpen(false)}
-          vehicleId={imagesVehicle.id}
-          vehicleNumber={imagesVehicle.vehicle_number}
-          canManage={canManage}
-        />
-      )}
-
-      {/* Create Vehicle Modal */}
-      <CreateVehicleModal
-        isOpen={isCreateOpen}
-        onClose={() => setIsCreateOpen(false)}
-        onSuccess={fetchVehiclesRefetch}
-      />
-      {/* ── Filter Drawer ── */}
-      <FilterDrawer
-        open={isDrawerOpen}
-        onClose={() => setIsDrawerOpen(false)}
-        onApply={applyDrawerFilters}
-        onClear={() => {
-          resetFilters();
-          setIsDrawerOpen(false);
-        }}
-      >
-        <Stack3>
-          <StyledLabel>Type of Vehicle</StyledLabel>
-          <Select
-            value={drawerFilters.type}
-            onValueChange={(v) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                type: v as VehicleType | "all",
-              }))
-            }
-          >
-            <StyledSelectTrigger>
-              <SelectValue placeholder="All Types" />
-            </StyledSelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Types</SelectItem>
-              {VEHICLE_TYPES.map((t) => (
-                <SelectItem key={t.value} value={t.value}>
-                  {t.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Stack3>
-
-        <Stack3>
-          <StyledLabel>Status</StyledLabel>
-          <Select
-            value={drawerFilters.status || "all"}
-            onValueChange={(v) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                status: v === "all" ? "" : v,
-              }))
-            }
-          >
-            <StyledSelectTrigger>
-              <SelectValue placeholder="All Statuses" />
-            </StyledSelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Statuses</SelectItem>
-              <SelectItem value="Active">Active</SelectItem>
-              <SelectItem value="Maintenance">Maintenance</SelectItem>
-              <SelectItem value="Idle">Idle</SelectItem>
-            </SelectContent>
-          </Select>
-        </Stack3>
-
-        <Stack3>
-          <StyledLabel>Fuel</StyledLabel>
-          <Select
-            value={drawerFilters.fuelType || "all"}
-            onValueChange={(v) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                fuelType: v === "all" ? "" : v,
-              }))
-            }
-          >
-            <StyledSelectTrigger>
-              <SelectValue placeholder="All Fuel Types" />
-            </StyledSelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Fuel Types</SelectItem>
-              {FUEL_TYPES.map((f) => (
-                <SelectItem key={f.value} value={f.value}>
-                  {f.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Stack3>
-
-        {DATED_PAPERS.map((paper) => (
-          <Stack3 key={paper.key}>
-            <StyledLabel>{`${paper.name} Status`}</StyledLabel>
-            <Select
-              value={drawerFilters.papers[paper.filter] || "all"}
-              onValueChange={(v) =>
-                setDrawerFilters((p) => ({
-                  ...p,
-                  papers: { ...p.papers, [paper.filter]: v === "all" ? "" : v },
-                }))
-              }
-            >
-              <StyledSelectTrigger>
-                <SelectValue placeholder="All" />
-              </StyledSelectTrigger>
-              <SelectContent>
-                {DOC_EXPIRY_STATUS_OPTIONS.map((o) => (
-                  <SelectItem key={o.value || "all"} value={o.value || "all"}>
-                    {o.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Stack3>
-        ))}
-
-        <Stack3>
-          <StyledLabel>Owner Type</StyledLabel>
-          <Select
-            value={drawerFilters.ownerType || "all"}
-            onValueChange={(v) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                ownerType: v === "all" ? "" : v,
-                // Clear a name that no longer belongs to the newly chosen type.
-                ownerName:
-                  v === "all"
-                    ? p.ownerName
-                    : owners.find((o) => o.name === p.ownerName)
-                          ?.owner_type === v
-                      ? p.ownerName
-                      : "",
-              }))
-            }
-          >
-            <StyledSelectTrigger>
-              <SelectValue placeholder="All Owner Types" />
-            </StyledSelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Owner Types</SelectItem>
-              {OWNER_TYPES.map((o) => (
-                <SelectItem key={o.value} value={o.value}>
-                  {o.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Stack3>
-
-        <Stack3>
-          <StyledLabel>Owner Name</StyledLabel>
-          <Select
-            value={drawerFilters.ownerName || "all"}
-            onValueChange={(v) =>
-              setDrawerFilters((p) => ({
-                ...p,
-                ownerName: v === "all" ? "" : v,
-              }))
-            }
-          >
-            <StyledSelectTrigger>
-              <SelectValue placeholder="All Owners" />
-            </StyledSelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Owners</SelectItem>
-              {owners
-                .filter(
-                  (o) =>
-                    drawerFilters.ownerType === "" ||
-                    o.owner_type === drawerFilters.ownerType,
-                )
-                .map((o) => (
-                  <SelectItem key={o.id} value={o.name}>
-                    {o.name}
-                  </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </Stack3>
-      </FilterDrawer>
+      {overlays}
     </Box2>
   );
 }

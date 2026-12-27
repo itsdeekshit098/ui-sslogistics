@@ -14,11 +14,11 @@ for (const [screen, viewport] of [
     await page.goto("/admin/sessions");
 
     if (screen === "desktop") {
-      await expect(page.getByRole("heading", { name: "Session management" })).toBeVisible();
-      for (const column of ["User", "Role", "Status", "Sessions", "Last sign in", "Actions"]) {
+      await expect(page.getByRole("heading", { name: "Sessions" })).toBeVisible();
+      for (const column of ["Person", "Role", "Last signed in", "Signed in on"]) {
         await expect(page.getByRole("columnheader", { name: column, exact: true })).toBeVisible();
       }
-      await expect(page.getByTestId("sessions-row-skeleton")).toHaveCount(6);
+      await expect(page.locator('[data-ui="skeleton"]').filter({ visible: true }).first()).toBeVisible();
     } else {
       // A phone keeps its note and hint, with placeholder rows where the people go.
       await expect(page.getByText(/Admins can be signed in on 2 devices/)).toBeVisible();

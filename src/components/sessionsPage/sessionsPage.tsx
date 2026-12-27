@@ -5,69 +5,40 @@ import React, { useState, useEffect } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { useSavedToast } from "@/hooks/useSavedToast";
 import { useLoadData } from "@/hooks/useLoadData";
-import { ShieldOffIcon, ShieldCheckIcon, ChevronDownIcon, ChevronRightIcon, LogOutIcon, KeyRoundIcon } from "@ui/icons";
 import { lazyModal } from "@/lib/lazyModal";
 import { useAuth } from "@/context/AuthContext";
 import { isSuperAdmin } from "@/lib/routePermissions";
-import { SessionCardsSkeleton, SessionRowsSkeleton } from "./sessionsPageSkeleton";
 import { PageHeader } from "@ui/patterns/pageHeader";
 import { ErrorState } from "@ui/patterns/errorState";
-import { EmptyState } from "@ui/patterns/emptyState";
-import type { SessionUser } from "./sessionsPage.types";
+import type { SessionAction, SessionUser } from "./sessionsPage.types";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { DevicesModal, SessionActionModal, SessionsDesktop } from "./sessionsDesktop";
 import { SessionsPhone } from "./sessionsPhone";
 import { Button } from "@ui/components/button";
-import { Badge, type BadgeVariant } from "@ui/components/badge";
-import { StatusDot } from "@ui/components/statusDot";
-import { PlainTableBody, PlainTableHead } from "@ui/components/plainTable";
-import { Box3, Row, Row2, Row3, Row4, Row5, Row6, Stack, Stack2, Stack3, Stack4, Stack5, Stack6, Stack7, StyledButton, StyledButton2, StyledButton3, StyledKeyRoundIcon, StyledLogOutIcon, StyledMonitorIcon, StyledPlainTable, StyledPlainTableCell, StyledPlainTableCell2, StyledPlainTableCell3, StyledPlainTableHeaderCell, StyledPlainTableHeaderCell2, StyledPlainTableRow, StyledPlainTableRow2, StyledPlainTableRow3, StyledShieldCheckIcon, StyledShieldIcon, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9 } from "./sessionsPage.styled";
+import { Row6, Stack3, Stack7, StyledKeyRoundIcon, StyledLogOutIcon, StyledShieldCheckIcon, StyledShieldIcon, Text9 } from "./sessionsPage.styled";
 
 // Lazy-loaded: only needed once a user opens it, so it shouldn't bloat the
 // initial page chunk that has to load before anything (including the
 // skeleton) can paint.
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
-/** Format a date string to a short, readable form. */
-function formatDate(dateStr: string | null): string {
-  if (!dateStr) return "Never";
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return "Invalid";
-  return d.toLocaleString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: true,
-  });
-}
-
-/** The badge variant for a role: the admin roles stand out, the rest stay quiet. */
-function getRoleBadgeVariant(role: string | null): BadgeVariant {
-  switch (role) {
-    case "admin":
-    case "superadmin":
-      return "info-subtle";
-    case "staff":
-      return "secondary";
-    default:
-      return "outline";
-  }
-}
-
-type ActionType = "ban" | "unban" | "revoke" | "resetPassword";
+type ActionType = SessionAction;
 
 export function SessionsPage() {
-  const { userRole, loading: authLoading } = useAuth();
+  const { user: me, userRole, loading: authLoading } = useAuth();
   const isAdmin = isSuperAdmin(userRole);
   const isMobile = useIsMobile();
 
   // Pagination state
   const [page, setPage] = useState(1);
-  const perPage = 20;
+  const [perPage, setPerPage] = useState(20);
+  // Wide screens: a name or email, sent once typing pauses.
+  const [search, setSearch] = useState("");
+  const [searched, setSearched] = useState("");
+  const [devicesOf, setDevicesOf] = useState<SessionUser | null>(null);
 
-  const list = useLoadData<{ users: SessionUser[]; total: number }>(
-    !authLoading && isAdmin ? `/api/admin/sessions?page=${page}&perPage=${perPage}` : null,
+  const list = useLoadData<{ users: SessionUser[]; total: number; currentSessionId?: string | null }>(
+    !authLoading && isAdmin ? `/api/admin/sessions?page=${page}&perPage=${perPage}${searched ? `&search=${encodeURIComponent(searched)}` : ""}` : null,
     { fallbackError: "Failed to load users" },
   );
   const users = list.data?.users ?? [];
@@ -79,9 +50,6 @@ export function SessionsPage() {
   const loading = list.loading || pastLastPage;
   const error =
     !authLoading && !isAdmin ? "You do not have permission to view this page" : list.error;
-
-  // Expanded user rows (to show sessions)
-  const [expandedUsers, setExpandedUsers] = useState<Set<string>>(new Set());
 
   // Confirmation modal state
   const [actionTarget, setActionTarget] = useState<SessionUser | null>(null);
@@ -98,17 +66,14 @@ export function SessionsPage() {
     if (pastLastPage) setPage(1);
   }, [pastLastPage]);
 
-  const toggleExpand = (userId: string) => {
-    setExpandedUsers((prev) => {
-      const next = new Set(prev);
-      if (next.has(userId)) {
-        next.delete(userId);
-      } else {
-        next.add(userId);
-      }
-      return next;
-    });
-  };
+  useEffect(() => {
+    if (search.trim() === searched) return;
+    const timer = setTimeout(() => {
+      setSearched(search.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search, searched]);
 
   const openAction = (user: SessionUser, action: ActionType) => {
     setActionTarget(user);
@@ -205,6 +170,56 @@ export function SessionsPage() {
   // The heading and column headings are always real; only the data cells wait.
   const busy = authLoading || loading;
 
+  if (!isMobile && (authLoading || isAdmin)) {
+    return (
+      <>
+        <SessionsDesktop
+          users={users}
+          total={total}
+          me={me?.id}
+          loading={busy}
+          error={error}
+          onRetry={fetchUsers}
+          search={search}
+          onSearch={setSearch}
+          onAction={openAction}
+          onDevices={setDevicesOf}
+          page={page}
+          pageSize={perPage}
+          onPageChange={setPage}
+          onPageSizeChange={(size) => {
+            setPerPage(size);
+            setPage(1);
+          }}
+        />
+        {devicesOf && (
+          <DevicesModal
+            user={devicesOf}
+            mine={devicesOf.id === me?.id}
+            currentSessionId={list.data?.currentSessionId ?? null}
+            onClose={() => setDevicesOf(null)}
+            onSignOut={() => {
+              setDevicesOf(null);
+              openAction(devicesOf, "revoke");
+            }}
+          />
+        )}
+        {actionTarget && (
+          <SessionActionModal
+            user={actionTarget}
+            action={actionType}
+            password={newPassword}
+            onPassword={setNewPassword}
+            busy={actionLoading}
+            error={actionError}
+            onConfirm={handleConfirmAction}
+            onClose={closeAction}
+          />
+        )}
+      </>
+    );
+  }
+
   if (error) {
     return <ErrorState description={error} onRetry={fetchUsers} />;
   }
@@ -239,55 +254,6 @@ export function SessionsPage() {
           );
 
 
-  const renderSessions = (user: SessionUser, full?: boolean) => (
-    <Stack $full={Boolean(full)}>
-      {user.sessions.map((s) => (
-        <Row key={s.id}>
-          <StyledMonitorIcon size={14} />
-          <Stack2>
-            <Text2>{s.device}</Text2>
-            <Text3>
-              IP: {s.ip} · Active: {formatDate(s.lastActiveAt)}
-            </Text3>
-          </Stack2>
-        </Row>
-      ))}
-    </Stack>
-  );
-
-  const renderActions = (user: SessionUser, sessionCount: number, stretch?: boolean) => {
-    return (
-      <>
-        <StyledButton variant="outline" size="sm" $stretch={Boolean(stretch)} onClick={() => openAction(user, "resetPassword")}>
-          <KeyRoundIcon size={14} />
-          Password
-        </StyledButton>
-        {sessionCount > 0 && (
-          <StyledButton variant="outline" size="sm" $stretch={Boolean(stretch)} onClick={() => openAction(user, "revoke")}>
-            <LogOutIcon size={14} />
-            Revoke
-          </StyledButton>
-        )}
-        {user.isBanned ? (
-          <StyledButton variant="outline" size="sm" $stretch={Boolean(stretch)} onClick={() => openAction(user, "unban")}>
-            <ShieldCheckIcon size={14} />
-            Unban
-          </StyledButton>
-        ) : (
-          <StyledButton2
-            variant="outline"
-            size="sm"
-            $stretch={Boolean(stretch)}
-            onClick={() => openAction(user, "ban")}
-          >
-            <ShieldOffIcon size={14} />
-            Ban
-          </StyledButton2>
-        )}
-      </>
-    );
-  };
-
   return (
     <Stack3>
       <PageHeader
@@ -295,133 +261,8 @@ export function SessionsPage() {
         description="View all registered users, their active sessions, and manage access."
       />
 
-      {isMobile ? (
-        <>
-          <SessionsPhone users={users} loading={busy} onAction={openAction} />
-          {pagination}
-        </>
-      ) : users.length === 0 && !busy ? (
-        <EmptyState title="No users found" />
-      ) : (
-        <>
-          {/* ── Desktop table ── */}
-          <Box3>
-            <StyledPlainTable>
-              <PlainTableHead>
-                <StyledPlainTableRow>
-                  <StyledPlainTableHeaderCell>User</StyledPlainTableHeaderCell>
-                  <StyledPlainTableHeaderCell>Role</StyledPlainTableHeaderCell>
-                  <StyledPlainTableHeaderCell>Status</StyledPlainTableHeaderCell>
-                  <StyledPlainTableHeaderCell>Sessions</StyledPlainTableHeaderCell>
-                  <StyledPlainTableHeaderCell>Last sign in</StyledPlainTableHeaderCell>
-                  <StyledPlainTableHeaderCell2>Actions</StyledPlainTableHeaderCell2>
-                </StyledPlainTableRow>
-              </PlainTableHead>
-              <PlainTableBody>
-                {busy ? <SessionRowsSkeleton /> : users.map((user) => {
-                  const isExpanded = expandedUsers.has(user.id);
-                  const sessionCount = user.sessions?.length || 0;
-
-                  return (
-                    <React.Fragment key={user.id}>
-                      <StyledPlainTableRow2>
-                        <StyledPlainTableCell>
-                          <Text4>{user.displayName || user.email}</Text4>
-                          {user.displayName && user.displayName !== user.email && (
-                            <Text5>{user.email}</Text5>
-                          )}
-                        </StyledPlainTableCell>
-                        <StyledPlainTableCell>
-                          <Badge variant={getRoleBadgeVariant(user.role)}>{user.role || "none"}</Badge>
-                        </StyledPlainTableCell>
-                        <StyledPlainTableCell>
-                          <StatusDot tone={user.isBanned ? "danger" : "success"}>
-                            {user.isBanned ? "Banned" : "Active"}
-                          </StatusDot>
-                        </StyledPlainTableCell>
-                        <StyledPlainTableCell>
-                          {sessionCount > 0 ? (
-                            <StyledButton3 variant="ghost" size="sm" onClick={() => toggleExpand(user.id)} icon={isExpanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}>
-                              {sessionCount} active
-                            </StyledButton3>
-                          ) : (
-                            <Text6>No sessions</Text6>
-                          )}
-                        </StyledPlainTableCell>
-                        <StyledPlainTableCell2>
-                          {formatDate(user.lastSignInAt)}
-                        </StyledPlainTableCell2>
-                        <StyledPlainTableCell>
-                          <Row2>{renderActions(user, sessionCount)}</Row2>
-                        </StyledPlainTableCell>
-                      </StyledPlainTableRow2>
-
-                      {isExpanded && sessionCount > 0 && (
-                        <StyledPlainTableRow3>
-                          <StyledPlainTableCell3 colSpan={6}>
-                            {renderSessions(user)}
-                          </StyledPlainTableCell3>
-                        </StyledPlainTableRow3>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </PlainTableBody>
-            </StyledPlainTable>
-          </Box3>
-
-          {/* ── Phone cards ── */}
-          <Stack4>
-            {busy ? <SessionCardsSkeleton /> : users.map((user) => {
-              const sessionCount = user.sessions?.length || 0;
-              const isExpanded = expandedUsers.has(user.id);
-
-              return (
-                <Stack5 key={user.id}>
-                  <Row3>
-                    <Stack6>
-                      <Text7>{user.displayName || user.email}</Text7>
-                      {user.displayName && user.displayName !== user.email && (
-                        <Text8>{user.email}</Text8>
-                      )}
-                    </Stack6>
-                    <StatusDot tone={user.isBanned ? "danger" : "success"}>
-                      {user.isBanned ? "Banned" : "Active"}
-                    </StatusDot>
-                  </Row3>
-
-                  <Row4>
-                    <Text9>Role</Text9>
-                    <Badge variant={getRoleBadgeVariant(user.role)}>{user.role || "none"}</Badge>
-                  </Row4>
-
-                  <Row4>
-                    <Text9>Sessions</Text9>
-                    {sessionCount > 0 ? (
-                      <StyledButton3 variant="ghost" size="sm" onClick={() => toggleExpand(user.id)} icon={isExpanded ? <ChevronDownIcon size={12} /> : <ChevronRightIcon size={12} />}>
-                        {sessionCount} active
-                      </StyledButton3>
-                    ) : (
-                      <Text9>None</Text9>
-                    )}
-                  </Row4>
-
-                  {isExpanded && sessionCount > 0 && renderSessions(user, true)}
-
-                  <Row4>
-                    <Text9>Last sign in</Text9>
-                    <Text10>{formatDate(user.lastSignInAt)}</Text10>
-                  </Row4>
-
-                  <Row5>{renderActions(user, sessionCount, true)}</Row5>
-                </Stack5>
-              );
-            })}
-          </Stack4>
-
-          {pagination}
-        </>
-      )}
+      <SessionsPhone users={users} loading={busy} onAction={openAction} />
+      {pagination}
 
       {/* ── Confirm modal ── */}
       {modalConfig && (

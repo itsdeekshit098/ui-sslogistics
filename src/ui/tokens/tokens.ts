@@ -327,6 +327,74 @@ export const phoneType = {
   navNarrow: { size: v("m-text-nav-narrow"), leading: v("m-leading-label"), weight: 600 },
 } as const satisfies Record<string, PhoneTypeStep>;
 
+/**
+ * The desktop design (768px and up), read only by `onDesktop` rules and parts
+ * a phone never shows. Change a value in tokens.css and every desktop screen
+ * that shows it changes.
+ */
+export const desktop = {
+  radiusControl: v("d-radius-control"),
+  radiusBox: v("d-radius-box"),
+  radiusCard: v("d-radius-card"),
+  radiusTick: v("d-radius-tick"),
+  gutter: v("d-gutter"),
+  gap: v("d-gap"),
+  pageMax: v("d-page-max"),
+  chip: v("d-chip"),
+  label: v("d-label"),
+  tick: v("d-tick"),
+  tab: v("d-tab"),
+  menuItem: v("d-menu-item"),
+  field: v("d-field"),
+  raised: v("d-raised"),
+  lineStrong: v("d-line-strong"),
+  lineSoft: v("d-line-soft"),
+  linkLine: v("d-link-line"),
+  tableHead: v("d-table-head"),
+  foot: v("d-foot"),
+  neutral: v("d-neutral"),
+  neutralForeground: v("d-neutral-foreground"),
+  selected: v("d-selected"),
+  selectedForeground: v("d-selected-foreground"),
+  selectedRing: v("d-selected-ring"),
+  locked: v("d-locked"),
+  count: v("d-count"),
+  countForeground: v("d-count-foreground"),
+  menuShadow: v("d-menu-shadow"),
+  popupShadow: v("d-popup-shadow"),
+  /** The menu's navy, for a bar that floats over a page. */
+  navy: v("sidebar-background"),
+  navyLine: v("sidebar-border"),
+  navyText: v("sidebar-text"),
+} as const;
+
+/** One step of the desktop type ramp. */
+export interface DesktopTypeStep extends PhoneTypeStep {
+  /** Letter spacing, for the larger steps. */
+  tracking?: string;
+}
+
+const deskStep = (name: string, weight: number, trackingValue?: string): DesktopTypeStep => ({
+  size: v(`d-text-${name}`),
+  leading: v(`d-leading-${name}`),
+  weight,
+  tracking: trackingValue,
+});
+
+/** The desktop type ramp. */
+export const desktopType = {
+  title: deskStep("title", 600, "-0.5px"),
+  stat: deskStep("stat", 600, "-0.4px"),
+  dialog: deskStep("dialog", 600),
+  section: deskStep("section", 600),
+  body: deskStep("body", 400),
+  /** A button's or field's label. */
+  strong: deskStep("body", 600),
+  small: deskStep("small", 400),
+  /** A table heading or a status label. */
+  smallStrong: deskStep("small", 600),
+} as const satisfies Record<string, DesktopTypeStep>;
+
 /** Every token above as its bare custom-property name, for the tokens test. */
 export const tokenNames: string[] = [
   color,
@@ -336,7 +404,8 @@ export const tokenNames: string[] = [
   zIndex,
   control,
   phone,
-  ...Object.values(phoneType).map((t) => ({ size: t.size, leading: t.leading })),
+  desktop,
+  ...[...Object.values(phoneType), ...Object.values(desktopType)].map((t) => ({ size: t.size, leading: t.leading })),
 ].flatMap((group) =>
   Object.values(group)
     .filter((ref): ref is string => typeof ref === "string" && ref.startsWith("var(--"))

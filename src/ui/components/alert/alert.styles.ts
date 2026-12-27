@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, fontWeight, radius, space } from "../../tokens/tokens";
-import { colorTransition, text } from "../../styles/mixins";
+import { color, desktop, fontWeight, radius, space } from "../../tokens/tokens";
+import { colorTransition, onDesktop, text } from "../../styles/mixins";
 import { toneColors, type Tone } from "../../styles/tone";
 
 export const Root = styled.div<{ $tone: Tone; $size: "sm" | "default"; $middle: boolean }>`
@@ -29,6 +29,12 @@ export const Root = styled.div<{ $tone: Tone; $size: "sm" | "default"; $middle: 
       `}
     ${(p) => p.$middle && "align-items: center;"}
   }
+
+  /* Desktop: a plain tinted box; the tint carries the meaning, not an edge line. */
+  ${onDesktop(css`
+    border-color: transparent;
+    border-radius: ${desktop.radiusBox};
+  `)}
 `;
 
 export const IconSlot = styled.span`

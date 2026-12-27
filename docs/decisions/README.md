@@ -70,3 +70,6 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0040](0040-driver-logins-show-their-own-things.md) | A driver's login is linked to their name, and shows only what is theirs | Accepted | 2026-12-24 |
 | [0041](0041-phone-says-undo.md) | A phone says Undo where the website says Reverse | Accepted | 2026-12-25 |
 | [0042](0042-a-busy-driver-is-asked-about-too.md) | A driver already on a trip those days: ask, together with the vehicle | Accepted | 2026-12-25 |
+| [0043](0043-one-desktop-look.md) | One desktop look, from one set of tokens | Accepted | 2026-12-25 |
+| [0044](0044-desktop-menu-home-and-pages-you-cant-open.md) | Desktop menu, Home with names, and saying why a page won't open | Accepted | 2026-12-25 |
+| [0045](0045-a-fixed-repair-asks-where-the-vehicle-is.md) | Marking a repair fixed asks where the vehicle is | Accepted | 2026-12-27 |

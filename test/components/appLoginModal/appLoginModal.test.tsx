@@ -30,13 +30,13 @@ describe("AppLoginModal", () => {
   it("makes a login and shows its password", async () => {
     const { fetchMock, onChanged, onClose } = open((method) => ok(method === "POST" ? { login: LOGIN, password: "Kfm7-xq2p-9wtr" } : { login: null }));
     fireEvent.click(await screen.findByTestId("app-login-create"));
-    expect(screen.getByText("Email is required")).toBeInTheDocument();
+    expect(screen.getByText("Enter their email")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     fireEvent.change(screen.getByLabelText(/Email/), { target: { value: "ravi@example.test" } });
     fireEvent.click(screen.getByTestId("app-login-create"));
     expect(await screen.findByTestId("app-login-password")).toHaveTextContent("Kfm7-xq2p-9wtr");
-    expect(screen.getByText(/shown only now/)).toBeInTheDocument();
+    expect(screen.getByText(/shown only once/)).toBeInTheDocument();
     expect(onChanged).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(onClose).not.toHaveBeenCalled();

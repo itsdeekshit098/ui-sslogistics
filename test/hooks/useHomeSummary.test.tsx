@@ -99,7 +99,7 @@ describe("changesSummary", () => {
     ["/api/loans/3/payments", true],
     ["/api/vehicles/documents", true],
     ["/api/driver-attendance", true],
-    ["/api/driver-salaries/3/settle", false],
+    ["/api/driver-salaries/3/settle", true],
     ["/api/auth/signout", false],
   ])("%s → %s", (path, expected) => expect(changesSummary(path)).toBe(expected));
 });

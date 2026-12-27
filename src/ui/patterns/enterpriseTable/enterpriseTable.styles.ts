@@ -1,8 +1,9 @@
+import { Skeleton } from "../../components/skeleton";
 import styled, { css, type RuleSet } from "styled-components";
-import { color, fontWeight, mix, motion, radius, shadow, space } from "../../tokens/tokens";
+import { color, desktop, desktopType, fontWeight, mix, motion, radius, shadow, space } from "../../tokens/tokens";
 import { Button } from "../../components/button";
 import { SelectTrigger } from "../../components/select";
-import { colorTransition, customScrollbar, focusRing, onPhone, setLeading, text } from "../../styles/mixins";
+import { colorTransition, customScrollbar, desktopText, focusRing, onDesktop, onPhone, setLeading, text } from "../../styles/mixins";
 import type { Align } from "./enterpriseTable.types";
 
 /*
@@ -117,6 +118,9 @@ export const Frame = styled.div`
     background-color: ${color.card};
     box-shadow: ${shadow.card};
   }
+  ${onDesktop(css`
+    border-radius: ${desktop.radiusCard};
+  `)}
 `;
 
 export const Scroller = styled.div.attrs<{ $height?: string }>((p) => ({
@@ -177,6 +181,16 @@ const pinnedRules = (head: boolean) => css<CellProps>`
 
 const offsetAttrs = (p: CellProps) => (p.$pin ? { style: { "--et-offset": `${p.$offset ?? 0}px` } } : {});
 
+/* The first and last columns line up with the card's 20px edge. */
+const edgeCells = css`
+  &:first-child {
+    padding-left: ${space[5]};
+  }
+  &:last-child {
+    padding-right: ${space[5]};
+  }
+`;
+
 export const HeadRow = styled.tr`
   @layer ui {
     background-color: ${color.muted};
@@ -213,6 +227,18 @@ export const Th = styled.th.attrs<CellProps & { $size?: number; $sticky?: boolea
       z-index: 5;
     }
   }
+  ${(p) =>
+    onDesktop(css`
+      height: ${p.$dense ? space[9] : "2.375rem"};
+      background-color: ${desktop.tableHead};
+      ${desktopText(desktopType.smallStrong)}
+      &:first-child > div {
+        padding-left: ${space[5]};
+      }
+      &:last-child > div {
+        padding-right: ${space[5]};
+      }
+    `)}
   ${(p) => p.$css}
 `;
 
@@ -226,6 +252,13 @@ export const HeadInner = styled.div<{ $align?: Align }>`
     padding-inline: ${space[3]};
     min-width: 0;
   }
+  ${onDesktop(css`
+    padding-inline: ${space[3.5]};
+    /* Closer columns on a small laptop, so dates and names keep their room. */
+    @media (width < 72rem) {
+      padding-inline: ${space[2]};
+    }
+  `)}
 `;
 
 export const SortButton = styled.button`
@@ -403,6 +436,15 @@ export const Td = styled.td.attrs<CellProps>((p) => offsetAttrs(p))<
       padding-inline: ${space[2.5]};
     `)}
   }
+  ${onDesktop(css`
+    padding-inline: ${space[3.5]};
+    /* Closer columns on a small laptop, so dates and names keep their room. */
+    @media (width < 72rem) {
+      padding-inline: ${space[2]};
+    }
+    ${edgeCells}
+    border-bottom-color: ${desktop.lineSoft};
+  `)}
   ${(p) => p.$css}
 `;
 
@@ -499,6 +541,16 @@ export const Tf = styled.td.attrs<CellProps & { $sticky?: boolean }>((p) => offs
       `}
     ${pinnedRules(true)}
   }
+  ${onDesktop(css`
+    padding-inline: ${space[3.5]};
+    /* Closer columns on a small laptop, so dates and names keep their room. */
+    @media (width < 72rem) {
+      padding-inline: ${space[2]};
+    }
+    ${edgeCells}
+    background-color: ${desktop.foot};
+    font-weight: ${fontWeight.semibold};
+  `)}
 `;
 
 // ═══ Editable cells ══════════════════════════════════════════════════════════
@@ -643,6 +695,11 @@ export const PageBar = styled.div`
       justify-content: center;
     `)}
   }
+  ${onDesktop(css`
+    padding: ${space[3]} ${space[5]};
+    border-top-color: ${desktop.lineSoft};
+    ${desktopText(desktopType.small)}
+  `)}
 `;
 
 export const PageSize = styled.div`
@@ -699,4 +756,16 @@ export const ActionCell = styled.div`
     gap: ${space[2]};
     color: ${color.mutedForeground};
   }
+`;
+
+/** Where a cell's words will be while loading: on desktop a thin bar, in a row of the same height. */
+export const LoadingBar = styled(Skeleton)<{ $dense: boolean }>`
+  ${onDesktop<{ $dense: boolean }>(css<{ $dense: boolean }>`
+    &&& {
+      width: 70%;
+      height: 14px;
+      margin-block: ${(p) => (p.$dense ? "3px" : "9px")};
+      border-radius: ${desktop.radiusTick};
+    }
+  `)}
 `;

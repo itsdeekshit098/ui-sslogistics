@@ -149,6 +149,28 @@ describe("GET /api/clients/[id]", () => {
   });
 });
 
+describe("GET /api/clients/[id] bill_count", () => {
+  it("counts the bills still standing, not the undone ones", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      clients: [{ data: { id: 1, name: "Acme" }, error: null }],
+      client_balances: [{ data: null, error: null }],
+      client_contacts: [{ data: [], error: null }],
+      client_deployments: [{ data: [], error: null }],
+      client_ledger_entries: [
+        { data: null, error: null, count: 4 },
+        { data: [{ id: 11 }, { id: 12 }, { id: 13 }], error: null },
+        { data: [{ reverses_entry_id: 12 }, { reverses_entry_id: 40 }], error: null },
+      ],
+    });
+    const { GET } = await importRoute();
+
+    const body = await (await GET(new NextRequest("http://localhost/api/clients/1"), params("1"))).json();
+
+    expect(body.data.bill_count).toBe(2);
+  });
+});
+
 describe("GET /api/clients/[id] with an id that is not a whole number", () => {
   it.each(["1.5", "0", "-1", "1e2", "abc"])("answers 400 for %j", async (id) => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);

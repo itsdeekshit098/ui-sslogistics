@@ -1,6 +1,8 @@
 "use client";
 
 import { FormField } from "@ui/components/formField";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { FormCard } from "@ui/components/formCard";
 import React from "react";
 import { todayInIndia } from "@/lib/dateOnly";
@@ -47,6 +49,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
   onAddOwnerClick,
   testIdPrefix,
 }) => {
+  const isMobile = useIsMobile();
   const isTruck = formData.vehicle_type === "TRUCK";
   const isContainer = formData.vehicle_type === "CONTAINER";
   const showSeatingCapacity = hasSeatingCapacity(formData.vehicle_type);
@@ -61,29 +64,45 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
       <FormCard title="Owner" phoneOrder={3}>
       {/* Row: Owner Type + Owner Name */}
       <Grid>
-        <FormField label="Owner Type" required htmlFor="owner_type" error={errors.owner_type}>
-          {(control) => (
-            <Select
+        {isMobile ? (
+          <FormField label="Owner Type" required wideRequired="Choose whose vehicle it is" htmlFor="owner_type" error={errors.owner_type}>
+            {(control) => (
+              <Select
+                disabled={disabled}
+                value={formData.owner_type ?? ""}
+                onValueChange={onOwnerTypeChange}
+              >
+                <SelectTrigger {...control}
+                  data-testid={`${testIdPrefix}-select-owner-type`}
+                >
+                  <SelectValue placeholder="Select Owner Type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {OWNER_TYPES.map((t) => (
+                    <SelectItem key={t.value} value={t.value}>
+                      {t.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+          </FormField>
+        ) : (
+          <FormField wideAt={1} wideSpan={3} label="Whose vehicle is it?" required wideRequired="Choose whose vehicle it is" htmlFor="owner_type" error={errors.owner_type}>
+            <SegmentedControl
+              fullWidth
               disabled={disabled}
+              aria-label="Whose vehicle is it?"
+              items={[
+                { key: "OWN", label: "Ours" },
+                { key: "EXTERNAL", label: "Outside owner" },
+              ]}
               value={formData.owner_type ?? ""}
               onValueChange={onOwnerTypeChange}
-            >
-              <SelectTrigger {...control}
-                data-testid={`${testIdPrefix}-select-owner-type`}
-              >
-                <SelectValue placeholder="Select Owner Type" />
-              </SelectTrigger>
-              <SelectContent>
-                {OWNER_TYPES.map((t) => (
-                  <SelectItem key={t.value} value={t.value}>
-                    {t.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-        </FormField>
-        <FormField label="Owner Name" required htmlFor="owner_name" error={errors.owner_name}>
+            />
+          </FormField>
+        )}
+        <FormField wideAt={2} wideSpan={3} label="Owner Name" wideLabel="Owner" required wideRequired="Choose the owner" htmlFor="owner_name" error={errors.owner_name}>
           {(control) => (
             <>
               <Select
@@ -97,12 +116,12 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                   <SelectValue
                     placeholder={
                       !formData.owner_type
-                        ? "Select Owner Type first"
+                        ? isMobile ? "Select Owner Type first" : "Choose whose it is first"
                         : ownersLoading
                           ? "Loading owners…"
                           : ownersFailed
-                            ? "Couldn't load owners"
-                            : "Select Owner Name"
+                            ? isMobile ? "Couldn't load owners" : "The owners did not load"
+                            : isMobile ? "Select Owner Name" : "Firm or person"
                     }
                   />
                 </SelectTrigger>
@@ -123,7 +142,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                   disabled={disabled}
                   onClick={onAddOwnerClick}
                 >
-                  + Add New Owner
+                  {isMobile ? "+ Add New Owner" : "Add a new owner"}
                 </StyledButton>
               )}
             </>
@@ -135,18 +154,18 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
       <FormCard title="Vehicle" phoneOrder={1}>
       {/* Row 1: Vehicle Number + Vehicle Type */}
       <Grid>
-        <FormField label="Vehicle Number" required htmlFor="vehicle_number" error={errors.vehicle_number}>
+        <FormField wideAt={3} label="Vehicle Number" wideLabel="Vehicle number" required wideRequired="Enter the vehicle number" htmlFor="vehicle_number" error={errors.vehicle_number}>
           {(control) => (
             <Input {...control}
               disabled={disabled}
               data-testid={`${testIdPrefix}-input-vehicle-number`}
-              placeholder="AP 02 AB 1234"
+              placeholder={isMobile ? "AP 02 AB 1234" : "TS 09 AB 1234"}
               value={formData.vehicle_number}
               onChange={onChange}
             />
           )}
         </FormField>
-        <FormField label="Vehicle Type" required htmlFor="vehicle_type" error={errors.vehicle_type}>
+        <FormField wideAt={4} label="Vehicle Type" wideLabel="Vehicle type" required wideRequired="Choose the type" htmlFor="vehicle_type" error={errors.vehicle_type}>
           {(control) => (
             <Select
               disabled={disabled}
@@ -156,7 +175,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               <SelectTrigger {...control}
                 data-testid={`${testIdPrefix}-select-vehicle-type`}
               >
-                <SelectValue placeholder="Select Type" />
+                <SelectValue placeholder={isMobile ? "Select Type" : "Choose a type"} />
               </SelectTrigger>
               <SelectContent>
                 {VEHICLE_TYPES.map((t) => (
@@ -172,7 +191,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
 
       {/* Truck Sub-fields */}
       {isTruck && (
-        <FormField label="Truck Type" required htmlFor="truck_type" error={errors.truck_type}>
+        <FormField wideAt={6} label="Truck Type" wideLabel="Truck type" required wideRequired="Choose the truck type" htmlFor="truck_type" error={errors.truck_type}>
           {(control) => (
             <Select
               disabled={disabled}
@@ -182,7 +201,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               <SelectTrigger {...control}
                 data-testid={`${testIdPrefix}-select-truck-type`}
               >
-                <SelectValue placeholder="Select Truck Type" />
+                <SelectValue placeholder={isMobile ? "Select Truck Type" : "Choose a type"} />
               </SelectTrigger>
               <SelectContent>
                 {TRUCK_TYPES.map((t) => (
@@ -200,7 +219,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
       {isContainer && (
         <>
           <Grid>
-            <FormField label="Container Length" required htmlFor="container_length" error={errors.container_length}>
+            <FormField wideAt={6} label="Container Length" wideLabel="Container length" required wideRequired="Choose the length" htmlFor="container_length" error={errors.container_length}>
               {(control) => (
                 <Select
                   disabled={disabled}
@@ -212,7 +231,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                   <SelectTrigger {...control}
                     data-testid={`${testIdPrefix}-select-container-length`}
                   >
-                    <SelectValue placeholder="Select Length" />
+                    <SelectValue placeholder={isMobile ? "Select Length" : "Choose a length"} />
                   </SelectTrigger>
                   <SelectContent>
                     {CONTAINER_LENGTHS.map((t) => (
@@ -224,7 +243,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                 </Select>
               )}
             </FormField>
-            <FormField label="Axle Type" required htmlFor="axle_type" error={errors.axle_type}>
+            <FormField wideAt={6} label="Axle Type" wideLabel="Axle type" required wideRequired="Choose the axle type" htmlFor="axle_type" error={errors.axle_type}>
               {(control) => (
                 <Select
                   disabled={disabled}
@@ -234,7 +253,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                   <SelectTrigger {...control}
                     data-testid={`${testIdPrefix}-select-axle-type`}
                   >
-                    <SelectValue placeholder="Select Axle Type" />
+                    <SelectValue placeholder={isMobile ? "Select Axle Type" : "Choose a type"} />
                   </SelectTrigger>
                   <SelectContent>
                     {AXLE_TYPES.map((t) => (
@@ -247,7 +266,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               )}
             </FormField>
           </Grid>
-          <FormField label="Body Type" required htmlFor="container_body_type" error={errors.container_body_type}>
+          <FormField wideAt={6} label="Body Type" wideLabel="Body type" required wideRequired="Choose the body type" htmlFor="container_body_type" error={errors.container_body_type}>
             {(control) => (
               <Select
                 disabled={disabled}
@@ -259,7 +278,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
                 <SelectTrigger {...control}
                   data-testid={`${testIdPrefix}-select-container-body-type`}
                 >
-                  <SelectValue placeholder="Select Body Type" />
+                  <SelectValue placeholder={isMobile ? "Select Body Type" : "Choose a type"} />
                 </SelectTrigger>
                 <SelectContent>
                   {CONTAINER_BODY_TYPES.map((t) => (
@@ -276,7 +295,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
 
       {/* Row: Company + Model */}
       <Grid>
-        <FormField label="Company" htmlFor="company">
+        <FormField wideAt={7} label="Company" wideLabel="Make" htmlFor="company">
           {(control) => (
             <Input {...control}
               disabled={disabled}
@@ -287,7 +306,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             />
           )}
         </FormField>
-        <FormField label="Model" htmlFor="model">
+        <FormField wideAt={8} label="Model" wideLabel="Model" htmlFor="model">
           {(control) => (
             <Input {...control}
               disabled={disabled}
@@ -303,7 +322,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
       {/* Seating Capacity — only for Car / Bus / Tempo Traveller */}
       {showSeatingCapacity && (
         <Grid>
-          <FormField label="Seating Capacity" required htmlFor="seating_capacity" error={errors.seating_capacity}>
+          <FormField wideAt={5} label="Seating Capacity" wideLabel="Seats" required wideRequired="Enter the number of seats" htmlFor="seating_capacity" error={errors.seating_capacity}>
             {(control) => (
               <Input {...control}
                 disabled={disabled}
@@ -319,7 +338,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               />
             )}
           </FormField>
-          <FormField label="Last Service Date" htmlFor="last_service_date">
+          <FormField wideAt={13} label="Last Service Date" wideLabel="Last service" htmlFor="last_service_date">
             {(control) => (
               <DatePicker {...control}
                 disabled={disabled}
@@ -338,7 +357,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
       {/* Last Service Date — standalone row when no seating capacity */}
       {!showSeatingCapacity && formData.vehicle_type !== "" && (
         <Grid>
-          <FormField label="Last Service Date" htmlFor="last_service_date">
+          <FormField wideAt={13} label="Last Service Date" wideLabel="Last service" htmlFor="last_service_date">
             {(control) => (
               <DatePicker {...control}
                 disabled={disabled}
@@ -359,7 +378,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
       <FormCard title="Fuel and status" phoneOrder={2}>
       {/* Row: Status + Fuel Type */}
       <Grid>
-        <FormField label="Status" htmlFor="status">
+        <FormField wideAt={9} label="Status" wideLabel="Status" htmlFor="status">
           {(control) => (
             <Select
               disabled={disabled}
@@ -379,7 +398,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             </Select>
           )}
         </FormField>
-        <FormField label="Fuel Type" htmlFor="fuel_type">
+        <FormField wideAt={10} label="Fuel Type" wideLabel="Fuel" htmlFor="fuel_type">
           {(control) => (
             <Select
               disabled={disabled}
@@ -403,13 +422,14 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
 
       {/* Row: Expected Km/L + Tank Capacity */}
       <Grid>
-        <FormField label="Expected Km/L" htmlFor="expected_kml">
+        <FormField wideAt={11} label="Expected Km/L" wideLabel="Usual mileage" htmlFor="expected_kml">
           {(control) => (
             <Input {...control}
               disabled={disabled}
               data-testid={`${testIdPrefix}-input-expected-kml`}
               type="number"
-              placeholder="e.g. 4.5"
+              placeholder={isMobile ? "e.g. 4.5" : "4.5"}
+              suffix={isMobile ? undefined : "km for each litre"}
               step="0.01"
               min="0"
               value={formData.expected_kml ?? ""}
@@ -420,13 +440,14 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
             />
           )}
         </FormField>
-        <FormField label="Tank Capacity (L)" htmlFor="tank_capacity">
+        <FormField wideAt={12} label="Tank Capacity (L)" wideLabel="Tank size" htmlFor="tank_capacity">
           {(control) => (
             <Input {...control}
               disabled={disabled}
               data-testid={`${testIdPrefix}-input-tank-capacity`}
               type="number"
-              placeholder="e.g. 200"
+              placeholder={isMobile ? "e.g. 200" : "200"}
+              suffix={isMobile ? undefined : "litres"}
               step="0.01"
               min="0"
               value={formData.tank_capacity ?? ""}

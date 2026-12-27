@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
-import { Checkbox } from "@ui/components/checkbox";
+import { Checkbox, CheckboxGroup } from "@ui/components/checkbox";
 import { styleOf, isInUiLayer } from "@test/uiStyles";
 
 afterEach(cleanup);
@@ -76,5 +76,41 @@ describe("Checkbox", () => {
     const label = screen.getByRole("checkbox").closest("label") as HTMLElement;
     expect(styleOf(label).opacity).toBe("50%");
     expect(styleOf(label).cursor).toBe("not-allowed");
+  });
+});
+
+describe("CheckboxGroup as boxes", () => {
+  const items = [
+    { value: "engine", label: "Engine" },
+    { value: "brakes", label: "Brakes" },
+    { value: "tyres", label: "Tyres", disabled: true },
+  ];
+
+  it("says to pick many, and ticks from anywhere in the box, in the list's own order", () => {
+    const onValueChange = vi.fn();
+    render(<CheckboxGroup variant="boxes" showLabel label="Skills" items={items} defaultValue={["brakes"]} onValueChange={onValueChange} />);
+    expect(screen.getByText("Choose all that apply")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Skills. Choose all that apply" })).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Engine").closest("label")!);
+    expect(onValueChange).toHaveBeenLastCalledWith(["engine", "brakes"]);
+    expect(screen.getByRole("checkbox", { name: "Tyres" })).toBeDisabled();
+  });
+
+  it("changes only colour when ticked, so nothing moves", () => {
+    render(<CheckboxGroup variant="boxes" label="Skills" items={items} defaultValue={["brakes"]} />);
+    const on = styleOf(screen.getByText("Brakes").closest("label")!);
+    const off = styleOf(screen.getByText("Engine").closest("label")!);
+    for (const same of ["padding", "min-height", "border-width", "font-weight", "border"] as const) {
+      if (same === "border") expect(on.border.split(" ")[0]).toBe(off.border.split(" ")[0]);
+      else expect(on[same]).toBe(off[same]);
+    }
+    expect(on["background-color"]).toBe("var(--d-selected)");
+  });
+
+  it("is one column on a phone and two from 768px", () => {
+    render(<CheckboxGroup variant="boxes" label="Skills" items={items} />);
+    const grid = screen.getByRole("group");
+    expect(styleOf(grid)["grid-template-columns"]).toBe("minmax(0, 1fr)");
+    expect(styleOf(grid, { media: "(min-width: 768px)" })["grid-template-columns"]).toBe("repeat(2, minmax(0, 1fr))");
   });
 });
