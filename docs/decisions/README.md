@@ -74,3 +74,4 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0044](0044-desktop-menu-home-and-pages-you-cant-open.md) | Desktop menu, Home with names, and saying why a page won't open | Accepted | 2026-12-25 |
 | [0045](0045-a-fixed-repair-asks-where-the-vehicle-is.md) | Marking a repair fixed asks where the vehicle is | Accepted | 2026-12-27 |
 | [0046](0046-push-on-the-home-screen-website.md) | Push notifications on the home-screen website, without Firebase in the browser; super admins get every alert | Accepted | 2026-12-27 |
+| [0047](0047-only-our-server-reaches-the-database.md) | Only our server reaches the database (`sql/59`), sign-in cookies hidden from scripts, long reads never stop at 1,000 rows | Accepted | 2026-12-27 |

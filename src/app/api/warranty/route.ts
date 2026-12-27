@@ -1,3 +1,5 @@
+import { dateParamsProblem } from "@/lib/dateParams";
+import { parsePageParams } from "@/lib/pagination";
 import { partLimitsProblem } from "@/app/api/repair-records/repair.utils";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
@@ -23,15 +25,18 @@ export async function GET(req: Request) {
     const status = searchParams.get("status") as WarrantyStatus | null;
     const fromDate = searchParams.get("from_date");
     const toDate = searchParams.get("to_date");
+    const dateProblem = dateParamsProblem(searchParams, ["from_date", "to_date"]);
+    if (dateProblem) return dateProblem;
     const search = searchParams.get("search")?.trim() ?? "";
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const pageSize = Math.min(
-      200,
-      Math.max(1, Number(searchParams.get("pageSize")) || 20),
-    );
+    if ((vehicleId && parseId(vehicleId) === null) || (vendorId && parseId(vendorId) === null)) {
+      return apiError("Invalid vehicle_id or vendor_id", 400);
+    }
+    const { from, to } = parsePageParams(searchParams, {
+      defaultPageSize: 20,
+      maxPageSize: 200,
+      sizeParam: "pageSize",
+    });
 
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
     const { today, cutoff } = getStatusDates();
 
     let query = supabaseAdmin
@@ -44,10 +49,10 @@ export async function GET(req: Request) {
       .order("id", { ascending: false })
       .range(from, to);
 
-    if (vehicleId && Number.isFinite(Number(vehicleId))) {
+    if (vehicleId) {
       query = query.eq("vehicle_id", Number(vehicleId));
     }
-    if (vendorId && Number.isFinite(Number(vendorId))) {
+    if (vendorId) {
       query = query.eq("vendor_id", Number(vendorId));
     }
     if (fromDate) {
@@ -187,9 +192,8 @@ export async function POST(req: Request) {
       typeof body.notes === "string" ? body.notes.trim() || null : null;
 
     // repair_record_id is optional (nullable) — for standalone parts
-    const repairRecordId = body.repair_record_id
-      ? Number(body.repair_record_id)
-      : null;
+    const repairRecordId = body.repair_record_id ? parseId(body.repair_record_id) : null;
+    if (body.repair_record_id && repairRecordId === null) return apiError("Invalid repair record", 400);
 
     if (repairRecordId !== null) {
       const { data: repair, error: repairErr } = await supabaseAdmin

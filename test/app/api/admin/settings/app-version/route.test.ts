@@ -104,3 +104,16 @@ describe("PUT /api/admin/settings/app-version", () => {
     );
   });
 });
+
+describe("limits", () => {
+  it.each([{ minAndroidVersionCode: -1 }, { minAndroidVersionCode: 3_000_000_000 }, { minAndroidVersionCode: 5, message: "x".repeat(501) }])(
+    "refuses %o",
+    async (body) => {
+      requireSuperAdminAuth.mockResolvedValue(SUPERADMIN_USER);
+      const { PUT } = await importRoute();
+
+      expect((await PUT(jsonRequest(body))).status).toBe(400);
+      expect(setMinAndroidVersionCode).not.toHaveBeenCalled();
+    },
+  );
+});

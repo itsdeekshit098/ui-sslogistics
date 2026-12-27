@@ -11,6 +11,9 @@ import { logActivity } from "@/lib/activityLog";
 // runtime from the dropdown's own "+ Add new" footer rather than through an
 // enum migration plus a deploy.
 
+/** The lists the app has. An option stored under any other name would never be shown. */
+const CATEGORIES = ["loan_type", "client_type", "contact_role", "payment_method", "bank_name"];
+
 const VALUE_MAX_LENGTH = 60;
 const LABEL_MAX_LENGTH = 80;
 
@@ -85,6 +88,9 @@ export async function POST(req: Request) {
 
     if (!category) {
       return apiError("category is required", 400);
+    }
+    if (!CATEGORIES.includes(category)) {
+      return apiError(`Unknown category. Allowed values: ${CATEGORIES.join(", ")}`, 400);
     }
     if (!label) {
       return apiError("Label is required", 400);

@@ -10,6 +10,7 @@ import {
   serverError,
 } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
+import { readAll } from "@/lib/readAll";
 import { parsePageParams } from "@/lib/pagination";
 import {
   DB_FUNDING_SORTS,
@@ -82,27 +83,35 @@ export async function computeForFundings(fundings: FundingRow[]) {
     };
   }
 
-  const [{ data: entries }, { data: rates }] = await Promise.all([
-    supabaseAdmin
-      .from("funding_entries")
-      .select("id, funding_id, entry_type, amount, entry_date, reverses_entry_id")
-      .in("funding_id", ids),
-    supabaseAdmin
-      .from("funding_rate_history")
-      .select("funding_id, roi, roi_basis, fixed_interest_amount, effective_from")
-      .in("funding_id", ids)
-      .order("effective_from", { ascending: true }),
+  const [entries, rates] = await Promise.all([
+    readAll<Record<string, unknown>>((from, to) =>
+      supabaseAdmin
+        .from("funding_entries")
+        .select("id, funding_id, entry_type, amount, entry_date, reverses_entry_id")
+        .in("funding_id", ids)
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
+    readAll<Record<string, unknown>>((from, to) =>
+      supabaseAdmin
+        .from("funding_rate_history")
+        .select("funding_id, roi, roi_basis, fixed_interest_amount, effective_from")
+        .in("funding_id", ids)
+        .order("effective_from", { ascending: true })
+        .order("id", { ascending: true })
+        .range(from, to),
+    ),
   ]);
 
   const entriesByFunding = new Map<number, FundingEntry[]>();
-  for (const entry of entries ?? []) {
+  for (const entry of entries) {
     const list = entriesByFunding.get(entry.funding_id as number) ?? [];
     list.push(entry as unknown as FundingEntry);
     entriesByFunding.set(entry.funding_id as number, list);
   }
 
   const ratesByFunding = new Map<number, FundingRate[]>();
-  for (const rate of rates ?? []) {
+  for (const rate of rates) {
     const list = ratesByFunding.get(rate.funding_id as number) ?? [];
     list.push(rate as unknown as FundingRate);
     ratesByFunding.set(rate.funding_id as number, list);

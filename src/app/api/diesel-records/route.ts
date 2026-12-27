@@ -1,3 +1,5 @@
+import { parsePageParams } from "@/lib/pagination";
+import { readAll } from "@/lib/readAll";
 import { vehicleDieselTotals, type VehicleDieselTotals } from "./diesel.totals";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { dieselInputProblem } from "./diesel.utils";
@@ -30,15 +32,12 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const vehicleId = searchParams.get("vehicle_id");
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const pageSize = Math.min(
-      200,
+    const { from, to } = parsePageParams(searchParams, {
+      defaultPageSize: 10,
+      maxPageSize: 200,
       // `pageSize` is what the screens send; `page_size` is what every other list route takes.
-      Math.max(1, Number(searchParams.get("pageSize") ?? searchParams.get("page_size")) || 10),
-    );
-
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
+      sizeParam: searchParams.has("pageSize") ? "pageSize" : "page_size",
+    });
 
     if (vehicleId && parseId(vehicleId) === null) {
       return apiError("Invalid vehicle_id", 400);
@@ -83,14 +82,16 @@ export async function GET(req: Request) {
     // One vehicle's own figures, for the heading of its diesel page.
     let totals: VehicleDieselTotals | undefined;
     if (vehicleId && searchParams.get("include_totals") === "true") {
-      const { data: all, error: totalsError } = await supabaseAdmin
-        .from("diesel_records")
-        .select("fill_date, fuel_litres, amount, kml, cycle_distance, cycle_fuel")
-        .eq("vehicle_id", Number(vehicleId))
-        .order("fill_date", { ascending: true })
-        .limit(10_000);
-      if (totalsError) return serverError(totalsError);
-      totals = vehicleDieselTotals(all ?? []);
+      const all = await readAll<Parameters<typeof vehicleDieselTotals>[0][number]>((start, end) =>
+        supabaseAdmin
+          .from("diesel_records")
+          .select("fill_date, fuel_litres, amount, kml, cycle_distance, cycle_fuel")
+          .eq("vehicle_id", Number(vehicleId))
+          .order("fill_date", { ascending: true })
+          .order("id", { ascending: true })
+          .range(start, end),
+      );
+      totals = vehicleDieselTotals(all);
     }
 
     return apiSuccess({ data: rows, total: count ?? 0, ...(totals ? { totals } : {}) });

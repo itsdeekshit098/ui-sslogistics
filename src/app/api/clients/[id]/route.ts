@@ -33,7 +33,7 @@ export async function GET(
     if (!client) return apiError("Client not found", 404);
 
     const [
-      { data: balance },
+      { data: balance, error: balanceErr },
       { data: contacts, error: contactsErr },
       { data: deployments, error: deploymentsErr },
       { count: entryCount, error: entriesErr },
@@ -64,7 +64,7 @@ export async function GET(
     ]);
 
     // Bills still standing: an undone one leaves the count, as it leaves the balance.
-    const [{ data: bills }, { data: undone }] = await Promise.all([
+    const [{ data: bills, error: billsErr }, { data: undone, error: undoneErr }] = await Promise.all([
       supabaseAdmin
         .from("client_ledger_entries")
         .select("id")
@@ -79,6 +79,9 @@ export async function GET(
     ]);
     const undoneIds = new Set((undone ?? []).map((row) => row.reverses_entry_id as number));
 
+    // Never "nothing owed" because the figure could not be read.
+    if (balanceErr) return serverError(balanceErr);
+    if (billsErr ?? undoneErr) return serverError(billsErr ?? undoneErr);
     if (contactsErr) return serverError(contactsErr);
     if (deploymentsErr) return serverError(deploymentsErr);
     if (entriesErr) return serverError(entriesErr);

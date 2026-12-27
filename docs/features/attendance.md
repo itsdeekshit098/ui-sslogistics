@@ -64,7 +64,7 @@ Opened from the shift line under a driver's name (the Off menu on a phone). Titl
 
 **Change how many shifts a driver runs:** the shift line under their name → pick 1/2/3 → pick the starting month → Save. Earlier months keep their old count. If any day from that month is left on a shift they no longer run, read the warning, open each listed day and remove the extra shift.
 
-**Export for wages:** Monthly register → choose the month → "Export for wages". Downloads `driver_attendance_YYYY-MM.csv`: one row per driver with Driver, Place, Shifts per day, Days present, Full days, Shifts, Absent, Leave, then one column per day ("ABC", "AC", "Absent", "Leave", "Holiday", "Present", or blank).
+**Export for wages:** Monthly register → choose the month → "Export for wages". Downloads `driver_attendance_YYYY-MM.csv`: one row per driver with Driver, Place, Shifts per day, Days present, Full days, Shifts, Absent, Leave, Holiday, then one column per day ("ABC", "AC", "Absent", "Leave", "Holiday", "Present", or blank).
 
 **Read-only user:** open the page, browse days and months; nothing can be changed.
 
@@ -105,7 +105,6 @@ Opened from the shift line under a driver's name (the Off menu on a phone). Titl
 
 - **No way to mark a future date**, by design.
 - **No limit on how far back** an admin can edit a day; a paid month can still be changed (attendance is not locked by settling a salary month, so a settled driver's live pay can drift from what was paid; the Salaries screen shows that drift).
-- **Holiday is not in the CSV totals.** The export has Absent and Leave columns but no Holiday total; holiday days still appear in the per-day columns.
 - **Desktop and phone do not warn when switching Day ↔ Month** with unsaved marks (they are kept); only date changes ask.
 - **Staff not driven live:** covered by unit tests only. The driver role was driven live on 23 Dec 2026; admin was driven live in Nov 2026 (day marking, save, unsaved prompt, shift-count modal, phone layout, both exports).
 - **The shift-count modal's "From month" is still the browser's own month input**, not the library's month picker.

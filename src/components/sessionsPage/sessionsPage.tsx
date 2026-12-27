@@ -2,6 +2,7 @@
 
 import { PasswordInput } from "@ui/components/passwordInput";
 import React, { useState, useEffect } from "react";
+import { PASSWORD_MIN_LENGTH, newPasswordProblem } from "@/lib/passwordRules";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { useSavedToast } from "@/hooks/useSavedToast";
 import { useLoadData } from "@/hooks/useLoadData";
@@ -92,8 +93,9 @@ export function SessionsPage() {
     setActionLoading(true);
     setActionError(null);
 
-    if (actionType === "resetPassword" && (!newPassword || newPassword.length < 6)) {
-      setActionError("Password must be at least 6 characters");
+    const passwordProblem = actionType === "resetPassword" ? newPasswordProblem(newPassword) : null;
+    if (passwordProblem) {
+      setActionError(passwordProblem);
       setActionLoading(false);
       return;
     }
@@ -278,7 +280,7 @@ export function SessionsPage() {
           icon={modalConfig.icon}
         >
           {actionType === "resetPassword" && (
-            <Stack7 label="New password" htmlFor="reset-password-input" hint="Minimum 6 characters">
+            <Stack7 label="New password" htmlFor="reset-password-input" hint={`Minimum ${PASSWORD_MIN_LENGTH} characters`}>
               {(control) => (
                 <PasswordInput {...control}
                   disabled={loading}
@@ -288,7 +290,7 @@ export function SessionsPage() {
                   autoComplete="new-password"
                   onKeyDown={(e) => {
                     if (e.key !== "Enter") return;
-                    if (e.repeat || actionLoading || newPassword.length < 6) return;
+                    if (e.repeat || actionLoading || newPasswordProblem(newPassword)) return;
                     e.preventDefault();
                     handleConfirmAction();
                   }}

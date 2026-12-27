@@ -4,6 +4,14 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/phone-redesign`, not yet pushed)
 
+- **Blocking someone (Sessions):** signs them out at once; before, they stayed in until their session ran out.
+- **Setting a new password for someone (Sessions):** now really signs them out everywhere, and needs 8 characters, as elsewhere.
+- **An account with no role (web):** can sign out again; the button did nothing.
+- **Diesel and repair downloads:** hold every row, up to 10,000. They stopped at 1,000 without saying so.
+- **Attendance download:** has a Holiday total.
+- **Client, loan and private loan figures:** if they can't be read, an error shows, not ₹0.
+- **Two people closing one trip:** the second is told it was just closed or cancelled.
+- **Safer underneath:** scripts on the page can't read the sign-in cookies, libraries are updated, and `sql/59` closes the database to everyone but our server once applied. See [0047](decisions/0047-only-our-server-reaches-the-database.md).
 - **Push notifications on the home-screen website (web, phones):** More has a Notifications card to turn them on for that phone. Alerts then show even when the website is closed; tapping one opens its page. An iPhone needs iOS 16.4 and the website on the home screen. See [0046](decisions/0046-push-on-the-home-screen-website.md).
 - **Super admins get every alert (web and app):** vehicles, diesel, papers and trips, as well as loans.
 - **New desktop look, first part (web, 768px and wider):** new corners, buttons, fields, chips, tables, cards and pop-ups in light and dark. Filters open in a pop-up in the middle of the screen. Number plates on lists read "KA 01 AB 1234". Page layouts come in later parts; the phone is unchanged. See [0043](decisions/0043-one-desktop-look.md).

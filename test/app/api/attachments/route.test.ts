@@ -381,3 +381,27 @@ describe("DELETE /api/attachments", () => {
     expect(supa.callCount("attachments")).toBe(1);
   });
 });
+
+describe("what an upload may carry", () => {
+  const url = "http://localhost/api/attachments";
+
+  it.each(["1.5", "abc", "-1", "0"])("refuses owner_id %s", async (ownerId) => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({});
+    const { GET, POST } = await importRoute();
+
+    expect((await GET(new NextRequest(`${url}?owner_type=vehicle&owner_id=${ownerId}`))).status).toBe(400);
+    const res = await POST(formDataRequest(url, { owner_type: "vehicle", owner_id: ownerId, file: makeFile("a.jpg", "image/jpeg") }));
+    expect(res.status).toBe(400);
+  });
+
+  it("refuses text sent in place of the file", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({});
+    const { POST } = await importRoute();
+
+    const res = await POST(formDataRequest(url, { owner_type: "vehicle", owner_id: "1", file: "not a file" }));
+
+    expect(res.status).toBe(400);
+  });
+});

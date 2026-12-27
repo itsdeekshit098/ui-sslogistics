@@ -1,8 +1,10 @@
+import { dateParamsProblem } from "@/lib/dateParams";
 import { tripInputProblem, validateCostItems } from "@/app/api/external-trips/trip.utils";
 import { isValidDateString, parseId } from "@/app/api/loans/loans.utils";
 import { checkClashes } from "./trip-clash.utils";
 import { after } from "next/server";
 import { parsePageParams } from "@/lib/pagination";
+import { readAll } from "@/lib/readAll";
 import { todayInIndia } from "@/lib/dateOnly";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth } from "@/lib/auth";
@@ -27,8 +29,17 @@ function todayStr(): string {
   return todayInIndia();
 }
 
-/** Rows read at a time when adding up a list. */
-const TOTALS_PAGE = 1000;
+interface TripMoney {
+  total_cost: number | string | null;
+  amount_received: number | string | null;
+}
+
+function addUp(trips: TripMoney[]): { cost: number; received: number } {
+  return {
+    cost: trips.reduce((sum, trip) => sum + Number(trip.total_cost ?? 0), 0),
+    received: trips.reduce((sum, trip) => sum + Number(trip.amount_received ?? 0), 0),
+  };
+}
 
 /** The `.or()` that finds a trip by its customer, phone or either place. */
 function searchFilter(search: string): string {
@@ -48,6 +59,8 @@ export async function GET(req: Request) {
     const onDate = searchParams.get("on_date");
     const fromDate = searchParams.get("from_date");
     const toDate = searchParams.get("to_date");
+    const dateProblem = dateParamsProblem(searchParams, ["on_date", "from_date", "to_date"]);
+    if (dateProblem) return dateProblem;
     const search = searchParams.get("search")?.trim();
     // Trips with any day between the two, unlike from_date/to_date, which look at the first day only.
     const daysFrom = searchParams.get("days_from");
@@ -67,7 +80,7 @@ export async function GET(req: Request) {
     if (includeSummary) {
       const today = todayStr();
 
-      const [upcomingRes, overdueRes, completedRes, cancelledRes, completedFinanceRes] = await Promise.all([
+      const [upcomingRes, overdueRes, completedRes, cancelledRes, finance] = await Promise.all([
         supabaseAdmin
           .from("trip_bookings")
           .select("id", { count: "exact", head: true })
@@ -86,26 +99,23 @@ export async function GET(req: Request) {
           .from("trip_bookings")
           .select("id", { count: "exact", head: true })
           .eq("status", "cancelled"),
-        supabaseAdmin
-          .from("trip_bookings")
-          .select("total_cost, amount_received")
-          .eq("status", "completed"),
+        readAll<TripMoney>((start, end) =>
+          supabaseAdmin
+            .from("trip_bookings")
+            .select("total_cost, amount_received")
+            .eq("status", "completed")
+            .order("id", { ascending: true })
+            .range(start, end),
+        ),
       ]);
 
-      for (const res of [upcomingRes, overdueRes, completedRes, cancelledRes, completedFinanceRes]) {
+      for (const res of [upcomingRes, overdueRes, completedRes, cancelledRes]) {
         if (res.error) {
           return serverError(res.error);
         }
       }
 
-      const totalCost = (completedFinanceRes.data ?? []).reduce(
-        (sum, trip) => sum + Number(trip.total_cost ?? 0),
-        0,
-      );
-      const totalReceived = (completedFinanceRes.data ?? []).reduce(
-        (sum, trip) => sum + Number(trip.amount_received ?? 0),
-        0,
-      );
+      const { cost: totalCost, received: totalReceived } = addUp(finance);
       summary = {
         upcomingCount: upcomingRes.count ?? 0,
         overdueCount: overdueRes.count ?? 0,
@@ -193,26 +203,19 @@ export async function GET(req: Request) {
     // What the trips in the list add up to, all pages of them.
     let listTotals;
     if (searchParams.get("include_list_totals") === "true") {
-      let received = 0;
-      let cost = 0;
-      for (let start = 0; ; start += TOTALS_PAGE) {
+      const rows = await readAll<TripMoney>((start, end) => {
         let q = supabaseAdmin
           .from("trip_bookings")
           .select("total_cost, amount_received")
           .eq("status", "completed")
           .order("id", { ascending: true })
-          .range(start, start + TOTALS_PAGE - 1);
+          .range(start, end);
         if (daysTo) q = q.lte("start_date", daysTo);
         if (runsInto) q = q.or(runsInto);
         if (search) q = q.or(searchFilter(search));
-        const { data: rows, error: totalsError } = await q;
-        if (totalsError) return serverError(totalsError);
-        for (const row of rows ?? []) {
-          received += Number(row.amount_received ?? 0);
-          cost += Number(row.total_cost ?? 0);
-        }
-        if ((rows ?? []).length < TOTALS_PAGE) break;
-      }
+        return q;
+      });
+      const { received, cost } = addUp(rows);
       listTotals = { received, cost, profit: received - cost };
     }
 
@@ -403,7 +406,7 @@ export async function PUT(req: Request) {
     if (inputError) return inputError;
     const { id, ...fields } = body;
 
-    if (!id) {
+    if (parseId(id) === null) {
       return apiError("Missing booking ID", 400);
     }
 

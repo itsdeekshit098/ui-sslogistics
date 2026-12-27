@@ -1,3 +1,5 @@
+import { dateParamsProblem } from "@/lib/dateParams";
+import { parsePageParams } from "@/lib/pagination";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { openRepairs, type OpenRepairs, type OpenRow } from "./repair.open";
 import { partLimitsProblem, repairLimitsProblem } from "./repair.utils";
@@ -272,15 +274,17 @@ export async function GET(req: Request) {
     const vehicleId = searchParams.get("vehicle_id");
     const fromDate = searchParams.get("from_date");
     const toDate = searchParams.get("to_date");
+    const dateProblem = dateParamsProblem(searchParams, ["from_date", "to_date"]);
+    if (dateProblem) return dateProblem;
     const category = searchParams.get("category");
     const technicianId = searchParams.get("technician_id");
     const status = searchParams.get("status");
     const includeSummary = searchParams.get("include_summary") !== "false";
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const pageSize = Math.min(
-      200,
-      Math.max(1, Number(searchParams.get("pageSize")) || 10),
-    );
+    const { from, to } = parsePageParams(searchParams, {
+      defaultPageSize: 10,
+      maxPageSize: 200,
+      sizeParam: "pageSize",
+    });
 
     if (vehicleId && parseId(vehicleId) === null) {
       return apiError("Invalid vehicle_id", 400);
@@ -330,8 +334,6 @@ export async function GET(req: Request) {
     }
 
     // ── Paginated data query ──
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
 
     let query = supabaseAdmin
       .from("repair_records")

@@ -4,12 +4,11 @@ import { NextRequest } from "next/server";
 const listUsers = vi.fn();
 const getUserById = vi.fn();
 const updateUserById = vi.fn();
-const signOut = vi.fn();
 const rpc = vi.fn();
 
 vi.mock("@/lib/supabase", () => ({
   supabaseAdmin: {
-    auth: { admin: { listUsers, getUserById, updateUserById, signOut } },
+    auth: { admin: { listUsers, getUserById, updateUserById } },
     rpc: (...args: unknown[]) => rpc(...args),
   },
 }));
@@ -37,7 +36,6 @@ beforeEach(() => {
   listUsers.mockReset();
   getUserById.mockReset();
   updateUserById.mockReset();
-  signOut.mockReset();
   rpc.mockReset();
 });
 
@@ -203,13 +201,31 @@ describe("PUT /api/admin/sessions (ban/unban)", () => {
     requireSuperAdminAuth.mockResolvedValue(SUPERADMIN_USER);
     getUserById.mockResolvedValue({ data: { user: { id: "u2", email: "b@test.com", app_metadata: {} } }, error: null });
     updateUserById.mockResolvedValue({ error: null });
+    rpc.mockResolvedValue({ error: null });
     const { PUT } = await importRoute();
 
     const res = await PUT(jsonRequest(URL, "PUT", { userId: "u2", action: "ban" }));
 
     expect(res.status).toBe(200);
+    // Blocking someone also ends the sessions they already have.
+    expect(rpc).toHaveBeenCalledWith("revoke_user_sessions", { target_user_id: "u2" });
     expect(updateUserById).toHaveBeenCalledWith("u2", expect.objectContaining({ ban_duration: "876600h" }));
     expect(logActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "BAN_USER" }));
+  });
+
+  it("says so when the user is banned but could not be signed out", async () => {
+    requireSuperAdminAuth.mockResolvedValue(SUPERADMIN_USER);
+    getUserById.mockResolvedValue({ data: { user: { id: "u2", email: "b@test.com", app_metadata: {} } }, error: null });
+    updateUserById.mockResolvedValue({ error: null });
+    rpc.mockResolvedValue({ error: { message: "db error" } });
+    const { PUT } = await importRoute();
+
+    const res = await PUT(jsonRequest(URL, "PUT", { userId: "u2", action: "ban" }));
+    const body = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(body.data.sessionsRevoked).toBe(false);
+    expect(body.message).toContain("could not be signed out");
   });
 
   it("unbans the user and logs UNBAN_USER", async () => {
@@ -305,7 +321,7 @@ describe("PATCH /api/admin/sessions (reset password)", () => {
     requireSuperAdminAuth.mockRejectedValue(forbiddenError());
     const { PATCH } = await importRoute();
 
-    const res = await PATCH(jsonRequest(URL, "PATCH", { userId: "u2", newPassword: "secret1" }));
+    const res = await PATCH(jsonRequest(URL, "PATCH", { userId: "u2", newPassword: "secret12" }));
 
     expect(res.status).toBe(403);
   });
@@ -314,7 +330,7 @@ describe("PATCH /api/admin/sessions (reset password)", () => {
     requireSuperAdminAuth.mockResolvedValue(SUPERADMIN_USER);
     const { PATCH } = await importRoute();
 
-    const res = await PATCH(jsonRequest(URL, "PATCH", { userId: "u2", newPassword: "abc" }));
+    const res = await PATCH(jsonRequest(URL, "PATCH", { userId: "u2", newPassword: "seven77" }));
 
     expect(res.status).toBe(400);
   });
@@ -324,7 +340,7 @@ describe("PATCH /api/admin/sessions (reset password)", () => {
     const { PATCH } = await importRoute();
 
     const res = await PATCH(
-      jsonRequest(URL, "PATCH", { userId: SUPERADMIN_USER.id, newPassword: "secret1" }),
+      jsonRequest(URL, "PATCH", { userId: SUPERADMIN_USER.id, newPassword: "secret12" }),
     );
 
     expect(res.status).toBe(400);
@@ -334,27 +350,28 @@ describe("PATCH /api/admin/sessions (reset password)", () => {
     requireSuperAdminAuth.mockResolvedValue(SUPERADMIN_USER);
     getUserById.mockResolvedValue({ data: { user: { id: "u2", email: "b@test.com", app_metadata: {} } }, error: null });
     updateUserById.mockResolvedValue({ error: null });
-    signOut.mockResolvedValue({ error: null });
+    rpc.mockResolvedValue({ error: null });
     const { PATCH } = await importRoute();
 
-    const res = await PATCH(jsonRequest(URL, "PATCH", { userId: "u2", newPassword: "secret1" }));
+    const res = await PATCH(jsonRequest(URL, "PATCH", { userId: "u2", newPassword: "secret12" }));
     const body = await res.json();
 
     expect(res.status).toBe(200);
     expect(body.data.sessionsRevoked).toBe(true);
+    expect(rpc).toHaveBeenCalledWith("revoke_user_sessions", { target_user_id: "u2" });
     expect(logActivity).toHaveBeenCalledWith(
       expect.objectContaining({ action: "RESET_PASSWORD", details: expect.objectContaining({ sessionsRevoked: true }) }),
     );
   });
 
-  it("still succeeds, flagging sessionsRevoked=false, if signOut throws", async () => {
+  it("still succeeds, flagging sessionsRevoked=false, if ending the sessions fails", async () => {
     requireSuperAdminAuth.mockResolvedValue(SUPERADMIN_USER);
     getUserById.mockResolvedValue({ data: { user: { id: "u2", email: "b@test.com", app_metadata: {} } }, error: null });
     updateUserById.mockResolvedValue({ error: null });
-    signOut.mockRejectedValue(new Error("boom"));
+    rpc.mockResolvedValue({ error: { message: "boom" } });
     const { PATCH } = await importRoute();
 
-    const res = await PATCH(jsonRequest(URL, "PATCH", { userId: "u2", newPassword: "secret1" }));
+    const res = await PATCH(jsonRequest(URL, "PATCH", { userId: "u2", newPassword: "secret12" }));
     const body = await res.json();
 
     expect(res.status).toBe(200);
@@ -367,7 +384,7 @@ describe("PATCH /api/admin/sessions (reset password)", () => {
     updateUserById.mockResolvedValue({ error: { message: "db error" } });
     const { PATCH } = await importRoute();
 
-    const res = await PATCH(jsonRequest(URL, "PATCH", { userId: "u2", newPassword: "secret1" }));
+    const res = await PATCH(jsonRequest(URL, "PATCH", { userId: "u2", newPassword: "secret12" }));
 
     expect(res.status).toBe(500);
   });

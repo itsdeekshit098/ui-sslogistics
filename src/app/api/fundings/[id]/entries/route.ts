@@ -82,11 +82,13 @@ export async function POST(
     // Repaying more principal than is outstanding would drive the balance
     // negative and quietly stop interest accruing.
     if (entryType === "PRINCIPAL_REPAID" || entryType === "ADJUSTMENT") {
-      const { data: balance } = await supabaseAdmin
+      const { data: balance, error: balanceErr } = await supabaseAdmin
         .from("funding_balances")
         .select("principal_outstanding")
         .eq("funding_id", fundingId)
         .maybeSingle();
+
+      if (balanceErr) return serverError(balanceErr);
 
       const outstanding = Number(balance?.principal_outstanding ?? 0);
       if (amount > outstanding) {

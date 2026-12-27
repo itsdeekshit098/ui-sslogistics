@@ -1,3 +1,4 @@
+import { dateParamsProblem } from "@/lib/dateParams";
 import { tripInputProblem } from "@/app/api/external-trips/trip.utils";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
@@ -75,8 +76,11 @@ export async function GET(req: Request) {
     const { searchParams } = new URL(req.url);
     const fromDate = searchParams.get("from_date");
     const toDate = searchParams.get("to_date");
+    const dateProblem = dateParamsProblem(searchParams, ["from_date", "to_date"]);
+    if (dateProblem) return dateProblem;
     const vehicleId = searchParams.get("vehicle_id");
     const tripType = searchParams.get("trip_type");
+    if (vehicleId && parseId(vehicleId) === null) return apiError("Invalid vehicle_id", 400);
     const { from: offset, to: rangeEnd, pageSize } = parsePageParams(searchParams, {
       defaultPageSize: 10,
       maxPageSize: 200,

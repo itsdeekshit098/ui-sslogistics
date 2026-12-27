@@ -40,7 +40,7 @@ export async function GET(
     if (!loan) return apiError("Loan not found", 404);
 
     const [
-      { data: balance },
+      { data: balance, error: balanceErr },
       { data: installments, error: installmentsErr },
       { data: payments, error: paymentsErr },
     ] = await Promise.all([
@@ -58,6 +58,8 @@ export async function GET(
         .order("id", { ascending: false }),
     ]);
 
+    // Never "nothing owed" because the figure could not be read.
+    if (balanceErr) return serverError(balanceErr);
     if (installmentsErr) return serverError(installmentsErr);
     if (paymentsErr) return serverError(paymentsErr);
 

@@ -1,7 +1,8 @@
 import { parseId } from "@/app/api/loans/loans.utils";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth } from "@/lib/auth";
-import { apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiError, handleApiError } from "@/lib/apiResponse";
+import { readAll } from "@/lib/readAll";
 import { csvValue } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
 
@@ -50,19 +51,16 @@ export async function GET(req: Request) {
     const vehicleId = new URL(req.url).searchParams.get("vehicle_id");
     if (vehicleId && parseId(vehicleId) === null) return apiError("Invalid vehicle_id", 400);
 
-    let query = supabaseAdmin
+    const rows = await readAll<FillRow>((from, to) => {
+      const query = supabaseAdmin
       .from("diesel_records")
       .select(
         "fill_date, driver_name, fill_type, current_odo, distance, fuel_litres, price_per_l, amount, kml, expected_kml, station, payment_method, receipt_number, notes, vehicles(vehicle_number)",
       )
       .order("fill_date", { ascending: false })
       .order("id", { ascending: false });
-    if (vehicleId) query = query.eq("vehicle_id", Number(vehicleId));
-
-    const { data, error } = await query.limit(MAX_ROWS);
-    if (error) return serverError(error);
-
-    const rows = (data ?? []) as unknown as FillRow[];
+      return (vehicleId ? query.eq("vehicle_id", Number(vehicleId)) : query).range(from, to);
+    }, MAX_ROWS);
     const csv = [COLUMNS.map(([name]) => name), ...rows.map((r) => COLUMNS.map(([, read]) => csvValue(read(r))))].map((line) => line.join(",")).join("\n");
 
     return new Response(csv, {

@@ -34,6 +34,7 @@ export async function GET(req: Request) {
       "Shifts",
       "Absent",
       "Leave",
+      "Holiday",
       ...dates.map((date) => Number(date.slice(8))),
     ];
     const rows = data.drivers.map((driver) => [
@@ -45,6 +46,7 @@ export async function GET(req: Request) {
       driver.totals.shifts,
       driver.totals.absent,
       driver.totals.leave,
+      driver.totals.holiday,
       ...dates.map((date) => markCode(driver.days[date])),
     ]);
 

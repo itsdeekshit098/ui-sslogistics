@@ -56,7 +56,7 @@ test("a short password is refused before it is sent", async ({ page }) => {
   await page.getByRole("menuitem", { name: "Set a new password" }).click();
   await page.getByRole("textbox", { name: /New password/ }).fill("abc");
   await page.getByRole("button", { name: "Save password" }).click();
-  await expect(page.getByText("Password must be at least 6 characters")).toBeVisible();
+  await expect(page.getByText("Use at least 8 characters")).toBeVisible();
   expect(writes).toHaveLength(0);
 });
 

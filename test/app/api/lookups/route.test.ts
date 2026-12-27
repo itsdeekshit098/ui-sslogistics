@@ -28,7 +28,7 @@ describe("GET /api/lookups", () => {
     const { GET } = await importRoute();
 
     const res = await GET(
-      new NextRequest("http://localhost/api/lookups?category=LOAN_TYPE"),
+      new NextRequest("http://localhost/api/lookups?category=loan_type"),
     );
 
     expect(res.status).toBe(403);
@@ -55,7 +55,7 @@ describe("GET /api/lookups", () => {
 
     const res = await GET(
       new NextRequest(
-        "http://localhost/api/lookups?category=LOAN_TYPE&include_inactive=true",
+        "http://localhost/api/lookups?category=loan_type&include_inactive=true",
       ),
     );
 
@@ -70,7 +70,7 @@ describe("GET /api/lookups", () => {
     const { GET } = await importRoute();
 
     const res = await GET(
-      new NextRequest("http://localhost/api/lookups?category=LOAN_TYPE"),
+      new NextRequest("http://localhost/api/lookups?category=loan_type"),
     );
 
     expect(res.status).toBe(500);
@@ -85,7 +85,7 @@ describe("POST /api/lookups", () => {
 
     const res = await POST(
       jsonRequest("http://localhost/api/lookups", "POST", {
-        category: "LOAN_TYPE",
+        category: "loan_type",
         label: "Machinery Loan",
       }),
     );
@@ -107,13 +107,24 @@ describe("POST /api/lookups", () => {
     expect(body.error).toBe("category is required");
   });
 
+  it("refuses a list the app does not have", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({});
+    const { POST } = await importRoute();
+
+    const res = await POST(jsonRequest("http://localhost/api/lookups", "POST", { category: "colours", label: "Red" }));
+
+    expect(res.status).toBe(400);
+    expect(supa.callCount("lookup_options")).toBe(0);
+  });
+
   it("400s when label is missing", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({});
     const { POST } = await importRoute();
 
     const res = await POST(
-      jsonRequest("http://localhost/api/lookups", "POST", { category: "LOAN_TYPE" }),
+      jsonRequest("http://localhost/api/lookups", "POST", { category: "loan_type" }),
     );
     const body = await res.json();
 
@@ -128,7 +139,7 @@ describe("POST /api/lookups", () => {
 
     const res = await POST(
       jsonRequest("http://localhost/api/lookups", "POST", {
-        category: "LOAN_TYPE",
+        category: "loan_type",
         label: "x".repeat(81),
       }),
     );
@@ -145,7 +156,7 @@ describe("POST /api/lookups", () => {
 
     const res = await POST(
       jsonRequest("http://localhost/api/lookups", "POST", {
-        category: "LOAN_TYPE",
+        category: "loan_type",
         label: "!!!",
       }),
     );
@@ -160,7 +171,7 @@ describe("POST /api/lookups", () => {
     const supa = mockSupabaseAdmin({
       lookup_options: [
         {
-          data: { id: 1, category: "LOAN_TYPE", value: "MACHINERY_LOAN", label: "Machinery Loan" },
+          data: { id: 1, category: "loan_type", value: "MACHINERY_LOAN", label: "Machinery Loan" },
           error: null,
         },
       ],
@@ -169,7 +180,7 @@ describe("POST /api/lookups", () => {
 
     const res = await POST(
       jsonRequest("http://localhost/api/lookups", "POST", {
-        category: "LOAN_TYPE",
+        category: "loan_type",
         label: "Machinery Loan",
       }),
     );
@@ -209,7 +220,7 @@ describe("POST /api/lookups", () => {
     mockSupabaseAdmin({
       lookup_options: [
         {
-          data: { id: 2, category: "LOAN_TYPE", value: "CUSTOM_VAL", label: "Machinery Loan" },
+          data: { id: 2, category: "loan_type", value: "CUSTOM_VAL", label: "Machinery Loan" },
           error: null,
         },
       ],
@@ -218,7 +229,7 @@ describe("POST /api/lookups", () => {
 
     const res = await POST(
       jsonRequest("http://localhost/api/lookups", "POST", {
-        category: "LOAN_TYPE",
+        category: "loan_type",
         label: "Machinery Loan",
         value: "custom val!",
         sort_order: 5,
@@ -234,14 +245,14 @@ describe("POST /api/lookups", () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       lookup_options: [
-        { data: { id: 3, category: "LOAN_TYPE", value: "X", label: "X" }, error: null },
+        { data: { id: 3, category: "loan_type", value: "X", label: "X" }, error: null },
       ],
     });
     const { POST } = await importRoute();
 
     const res = await POST(
       jsonRequest("http://localhost/api/lookups", "POST", {
-        category: "LOAN_TYPE",
+        category: "loan_type",
         label: "X",
         sort_order: "not-a-number",
       }),
@@ -259,7 +270,7 @@ describe("POST /api/lookups", () => {
 
     const res = await POST(
       jsonRequest("http://localhost/api/lookups", "POST", {
-        category: "LOAN_TYPE",
+        category: "loan_type",
         label: "Machinery Loan",
       }),
     );
@@ -278,7 +289,7 @@ describe("POST /api/lookups", () => {
 
     const res = await POST(
       jsonRequest("http://localhost/api/lookups", "POST", {
-        category: "LOAN_TYPE",
+        category: "loan_type",
         label: "Machinery Loan",
       }),
     );
@@ -371,7 +382,7 @@ describe("PUT /api/lookups", () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       lookup_options: [
-        { data: { id: 1, category: "LOAN_TYPE", value: "X", label: "Renamed" }, error: null },
+        { data: { id: 1, category: "loan_type", value: "X", label: "Renamed" }, error: null },
       ],
     });
     const { PUT } = await importRoute();
@@ -473,7 +484,7 @@ describe("DELETE /api/lookups", () => {
     mockSupabaseAdmin({
       lookup_options: [
         {
-          data: { id: 1, category: "LOAN_TYPE", value: "TERM_LOAN", label: "Term Loan", is_system: true },
+          data: { id: 1, category: "loan_type", value: "TERM_LOAN", label: "Term Loan", is_system: true },
           error: null,
         },
       ],
@@ -494,7 +505,7 @@ describe("DELETE /api/lookups", () => {
         {
           data: {
             id: 2,
-            category: "LOAN_TYPE",
+            category: "loan_type",
             value: "CUSTOM_TYPE",
             label: "Custom Type",
             is_system: false,
@@ -521,7 +532,7 @@ describe("DELETE /api/lookups", () => {
         {
           data: {
             id: 2,
-            category: "LOAN_TYPE",
+            category: "loan_type",
             value: "CUSTOM_TYPE",
             label: "Custom Type",
             is_system: false,

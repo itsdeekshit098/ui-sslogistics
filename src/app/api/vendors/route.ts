@@ -1,3 +1,4 @@
+import { parsePageParams } from "@/lib/pagination";
 import { textFieldsProblem } from "@/lib/textFields";
 import { after } from "next/server";
 import { requireAdminAuth } from "@/lib/auth";
@@ -19,15 +20,13 @@ export async function GET(req: Request) {
     await requireAdminAuth();
 
     const { searchParams } = new URL(req.url);
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const pageSize = Math.min(
-      100,
-      Math.max(1, Number(searchParams.get("pageSize")) || 50),
-    );
+    const { from, to } = parsePageParams(searchParams, {
+      defaultPageSize: 50,
+      maxPageSize: 100,
+      sizeParam: "pageSize",
+    });
     const search = searchParams.get("search")?.trim() ?? "";
 
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
 
     let query = supabaseAdmin
       .from("vendors")

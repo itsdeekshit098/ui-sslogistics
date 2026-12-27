@@ -10,6 +10,7 @@ import {
   serverError,
 } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
+import { readAll } from "@/lib/readAll";
 import { parsePageParams } from "@/lib/pagination";
 import { escapeLike, likeOrPattern } from "@/lib/escapeLike";
 import { fetchCollections, latePayers, owedFirst } from "./clientFigures.utils";
@@ -96,12 +97,16 @@ export async function fetchClientBalances(
   const map = new Map<number, ClientBalance>();
   if (clientIds.length === 0) return map;
 
-  const { data } = await supabaseAdmin
-    .from("client_balances")
-    .select("*")
-    .in("client_id", clientIds);
+  const rows = await readAll<ClientBalance>((from, to) =>
+    supabaseAdmin
+      .from("client_balances")
+      .select("*")
+      .in("client_id", clientIds)
+      .order("client_id", { ascending: true })
+      .range(from, to),
+  );
 
-  for (const row of (data ?? []) as ClientBalance[]) {
+  for (const row of rows) {
     map.set(row.client_id, row);
   }
   return map;
@@ -155,7 +160,8 @@ export async function GET(req: Request) {
       let query = supabaseAdmin
         .from("clients")
         .select(columns, { count: "exact" })
-        .order("name", { ascending: true });
+        .order("name", { ascending: true })
+        .order("id", { ascending: true });
 
       if (clientType) query = query.eq("client_type", clientType);
       if (partyKind) query = query.eq("party_kind", partyKind);
@@ -178,14 +184,17 @@ export async function GET(req: Request) {
     // list before the filter runs.
     let owingIds: number[] | null = null;
     if (hasDues) {
-      const { data: owing, error: owingError } = await supabaseAdmin
-        .from("client_balances")
-        .select("client_id")
-        .gt("outstanding", 0);
-      if (owingError) return serverError(owingError);
+      const owing = await readAll<{ client_id: number }>((start, end) =>
+        supabaseAdmin
+          .from("client_balances")
+          .select("client_id")
+          .gt("outstanding", 0)
+          .order("client_id", { ascending: true })
+          .range(start, end),
+      );
       // No client has id 0, so "nobody owes" gives an empty page and still
       // lets the summary below be built.
-      owingIds = (owing ?? []).map((row) => row.client_id as number);
+      owingIds = owing.map((row) => row.client_id);
       if (owingIds.length === 0) owingIds = [0];
     }
 
@@ -194,9 +203,8 @@ export async function GET(req: Request) {
     if (owedOrder || settledOnly) {
       // What a client owes lives in a view, so the order is worked out on the
       // ids and balances first and only this page's clients are then read.
-      const { data: found, error: idError } = await filtered("id", owingIds);
-      if (idError) return serverError(idError);
-      const all = ((found ?? []) as unknown as { id: number }[]).map((row) => row.id);
+      const found = await readAll<{ id: number }>((start, end) => filtered("id", owingIds).range(start, end));
+      const all = found.map((row) => row.id);
       const owed = await fetchClientBalances(all);
       const ordered = owedFirst(all, owed, { settledOnly, byAmount: owedOrder });
       const pageIds = ordered.slice(from, to + 1);
@@ -234,32 +242,38 @@ export async function GET(req: Request) {
 
     let summary;
     if (includeSummary) {
-      const [{ data: allClients }, { data: allBalances }] = await Promise.all([
-        supabaseAdmin.from("clients").select("id, name, is_active"),
-        supabaseAdmin
-          .from("client_balances")
-          .select("client_id, outstanding, advance_amount, last_payment_date, oldest_unpaid_date"),
+      const [allClients, allBalances] = await Promise.all([
+        readAll<{ id: number; name: string; is_active: boolean }>((start, end) =>
+          supabaseAdmin.from("clients").select("id, name, is_active").order("id", { ascending: true }).range(start, end),
+        ),
+        readAll<ClientBalance>((start, end) =>
+          supabaseAdmin
+            .from("client_balances")
+            .select("client_id, outstanding, advance_amount, last_payment_date, oldest_unpaid_date")
+            .order("client_id", { ascending: true })
+            .range(start, end),
+        ),
       ]);
-      const names = new Map((allClients ?? []).map((c) => [c.id as number, c.name as string]));
+      const names = new Map(allClients.map((c) => [c.id, c.name]));
       const today = todayInIndia();
-      const late = latePayers((allBalances ?? []) as ClientBalance[], names, today);
+      const late = latePayers(allBalances, names, today);
       const received = await fetchCollections(today, names);
 
-      const totalOutstanding = (allBalances ?? []).reduce(
+      const totalOutstanding = allBalances.reduce(
         (sum, row) => sum + (Number(row.outstanding) > 0 ? Number(row.outstanding) : 0),
         0,
       );
-      const totalAdvance = (allBalances ?? []).reduce(
+      const totalAdvance = allBalances.reduce(
         (sum, row) => sum + (Number(row.advance_amount) || 0),
         0,
       );
 
       summary = {
-        totalClients: (allClients ?? []).length,
-        activeClients: (allClients ?? []).filter((c) => c.is_active).length,
+        totalClients: allClients.length,
+        activeClients: allClients.filter((c) => c.is_active).length,
         totalOutstanding,
         totalAdvance,
-        clientsWithDues: (allBalances ?? []).filter(
+        clientsWithDues: allBalances.filter(
           (row) => Number(row.outstanding) > 0,
         ).length,
         lateAmount: late.amount,
@@ -586,11 +600,12 @@ export async function DELETE(req: Request) {
 
     // Deleting a client with money on the books would erase the record of a
     // debt. Deactivating keeps the history and hides them from new work.
-    const { data: balance } = await supabaseAdmin
+    const { data: balance, error: balanceErr } = await supabaseAdmin
       .from("client_balances")
       .select("outstanding, entry_count")
       .eq("client_id", id)
       .maybeSingle();
+    if (balanceErr) return serverError(balanceErr);
 
     if (Number(balance?.outstanding ?? 0) !== 0) {
       return apiError(
