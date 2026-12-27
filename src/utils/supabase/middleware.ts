@@ -96,6 +96,10 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
+  // Asked at the same time as who is signed in, so the page waits for the
+  // slower of the two and not for both. It never rejects.
+  const maintenance = MAINTENANCE_EXEMPT_PATHS.has(request.nextUrl.pathname) ? null : getMaintenanceStatus();
+
   // Automatically refresh the session
   let user: User | null = null;
   let authUnavailable = false;
@@ -127,8 +131,8 @@ export async function updateSession(request: NextRequest) {
   // pushed to the maintenance screen near-instantly via the SSE stream at
   // /api/system/maintenance-stream; this check is what catches every
   // *new* request (page load, API call) in the meantime.
-  if (!MAINTENANCE_EXEMPT_PATHS.has(request.nextUrl.pathname)) {
-    const { maintenanceMode, message } = await getMaintenanceStatus();
+  if (maintenance) {
+    const { maintenanceMode, message } = await maintenance;
     const role = user?.app_metadata?.role;
     if (maintenanceMode && !isAdmin(role)) {
       if (isApiRoute) {

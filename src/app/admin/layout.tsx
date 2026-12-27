@@ -20,7 +20,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { StoreProvider } from "@/components/storeProvider";
 import { Spinner } from "@ui/components/spinner";
-import { AdminBoot, AdminLayout2, AdminMain, PendingPage, Stack, StyledMobileTopBar } from "./layout.styled";
+import { AdminBoot, AdminLayout2, AdminMain, LaunchBoot, PendingPage, Stack, StyledMobileTopBar } from "./layout.styled";
 
 /** 15 minutes idle → silent auto-logout */
 const IDLE_MS = 15 * 60 * 1000;
@@ -90,9 +90,9 @@ export default function AdminLayout({
   // of placeholder bars.
   if (loading) {
     return (
-      <AdminBoot role="status" aria-label="Loading" data-testid="admin-boot">
+      <LaunchBoot role="status" aria-label="Loading" data-testid="admin-boot">
         <Spinner size="lg" centered label="Loading…" />
-      </AdminBoot>
+      </LaunchBoot>
     );
   }
 

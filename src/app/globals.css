@@ -57,6 +57,11 @@ body:has([data-testid="mobile-dashboard"]) {
 .dark body:has([data-testid="mobile-dashboard"]) {
   --m-status-tint: #0b1428;
 }
+/* While the app opens: the navy of its loading screen (LaunchBoot). */
+body:has([data-testid="admin-boot"]),
+.dark body:has([data-testid="admin-boot"]) {
+  --m-status-tint: #0f172a;
+}
 
 /* iPhone Safari zooms the whole page into any field whose text is under 16px
    and leaves it zoomed. Phone fields are 16px already; this keeps the smaller

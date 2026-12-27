@@ -24,6 +24,24 @@ test.describe("phone layout", () => {
     await expect(page.getByTestId("bottom-nav-home")).toHaveAttribute("aria-current", "page");
   });
 
+  test("opening the app shows the logo on navy, never an empty screen, until it knows who is signed in", async ({ page }) => {
+    let release!: () => void;
+    const held = new Promise<void>((r) => (release = r));
+    await page.route("**/api/auth/session", async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto("/admin");
+    const boot = page.getByTestId("admin-boot");
+    await expect(boot).toContainText("Loading");
+    await expect(boot).toHaveCSS("background-color", "rgb(15, 23, 42)");
+    await expect(boot).toHaveCSS("background-image", /launch\/logo\.webp/);
+    expect((await page.request.get("/icons/launch/logo.webp")).ok()).toBe(true);
+    await expect(page.locator('link[rel="apple-touch-startup-image"]')).not.toHaveCount(0);
+    release();
+    await expect(page.getByTestId("mobile-dashboard")).toBeVisible();
+  });
+
   test("while the figures load, Home keeps its full shape with placeholders", async ({ page }) => {
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));

@@ -4,6 +4,7 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/phone-redesign`, not yet pushed)
 
+- **Opening the home-screen website (web, phones):** shows the logo on navy straight away instead of a blank screen, and the first page comes a little sooner. On an iPhone, remove the icon and add it again to get this.
 - **Blocking someone (Sessions):** signs them out at once; before, they stayed in until their session ran out.
 - **Setting a new password for someone (Sessions):** now really signs them out everywhere, and needs 8 characters, as elsewhere.
 - **An account with no role (web):** can sign out again; the button did nothing.
