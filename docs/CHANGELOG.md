@@ -4,6 +4,8 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/phone-redesign`, not yet pushed)
 
+- **Push notifications on the home-screen website (web, phones):** More has a Notifications card to turn them on for that phone. Alerts then show even when the website is closed; tapping one opens its page. An iPhone needs iOS 16.4 and the website on the home screen. See [0046](decisions/0046-push-on-the-home-screen-website.md).
+- **Super admins get every alert (web and app):** vehicles, diesel, papers and trips, as well as loans.
 - **New desktop look, first part (web, 768px and wider):** new corners, buttons, fields, chips, tables, cards and pop-ups in light and dark. Filters open in a pop-up in the middle of the screen. Number plates on lists read "KA 01 AB 1234". Page layouts come in later parts; the phone is unchanged. See [0043](decisions/0043-one-desktop-look.md).
 - **New desktop look, second part (web, 768px and wider):** a new menu with names and red counts, and a top bar with Search, Add, notifications and your account. Home now says what needs you today, with names, instead of a grid of tiles. Drivers have their own Home. New sign-in, first-password and maintenance pages. See [0044](decisions/0044-desktop-menu-home-and-pages-you-cant-open.md).
 - **New desktop look, finished (web, 768px and wider):** every page now follows the new design: trips, vehicles and papers, diesel, repairs, warranty, mechanics, drivers, attendance, salaries, loans, clients, firms, bank accounts, activity log, sessions and settings. See [desktop-pages.md](features/desktop-pages.md).

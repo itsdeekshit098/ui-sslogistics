@@ -14,6 +14,7 @@ import { HomeSummaryProvider } from "@/hooks/useHomeSummary";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessGate } from "@/components/noAccess";
 import { callApi } from "@/lib/callApi";
+import { PushKeeper } from "@/components/pushNotifications";
 import { signInHref } from "@/lib/returnPath";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -121,6 +122,7 @@ export default function AdminLayout({
     <StoreProvider>
     <ToastProvider>
     <HomeSummaryProvider enabled={!!user} path={pathname ?? ""}>
+    <PushKeeper />
     <Stack>
         {!isMobile && <Sidebar collapsed={!isMenuOpen} onToggleCollapse={toggleMenu} />}
 

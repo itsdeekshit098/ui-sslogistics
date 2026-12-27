@@ -574,7 +574,7 @@ export async function POST(req: Request) {
 
     after(() =>
       notifyRoles({
-        roles: ["admin", "staff"],
+        roles: ["superadmin", "admin", "staff"],
         type: "vehicle_created",
         title: "New vehicle added",
         body: `${authUser.displayName} added vehicle ${payload.vehicle_number}`,
@@ -710,7 +710,7 @@ export async function PUT(req: Request) {
 
     after(() =>
       notifyRoles({
-        roles: ["admin", "staff"],
+        roles: ["superadmin", "admin", "staff"],
         type: "vehicle_updated",
         title: "Vehicle updated",
         body: `${authUser.displayName} updated vehicle ${updated?.vehicle_number ?? id}`,
@@ -883,7 +883,7 @@ export async function DELETE(req: Request) {
 
     after(() =>
       notifyRoles({
-        roles: ["admin", "staff"],
+        roles: ["superadmin", "admin", "staff"],
         type: "vehicle_deleted",
         title: "Vehicle deleted",
         body: `${authUser.displayName} deleted vehicle ${vehicle.vehicle_number}`,

@@ -41,6 +41,8 @@ Before any of that, the same script **auto-settles** every EMI whose due date ha
 
 `device_push_tokens` (`sql/21`) stores one FCM token per `(user_id, token)` pair with a `platform`. `POST /api/notifications/register-device` (any logged-in role) reassigns a token away from any other user before upserting it for the caller, so a forced logout on shared/reused devices can't leave push notifications going to the wrong account; `DELETE ?token=` unregisters the caller's own token on sign-out.
 
+**The website on a phone's home screen** gets the same push over the browsers' Web Push standard ([0046](../../docs/decisions/0046-push-on-the-home-screen-website.md)): platform `web` rows in the same table (`sql/58`), whose `token` is the browser's subscription as JSON. Any code that sends push must split the rows by platform. The browser side is `src/lib/phonePush.ts` and `public/sw.js`; the senders are `src/lib/webPush.ts` and, for the daily jobs, `scripts/lib/webPush.js` (keep the two alike). Without the `WEB_PUSH_…` settings nothing is offered or sent. An alert that goes to `admin` must name `superadmin` too.
+
 ## Error tracking (Sentry)
 
 - `@sentry/nextjs` is initialized via `instrumentation.ts` (server/edge) and `instrumentation-client.ts` (browser), sharing options from `src/lib/sentry/options.ts`. `next.config.ts` is wrapped with `withSentryConfig` for source-map upload.

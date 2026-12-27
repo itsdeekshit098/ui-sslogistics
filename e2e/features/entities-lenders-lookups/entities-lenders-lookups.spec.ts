@@ -132,6 +132,8 @@ test.describe("Dropdown lists (Settings)", () => {
     await more.click();
     await page.getByRole("menuitem", { name: "Delete" }).click();
     await page.getByRole("dialog").getByRole("button", { name: /^Delete/ }).click();
+    // The dialog names the option too, until it has closed.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText(label, { exact: true })).toBeHidden();
   });
 });

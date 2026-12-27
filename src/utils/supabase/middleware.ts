@@ -30,6 +30,9 @@ const MAINTENANCE_EXEMPT_PATHS = new Set([
   // The home-screen app's manifest (app/manifest.ts); the phone fetches it
   // in the background and a redirect to /maintenance would break the icon.
   "/manifest.webmanifest",
+  // The background file that shows push notifications (public/sw.js); the
+  // browser re-checks it by itself, and a redirect would break the update.
+  "/sw.js",
 ]);
 
 // API routes reachable without a session at all (no auth gate below).

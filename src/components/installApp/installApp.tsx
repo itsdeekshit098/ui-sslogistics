@@ -3,6 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { Button } from "@ui/components/button";
 import { SmartphoneIcon } from "@ui/icons";
+import { pushIsSetUp } from "@/lib/phonePush";
 import { listenForDownloadLinks } from "@/lib/saveFile";
 import { SaveFilePrompt } from "@/components/saveFilePrompt";
 import { currentInstallMode, listenForInstallPrompt, promptInstall, subscribeInstall } from "./installApp.utils";
@@ -44,7 +45,7 @@ export function InstallAppCard() {
         <Help>
           {mode === "prompt"
             ? "Adds SS Logistics to your home screen. It opens full screen, without the browser bar."
-            : "In Safari, tap Share, then Add to Home Screen. Open it from that icon to use it full screen."}
+            : `In Safari, tap Share, then Add to Home Screen. Open it from that icon to use it full screen${pushIsSetUp() ? " and to turn on notifications" : ""}.`}
         </Help>
       </Text>
       {mode === "prompt" && (

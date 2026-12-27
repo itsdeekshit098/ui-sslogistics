@@ -133,6 +133,7 @@ Not bugs. Do only if wanted.
 - [ ] Apply `sql/55_foreclosure_closes_loan.sql` to production before the web is deployed (applied to the dev project 23 Dec 2026): without it Foreclose and reversing a foreclosure are refused (nothing is saved)
 - [ ] Apply `sql/56_permit_pollution_tax_dates.sql` to production before the web is deployed (in the dev project since 24 Dec 2026): until then permit, pollution and road tax dates are refused with a message, and FC and insurance go on working
 - [ ] Apply `sql/57_driver_logins.sql` to production before the web is deployed: without it every driver login counts as not linked (no attendance, no adding fills)
+- [ ] Push on the home-screen website ([0046](decisions/0046-push-on-the-home-screen-website.md)): apply `sql/58_web_push.sql`, make the keys, and add them to `.env.local`, the host and the GitHub secrets. Until then the Notifications card stays hidden
 - [ ] After the deploy, open Drivers → App login for each driver who already has a login, enter their email and press **Link this login**
 - [ ] Check that every hand-applied `sql/` file is in the database (including `sql/53` and `sql/54`)
 - [ ] Push the branch and open a pull request

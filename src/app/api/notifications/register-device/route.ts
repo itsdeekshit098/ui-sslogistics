@@ -1,8 +1,9 @@
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireUserAuth } from "@/lib/auth";
+import { parseSubscription } from "@/lib/webPush";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 
-const VALID_PLATFORMS = ["android", "ios"] as const;
+const VALID_PLATFORMS = ["android", "ios", "web"] as const;
 
 // ─── POST — Register (or reassign) a push token for the caller ───
 export async function POST(req: Request) {
@@ -11,7 +12,8 @@ export async function POST(req: Request) {
 
     const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
     if (!body) return apiError("Invalid request body", 400);
-    const { token, platform } = body;
+    const { platform } = body;
+    let { token } = body;
 
     if (!token || typeof token !== "string") {
       return apiError("Missing or invalid token", 400);
@@ -19,6 +21,13 @@ export async function POST(req: Request) {
 
     if (!(VALID_PLATFORMS as readonly string[]).includes(platform)) {
       return apiError(`Invalid platform. Allowed values: ${VALID_PLATFORMS.join(", ")}`, 400);
+    }
+
+    // The website sends its browser's push subscription, as JSON text.
+    if (platform === "web") {
+      const subscription = parseSubscription(token);
+      if (!subscription) return apiError("Missing or invalid token", 400);
+      token = JSON.stringify(subscription);
     }
 
     // A device token belongs to whoever is currently logged in on it, not
@@ -49,6 +58,10 @@ export async function POST(req: Request) {
         { onConflict: "user_id,token" },
       );
 
+    // 23514: the table does not take 'web' until sql/58 is applied.
+    if (upsertError?.code === "23514" && platform === "web") {
+      return apiError("Notifications are not set up on the server yet", 503);
+    }
     if (upsertError) {
       return serverError(upsertError);
     }

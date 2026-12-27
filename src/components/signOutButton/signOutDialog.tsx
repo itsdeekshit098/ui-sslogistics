@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { callApi } from "@/lib/callApi";
+import { pausePush } from "@/lib/phonePush";
 import { Modal, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "@ui/components/modal";
 import { Spinner } from "@ui/components/spinner";
 import { Text } from "@ui/components/text";
@@ -28,6 +29,9 @@ export function SignOutDialog({ open, onOpenChange }: { open: boolean; onOpenCha
       // Keep the modal open so the user can see the error
       return;
     }
+
+    // Signing out on purpose also stops this phone's alerts.
+    await pausePush();
 
     // Hard navigation instead of refreshSession + SPA push: clearing the
     // user in-place would trip the admin layout's session-expired redirect

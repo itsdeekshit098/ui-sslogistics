@@ -73,3 +73,4 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0043](0043-one-desktop-look.md) | One desktop look, from one set of tokens | Accepted | 2026-12-25 |
 | [0044](0044-desktop-menu-home-and-pages-you-cant-open.md) | Desktop menu, Home with names, and saying why a page won't open | Accepted | 2026-12-25 |
 | [0045](0045-a-fixed-repair-asks-where-the-vehicle-is.md) | Marking a repair fixed asks where the vehicle is | Accepted | 2026-12-27 |
+| [0046](0046-push-on-the-home-screen-website.md) | Push notifications on the home-screen website, without Firebase in the browser; super admins get every alert | Accepted | 2026-12-27 |

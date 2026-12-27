@@ -375,7 +375,7 @@ export async function POST(req: Request) {
     // ── 10. Notify admin/staff so they can review the record ──
     after(() =>
       notifyRoles({
-        roles: ["admin", "staff"],
+        roles: ["superadmin", "admin", "staff"],
         type: "diesel_record_created",
         title: "New diesel record",
         body: `${authUser.displayName} logged a diesel fill for vehicle ${vehicle.vehicle_number}`,

@@ -13,6 +13,7 @@ import { TileGrid } from "@ui/mobile/tileGrid";
 import { IconTile } from "@ui/mobile/iconTile";
 import { SignOutButton } from "@/components/signOutButton";
 import { InstallAppCard } from "@/components/installApp";
+import { PushNotificationsCard } from "@/components/pushNotifications";
 import { AppVersion } from "@/components/appVersion";
 import { useAuth } from "@/context/AuthContext";
 import { useHomeSummary } from "@/hooks/useHomeSummary";
@@ -117,6 +118,7 @@ export function MobileDrawer({ open, onClose, counts: givenCounts }: MobileDrawe
         ))}
 
         <InstallAppCard />
+        <PushNotificationsCard />
 
         <SectionCard variant="inset">
           <SettingRow>
