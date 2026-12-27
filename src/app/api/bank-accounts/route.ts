@@ -1,3 +1,4 @@
+import { parsePageParams } from "@/lib/pagination";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
@@ -159,13 +160,8 @@ export async function GET(req: Request) {
     }
 
     if (pageParam) {
-      const page = Math.max(1, Number(pageParam) || 1);
-      const pageSize = Math.min(
-        100,
-        Math.max(1, Number(searchParams.get("page_size")) || 20),
-      );
-      const from = (page - 1) * pageSize;
-      query = query.range(from, from + pageSize - 1);
+      const { from, to } = parsePageParams(searchParams, { defaultPageSize: 20, maxPageSize: 100 });
+      query = query.range(from, to);
     } else {
       query = query.limit(500);
     }

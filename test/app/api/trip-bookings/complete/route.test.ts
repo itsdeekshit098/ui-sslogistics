@@ -189,3 +189,22 @@ describe("POST /api/trip-bookings/complete", () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("two people closing one trip", () => {
+  it("answers 409 to the second, who read it before the first saved", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      trip_bookings: [
+        { data: { id: 1, status: "confirmed", vehicle_id: 1 }, error: null },
+        { data: null, error: null },
+      ],
+      vehicles: [{ data: { id: 1, vehicle_type: "BUS" }, error: null }],
+    });
+    const { POST } = await importRoute();
+
+    const res = await POST(jsonRequest({ booking_id: 1, trip_type: "company_oncall", cost_items: COST_ITEMS, amount_received: 3000 }));
+
+    expect(res.status).toBe(409);
+    expect(logActivity).not.toHaveBeenCalled();
+  });
+});

@@ -3,6 +3,8 @@ import { apiSuccess, apiError, handleApiError, readJsonObject } from "@/lib/apiR
 import { getMaintenanceStatusUncached, setMaintenanceMode } from "@/lib/systemSettings";
 import { logActivity } from "@/lib/activityLog";
 
+const MAX_MESSAGE = 500;
+
 export async function GET() {
   try {
     await requireSuperAdminAuth();
@@ -26,6 +28,9 @@ export async function PUT(req: Request) {
     }
     if (message !== undefined && message !== null && typeof message !== "string") {
       return apiError("message must be a string or null", 400);
+    }
+    if (message && message.length > MAX_MESSAGE) {
+      return apiError(`The message must be ${MAX_MESSAGE} characters or less`, 400);
     }
 
     await setMaintenanceMode(maintenanceMode, message || null, authUser.id);

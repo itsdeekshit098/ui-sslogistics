@@ -1,28 +1,24 @@
 "use client";
 
-import { useSearchParams, useRouter } from "next/navigation";
-import { useEffect, useState, Suspense } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { AlertTriangleIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { DesktopOnly, FullPageNotice, PhoneOnly } from "@/components/fullPageNotice";
-import { Box2, Box3, Box4, Heading2, Paragraph2, Row, Row2, StyledButton, StyledButton2, Text2 } from "./page.styled";
+import { Box2, Box3, Heading2, Paragraph2, Row, Row2, StyledButton, StyledButton2, Text2 } from "./page.styled";
 
-function UnauthorizedContent() {
-  const searchParams = useSearchParams();
+export default function UnauthorizedPage() {
   const router = useRouter();
-  const [email, setEmail] = useState<string | null>(searchParams.get("email"));
+  const [email, setEmail] = useState<string | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
 
   useEffect(() => {
-    // If no email in URL, fetch it from session
-    if (!email) {
-      // A failure is ignored: the user may not be signed in.
-      void callApi<{ email?: string } | null>("/api/auth/session").then((result) => {
-        if (result.ok && result.data?.email) setEmail(result.data.email);
-      });
-    }
-  }, [email]);
+    // A failure is ignored: the user may not be signed in.
+    void callApi<{ email?: string } | null>("/api/auth/session").then((result) => {
+      if (result.ok && result.data?.email) setEmail(result.data.email);
+    });
+  }, []);
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
@@ -86,19 +82,5 @@ function UnauthorizedContent() {
     </Row2>
     </PhoneOnly>
     </>
-  );
-}
-
-export default function UnauthorizedPage() {
-  return (
-    <Suspense
-      fallback={
-        <Row2>
-          <Box4>Checking authorization...</Box4>
-        </Row2>
-      }
-    >
-      <UnauthorizedContent />
-    </Suspense>
   );
 }

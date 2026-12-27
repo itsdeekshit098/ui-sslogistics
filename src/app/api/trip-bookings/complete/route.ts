@@ -1,4 +1,5 @@
 import { tripInputProblem, validateCostItems } from "@/app/api/external-trips/trip.utils";
+import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth } from "@/lib/auth";
@@ -16,8 +17,8 @@ export async function POST(req: Request) {
     if (!body) return apiError("Invalid request body", 400);
     const inputError = tripInputProblem(body);
     if (inputError) return inputError;
-    const bookingId = body.booking_id == null ? null : Number(body.booking_id);
-    if (bookingId != null && (!Number.isFinite(bookingId) || bookingId <= 0)) {
+    const bookingId = body.booking_id == null ? null : parseId(body.booking_id);
+    if (body.booking_id != null && bookingId === null) {
       return apiError("Valid booking_id is required", 400);
     }
 
@@ -47,8 +48,8 @@ export async function POST(req: Request) {
       return apiError("Amount received must be a non-negative number", 400);
     }
 
-    const vehicleId = Number(body.vehicle_id ?? booking?.vehicle_id);
-    if (!Number.isFinite(vehicleId) || vehicleId <= 0) {
+    const vehicleId = parseId(body.vehicle_id ?? booking?.vehicle_id);
+    if (vehicleId === null) {
       return apiError("A vehicle is required to complete a trip", 400);
     }
     const { data: vehicle, error: vehicleError } = await supabaseAdmin
@@ -115,8 +116,10 @@ export async function POST(req: Request) {
         .eq("id", booking.id)
         .eq("status", "confirmed")
         .select("*")
-        .single();
+        .maybeSingle();
       if (error) return serverError(error);
+      // Closed or cancelled by someone else since it was read above.
+      if (!data) return apiError("This trip was just closed or cancelled. Open it again to see it.", 409);
       completed = data;
     } else {
       const { data, error } = await supabaseAdmin

@@ -39,6 +39,12 @@ export async function GET() {
   let closed = false;
   let pollTimer: ReturnType<typeof setInterval> | undefined;
   let heartbeatTimer: ReturnType<typeof setInterval> | undefined;
+  let polling = false;
+  const stop = () => {
+    closed = true;
+    clearInterval(pollTimer);
+    clearInterval(heartbeatTimer);
+  };
 
   const stream = new ReadableStream({
     async start(controller) {
@@ -47,7 +53,7 @@ export async function GET() {
         try {
           controller.enqueue(encoder.encode(`event: notification\ndata: ${JSON.stringify(row)}\n\n`));
         } catch {
-          closed = true;
+          stop();
         }
       };
 
@@ -62,15 +68,20 @@ export async function GET() {
         .maybeSingle();
 
       let lastId: number = latest?.id ?? 0;
+      // The page may have gone while that was read; timers started now would never stop.
+      if (closed) return;
 
       pollTimer = setInterval(async () => {
-        if (closed) return;
+        // One read at a time: two overlapping reads would send the same alert twice.
+        if (closed || polling) return;
+        polling = true;
         const { data, error } = await supabaseAdmin
           .from("notifications")
           .select("*")
           .eq("user_id", authUser.id)
           .gt("id", lastId)
           .order("id", { ascending: true });
+        polling = false;
 
         if (error) {
           logger.error("Notification stream poll failed", { error: error.message });
@@ -90,14 +101,12 @@ export async function GET() {
         try {
           controller.enqueue(encoder.encode(": ping\n\n"));
         } catch {
-          closed = true;
+          stop();
         }
       }, HEARTBEAT_MS);
     },
     cancel() {
-      closed = true;
-      if (pollTimer) clearInterval(pollTimer);
-      if (heartbeatTimer) clearInterval(heartbeatTimer);
+      stop();
     },
   });
 

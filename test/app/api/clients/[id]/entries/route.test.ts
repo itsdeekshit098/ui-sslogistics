@@ -63,6 +63,7 @@ describe("GET /api/clients/[id]/entries", () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     const supa = mockSupabaseAdmin({
       client_ledger_entries: [{ data: [], error: null }],
+      clients: [{ data: { id: 1 }, error: null }],
     });
     const { GET } = await importRoute();
 
@@ -75,6 +76,19 @@ describe("GET /api/clients/[id]/entries", () => {
     expect(body.data.closing_balance).toBe(0);
     // The second (full-row) query never fires when the page is empty.
     expect(supa.callCount("client_ledger_entries")).toBe(1);
+  });
+
+  it("404s for a client that does not exist", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      client_ledger_entries: [{ data: [], error: null }],
+      clients: [{ data: null, error: null }],
+    });
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest("http://localhost/api/clients/999/entries"), params("999"));
+
+    expect(res.status).toBe(404);
   });
 
   it("computes a running balance, excludes a reversed pair, and paginates newest-first", async () => {

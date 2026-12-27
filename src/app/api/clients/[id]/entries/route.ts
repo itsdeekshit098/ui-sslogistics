@@ -9,6 +9,9 @@ import {
   readJsonObject,
   serverError,
 } from "@/lib/apiResponse";
+import { parsePageParams } from "@/lib/pagination";
+import { readAll } from "@/lib/readAll";
+import { clientExists } from "../../clientFigures.utils";
 import { logActivity } from "@/lib/activityLog";
 import {
   isValidDateString,
@@ -51,26 +54,22 @@ export async function GET(
     }
 
     const { searchParams } = new URL(req.url);
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const pageSize = Math.min(
-      200,
-      Math.max(1, Number(searchParams.get("page_size")) || 25),
-    );
+    const { from, to } = parsePageParams(searchParams, { defaultPageSize: 25, maxPageSize: 200 });
 
     // A running balance is cumulative, so it can't be computed from one page in
     // isolation. This first pass reads only the five columns the arithmetic
     // needs — entries are ordered by (date, id) because a backdated entry gets a
     // later id but belongs earlier in the statement, so id order alone is wrong.
-    const { data: skeleton, error: skeletonErr } = await supabaseAdmin
-      .from("client_ledger_entries")
-      .select("id, entry_date, direction, amount, reverses_entry_id")
-      .eq("client_id", clientId)
-      .order("entry_date", { ascending: true })
-      .order("id", { ascending: true });
-
-    if (skeletonErr) return serverError(skeletonErr);
-
-    const rows = (skeleton ?? []) as LedgerRow[];
+    const rows = await readAll<LedgerRow>((start, end) =>
+      supabaseAdmin
+        .from("client_ledger_entries")
+        .select("id, entry_date, direction, amount, reverses_entry_id")
+        .eq("client_id", clientId)
+        .order("entry_date", { ascending: true })
+        .order("id", { ascending: true })
+        .range(start, end),
+    );
+    if (rows.length === 0 && !(await clientExists(clientId))) return apiError("Client not found", 404);
 
     // A reversed entry and its reversal both drop out of the balance, so the
     // pair nets to zero while staying visible in the list.
@@ -94,8 +93,7 @@ export async function GET(
     // chronological order above.
     const ordered = [...rows].reverse();
     const total = ordered.length;
-    const from = (page - 1) * pageSize;
-    const pageIds = ordered.slice(from, from + pageSize).map((row) => row.id);
+    const pageIds = ordered.slice(from, to + 1).map((row) => row.id);
 
     if (pageIds.length === 0) {
       return apiSuccess({ data: [], total, closing_balance: running });

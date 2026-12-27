@@ -1,3 +1,4 @@
+import { parsePageParams } from "@/lib/pagination";
 import { textFieldsProblem } from "@/lib/textFields";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
@@ -95,13 +96,7 @@ export async function GET(req: Request) {
     }
 
     if (pageParam) {
-      const page = Math.max(1, Number(pageParam) || 1);
-      const pageSize = Math.min(
-        100,
-        Math.max(1, Number(searchParams.get("pageSize")) || 20),
-      );
-      const from = (page - 1) * pageSize;
-      const to = from + pageSize - 1;
+      const { from, to } = parsePageParams(searchParams, { defaultPageSize: 20, maxPageSize: 100, sizeParam: "pageSize" });
       query = query.range(from, to);
 
       const { data, error, count } = await query;

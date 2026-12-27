@@ -1,3 +1,4 @@
+import { parsePageParams } from "@/lib/pagination";
 import { after, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { likeOrPattern } from "@/lib/escapeLike";
@@ -119,19 +120,17 @@ export async function GET(req: Request) {
     const own = pickerOnly ? await ownDriver(authUser.id) : null;
     if (pickerOnly && !own) return apiSuccess({ data: [], total: 0 });
     const includeInactive = !pickerOnly && searchParams.get("include_inactive") === "true";
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const pageSize = Math.min(
-      200,
-      Math.max(1, Number(searchParams.get("pageSize")) || 50),
-    );
+    const { from, to } = parsePageParams(searchParams, {
+      defaultPageSize: 50,
+      maxPageSize: 200,
+      sizeParam: "pageSize",
+    });
     const search = searchParams.get("search")?.trim() ?? "";
     // The desktop's two chips: one state at a time, and how many each holds.
     const state = pickerOnly ? null : searchParams.get("state");
     if (state !== null && state !== "active" && state !== "inactive") return apiError("Invalid state. Allowed values: active, inactive", 400);
     const withCounts = !pickerOnly && searchParams.get("include_counts") === "true";
 
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
 
     let query = supabaseAdmin
       .from("drivers")

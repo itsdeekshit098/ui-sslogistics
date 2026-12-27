@@ -301,7 +301,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               disabled={disabled}
               data-testid={`${testIdPrefix}-input-company`}
               placeholder="e.g. Tata"
-              value={formData.company}
+              value={formData.company ?? ""}
               onChange={onChange}
             />
           )}
@@ -312,7 +312,7 @@ export const VehicleFormFields: React.FC<VehicleFormFieldsProps> = ({
               disabled={disabled}
               data-testid={`${testIdPrefix}-input-model`}
               placeholder="e.g. Starbus"
-              value={formData.model}
+              value={formData.model ?? ""}
               onChange={onChange}
             />
           )}

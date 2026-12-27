@@ -7,6 +7,10 @@ on:
     - cron: '0 3 * * *'
   workflow_dispatch: # Enable manual triggering from GitHub UI
 
+# The jobs only read the code; the token can change nothing in the repository.
+permissions:
+  contents: read
+
 jobs:
   check-emis:
     runs-on: ubuntu-latest
@@ -21,7 +25,8 @@ jobs:
           node-version: '22'
 
       - name: Install Node Dependencies
-        run: npm install @supabase/supabase-js firebase-admin web-push@4
+        # The exact versions in package-lock.json: this job holds the database key.
+        run: npm ci --omit=dev --ignore-scripts
 
       - name: Run EMI Due / Overdue / Closure Check
         env:

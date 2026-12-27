@@ -75,7 +75,7 @@ Search by person or vehicle; filters for the part of the app, what was done, who
 
 ## Sessions and settings
 
-**Sessions** (super admin): each person, role, last sign-in and devices; the count opens the list of devices, and one unused for two months is pointed out. The ⋯ menu has Sign out everywhere, Set a new password and Block this user. **Unblock** is on the row.
+**Sessions** (super admin): each person, role, last sign-in and devices; the count opens the list of devices, and one unused for two months is pointed out. The ⋯ menu has Sign out everywhere, Set a new password (8 characters or more) and Block this user. The last two also sign the person out everywhere. **Unblock** is on the row.
 
 **Settings:** maintenance mode and the lowest app version, each with its own pop-up, then the lists used in forms: add, turn off, delete.
 

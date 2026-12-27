@@ -1,3 +1,4 @@
+import { parsePageParams } from "@/lib/pagination";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireUserAuth } from "@/lib/auth";
 import { apiSuccess, handleApiError, serverError } from "@/lib/apiResponse";
@@ -8,14 +9,12 @@ export async function GET(req: Request) {
     const authUser = await requireUserAuth();
 
     const { searchParams } = new URL(req.url);
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const pageSize = Math.min(
-      100,
-      Math.max(1, Number(searchParams.get("pageSize")) || 20),
-    );
+    const { from, to } = parsePageParams(searchParams, {
+      defaultPageSize: 20,
+      maxPageSize: 100,
+      sizeParam: "pageSize",
+    });
 
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
 
     const { data, error, count } = await supabaseAdmin
       .from("notifications")

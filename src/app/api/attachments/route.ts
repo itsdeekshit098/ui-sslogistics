@@ -1,4 +1,5 @@
 import { uploadMimeType } from "@/lib/uploadMime";
+import { extensionForMime } from "@/app/api/vehicles/documents/documents.utils";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { randomUUID } from "crypto";
 import { after } from "next/server";
@@ -29,6 +30,8 @@ function isOwnerType(value: string | null): value is OwnerType {
 /** Max upload size: 10 MB — mirrors the vehicle-documents route. */
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 const MAX_CAPTION = 60;
+/** The end of a longer name is kept, since that holds the extension. */
+const MAX_FILE_NAME = 255;
 
 const IMAGE_MIME_TYPES = [
   "image/jpeg",
@@ -91,8 +94,8 @@ export async function GET(req: Request) {
     if (!isOwnerType(ownerType)) {
       return apiError(`owner_type must be one of: ${OWNER_TYPES.join(", ")}`, 400);
     }
-    const ownerId = Number(ownerIdParam);
-    if (!ownerIdParam || !Number.isFinite(ownerId)) {
+    const ownerId = parseId(ownerIdParam);
+    if (ownerId === null) {
       return apiError("Missing or invalid owner_id", 400);
     }
 
@@ -121,9 +124,9 @@ export async function POST(req: Request) {
     // A body that is not a form upload is the caller's mistake, not a server error.
     const formData = await req.formData().catch(() => null);
     if (!formData) return apiError("Invalid upload", 400);
-    const file = formData.get("file") as File | null;
-    const ownerType = formData.get("owner_type") as string | null;
-    const ownerIdRaw = formData.get("owner_id") as string | null;
+    const file = formData.get("file");
+    const ownerTypeRaw = formData.get("owner_type");
+    const ownerType = typeof ownerTypeRaw === "string" ? ownerTypeRaw : null;
 
     // Optional: what the picture shows ("Front").
     const captionRaw = formData.get("caption");
@@ -135,11 +138,11 @@ export async function POST(req: Request) {
     if (caption.length > MAX_CAPTION) {
       return apiError(`caption must be at most ${MAX_CAPTION} characters`, 400);
     }
-    const ownerId = Number(ownerIdRaw);
-    if (!ownerIdRaw || !Number.isFinite(ownerId)) {
+    const ownerId = parseId(formData.get("owner_id"));
+    if (ownerId === null) {
       return apiError("Missing or invalid owner_id", 400);
     }
-    if (!file) {
+    if (!(file instanceof File)) {
       return apiError("Missing file", 400);
     }
 
@@ -169,7 +172,9 @@ export async function POST(req: Request) {
       );
     }
 
-    const extension = file.name.split(".").pop() || "bin";
+    // From the checked type, never the name: a name can hold slashes.
+    const extension = extensionForMime(mimeType) ?? "txt";
+    const fileName = file.name.slice(-MAX_FILE_NAME);
     const prefix =
       ownerType === "vehicle" ? "vehicles" : ownerType === "loan" ? "loans" : "client-entries";
     const storagePath = `${prefix}/${ownerId}/${randomUUID()}.${extension}`;
@@ -187,7 +192,7 @@ export async function POST(req: Request) {
         {
           [OWNER_COLUMN[ownerType]]: ownerId,
           storage_path: storagePath,
-          file_name: file.name,
+          file_name: fileName,
           mime_type: mimeType,
           size_bytes: file.size,
           ...(caption ? { caption } : {}),
@@ -211,7 +216,7 @@ export async function POST(req: Request) {
         userDisplayName: authUser.displayName,
         tableName: "attachments",
         recordId: attachment.id,
-        details: { owner_type: ownerType, owner_id: ownerId, file_name: file.name },
+        details: { owner_type: ownerType, owner_id: ownerId, file_name: fileName },
       });
     });
 

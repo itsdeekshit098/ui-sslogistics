@@ -1,5 +1,6 @@
 "use client";
 
+import { PASSWORD_MIN_LENGTH } from "@/lib/passwordRules";
 import { useState } from "react";
 import { DeskPage, FieldStack } from "@/components/desktopParts";
 import { Quiet } from "@/components/loansPage/loansDesktop.styled";
@@ -218,7 +219,7 @@ export function SessionActionModal({ user, action, password, onPassword, busy, e
                 disabled={busy}
                 value={password}
                 onChange={(e) => onPassword(e.target.value)}
-                placeholder="At least 6 characters"
+                placeholder={`At least ${PASSWORD_MIN_LENGTH} characters`}
                 autoComplete="new-password"
                 onKeyDown={(e) => {
                   if (e.key !== "Enter" || e.repeat || busy) return;

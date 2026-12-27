@@ -1,3 +1,4 @@
+import { clientExists } from "../../clientFigures.utils";
 import { after } from "next/server";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
@@ -232,6 +233,7 @@ export async function GET(
       .order("vehicle_type", { ascending: true });
 
     if (error) return serverError(error);
+    if (!data?.length && !(await clientExists(clientId))) return apiError("Client not found", 404);
 
     return apiSuccess({ data: data ?? [] });
   } catch (err: unknown) {

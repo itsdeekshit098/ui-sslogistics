@@ -6,6 +6,7 @@ import { canRoleAccessPage, isAdmin, isValidRole } from "@/lib/routePermissions"
 import { AUTH_UNAVAILABLE, AUTH_UNAVAILABLE_MESSAGE, AuthUnavailableError } from "@/lib/authOutage";
 import { getMaintenanceStatus } from "@/lib/systemSettings";
 import { safeReturnPath } from "@/lib/returnPath";
+import { SESSION_COOKIE_OPTIONS } from "@/utils/supabase/cookieOptions";
 import { getCachedUser } from "@/utils/supabase/userCache";
 
 // Routes that must stay reachable even while maintenance mode is on, so
@@ -58,6 +59,9 @@ const FIRST_PASSWORD_API_PATHS = new Set([
   "/api/auth/signout",
 ]);
 
+/** Someone signed in without a role may still see who they are and sign out; /unauthorized needs both. */
+const NO_ROLE_API_PATHS = new Set(["/api/auth/session", "/api/auth/signout"]);
+
 export async function updateSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -73,6 +77,7 @@ export async function updateSession(request: NextRequest) {
   }
 
   const supabase = createServerClient(supabaseUrl, supabaseKey, {
+    cookieOptions: SESSION_COOKIE_OPTIONS,
     cookies: {
       getAll() {
         return request.cookies.getAll();
@@ -170,16 +175,18 @@ export async function updateSession(request: NextRequest) {
     // Never use user_metadata for RBAC — users can modify it themselves via SDK
     const role = user.app_metadata?.role;
     if (!isValidRole(role)) {
+      if (NO_ROLE_API_PATHS.has(request.nextUrl.pathname)) return supabaseResponse;
       if (isApiRoute) {
         return NextResponse.json(
-          { error: "Forbidden - Insufficient permissions" },
+          { success: false, error: "Forbidden - Insufficient permissions" },
           { status: 403 },
         );
       }
       // Logged in but not the right role -> Redirect to /unauthorized
       const url = request.nextUrl.clone();
       url.pathname = "/unauthorized";
-      url.searchParams.set("email", user.email || "");
+      // The page asks who is signed in; an email in the address would end up in logs and history.
+      url.search = "";
       return NextResponse.redirect(url);
     }
 

@@ -6,6 +6,10 @@ on:
     - cron: '0 0 * * *'
   workflow_dispatch: # Enable manual triggering from GitHub UI
 
+# The jobs only read the code; the token can change nothing in the repository.
+permissions:
+  contents: read
+
 jobs:
   backup:
     runs-on: ubuntu-latest
@@ -17,7 +21,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - name: Install PostgreSQL 17 Client
         run: |
@@ -41,7 +45,8 @@ jobs:
           echo "Database dump completed."
 
       - name: Install Node Dependencies
-        run: npm install @supabase/supabase-js googleapis archiver ws
+        # Exact versions: this job holds the database key.
+        run: npm install --no-save --omit=dev --ignore-scripts googleapis@191.0.0 archiver@8.0.0 ws@8.23.4
 
       - name: Run Backup & Upload Script
         env:

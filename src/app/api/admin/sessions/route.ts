@@ -1,3 +1,4 @@
+import { newPasswordProblem } from "@/lib/passwordRules";
 import type { User } from "@supabase/supabase-js";
 import { parseWholeNumber } from "@/app/api/vehicles/vehicles.utils";
 import { logger } from "@/lib/logger";
@@ -140,6 +141,13 @@ export async function GET(req: Request) {
   }
 }
 
+/** Signs someone out of every device. False (and logged) when it could not be done. */
+async function endSessions(userId: string): Promise<boolean> {
+  const { error } = await supabaseAdmin.rpc("revoke_user_sessions", { target_user_id: userId });
+  if (error) logger.error("Failed to end a user's sessions", { userId, error: error.message });
+  return !error;
+}
+
 // ─── PUT — Ban or unban a user ───
 
 export async function PUT(req: Request) {
@@ -181,6 +189,9 @@ export async function PUT(req: Request) {
         return serverError(banError, { op: "ban user", userId }, "Failed to ban user");
       }
 
+      // A block only stops new sign-ins; without this they stay in until their session runs out.
+      const sessionsRevoked = await endSessions(userId);
+
       await logActivity({
         action: "BAN_USER",
         userId: authUser.id,
@@ -192,10 +203,16 @@ export async function PUT(req: Request) {
           targetUserId: userId,
           targetEmail: targetUser.user.email,
           targetRole: targetUser.user.app_metadata?.role,
+          sessionsRevoked,
         },
       });
 
-      return apiSuccess(null, "User banned successfully");
+      return apiSuccess(
+        { sessionsRevoked },
+        sessionsRevoked
+          ? "User banned successfully"
+          : "User banned, but they could not be signed out of the devices they are on",
+      );
     }
 
     // action === "unban"
@@ -298,13 +315,8 @@ export async function PATCH(req: Request) {
       return apiError("Missing or invalid userId", 400);
     }
 
-    if (!newPassword || typeof newPassword !== "string") {
-      return apiError("New password is required", 400);
-    }
-
-    if (newPassword.length < 6) {
-      return apiError("Password must be at least 6 characters", 400);
-    }
+    const passwordProblem = newPasswordProblem(newPassword);
+    if (passwordProblem) return apiError(passwordProblem, 400);
 
     // Prevent admin from resetting their own password through this endpoint
     if (userId === authUser.id) {
@@ -330,14 +342,9 @@ export async function PATCH(req: Request) {
     }
 
     // Revoke all sessions for the user (force re-login with new password)
-    let sessionsRevoked = true;
-    try {
-      await supabaseAdmin.auth.admin.signOut(userId, "global");
-    } catch {
-      sessionsRevoked = false;
-      logger.error("Password changed but failed to revoke sessions", { userId });
-      // Don't fail the whole request — password was already changed
-    }
+    // Not auth.admin.signOut(): that wants the person's own token, not their id.
+    // A failure doesn't fail the request: the password was already changed.
+    const sessionsRevoked = await endSessions(userId);
 
     await logActivity({
       action: "RESET_PASSWORD",

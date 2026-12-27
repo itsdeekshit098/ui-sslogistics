@@ -15,7 +15,7 @@ export async function GET(req: Request) {
     const search = searchParams.get("search")?.trim() ?? "";
     const limit = Math.min(
       100,
-      Math.max(1, Number(searchParams.get("limit")) || 50),
+      Math.max(1, Math.floor(Number(searchParams.get("limit"))) || 50),
     );
 
     let query = supabaseAdmin

@@ -1,3 +1,4 @@
+import { parsePageParams } from "@/lib/pagination";
 import { textFieldsProblem } from "@/lib/textFields";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
@@ -23,15 +24,13 @@ export async function GET(req: Request) {
 
     const { searchParams } = new URL(req.url);
     const includeInactive = searchParams.get("include_inactive") === "true";
-    const page = Math.max(1, Number(searchParams.get("page")) || 1);
-    const pageSize = Math.min(
-      200,
-      Math.max(1, Number(searchParams.get("pageSize")) || 50),
-    );
+    const { from, to } = parsePageParams(searchParams, {
+      defaultPageSize: 50,
+      maxPageSize: 200,
+      sizeParam: "pageSize",
+    });
     const search = searchParams.get("search")?.trim() ?? "";
 
-    const from = (page - 1) * pageSize;
-    const to = from + pageSize - 1;
 
     let query = supabaseAdmin
       .from("technicians")

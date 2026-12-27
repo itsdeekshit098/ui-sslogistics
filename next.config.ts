@@ -47,6 +47,13 @@ const securityHeaders = [
     key: "Referrer-Policy",
     value: "strict-origin-when-cross-origin",
   },
+  // Only the parts that can't break a page: who may frame it, where forms may
+  // post, no plug-ins. Scripts are not limited here; that needs a per-request
+  // nonce, and every page rendered on demand.
+  {
+    key: "Content-Security-Policy",
+    value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'",
+  },
   {
     key: "Permissions-Policy",
     value: "camera=(), microphone=(), geolocation=()",

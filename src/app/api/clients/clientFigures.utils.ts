@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/readAll";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { ClientBalance } from "./route";
 
@@ -37,30 +38,42 @@ export function owedFirst(
 
 /** What clients paid this month so far, and who, the largest first. Undone payments are left out. */
 export async function fetchCollections(today: string, names: Map<number, string>): Promise<{ amount: number; clients: string[] }> {
-  const { data: payments } = await supabaseAdmin
-    .from("client_ledger_entries")
-    .select("id, client_id, amount")
-    .eq("entry_type", "PAYMENT")
-    .is("reverses_entry_id", null)
-    .gte("entry_date", `${today.slice(0, 7)}-01`)
-    .lte("entry_date", today);
-  if (!payments || payments.length === 0) return { amount: 0, clients: [] };
-  const { data: undone } = await supabaseAdmin
+  const payments = await readAll<{ id: number; client_id: number; amount: number | string }>((from, to) =>
+    supabaseAdmin
+      .from("client_ledger_entries")
+      .select("id, client_id, amount")
+      .eq("entry_type", "PAYMENT")
+      .is("reverses_entry_id", null)
+      .gte("entry_date", `${today.slice(0, 7)}-01`)
+      .lte("entry_date", today)
+      .order("id", { ascending: true })
+      .range(from, to),
+  );
+  if (payments.length === 0) return { amount: 0, clients: [] };
+  const { data: undone, error } = await supabaseAdmin
     .from("client_ledger_entries")
     .select("reverses_entry_id")
     .in(
       "reverses_entry_id",
-      payments.map((p) => p.id as number),
+      payments.map((p) => p.id),
     );
+  if (error) throw error;
   const gone = new Set((undone ?? []).map((row) => row.reverses_entry_id as number));
   const byClient = new Map<number, number>();
   for (const p of payments) {
-    if (gone.has(p.id as number)) continue;
-    byClient.set(p.client_id as number, (byClient.get(p.client_id as number) ?? 0) + Number(p.amount));
+    if (gone.has(p.id)) continue;
+    byClient.set(p.client_id, (byClient.get(p.client_id) ?? 0) + Number(p.amount));
   }
   const sorted = [...byClient].sort((a, b) => b[1] - a[1]);
   return {
     amount: sorted.reduce((sum, [, paid]) => sum + paid, 0),
     clients: sorted.map(([id]) => names.get(id)).filter((name): name is string => !!name),
   };
+}
+
+/** Tells a client with nothing recorded from one that isn't there, so the second can answer 404. */
+export async function clientExists(id: number): Promise<boolean> {
+  const { data, error } = await supabaseAdmin.from("clients").select("id").eq("id", id).maybeSingle();
+  if (error) throw error;
+  return data != null;
 }

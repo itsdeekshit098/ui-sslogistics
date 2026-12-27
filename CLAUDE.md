@@ -35,6 +35,7 @@ Next.js (App Router, TypeScript, React 19) operations portal for SS Logistics, b
 
 - Always respond via `apiSuccess()` / `apiError()` from `src/lib/apiResponse.ts` — clients (including mobile) parse the `{ success, data | error }` envelope, plus optional `code` for machine-readable errors.
 - Wrap handlers in try/catch ending in `return handleApiError(err)`; never leak internal error details.
+- A list with no page limit is read with `readAll()` (`src/lib/readAll.ts`): the database stops at 1,000 rows without saying so. Never treat a failed read as "no rows" on a money figure.
 - Validate inputs manually in the handler with explicit type/range checks (no zod).
 - `supabaseAdmin` (service-role client, `src/lib/supabase.ts`) is server-only. RLS stays enabled; role checks use `user.app_metadata.role` (never `user_metadata` — users can edit that themselves).
 - Mutations write audit entries via `src/lib/activityLog.ts`; add a new `AuditAction` literal there in the same change that adds a new mutating route (e.g. `CREATE_SPECIALIZATION`, `CREATE_REPAIR_ISSUE`) — a lookup-style POST that skips this is a bug, not a style choice. Low-stakes, self-service, own-record writes (marking your own notification read, registering/unregistering your own push token) are the one accepted exception.

@@ -1,3 +1,4 @@
+import { readAll } from "@/lib/readAll";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { apiError, apiSuccess, handleApiError, serverError } from "@/lib/apiResponse";
@@ -22,6 +23,15 @@ function monthBounds(date: Date): { from: string; to: string } {
   };
 }
 
+interface InstallmentRow {
+  id: number;
+  loan_id: number;
+  due_date: string;
+  amount_remaining: number | string;
+  status: string;
+  [column: string]: unknown;
+}
+
 export async function GET(req: Request) {
   try {
     await requireStrictAdminAuth();
@@ -43,34 +53,36 @@ export async function GET(req: Request) {
 
     // Two reads rather than one .or(): the overdue set is unbounded in the past
     // and would otherwise force a full scan on every month change.
-    const inWindow = supabaseAdmin
-      .from("loan_installment_state")
-      .select("*")
-      .gte("due_date", from)
-      .lte("due_date", to)
-      .order("due_date", { ascending: true });
+    const inWindow = readAll<InstallmentRow>((start, end) =>
+      supabaseAdmin
+        .from("loan_installment_state")
+        .select("*")
+        .gte("due_date", from)
+        .lte("due_date", to)
+        .order("due_date", { ascending: true })
+        .order("id", { ascending: true })
+        .range(start, end),
+    );
 
     const overdue = includeOverdue
-      ? supabaseAdmin
-          .from("loan_installment_state")
-          .select("*")
-          .lt("due_date", today)
-          // PARTIAL too: a part-paid EMI past its due date still has money late.
-          .in("status", ["OVERDUE", "BOUNCED", "PARTIAL"])
-          .order("due_date", { ascending: true })
-      : null;
+      ? readAll<InstallmentRow>((start, end) =>
+          supabaseAdmin
+            .from("loan_installment_state")
+            .select("*")
+            .lt("due_date", today)
+            // PARTIAL too: a part-paid EMI past its due date still has money late.
+            .in("status", ["OVERDUE", "BOUNCED", "PARTIAL"])
+            .order("due_date", { ascending: true })
+            .order("id", { ascending: true })
+            .range(start, end),
+        )
+      : [];
 
-    const [windowResult, overdueResult] = await Promise.all([
-      inWindow,
-      overdue ?? Promise.resolve({ data: [], error: null }),
-    ]);
-
-    if (windowResult.error) return serverError(windowResult.error);
-    if (overdueResult.error) return serverError(overdueResult.error);
+    const [windowRows, overdueLate] = await Promise.all([inWindow, overdue]);
 
     // An overdue EMI inside the requested window would otherwise appear twice.
     const seen = new Set<number>();
-    const installments = [...(overdueResult.data ?? []), ...(windowResult.data ?? [])]
+    const installments = [...overdueLate, ...windowRows]
       .filter((row) => {
         const id = row.id as number;
         if (seen.has(id)) return false;

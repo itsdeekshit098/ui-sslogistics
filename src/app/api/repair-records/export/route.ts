@@ -1,10 +1,15 @@
+import { dateParamsProblem } from "@/lib/dateParams";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth } from "@/lib/auth";
-import { apiError, handleApiError, serverError } from "@/lib/apiResponse";
+import { apiError, handleApiError } from "@/lib/apiResponse";
+import { readAll } from "@/lib/readAll";
 import { csvValue } from "@/lib/csv";
 import { formatDate } from "@/lib/format";
 import type { RepairCategory } from "@/components/repairRecordsPage";
+
+/** Enough for years of repairs, without letting one download fill the server's memory. */
+const MAX_ROWS = 10_000;
 
 const VALID_CATEGORIES: RepairCategory[] = ["electrical", "mechanical"];
 
@@ -16,6 +21,8 @@ export async function GET(req: Request) {
     const vehicleId = searchParams.get("vehicle_id");
     const fromDate = searchParams.get("from_date");
     const toDate = searchParams.get("to_date");
+    const dateProblem = dateParamsProblem(searchParams, ["from_date", "to_date"]);
+    if (dateProblem) return dateProblem;
     const category = searchParams.get("category");
     const technicianId = searchParams.get("technician_id");
     const status = searchParams.get("status");
@@ -28,39 +35,35 @@ export async function GET(req: Request) {
     }
 
     // ── Unpaginated data query ──
-    let query = supabaseAdmin
-      .from("repair_records")
-      .select(
-        "id, repair_date, category, issues, status, cost, description, vehicles(vehicle_number), technicians(name)"
-      )
-      .order("repair_date", { ascending: false })
-      .order("id", { ascending: false });
+    const buildQuery = () => {
+      let query = supabaseAdmin
+        .from("repair_records")
+        .select(
+          "id, repair_date, category, issues, status, cost, description, vehicles(vehicle_number), technicians(name)"
+        )
+        .order("repair_date", { ascending: false })
+        .order("id", { ascending: false });
 
-    if (vehicleId) {
-      query = query.eq("vehicle_id", Number(vehicleId));
-    }
-    if (fromDate) {
-      query = query.gte("repair_date", fromDate);
-    }
-    if (toDate) {
-      query = query.lte("repair_date", toDate);
-    }
-    if (category && VALID_CATEGORIES.includes(category as RepairCategory)) {
-      query = query.eq("category", category);
-    }
-    if (technicianId) {
-      query = query.eq("technician_id", Number(technicianId));
-    }
-    if (status) {
-      query = query.eq("status", status);
-    }
-
-    // Since this is an export, we should set a reasonable upper limit to prevent memory issues, e.g., 10,000 records
-    const { data, error } = await query.limit(10000);
-
-    if (error) {
-      return serverError(error);
-    }
+      if (vehicleId) {
+        query = query.eq("vehicle_id", Number(vehicleId));
+      }
+      if (fromDate) {
+        query = query.gte("repair_date", fromDate);
+      }
+      if (toDate) {
+        query = query.lte("repair_date", toDate);
+      }
+      if (category && VALID_CATEGORIES.includes(category as RepairCategory)) {
+        query = query.eq("category", category);
+      }
+      if (technicianId) {
+        query = query.eq("technician_id", Number(technicianId));
+      }
+      if (status) {
+        query = query.eq("status", status);
+      }
+      return query;
+    };
 
     // PostgREST returns to-one embeds as objects at runtime, but without FK
     // metadata in the generated types they are inferred as arrays — cast.
@@ -75,7 +78,7 @@ export async function GET(req: Request) {
       vehicles: { vehicle_number: string | null } | null;
       technicians: { name: string | null } | null;
     };
-    const records = (data ?? []) as unknown as ExportRow[];
+    const records = await readAll<ExportRow>((from, to) => buildQuery().range(from, to), MAX_ROWS);
 
     // ── Format as CSV ──
     const headers = [
