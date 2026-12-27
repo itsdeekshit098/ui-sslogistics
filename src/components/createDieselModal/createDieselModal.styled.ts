@@ -1,10 +1,11 @@
 "use client";
 
 import styled from "styled-components";
+import { wideForm, wideRow } from "@ui/styles/mixins";
 import { ModalDescription, ModalContent } from "@ui/components/modal";
 import { Box } from "@ui/components/box";
 import { AlertTriangleIcon } from "@ui/icons";
-import { Text, Paragraph } from "@ui/components/text";
+import { Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
 
 export const StyledModalDescription = styled(ModalDescription)`
@@ -19,6 +20,14 @@ export const Box2 = styled(Box)`
     --tw-space-y-reverse: 0;
     margin-block-start: calc(1.5rem * var(--tw-space-y-reverse));
     margin-block-end: calc(1.5rem * calc(1 - var(--tw-space-y-reverse)));
+  }
+  @media (width >= 48rem) {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    & > * {
+      margin-block: 0;
+    }
   }
 `;
 
@@ -65,6 +74,7 @@ export const Box4 = styled(Box)`
   @media (max-width: 639.98px) {
     gap: 0.75rem;
   }
+  ${wideForm}
 `;
 
 export const Grid = styled(Box)`
@@ -74,6 +84,7 @@ export const Grid = styled(Box)`
   @media (width >= 40rem) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+  ${wideRow}
 `;
 
 export const Box5 = styled(Box)`
@@ -86,18 +97,6 @@ export const Box5 = styled(Box)`
 
 export const Text2 = styled(Text)`
   color: var(--destructive);
-`;
-
-export const Paragraph2 = styled(Paragraph)`
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  color: var(--destructive);
-`;
-
-export const Paragraph3 = styled(Paragraph)`
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  color: var(--muted-foreground);
 `;
 
 export const Row2 = styled(Button)`
@@ -121,15 +120,6 @@ export const Row2 = styled(Button)`
       background-color: var(--muted);
     }
   }
-`;
-
-export const Row3 = styled(Box)`
-  display: flex;
-  gap: 0.5rem;
-`;
-
-export const ComponentsCreateDieselModalCreateDieselModalButton1 = styled(Button)`
-  flex: 1;
 `;
 
 export const Box6 = styled(Box)`
@@ -156,5 +146,8 @@ export const StyledModalContent = styled(ModalContent)`
   }
   @media (width >= 40rem) {
     border-radius: var(--radius);
+  }
+  @media (width >= 48rem) {
+    max-width: 45rem;
   }
 `;

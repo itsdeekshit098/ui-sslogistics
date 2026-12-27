@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeKey } from "../../hooks/useEscapeKey";
 import { useOutsideClick } from "../../hooks/useOutsideClick";
@@ -18,6 +18,7 @@ export function Popover({
   open,
   onOpenChange,
   anchor,
+  alignTo,
   placement = "bottom-start",
   matchAnchorWidth = false,
   width,
@@ -28,7 +29,14 @@ export function Popover({
 }: PopoverProps) {
   const surface = useRef<HTMLDivElement>(null);
 
-  const position = usePopoverPosition(anchor, open, placement, matchAnchorWidth ? 0 : width, minRoom);
+  // A popup sized by its content is measured once it is drawn, before it is
+  // seen, so one lined up with the anchor's right edge stays on the screen.
+  const [drawnWidth, setDrawnWidth] = useState(0);
+  const position = usePopoverPosition(alignTo ?? anchor, open, placement, matchAnchorWidth ? 0 : (width ?? drawnWidth), minRoom);
+  const drawn = position !== null;
+  useLayoutEffect(() => {
+    if (drawn && surface.current) setDrawnWidth(surface.current.offsetWidth);
+  }, [drawn]);
 
   const close = () => {
     onOpenChange(false);

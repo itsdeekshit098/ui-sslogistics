@@ -28,6 +28,7 @@ function detailFixture(overrides: Partial<SalaryDriverDetail> = {}): SalaryDrive
       advances: 0,
       deductions: 0,
       net_pay: 28000,
+      owed_from_last_month: 0,
       carry_forward_in: 0,
       is_settled: false,
     },
@@ -51,7 +52,8 @@ beforeEach(() => {
   vi.stubGlobal(
     "matchMedia",
     vi.fn().mockReturnValue({
-      matches: false,
+      // This sheet is the phone's; a wide screen has SalaryPanel.
+      matches: true,
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
     }),
@@ -79,7 +81,7 @@ describe("SalaryDriverModal", () => {
 
     expect(await screen.findByText("Ravi Kumar")).toBeInTheDocument();
     expect(screen.getByText("Net pay")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /mark paid/i })).toBeEnabled();
+    expect(screen.getByRole("button", { name: /^mark (june )?paid/i })).toBeEnabled();
   });
 
   it("disables Mark paid and explains why when no salary is set", async () => {
@@ -96,7 +98,7 @@ describe("SalaryDriverModal", () => {
     );
 
     await screen.findByText("Salary not set");
-    expect(screen.getByRole("button", { name: /mark paid/i })).toBeDisabled();
+    expect(screen.getByRole("button", { name: /^mark (june )?paid/i })).toBeDisabled();
     expect(screen.getByText(/set a salary before settling/i)).toBeInTheDocument();
   });
 
@@ -115,12 +117,12 @@ describe("SalaryDriverModal", () => {
       <SalaryDriverModal driverId={1} month="2026-06" onClose={vi.fn()} onChanged={onChanged} />,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: /mark paid/i }));
-    expect(screen.getByLabelText(/amount actually paid/i)).toHaveValue("28000");
+    fireEvent.click(await screen.findByRole("button", { name: /^mark (june )?paid/i }));
+    expect(screen.getByLabelText(/amount you are paying/i)).toHaveValue("28000");
     // Exact amount: no carry-forward preview text.
     expect(screen.queryByText(/carry forward/i)).toBeNull();
 
-    fireEvent.click(screen.getByRole("button", { name: /confirm paid/i }));
+    fireEvent.click(screen.getByRole("button", { name: /^mark as paid/i }));
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     const settleCall = fetchMock.mock.calls.find((c) => c[0].toString().endsWith("/settle"));
@@ -135,13 +137,13 @@ describe("SalaryDriverModal", () => {
       <SalaryDriverModal driverId={1} month="2026-06" onClose={vi.fn()} onChanged={vi.fn()} />,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: /mark paid/i }));
-    fireEvent.change(screen.getByLabelText(/amount actually paid/i), {
+    fireEvent.click(await screen.findByRole("button", { name: /^mark (june )?paid/i }));
+    fireEvent.change(screen.getByLabelText(/amount you are paying/i), {
       target: { value: "29000" },
     });
 
     expect(
-      await screen.findByText(/paying .*1,000.* more than owed/i),
+      await screen.findByText(/1,000 more than the net pay/i),
     ).toBeInTheDocument();
   });
 
@@ -156,9 +158,9 @@ describe("SalaryDriverModal", () => {
       <SalaryDriverModal driverId={1} month="2026-06" onClose={vi.fn()} onChanged={vi.fn()} />,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: /mark paid/i }));
-    fireEvent.change(screen.getByLabelText(/amount actually paid/i), { target: { value: "" } });
-    fireEvent.click(screen.getByRole("button", { name: /confirm paid/i }));
+    fireEvent.click(await screen.findByRole("button", { name: /^mark (june )?paid/i }));
+    fireEvent.change(screen.getByLabelText(/amount you are paying/i), { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /^mark as paid/i }));
 
     expect(await screen.findByText(/enter the amount actually paid/i)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some((c) => c[0].toString().endsWith("/settle"))).toBe(false);
@@ -221,7 +223,7 @@ describe("SalaryDriverModal", () => {
     );
 
     expect(await screen.findByText(/paid .*2,000.* short/i)).toBeInTheDocument();
-    expect(screen.getByText(/carried forward to/i)).toBeInTheDocument();
+    expect(screen.getByText(/added to .* pay/i)).toBeInTheDocument();
   });
 
   it("adds an advance via the Add advance form", async () => {
@@ -262,7 +264,31 @@ describe("SalaryDriverModal", () => {
     expect(await screen.findByText(/enter an amount greater than zero/i)).toBeInTheDocument();
   });
 
-  it("does not show a Reverse button on a carry-forward entry", async () => {
+  it("shows a carried-in shortfall as money owed to the driver, not a deduction", async () => {
+    const base = detailFixture();
+    const detail = detailFixture({
+      row: { ...base.row, owed_from_last_month: 1000, carry_forward_in: -1000 },
+      entries: [
+        {
+          id: 1, driver_id: 1, entry_type: "DEDUCTION", amount: 1000, entry_date: "2026-06-01",
+          period_month: "2026-06-01", description: "Carried forward: underpaid for 2026-05",
+          reverses_entry_id: null, created_at: "2026-06-01T00:00:00Z",
+          is_reversed: false, is_reversal: false, is_carry_forward: true,
+        },
+      ],
+    });
+    vi.stubGlobal("fetch", mockDetailFetch(detail));
+
+    render(
+      <SalaryDriverModal driverId={1} month="2026-06" onClose={vi.fn()} onChanged={vi.fn()} />,
+    );
+
+    expect(await screen.findByText(/last month was paid short, so this is added/i)).toBeInTheDocument();
+    expect(screen.getByText(/owed from last month · ₹1,000/i)).toBeInTheDocument();
+    expect(screen.queryByText(/deduction · /i)).toBeNull();
+  });
+
+  it("does not show an Undo button on a carry-forward entry", async () => {
     const detail = detailFixture({
       entries: [
         {
@@ -288,10 +314,10 @@ describe("SalaryDriverModal", () => {
     );
 
     expect(await screen.findByText("Carried in")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^reverse$/i })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
   });
 
-  it("shows a Reverse button on an ordinary entry and reverses it", async () => {
+  it("shows an Undo button on an ordinary entry and reverses it", async () => {
     const detail = detailFixture({
       entries: [
         {
@@ -323,8 +349,8 @@ describe("SalaryDriverModal", () => {
       <SalaryDriverModal driverId={1} month="2026-06" onClose={vi.fn()} onChanged={onChanged} />,
     );
 
-    fireEvent.click(await screen.findByRole("button", { name: /^reverse$/i }));
-    fireEvent.click(screen.getByRole("button", { name: /^reverse$/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo deduction" }));
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     const reverseCall = fetchMock.mock.calls.find((c) => c[0].toString().includes("/reverse"));
@@ -376,7 +402,7 @@ describe("SalaryDriverModal", () => {
     expect(
       screen.getByText((_, el) => el?.textContent === "40 trips entered"),
     ).toBeInTheDocument();
-    expect(screen.getByText(/₹20,000/)).toBeInTheDocument();
+    expect(screen.getAllByText(/₹20,000/)[0]).toBeInTheDocument();
   });
 
   it("switching a MONTHLY driver to PER_TRIP sends the pay-type change before the net pay reloads", async () => {
@@ -396,8 +422,8 @@ describe("SalaryDriverModal", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Change" }));
     fireEvent.click(screen.getByRole("radio", { name: "Per trip" }));
-    fireEvent.change(screen.getByLabelText(/rate.*per trip/i), { target: { value: "500" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.change(screen.getByLabelText(/rate for each trip/i), { target: { value: "500" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
 
     await waitFor(() => expect(onChanged).toHaveBeenCalled());
     const payTypeCall = fetchMock.mock.calls.find((c) => c[0].toString().endsWith("/pay-type"));
@@ -406,6 +432,28 @@ describe("SalaryDriverModal", () => {
     expect(body).toMatchObject({ pay_type: "PER_TRIP", rate_per_trip: 500, effective_month: "2026-06" });
     // A pay-type switch never also writes a monthly rate.
     expect(fetchMock.mock.calls.some((c) => c[0].toString().endsWith("/rates"))).toBe(false);
+  });
+
+  it("sends a new rate for a driver already paid per trip", async () => {
+    const detail = detailFixture({
+      row: { ...detailFixture().row, pay_type: "PER_TRIP", monthly_salary: null, rate_per_trip: 500, trip_count: 40, net_pay: 20000 },
+      rates: [],
+    });
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
+      Promise.resolve({ ok: true, json: async () => ({ success: true, data: init?.method === "POST" ? {} : detail }) }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const onChanged = vi.fn();
+    render(<SalaryDriverModal driverId={1} month="2026-06" onClose={vi.fn()} onChanged={onChanged} />);
+
+    fireEvent.click((await screen.findAllByRole("button", { name: "Change" }))[0]);
+    fireEvent.change(screen.getByLabelText(/rate for each trip/i), { target: { value: "650" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save pay" }));
+
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());
+    const post = fetchMock.mock.calls.find((c) => c[1]?.method === "POST");
+    expect(post?.[0]).toBe("/api/driver-salaries/1/pay-type");
+    expect(JSON.parse(post?.[1]?.body as string)).toMatchObject({ pay_type: "PER_TRIP", rate_per_trip: 650, effective_month: "2026-06" });
   });
 
   it("entering trips for a PER_TRIP driver posts to the trip-count route", async () => {

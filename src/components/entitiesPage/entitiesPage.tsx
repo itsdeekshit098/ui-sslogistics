@@ -1,11 +1,8 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
-import { Button } from "@ui/components/button";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
-import { FilterButton } from "@ui/patterns/filterButton";
-import { FormField } from "@ui/components/formField";
-import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { entitiesList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
 import { TruncatedText } from "@ui/components/truncatedText";
@@ -17,6 +14,7 @@ import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
 import { SearchIcon, PencilIcon, Trash2Icon, Building2Icon, UserIcon } from "@ui/icons";
 import { FilterChips } from "@ui/mobile/filterChips";
+import { EntitiesDesktop, EntityDeleteDesktop, EntityFilterFields, NO_ENTITY_FILTERS, type EntityFilters } from "./entitiesDesktop";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { ListRow } from "@ui/mobile/listRow";
 import { telHref } from "@/lib/format";
@@ -36,19 +34,12 @@ import {
   type Entity,
 } from "./entitiesPage.types";
 import { entityLine } from "./entitiesPage.utils";
-import { Box2, Box3, Box4, Box5, Box6, EntitiesSearchInput, Stack, Text2, Text3, Text4, Text5, ToolbarActions, DrawerSelectTrigger, PhoneChips } from "./entitiesPage.styled";
+import { Box2, Box3, Box4, Box5, Box6, EntitiesSearchInput, Stack, Text2, Text3, Text4, Text5, PhoneChips } from "./entitiesPage.styled";
 
 // Lazy-loaded: only needed once a user opens one of these, so they shouldn't
 // bloat the initial page chunk that has to load before anything can paint.
 const EntityModal = lazyModal(() => import("@/components/entityModal").then((m) => m.EntityModal));
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
-
-const FILTER_TABS = [
-  { key: "all", label: "All" },
-  { key: "FIRM", label: "Firms" },
-  { key: "PERSON", label: "People" },
-  { key: "EXTERNAL", label: "External" },
-];
 
 export function EntitiesPage() {
   const { toast } = useOptionalToast();
@@ -66,15 +57,12 @@ export function EntitiesPage() {
   const [fetching, setFetching] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [activeTab, setActiveTab] = useState("all");
+  // Wide screens only: a phone splits the list with its chips.
+  const [filters, setFilters] = useState<EntityFilters>(NO_ENTITY_FILTERS);
   const [searchQuery, setSearchQuery] = useState("");
   // What the drawer shows while it is open; nothing changes until Apply.
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [draftTab, setDraftTab] = useState("all");
-  const openFilters = () => {
-    setDraftTab(activeTab);
-    setFiltersOpen(true);
-  };
+  const [draft, setDraft] = useState<EntityFilters>(NO_ENTITY_FILTERS);
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -86,9 +74,9 @@ export function EntitiesPage() {
 
   const startRequest = useLatestOnly();
   const fetchEntities = useCallback(
-    async (opts?: { overrideSearch?: string; overrideTab?: string }) => {
+    async (opts?: { overrideSearch?: string; overrideFilters?: EntityFilters }) => {
       const search = opts?.overrideSearch ?? debouncedSearch;
-      const tab = opts?.overrideTab ?? activeTab;
+      const { kind, whose } = opts?.overrideFilters ?? filters;
 
       setFetching(true);
       setError(null);
@@ -96,10 +84,8 @@ export function EntitiesPage() {
 
       const params = new URLSearchParams({ with_counts: "true" });
       if (search) params.set("search", search);
-      // "External" cuts across both kinds, so it filters on relationship
-      // rather than entity_kind.
-      if (tab === "FIRM" || tab === "PERSON") params.set("entity_kind", tab);
-      if (tab === "EXTERNAL") params.set("relationship", "EXTERNAL");
+      if (kind) params.set("entity_kind", kind);
+      if (whose) params.set("relationship", whose);
 
       const result = await callApi<{ data: Entity[] }>(`/api/entities?${params}`, { fallbackError: "Failed to fetch" });
       if (!isLatest()) return;
@@ -111,7 +97,7 @@ export function EntitiesPage() {
       }
       setFetching(false);
     },
-    [debouncedSearch, activeTab, startRequest],
+    [debouncedSearch, filters, startRequest],
   );
 
   // Debounce search
@@ -136,9 +122,11 @@ export function EntitiesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading]);
 
-  const handleTabChange = (tab: string) => {
-    setActiveTab(tab);
-    fetchEntities({ overrideTab: tab });
+  const applyFilters = (next: EntityFilters, search = searchQuery) => {
+    setFiltersOpen(false);
+    setFilters(next);
+    if (search !== searchQuery) setSearchQuery(search);
+    fetchEntities({ overrideFilters: next, overrideSearch: search });
   };
 
   const handleSuccess = () => {
@@ -157,15 +145,18 @@ export function EntitiesPage() {
     setShowModal(true);
   };
 
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
-    const result = await remove.send(`/api/entities?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
-    if (!result.ok) return;
+  const handleDeleted = () => {
     toast({ title: "Firm or person deleted", tone: "success" });
     invalidateVehicleOwnersCache();
     dispatch(entitiesList.clear());
-    setEntities((prev) => prev.filter((e) => e.id !== deleteTarget.id));
+    setEntities((prev) => prev.filter((e) => e.id !== deleteTarget?.id));
     setDeleteTarget(null);
+  };
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    const result = await remove.send(`/api/entities?id=${deleteTarget.id}`, { method: "DELETE", fallbackError: "Failed to delete" });
+    if (result.ok) handleDeleted();
   };
 
   const columns: ColumnDef<Entity>[] = [
@@ -240,7 +231,38 @@ export function EntitiesPage() {
 
   const ours = entities.filter((e) => e.relationship === "INTERNAL").length;
   const shownEntities =
-    isMobile && phoneShow !== "all" ? entities.filter((e) => e.relationship === phoneShow) : entities;
+    phoneShow !== "all" ? entities.filter((e) => e.relationship === phoneShow) : entities;
+
+  if (!isMobile) {
+    return (
+      <>
+        <EntitiesDesktop
+          entities={entities}
+          loading={fetching}
+          error={error}
+          onRetry={() => fetchEntities()}
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          filterCount={Object.values(filters).filter(Boolean).length}
+          onOpenFilters={() => {
+            setDraft(filters);
+            setFiltersOpen(true);
+          }}
+          onClearAll={() => applyFilters(NO_ENTITY_FILTERS, "")}
+          canAdd={canEdit}
+          canManage={canManage}
+          onAdd={handleAddNew}
+          onEdit={handleEdit}
+          onDelete={setDeleteTarget}
+        />
+        <FilterDrawer open={filtersOpen} title="Filter firms and owners" onClose={() => setFiltersOpen(false)} onApply={() => applyFilters(draft)} onClear={() => applyFilters(NO_ENTITY_FILTERS)}>
+          <EntityFilterFields value={draft} onChange={setDraft} />
+        </FilterDrawer>
+        <EntityModal isOpen={showModal} onClose={() => setShowModal(false)} onSuccess={handleSuccess} entityToEdit={entityToEdit} />
+        {deleteTarget && <EntityDeleteDesktop entity={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={handleDeleted} />}
+      </>
+    );
+  }
 
   if (error && entities.length === 0) {
     return <ErrorState title="Error" description={error} onRetry={() => fetchEntities()} />;
@@ -258,38 +280,10 @@ export function EntitiesPage() {
         description="Our proprietorships and the people behind them, plus external parties whose vehicles we run. Loans are recorded against these names."
         primaryAction={
           canEdit
-            ? { label: isMobile ? "Add" : "Add Firm or Person", testId: "entities-add-btn", onClick: handleAddNew }
+            ? { label: "Add", testId: "entities-add-btn", onClick: handleAddNew }
             : undefined
         }
       />
-
-      <FilterDrawer
-        open={filtersOpen}
-        onClose={() => setFiltersOpen(false)}
-        onApply={() => {
-          setFiltersOpen(false);
-          handleTabChange(draftTab);
-        }}
-        onClear={() => {
-          setFiltersOpen(false);
-          handleTabChange("all");
-        }}
-      >
-        <FormField label="Type" htmlFor="entity-filter-kind">
-          <Select value={draftTab} onValueChange={setDraftTab}>
-            <DrawerSelectTrigger id="entity-filter-kind">
-              <SelectValue />
-            </DrawerSelectTrigger>
-            <SelectContent>
-              {FILTER_TABS.map((option) => (
-                <SelectItem key={option.key} value={option.key}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </FormField>
-      </FilterDrawer>
 
       <Box3 className="ss-panel">
         <PhoneSearch label="Search firms and owners" active={searchQuery !== ""} onCancel={clearSearch}>
@@ -297,7 +291,7 @@ export function EntitiesPage() {
             <Box5>
               <EntitiesSearchInput
                 data-testid="entities-search-input"
-                placeholder={isMobile ? "Search name or phone" : "Search by name or phone..."}
+                placeholder={"Search name or phone"}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 icon={<SearchIcon size={16} />}
@@ -306,32 +300,21 @@ export function EntitiesPage() {
                 onClear={clearSearch}
               />
             </Box5>
-
-            {!isMobile && <ToolbarActions>
-              {activeTab !== "all" && (
-                <Button variant="ghost" size="sm" onClick={() => handleTabChange("all")}>
-                  Clear all
-                </Button>
-              )}
-              <FilterButton onClick={openFilters} showLabel="desktop" count={activeTab === "all" ? 0 : 1} />
-            </ToolbarActions>}
           </Box4>
         </PhoneSearch>
-        {isMobile && activeTab === "all" && (
-          <PhoneChips>
-            <FilterChips
-              label="Show"
-              testIdPrefix="entities-show"
-              value={phoneShow}
-              onChange={(key) => setPhoneShow(key as typeof phoneShow)}
-              items={[
-                { key: "all", label: "All", count: fetching ? undefined : entities.length },
-                { key: "INTERNAL", label: "Ours", count: fetching ? undefined : ours },
-                { key: "EXTERNAL", label: "Outside", count: fetching ? undefined : entities.length - ours },
-              ]}
-            />
-          </PhoneChips>
-        )}
+        <PhoneChips>
+          <FilterChips
+            label="Show"
+            testIdPrefix="entities-show"
+            value={phoneShow}
+            onChange={(key) => setPhoneShow(key as typeof phoneShow)}
+            items={[
+              { key: "all", label: "All", count: fetching ? undefined : entities.length },
+              { key: "INTERNAL", label: "Ours", count: fetching ? undefined : ours },
+              { key: "EXTERNAL", label: "Outside", count: fetching ? undefined : entities.length - ours },
+            ]}
+          />
+        </PhoneChips>
 
         <Box6>
           {error ? (
@@ -400,6 +383,17 @@ export function EntitiesPage() {
         confirmText="Delete"
         isLoading={remove.loading}
         error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords(deleteTarget.entity_kind === "FIRM" ? "firm" : "owner", {
+              name: deleteTarget.name,
+              lines: [entityLine(deleteTarget)],
+              text: "Only possible while no vehicle, loan, client or bank account uses this name.",
+            }),
+            icon: deleteTarget.entity_kind === "FIRM" ? <Building2Icon size={20} /> : <UserIcon size={20} />,
+            tone: deleteTarget.relationship === "INTERNAL" ? "primary" : "violet",
+          }
+        }
       />
     </Box2>
   );

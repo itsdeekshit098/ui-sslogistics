@@ -1,5 +1,6 @@
 import type { NextRequest } from "next/server";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
+import { AuthUnavailableError, isAuthOutage } from "@/lib/authOutage";
 
 // getUser() revalidates the session against Supabase's auth server on every
 // call — necessary for security (unlike getSession(), which just trusts the
@@ -16,10 +17,9 @@ const MAX_ENTRIES = 2_000; // sized for admin web + all active mobile sessions
 // Bounds a stalled connection (e.g. a cold function's first reach to
 // Supabase) so a single request can't hang forever in middleware — every
 // page/API request pays this await. getUser() revalidates against Supabase's
-// auth server, so on timeout we genuinely don't know the user's identity;
-// treating it as "not logged in" (same as a real auth failure) is the only
-// safe fallback. Nothing is cached, so the next request gets a fresh check
-// rather than being locked out for the cache TTL.
+// auth server, so on timeout we genuinely don't know the user's identity.
+// That is reported as AuthUnavailableError, not as "not logged in": the caller
+// still refuses the request, but doesn't tell the client its session is dead.
 const AUTH_TIMEOUT_MS = 3_000;
 
 type CacheEntry = { promise: Promise<User | null>; fetchedAt: number };
@@ -45,6 +45,7 @@ export function getCachedUser(
   request: NextRequest,
   supabase: SupabaseClient,
 ): Promise<User | null> {
+  // Rejects with AuthUnavailableError when Supabase couldn't answer.
   const key = sessionCacheKey(request);
   const hit = cache.get(key);
   if (hit && Date.now() - hit.fetchedAt < AUTH_USER_CACHE_TTL_MS) {
@@ -66,18 +67,24 @@ export function getCachedUser(
   // Supabase call instead of firing duplicates.
   const promise = supabase.auth
     .getUser()
-    .then(({ data }) => data.user)
-    .catch(() => null);
+    .then(({ data, error }) => {
+      if (!data.user && isAuthOutage(error)) throw new AuthUnavailableError();
+      return data.user;
+    })
+    .catch(() => {
+      // Don't keep a failed check: the next request should ask again.
+      if (cache.get(key)?.promise === promise) cache.delete(key);
+      throw new AuthUnavailableError();
+    });
   cache.set(key, { promise, fetchedAt: Date.now() });
 
   // Race only this call's wait, not the underlying request: a slow-but-live
   // getUser() still resolves and lands in the cache for the next request,
-  // it just can't hold this one open indefinitely. A rejection (not just a
-  // timeout) is caught above so it degrades to "not logged in" too, rather
-  // than throwing uncaught through middleware.
+  // it just can't hold this one open indefinitely. If it later rejects after
+  // losing the race, Promise.race has already handled that rejection.
   let timer: ReturnType<typeof setTimeout>;
-  const timeout = new Promise<null>((resolve) => {
-    timer = setTimeout(() => resolve(null), AUTH_TIMEOUT_MS);
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new AuthUnavailableError()), AUTH_TIMEOUT_MS);
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }

@@ -128,7 +128,7 @@ export const Box5 = styled(Box)`
 `;
 
 export const TechniciansSearchInput = styled(Input)`
-  background-color: var(--background);
+  background-color: var(--d-field);
   @media (width < 48rem) {
     background-color: var(--card);
   }

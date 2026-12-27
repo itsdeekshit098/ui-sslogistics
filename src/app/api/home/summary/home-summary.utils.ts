@@ -1,3 +1,4 @@
+import { DATED_PAPERS, type PaperInfo } from "@/lib/datedPapers";
 import { computeExpiryStatus } from "@/utils/expiryStatus";
 
 /** A driver's mark for one day, as loadDay returns it. */
@@ -18,14 +19,10 @@ export function attendanceCounts(drivers: DayMark[]): { toMark: number; marked: 
   return { toMark: due.length, marked };
 }
 
-interface VehicleDocs {
-  status: string | null;
-  insurance_end_date: string | null;
-  fc_end_date: string | null;
-}
+export type VehicleDocs = { status: string | null } & Partial<Record<PaperInfo["end"], string | null>>;
 
 /**
- * Active vehicles, all vehicles, insurance/FC papers expiring (next 30 days)
+ * Active vehicles, all vehicles, papers expiring (next 30 days)
  * or expired, and how many vehicles have at least one such paper.
  */
 export function vehicleCounts(vehicles: VehicleDocs[], today: string, cutoff: string) {
@@ -34,8 +31,8 @@ export function vehicleCounts(vehicles: VehicleDocs[], today: string, cutoff: st
   let papersDue = 0;
   for (const v of vehicles) {
     let due = false;
-    for (const date of [v.insurance_end_date, v.fc_end_date]) {
-      const status = computeExpiryStatus(date, today, cutoff);
+    for (const paper of DATED_PAPERS) {
+      const status = computeExpiryStatus(v[paper.end], today, cutoff);
       if (status === "expired") expired += 1;
       else if (status === "expiring_soon") expiring += 1;
       else continue;
@@ -58,9 +55,13 @@ export function sumLitres(rows: { fuel_litres: number | string | null }[]): numb
   return Math.round(total * 100) / 100;
 }
 
-/** The first and last day of the month a YYYY-MM-DD date is in. */
-export function monthBounds(today: string): { from: string; to: string } {
+/**
+ * The month a YYYY-MM-DD date is in, as moments in Indian time: from its first
+ * midnight up to, not including, the next month's. A fill's date carries a
+ * time, so ending on the bare last day would leave out that day's fills.
+ */
+export function monthBounds(today: string): { from: string; before: string } {
   const [year, month] = today.split("-").map(Number);
-  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
-  return { from: `${today.slice(0, 7)}-01`, to: `${today.slice(0, 7)}-${String(last).padStart(2, "0")}` };
+  const next = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+  return { from: `${today.slice(0, 7)}-01T00:00:00+05:30`, before: `${next}T00:00:00+05:30` };
 }

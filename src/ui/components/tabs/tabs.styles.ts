@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, fontWeight, mix, palette, radius, space } from "../../tokens/tokens";
-import { colorTransition, onHover, onPhone, text } from "../../styles/mixins";
+import { color, desktop, desktopType, fontWeight, mix, palette, radius, space } from "../../tokens/tokens";
+import { colorTransition, desktopText, onDesktop, onHover, onPhone, text } from "../../styles/mixins";
 import type { SegmentSize } from "../../styles/segment";
 import type { TabBadgeTone } from "./tabs.types";
 
@@ -130,6 +130,19 @@ export const Tab = styled.button<{
     flex: 1 0 auto;
     font-weight: ${fontWeight.semibold};
   `)}
+
+  ${(p) =>
+    onDesktop(css`
+      min-width: 0;
+      padding-inline: ${space[1]};
+      ${!p.$fullWidth && `margin-right: ${space[4]};`}
+      ${desktopText(desktopType.strong)}
+      ${onHover(css`
+        &:not(:disabled) {
+          background-color: transparent;
+        }
+      `)}
+    `)}
 `;
 
 /** One line that slides to the selected tab. Placed from measurements, as CSS variables. */
@@ -218,4 +231,16 @@ export const Badge = styled.span<{ $active: boolean; $tone: TabBadgeTone }>`
         color: ${color.primary};
       `}
   }
+
+  ${(p) =>
+    onDesktop(css`
+      padding-inline: 0.4375rem;
+      ${desktopText(desktopType.smallStrong)}
+      line-height: 1.25rem;
+      ${p.$tone === "neutral" &&
+      css`
+        background-color: ${p.$active ? desktop.selected : desktop.neutral};
+        color: ${p.$active ? desktop.selectedForeground : desktop.neutralForeground};
+      `}
+    `)}
 `;

@@ -10,12 +10,25 @@ import { EyeIcon, EyeOffIcon } from "@ui/icons";
 import { AnimatePresence } from "framer-motion";
 import { Input } from "@ui/components/input";
 import { MotionBox } from "@ui/components/motion";
-import { AppLoginLink1, Box2, Box3, Box4, Paragraph2, Row, StyledArrowLeftIcon, StyledButton2, StyledForm, StyledSpinner, StyledImage } from "./page.styled";
+import { Alert } from "@ui/components/alert";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { DesktopWords, PhoneWords } from "@/components/fullPageNotice";
+import { safeReturnPath } from "@/lib/returnPath";
+import { canRoleAccessPage, isValidRole } from "@/lib/routePermissions";
+import { BrandHalf, BrandLine, BrandLogo, BrandNote, DesktopMessage, DesktopTitle, ForgotLine, ForgotNote, FormHalf, HomeLink, LoginBox, LoginForm2, LoginPage as Page, Paragraph2, PhoneBrand, PhoneMessage, Star, StyledArrowLeftIcon, StyledImage, StyledSpinner, SubmitButton } from "./page.styled";
+
+/** Why someone is back at sign-in, in the words desktop uses under "You were signed out". */
+const SIGNED_OUT: Record<string, string> = {
+  idle_timeout: "Nobody used this screen for 15 minutes.",
+  session_expired: "Your session ended. This account may have been signed in on another device.",
+};
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { refreshSession } = useAuth();
+  const isMobile = useIsMobile();
+  const returnTo = safeReturnPath(searchParams.get("next"));
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(() => {
@@ -29,11 +42,15 @@ function LoginForm() {
     return null;
   });
   const [isLoading, setIsLoading] = useState(false);
+  // Until the first try, desktop says why they are here; after it, what went wrong.
+  const [tried, setTried] = useState(false);
+  const signedOut = tried ? undefined : SIGNED_OUT[searchParams.get("reason") ?? ""];
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     setError(null);
+    setTried(true);
 
     const result = await callApi("/api/auth/login", {
       method: "POST",
@@ -46,23 +63,36 @@ function LoginForm() {
       return;
     }
 
+    // Desktop goes back to the page they were on, if this person may open it.
+    let landing = "/admin";
+    if (returnTo && !isMobile) {
+      const session = await callApi<{ role?: string } | null>("/api/auth/session");
+      const role = session.ok ? session.data?.role : null;
+      if (isValidRole(role) && canRoleAccessPage(returnTo.split("?")[0], role)) landing = returnTo;
+    }
     await refreshSession();
-    router.push("/admin");
+    router.push(landing);
     router.refresh();
   };
 
   return (
-    <Row>
-      <AppLoginLink1
+    <Page>
+      <BrandHalf>
+        <BrandLogo src="/logo/sslogo.png" alt="Sri Srinivasa" width={230} height={48} priority />
+        <BrandLine>Trips, vehicles, drivers and money in one place.</BrandLine>
+        <BrandNote>For staff of SS Logistics</BrandNote>
+      </BrandHalf>
+      <HomeLink
         data-testid="app-login-link-1"
         href="/"
       >
         <StyledArrowLeftIcon size={16} />
         Back to Home
-      </AppLoginLink1>
+      </HomeLink>
 
-      <Box2>
-        <Box3>
+      <FormHalf>
+      <LoginBox>
+        <PhoneBrand>
           <StyledImage
             src="/logo/sslogo.png"
             alt="Sri Srinivasa Logo"
@@ -71,16 +101,33 @@ function LoginForm() {
             priority
           />
           <Paragraph2>Operations Portal</Paragraph2>
-        </Box3>
+        </PhoneBrand>
+        <DesktopTitle level={1}>Sign in</DesktopTitle>
 
-        {error && (
-          <Box4>
-            {error}
-          </Box4>
+        {error && <PhoneMessage>{error}</PhoneMessage>}
+        {(signedOut || error) && (
+          <DesktopMessage>
+            {signedOut ? (
+              <Alert tone="warning" title="You were signed out">
+                {signedOut} {returnTo ? "Sign in and you come back to the page you were on." : "Please sign in again."}
+              </Alert>
+            ) : (
+              <Alert tone="danger">{error}</Alert>
+            )}
+          </DesktopMessage>
         )}
 
-        <StyledForm onSubmit={handleLogin}>
-          <FormField label="Email address" htmlFor="email">
+        <LoginForm2 onSubmit={handleLogin}>
+          <FormField
+            label={
+              <>
+                <PhoneWords>Email address</PhoneWords>
+                <DesktopWords>Email</DesktopWords>
+                <Star aria-hidden="true"> *</Star>
+              </>
+            }
+            htmlFor="email"
+          >
             {(control) => (
               <Input {...control}
                 type="email"
@@ -93,14 +140,22 @@ function LoginForm() {
             )}
           </FormField>
 
-          <FormField label="Password" htmlFor="password">
+          <FormField
+            label={
+              <>
+                Password
+                <Star aria-hidden="true"> *</Star>
+              </>
+            }
+            htmlFor="password"
+          >
             {(control) => (
               <PasswordInput {...control}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 disabled={isLoading}
-                placeholder="••••••••"
+                placeholder={isMobile ? "••••••••" : "Your password"}
                 renderToggleIcon={(shown) => (
                   <AnimatePresence mode="wait" initial={false}>
                     <MotionBox
@@ -118,16 +173,26 @@ function LoginForm() {
             )}
           </FormField>
 
-          <StyledButton2
+          <SubmitButton
             type="submit"
             disabled={isLoading}
           >
             {isLoading && <StyledSpinner size="sm" />}
-            {isLoading ? "Signing in..." : "Sign in to Operations Portal"}
-          </StyledButton2>
-        </StyledForm>
-      </Box2>
-    </Row>
+            {isLoading ? (
+              "Signing in..."
+            ) : (
+              <>
+                <PhoneWords>Sign in to Operations Portal</PhoneWords>
+                <DesktopWords>Sign in</DesktopWords>
+              </>
+            )}
+          </SubmitButton>
+        </LoginForm2>
+        <ForgotNote>Forgot your password? Ask an admin to reset it.</ForgotNote>
+        <ForgotLine>Forgot your password? Ask an admin to set a new one.</ForgotLine>
+      </LoginBox>
+      </FormHalf>
+    </Page>
   );
 }
 

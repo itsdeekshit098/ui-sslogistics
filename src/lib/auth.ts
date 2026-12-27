@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
+import { AuthUnavailableError, isAuthOutage } from "@/lib/authOutage";
 import { setSentryUser } from "@/lib/sentry/setUser";
 import { canEdit, isAdmin, isValidRole } from "@/lib/routePermissions";
 
@@ -17,7 +18,8 @@ export interface AuthUser {
 
 /**
  * Retrieves the authenticated user from the current request cookies.
- * Returns null if the user is not authenticated.
+ * Returns null if the user is not authenticated, and throws
+ * AuthUnavailableError if Supabase couldn't be reached to find out.
  * Use this in API routes to identify who is performing an action.
  */
 export async function getAuthUser(): Promise<AuthUser | null> {
@@ -25,9 +27,13 @@ export async function getAuthUser(): Promise<AuthUser | null> {
     const supabase = await createClient();
     const {
       data: { user },
+      error,
     } = await supabase.auth.getUser();
 
-    if (!user) return null;
+    if (!user) {
+      if (isAuthOutage(error)) throw new AuthUnavailableError();
+      return null;
+    }
 
     const email = user.email || "unknown";
     const role = user.app_metadata?.role || null;
@@ -42,7 +48,8 @@ export async function getAuthUser(): Promise<AuthUser | null> {
       role,
       displayName: user.user_metadata?.display_name || email,
     };
-  } catch {
+  } catch (err) {
+    if (err instanceof AuthUnavailableError) throw err;
     return null;
   }
 }
@@ -105,4 +112,21 @@ export async function requireSuperAdminAuth(): Promise<AuthUser> {
     throw new Error("FORBIDDEN: Insufficient role privileges");
   }
   return user;
+}
+
+/**
+ * The id of the session this request came with, so a list of devices can say
+ * "this device". For display only: it is read from the cookie, not checked.
+ */
+export async function getCurrentSessionId(): Promise<string | null> {
+  try {
+    const supabase = await createClient();
+    const { data } = await supabase.auth.getSession();
+    const payload = data.session?.access_token.split(".")[1];
+    if (!payload) return null;
+    const { session_id } = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { session_id?: unknown };
+    return typeof session_id === "string" ? session_id : null;
+  } catch {
+    return null;
+  }
 }

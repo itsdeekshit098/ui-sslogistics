@@ -1,5 +1,5 @@
 import { after } from "next/server";
-import { requireAdminAuth, requireUserAuth } from "@/lib/auth";
+import { requireAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { escapeLike } from "@/lib/escapeLike";
 import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
@@ -9,7 +9,7 @@ import { logActivity } from "@/lib/activityLog";
 
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    await requireAdminAuth();
 
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search")?.trim() ?? "";

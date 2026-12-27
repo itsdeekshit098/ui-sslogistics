@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { mockSupabaseAdmin } from "@test/supabaseMock";
 import {
-  requireUserAuth,
   requireAdminAuth,
   requireStrictAdminAuth,
 } from "@test/authMock";
@@ -38,7 +37,6 @@ const VALID_PART = {
 };
 
 beforeEach(() => {
-  requireUserAuth.mockReset();
   requireAdminAuth.mockReset();
   requireStrictAdminAuth.mockReset();
   logActivity.mockReset();
@@ -46,7 +44,7 @@ beforeEach(() => {
 
 describe("GET /api/repair-records with a bad id", () => {
   it.each(["vehicle_id=abc", "vehicle_id=1.5", "technician_id=abc"])("answers 400, not 500, for %s", async (query) => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({});
     const { GET } = await importRoute();
 
@@ -57,8 +55,8 @@ describe("GET /api/repair-records with a bad id", () => {
 });
 
 describe("GET /api/repair-records", () => {
-  it("rejects when requireUserAuth fails", async () => {
-    requireUserAuth.mockRejectedValue(forbiddenError());
+  it("rejects when requireAdminAuth fails", async () => {
+    requireAdminAuth.mockRejectedValue(forbiddenError());
     mockSupabaseAdmin({});
     const { GET } = await importRoute();
 
@@ -68,7 +66,7 @@ describe("GET /api/repair-records", () => {
   });
 
   it("includes a summary from the RPC by default", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
       { repair_records: [{ data: [], error: null, count: 0 }] },
       {
@@ -93,7 +91,7 @@ describe("GET /api/repair-records", () => {
   });
 
   it("attaches each record's parts via a bulk follow-up query", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
       {
         repair_records: [{ data: [{ id: 1 }, { id: 2 }], error: null, count: 2 }],
@@ -111,7 +109,7 @@ describe("GET /api/repair-records", () => {
   });
 
   it("surfaces a 500 when the summary RPC errors", async () => {
-    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(
       {},
       { get_repair_records_summary: [{ data: null, error: { message: "timeout" } }] },
@@ -439,5 +437,39 @@ describe("DELETE /api/repair-records", () => {
 
     expect(res.status).toBe(200);
     expect(supa.callCount("repair_parts")).toBe(2);
+  });
+});
+
+describe("what the desktop adds to /api/repair-records", () => {
+  it("answers what is still open only when asked", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({
+      repair_records: [
+        { data: [], error: null, count: 0 },
+        { data: [{ vehicle_id: 1, repair_date: "2026-11-28", issues: ["Brakes"], category: "mechanical", vehicles: { vehicle_number: "TS08UA7733", status: "Maintenance" } }], error: null },
+      ],
+    });
+    const { GET } = await importRoute();
+
+    const { data } = await (await GET(new NextRequest("http://localhost/api/repair-records?include_summary=false&include_open=true"))).json();
+
+    expect(supa.callCount("repair_records")).toBe(2);
+    expect(data.open).toMatchObject({ still_open: { count: 1 }, off_road: { vehicles: 1, since: "2026-11-28" } });
+  });
+
+  it("logs finished work as fixed, and refuses a status it does not know", async () => {
+    requireAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({
+      vehicles: [{ data: { id: 1, vehicle_number: "TS08UA7733" }, error: null }],
+      technicians: [{ data: { id: 1, is_active: true }, error: null }],
+      repair_records: [{ data: { id: 5 }, error: null }],
+    });
+    const { POST } = await importRoute();
+    const url = "http://localhost/api/repair-records";
+
+    expect((await POST(jsonRequest(url, "POST", { ...VALID_RECORD, status: "Closed" }))).status).toBe(201);
+    const insert = supa.from.mock.results[supa.from.mock.calls.findIndex(([table]) => table === "repair_records")].value.insert;
+    expect(insert.mock.calls[0][0]).toMatchObject([{ status: "Closed" }]);
+    expect((await POST(jsonRequest(url, "POST", { ...VALID_RECORD, status: "Done" }))).status).toBe(400);
   });
 });

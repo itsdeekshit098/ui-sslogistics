@@ -2,6 +2,7 @@ import { cert, getApps, initializeApp } from "firebase-admin/app";
 import { getMessaging } from "firebase-admin/messaging";
 import { supabaseAdmin } from "@/lib/supabase";
 import { logger } from "@/lib/logger";
+import { sendWebPush } from "@/lib/webPush";
 
 export type NotificationRole = "admin" | "staff" | "driver" | "superadmin";
 
@@ -192,11 +193,10 @@ export async function sendPushToUsers(
   },
 ): Promise<void> {
   if (userIds.length === 0) return;
-  if (!ensureFirebaseInitialized()) return;
 
   const { data: tokenRows, error } = await supabaseAdmin
     .from("device_push_tokens")
-    .select("token, user_id")
+    .select("id, token, user_id, platform")
     .in("user_id", userIds);
 
   if (error) {
@@ -204,8 +204,27 @@ export async function sendPushToUsers(
     return;
   }
 
-  const rows = tokenRows || [];
+  const allRows = tokenRows || [];
+  // Phones with the website on the home screen; the rest are the Flutter app's.
+  const toWebsite = sendWebPush(
+    allRows.filter((r) => r.platform === "web") as { id: number; token: string; user_id: string }[],
+    { title, body, linkPath: typeof data.linkPath === "string" ? data.linkPath : undefined },
+    notificationIdsByUser,
+  );
+  await Promise.all([toWebsite, sendToFlutterApp(allRows.filter((r) => r.platform !== "web"), { title, body, data, notificationIdsByUser })]);
+}
+
+async function sendToFlutterApp(
+  rows: { token: unknown; user_id: unknown }[],
+  {
+    title,
+    body,
+    data,
+    notificationIdsByUser,
+  }: { title: string; body: string; data: Record<string, unknown>; notificationIdsByUser: Record<string, string> },
+): Promise<void> {
   if (rows.length === 0) return;
+  if (!ensureFirebaseInitialized()) return;
 
   const baseData: Record<string, string> = {};
   for (const [key, value] of Object.entries(data)) {

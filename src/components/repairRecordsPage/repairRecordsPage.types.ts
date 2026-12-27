@@ -60,6 +60,7 @@ export interface RepairRecordWithVehicle extends RepairRecord {
     vehicle_number: string;
     company: string;
     model: string;
+    status?: string;
   };
   technicians?: {
     id: number;
@@ -78,6 +79,8 @@ export interface CreateRepairPayload {
   description?: string;
   cost: number;
   technician_id: number;
+  /** Left out, the repair is open. */
+  status?: RepairStatus;
   parts?: RepairPartInput[];
 }
 

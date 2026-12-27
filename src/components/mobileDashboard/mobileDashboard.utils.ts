@@ -1,11 +1,42 @@
 import type { HomeSummary } from "@/app/api/home/summary/home-summary.types";
+import type { AttendanceMonthDriver } from "@/components/attendancePage/attendancePage.types";
 import type { Tone } from "@ui/styles/tone";
 import { canEdit, isAdmin } from "@/lib/routePermissions";
 
-/** "Dec" for a YYYY-MM-DD date. */
-export function monthShort(date: string): string {
-  const [y, m] = date.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, 1)).toLocaleDateString("en-IN", { month: "short", timeZone: "UTC" });
+const utcDate = (date: string) => {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d));
+};
+
+/** "December" for a YYYY-MM-DD date. */
+export function monthLong(date: string): string {
+  return utcDate(date).toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" });
+}
+
+/** "Tue, 8 Dec" for a YYYY-MM-DD date. */
+export function dayLine(date: string): string {
+  const part = (options: Intl.DateTimeFormatOptions) => utcDate(date).toLocaleDateString("en-IN", { ...options, timeZone: "UTC" });
+  return `${part({ weekday: "short" })}, ${part({ day: "numeric" })} ${part({ month: "short" })}`;
+}
+
+/**
+ * A driver's month so far, from the server's totals. Someone paid per trip has
+ * no shifts, so no full days: their days worked stand in. Values are null while loading.
+ */
+export function driverMonthFigures(driver: AttendanceMonthDriver | undefined): { label: string; value: number | null }[] {
+  const totals = driver?.totals;
+  const perTrip = driver?.pay_type === "PER_TRIP";
+  return [
+    { label: perTrip ? "days worked" : "full days", value: totals ? (perTrip ? totals.days_present : totals.full_days) : null },
+    { label: "absent", value: totals?.absent ?? null },
+    { label: "leave", value: totals?.leave ?? null },
+  ];
+}
+
+/** "Hi, Srinivas" from a full name; plain "Hi" when all we have is an email address. */
+export function greeting(name: string | null): string {
+  const first = name?.trim().split(/\s+/)[0];
+  return first && !first.includes("@") ? `Hi, ${first}` : "Hi";
 }
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -22,11 +53,16 @@ export interface NeedsYouRow {
   tone: Tone;
 }
 
+function papersLine(expired: number, ending: number): string {
+  if (expired === 0) return "Ending in the next 30 days";
+  return ending > 0 ? `${ending} more due in 30 days` : "Past the end date";
+}
+
 /**
  * The work waiting today, most urgent first, from the server's counts. A
  * count the role may not see is null and gives no row; so does zero.
  */
-export function needsYouRows(s: HomeSummary["needs_you"]): NeedsYouRow[] {
+export function needsYouRows(s: HomeSummary["needs_you"], next?: HomeSummary["next_without_driver"]): NeedsYouRow[] {
   const rows: NeedsYouRow[] = [];
   const papers = (s.documents_expired ?? 0) + (s.documents_expiring ?? 0);
   if (papers > 0) {
@@ -34,7 +70,7 @@ export function needsYouRows(s: HomeSummary["needs_you"]): NeedsYouRow[] {
     rows.push({
       id: "papers",
       title: expired > 0 ? `${plural(expired, "paper", "papers")} expired` : `${plural(papers, "paper", "papers")} due`,
-      line: expired > 0 && papers > expired ? `${papers - expired} more due in 30 days · insurance and FC` : "Insurance and FC, next 30 days",
+      line: papersLine(expired, papers - expired),
       href: "/admin/vehicles",
       action: "Renew",
       tone: expired > 0 ? "danger" : "warning",
@@ -53,7 +89,7 @@ export function needsYouRows(s: HomeSummary["needs_you"]): NeedsYouRow[] {
     rows.push({
       id: "driver",
       title: s.bookings_without_driver === 1 ? "A trip needs a driver" : `${s.bookings_without_driver} trips need a driver`,
-      line: "Upcoming bookings",
+      line: next ? `${s.bookings_without_driver > 1 ? "Next: " : ""}${tripDates(next.start_date, next.end_date)} · ${next.from_location} → ${next.to_location}` : "Upcoming bookings",
       href: "/admin/trip-bookings",
       action: "Assign",
       tone: "info",
@@ -90,7 +126,7 @@ export function tripDates(start: string, end: string | null): string {
   return `${fmt(start, true)} – ${fmt(end, true)}`;
 }
 
-export type TodayTileId = "trips" | "attendance" | "vehicles" | "papers" | "diesel";
+export type TodayTileId = "trips" | "attendance" | "vehicles" | "papers";
 
 /** One Today tile: what it counts and where it goes; `value` is null until the figures arrive. */
 export interface TodayTile {
@@ -105,33 +141,30 @@ export interface TodayTile {
 /**
  * The Today tiles a role gets, known before the figures arrive so the card
  * keeps its shape while loading (the same rule as the server). Staff and
- * admins: trips waiting to be closed, vehicles, and vehicles with insurance
- * or FC due; admins also attendance. Drivers see none of those, so they keep
- * the month's diesel.
+ * admins: trips waiting to be closed, vehicles, and vehicles with a
+ * paper due; admins also attendance. Drivers see none of those: they have
+ * their own Home (`DriverHome`).
  */
-export function todayTiles(role: string | null, today: string, summary: Pick<HomeSummary, "today_stats" | "needs_you"> | null): TodayTile[] {
+export function todayTiles(role: string | null, summary: Pick<HomeSummary, "today_stats" | "needs_you"> | null): TodayTile[] {
+  if (!canEdit(role)) return [];
   const s = summary ? { ...summary.today_stats, trips_to_close: summary.needs_you.trips_to_close } : null;
-  const tiles: TodayTile[] = [];
-  const ops = canEdit(role);
-  if (ops) {
-    tiles.push({ id: "trips", label: "Trips", unit: "to close", value: s ? String(s.trips_to_close ?? 0) : null, tone: "info", href: "/admin/trip-bookings?tab=to_close" });
-  }
+  const due = s?.vehicles_papers_due ?? 0;
+  const tiles: TodayTile[] = [
+    { id: "trips", label: "Trips", unit: "to close", value: s ? String(s.trips_to_close ?? 0) : null, tone: "info", href: "/admin/trip-bookings?tab=to_close" },
+  ];
   if (isAdmin(role)) {
     tiles.push({ id: "attendance", label: "Attendance", unit: "marked", value: s ? `${s.drivers_marked ?? 0}/${s.drivers_to_mark ?? 0}` : null, tone: "violet", href: "/admin/attendance" });
   }
-  if (ops) {
-    tiles.push({ id: "vehicles", label: "Vehicles", unit: "active", value: s ? `${s.vehicles_active ?? 0}/${s.vehicles_total ?? 0}` : null, tone: "primary", href: "/admin/vehicles" });
-    const due = s?.vehicles_papers_due ?? 0;
-    tiles.push({
+  tiles.push(
+    { id: "vehicles", label: "Vehicles", unit: "active", value: s ? `${s.vehicles_active ?? 0}/${s.vehicles_total ?? 0}` : null, tone: "primary", href: "/admin/vehicles" },
+    {
       id: "papers",
-      label: "Insurance / FC",
+      label: "Papers",
       unit: due === 1 ? "vehicle due" : "vehicles due",
       value: s ? String(due) : null,
       tone: due > 0 ? "danger" : "success",
       href: "/admin/vehicles?papers=due",
-    });
-    return tiles;
-  }
-  tiles.push({ id: "diesel", label: `Diesel in ${monthShort(today)}`, unit: "L", value: s ? s.diesel_litres_month.toLocaleString("en-IN") : null, tone: "orange", href: "/admin/diesel-records" });
+    },
+  );
   return tiles;
 }

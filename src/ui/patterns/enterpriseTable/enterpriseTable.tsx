@@ -25,7 +25,6 @@ import {
   type Row as TableRow,
 } from "@tanstack/react-table";
 import { Checkbox } from "../../components/checkbox";
-import { Skeleton } from "../../components/skeleton";
 import { useControllableState } from "../../hooks/useControllableState";
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, ChevronsUpDownIcon, GripVerticalIcon } from "../../icons";
@@ -43,6 +42,7 @@ import {
   indexColumns,
 } from "./enterpriseTableParts";
 import {
+  LoadingBar,
   ActionCell,
   CellFlex,
   CellText,
@@ -854,7 +854,7 @@ export function EnterpriseTable<TData>(props: EnterpriseTableProps<TData>) {
           const hasBlock = column.id === ACTIONS_ID || !isSynthetic(column.id);
           return (
             <Td key={column.id} role="gridcell" $dense={dense} $pin={pin} $edge={edge} $offset={offset}>
-              {hasBlock && <Skeleton block width="100%" height={dense ? 20 : 32} />}
+              {hasBlock && <LoadingBar $dense={dense} block width="100%" height={dense ? 20 : 32} />}
             </Td>
           );
         })}

@@ -1,7 +1,7 @@
 import { css, type RuleSet } from "styled-components";
 import { media } from "../tokens/media";
 import type { Keyframes } from "styled-components";
-import { color, fontSize, lineHeight, motion, type PhoneTypeStep } from "../tokens/tokens";
+import { color, fontSize, lineHeight, motion, phone, type DesktopTypeStep, type PhoneTypeStep } from "../tokens/tokens";
 
 /**
  * Font size plus its matching line height (Tailwind's `text-sm`, `text-xs`…).
@@ -33,6 +33,14 @@ export const phoneText = (step: PhoneTypeStep) => css`
   font-size: ${step.size};
   line-height: ${step.leading};
   font-weight: ${step.weight};
+`;
+
+/** One step of the desktop type ramp (`desktopType` in tokens.ts). Use inside `onDesktop`. */
+export const desktopText = (step: DesktopTypeStep) => css`
+  font-size: ${step.size};
+  line-height: ${step.leading};
+  font-weight: ${step.weight};
+  ${step.tracking && `letter-spacing: ${step.tracking};`}
 `;
 
 /** Colour/background/border changes ease in over the standard duration. */
@@ -103,6 +111,24 @@ export const locked = (rules: ReturnType<typeof css>) => css`
 /** Rules that only apply below 768px, where the phone layout takes over. */
 export const onPhone = <P extends object = object>(rules: RuleSet<P>) => onMedia(media.phone, rules);
 
+/**
+ * A 44px touch area around a control that is drawn smaller, without moving or
+ * resizing anything: an invisible edge that belongs to the control. Phones
+ * only, and only as much as is missing on each side.
+ */
+export const tapArea = css`
+  @layer ui {
+    ${media.phone} {
+      position: relative;
+      &::after {
+        content: "";
+        position: absolute;
+        inset: min(0px, calc((100% - ${phone.tap}) / 2));
+      }
+    }
+  }
+`;
+
 /** Rules for 768px and up. */
 export const onDesktop = <P extends object = object>(rules: RuleSet<P>) => onMedia(media.desktop, rules);
 
@@ -142,5 +168,28 @@ export const customScrollbar = css`
 export const stack = (gap: string) => css`
   & > :not(:last-child) {
     margin-block-end: ${gap};
+  }
+`;
+
+/**
+ * A form's desktop grid, for the box around all its fields: six columns, filled
+ * in the order each `FormField` gives with `wideAt`. Put `wideRow` on the
+ * phone's own rows inside it so they step aside.
+ */
+export const wideForm = css`
+  @media (width >= 48rem) {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    align-items: start;
+    gap: 1rem;
+    & > * {
+      margin-block: 0;
+    }
+  }
+`;
+
+export const wideRow = css`
+  @media (width >= 48rem) {
+    display: contents;
   }
 `;

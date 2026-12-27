@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { render, screen, fireEvent, cleanup, waitFor } from "@testing-library/react";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { styleOf, hasLockedRule } from "@test/uiStyles";
 
-afterEach(cleanup);
+const screenIs = (phone: boolean) =>
+  vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: phone, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+
+beforeEach(() => screenIs(false));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe("FilterDrawer", () => {
   it("renders nothing when closed", () => {
@@ -65,7 +72,7 @@ describe("FilterDrawer", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("clicking Apply Filters calls onApply (not onClose)", async () => {
+  it("the main button calls onApply (not onClose)", async () => {
     const onClose = vi.fn();
     const onApply = vi.fn();
     render(
@@ -74,7 +81,7 @@ describe("FilterDrawer", () => {
       </FilterDrawer>,
     );
     await waitFor(() => expect(screen.getByRole("dialog")).toBeInTheDocument());
-    fireEvent.click(screen.getByRole("button", { name: "Apply Filters" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show results" }));
     expect(onApply).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -102,14 +109,57 @@ describe("FilterDrawer", () => {
   });
 });
 
+describe("FilterDrawer buttons and focus", () => {
+  const props = { open: true, onClose: vi.fn(), onApply: vi.fn(), onClear: vi.fn() };
+
+  it("offers Clear all in place of Close when there is something to clear", async () => {
+    render(<FilterDrawer {...props}>fields</FilterDrawer>);
+    fireEvent.click(await screen.findByRole("button", { name: "Clear all" }));
+    expect(props.onClear).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
+  });
+
+  it("keeps the phone's words on a phone", async () => {
+    screenIs(true);
+    render(<FilterDrawer {...props}>fields</FilterDrawer>);
+    expect(await screen.findByRole("button", { name: "Apply Filters" })).toBeInTheDocument();
+  });
+
+  it("takes the focus, keeps Tab inside, and gives the focus back when it closes", async () => {
+    const page = (open: boolean) => (
+      <>
+        <button>Filters</button>
+        <FilterDrawer {...props} open={open}>
+          <input aria-label="Vehicle" />
+        </FilterDrawer>
+      </>
+    );
+    const { rerender } = render(page(false));
+    const opener = screen.getByRole("button", { name: "Filters" });
+    opener.focus();
+    rerender(page(true));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(dialog).toHaveFocus());
+    const last = screen.getByRole("button", { name: "Show results" });
+    last.focus();
+    fireEvent.keyDown(last, { key: "Tab" });
+    expect(screen.getByLabelText("Close filters")).toHaveFocus();
+    fireEvent.keyDown(screen.getByLabelText("Close filters"), { key: "Tab", shiftKey: true });
+    expect(last).toHaveFocus();
+    rerender(page(false));
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+});
+
 describe("FilterDrawer styles", () => {
-  it("is a 22rem drawer on the right edge that locks its layout", async () => {
+  it("is a pop-up in the middle of the page that locks its layout", async () => {
     render(<FilterDrawer open onClose={() => {}} onApply={() => {}}>fields</FilterDrawer>);
     const panel = await screen.findByRole("dialog");
     expect(hasLockedRule(panel)).toBe(true);
     const css = styleOf(panel);
-    expect(css["max-width"]).toBe("22rem");
-    expect(css.right).toBe("0");
+    expect(css["max-width"]).toBe("45rem");
+    expect(css.margin).toBe("auto");
+    expect(css["border-radius"]).toBe("var(--d-radius-card)");
     expect(css["background-color"]).toBe("var(--card)");
     expect(panel.getAttribute("style")).toBeNull();
   });

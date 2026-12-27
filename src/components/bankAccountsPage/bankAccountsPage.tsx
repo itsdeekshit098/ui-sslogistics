@@ -1,5 +1,6 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { bankAccountsList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
@@ -10,6 +11,7 @@ import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import { lazyModal } from "@/lib/lazyModal";
 import { SearchIcon, PencilIcon, Trash2Icon, LandmarkIcon } from "@ui/icons";
+import { BankAccountDeleteDesktop, BankAccountsDesktop } from "./bankAccountsDesktop";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { ListRow } from "@ui/mobile/listRow";
 import { useAuth } from "@/context/AuthContext";
@@ -77,17 +79,20 @@ export function BankAccountsPage() {
     setShowModal(true);
   };
 
+  const handleDeleted = () => {
+    toast({ title: "Bank account deleted", tone: "success" });
+    dispatch(bankAccountsList.clear());
+    updateData((current) => current && { ...current, data: current.data.filter((a) => a.id !== deleteTarget?.id) });
+    setDeleteTarget(null);
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
     const result = await remove.send(`/api/bank-accounts?id=${deleteTarget.id}`, {
       method: "DELETE",
       fallbackError: "Failed to delete",
     });
-    if (!result.ok) return;
-    toast({ title: "Bank account deleted", tone: "success" });
-    dispatch(bankAccountsList.clear());
-    updateData((current) => current && { ...current, data: current.data.filter((a) => a.id !== deleteTarget.id) });
-    setDeleteTarget(null);
+    if (result.ok) handleDeleted();
   };
 
   const columns: ColumnDef<BankAccount>[] = [
@@ -159,14 +164,37 @@ export function BankAccountsPage() {
 
   if (authLoading) return <PageSkeleton variant="admin" />;
 
-  if (error && accounts.length === 0) {
-    return <ErrorState title="Error" description={error} onRetry={reload} />;
-  }
-
   const clearSearch = () => {
     setSearchQuery("");
     setDebouncedSearch("");
   };
+
+  if (!isMobile) {
+    return (
+      <>
+        <BankAccountsDesktop
+          accounts={accounts}
+          loading={fetching}
+          error={error}
+          onRetry={reload}
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          onClearSearch={clearSearch}
+          canAdd={canEdit}
+          canManage={canManage}
+          onAdd={handleAddNew}
+          onEdit={handleEdit}
+          onDelete={setDeleteTarget}
+        />
+        <BankAccountModal isOpen={showModal} onClose={() => setShowModal(false)} onSuccess={handleSuccess} accountToEdit={accountToEdit} />
+        {deleteTarget && <BankAccountDeleteDesktop account={deleteTarget} onClose={() => setDeleteTarget(null)} onDeleted={handleDeleted} />}
+      </>
+    );
+  }
+
+  if (error && accounts.length === 0) {
+    return <ErrorState title="Error" description={error} onRetry={reload} />;
+  }
 
   return (
     <Box2>
@@ -175,7 +203,7 @@ export function BankAccountsPage() {
         description="Our own accounts, so a loan can record which one its EMI mandate debits from."
         primaryAction={
           canEdit
-            ? { label: isMobile ? "Add" : "Add Account", testId: "bank-accounts-add-btn", onClick: handleAddNew }
+            ? { label: "Add", testId: "bank-accounts-add-btn", onClick: handleAddNew }
             : undefined
         }
       />
@@ -186,7 +214,7 @@ export function BankAccountsPage() {
             <Box5>
               <BankAccountsSearchInput
                 data-testid="bank-accounts-search-input"
-                placeholder={isMobile ? "Search bank or number" : "Search by bank, nickname or number..."}
+                placeholder={"Search bank or number"}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 icon={<SearchIcon size={16} />}
@@ -268,6 +296,17 @@ export function BankAccountsPage() {
         confirmText="Delete"
         isLoading={remove.loading}
         error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords("account", {
+              name: `${deleteTarget.nickname?.trim() || deleteTarget.bank_name} ··${deleteTarget.account_number.slice(-4)}`,
+              lines: [[deleteTarget.nickname?.trim() ? deleteTarget.bank_name : null, deleteTarget.entities?.name].filter(Boolean).join(" · ")],
+              text: "Only possible while no loan or client uses it. Otherwise mark it not active.",
+            }),
+            icon: <LandmarkIcon size={20} />,
+            tone: "teal",
+          }
+        }
       />
     </Box2>
   );

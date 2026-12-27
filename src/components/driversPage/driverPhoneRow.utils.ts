@@ -61,9 +61,9 @@ export function driverPlaceLine(driver: Pick<Driver, "place" | "phone">): string
 export function driverPayLine(
   driver: Pick<Driver, "is_active">,
   mark: Pick<AttendanceDayDriver, "pay_type" | "shift_count"> | undefined,
-): { content: string; tone: "muted" | "primary" } | null {
+): { content: string; tone: "muted" } | null {
   if (!driver.is_active) return { content: "Not active", tone: "muted" };
   if (!mark) return null;
-  if (mark.pay_type === "PER_TRIP") return { content: "Paid per trip", tone: "primary" };
+  if (mark.pay_type === "PER_TRIP") return { content: "Paid per trip", tone: "muted" };
   return { content: `Monthly · ${mark.shift_count} ${mark.shift_count === 1 ? "shift" : "shifts"}`, tone: "muted" };
 }

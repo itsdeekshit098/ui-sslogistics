@@ -55,7 +55,7 @@ export const MonthPicker = forwardRef<HTMLButtonElement, MonthPickerProps>(funct
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-invalid={invalid || undefined}
+        aria-invalid={invalid || props["aria-invalid"] || undefined}
         $empty={!selected}
         $invalid={invalid}
         onClick={(event) => {

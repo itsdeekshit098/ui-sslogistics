@@ -23,6 +23,7 @@ Option 2. Each night `check-loan-emis.js` inserts a real `loan_payments` row (`p
 - Outstanding and instalment status read "paid" for money that was only assumed. This is the deliberate trade: ledger accuracy for zero manual work.
 - Every auto row is tagged `AUTO`, written to the activity log with `details.auto: true`, and shown in the loan's payment history, so a real miss can be found and reversed through the normal reversal endpoint.
 - Admins get a `loan_emi_auto_settled` notification per instalment, so nothing happens silently.
+- An EMI whose AUTO payment was reversed is not paid by the job again (`scripts/reversed-auto-emis.js`, added 23 Dec 2026). It stays overdue, with the usual reminders, until someone records a payment. Before this the job paid it again the next night, without a second notice.
 - There is no automated un-settling.
 - If a loan looks too healthy, check its history for `AUTO` rows first.
 

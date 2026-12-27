@@ -3,7 +3,7 @@ import { parseId } from "@/app/api/loans/loans.utils";
 import { after } from "next/server";
 import { parsePageParams } from "@/lib/pagination";
 import { supabaseAdmin } from "@/lib/supabase";
-import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
+import { requireAdminAuth, requireStrictAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import type {
@@ -69,7 +69,8 @@ function validateCostItems(
 
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    // Not drivers: customer phones, costs and profit, and no driver screen reads it.
+    await requireAdminAuth();
 
     const { searchParams } = new URL(req.url);
     const fromDate = searchParams.get("from_date");

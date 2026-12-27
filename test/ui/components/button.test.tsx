@@ -134,3 +134,13 @@ describe("Button styles", () => {
     expect(screen.getByRole("button")).toHaveAttribute("data-ui", "button");
   });
 });
+
+describe("Button touch area", () => {
+  it("reaches 44px on a phone without changing the drawn size, and adds nothing on desktop", () => {
+    render(<Button size="sm">Add</Button>);
+    const button = screen.getByRole("button");
+    const phone = "(max-width: 767.98px)";
+    expect(styleOf(button, { state: "::after", media: phone }).inset).toContain("--m-tap");
+    expect(styleOf(button, { state: "::after" }).inset).toBeUndefined();
+  });
+});

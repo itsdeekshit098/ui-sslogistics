@@ -190,9 +190,13 @@ describe("GET /api/loans", () => {
       loans: [
         { data: [], error: null, count: 0 }, // paginated list
         { data: [{ id: 1, emi_amount: 45000 }], error: null }, // active loans for summary
+        { data: null, error: null, count: 4 }, // closed and foreclosed
       ],
       loan_balances: [{ data: [], error: null }],
-      fundings: [{ data: [{ id: 9 }], count: 1, error: null }],
+      fundings: [
+        { data: [{ id: 9 }], count: 1, error: null }, // borrowed
+        { data: null, count: 2, error: null }, // lent
+      ],
       funding_balances: [{ data: [{ principal_outstanding: 12000 }], error: null }],
     });
     const { GET } = await importRoute();
@@ -208,16 +212,20 @@ describe("GET /api/loans", () => {
         totalMonthlyEmi: 45000,
         activeLoans: 1,
         openFundings: 1,
+        openLent: 2,
         fundingPrincipalOutstanding: 12000,
+        closedLoans: 4,
       }),
     );
-    expect(supa.callCount("loans")).toBe(2);
+    expect(supa.callCount("loans")).toBe(3);
   });
 
   it("applies every list filter and escapes special characters in search", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       loans: [{ data: [], error: null, count: 0 }],
+      lenders: [{ data: [], error: null }],
+      vehicles: [{ data: [], error: null }],
     });
     const { GET } = await importRoute();
 
@@ -849,6 +857,24 @@ describe("DELETE /api/loans", () => {
     expect(res.status).toBe(404);
   });
 
+  it.each([
+    ["the funding count fails", { fundings: [{ count: null, error: { message: "timeout" } }] }],
+    ["the payment count fails", { fundings: [{ count: 0, error: null }], loan_payments: [{ count: null, error: { message: "timeout" } }] }],
+    ["the payment count is missing", { fundings: [{ count: 0, error: null }], loan_payments: [{ count: null, error: null }] }],
+  ])("deletes nothing when %s", async (_name, tables) => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({
+      loans: [{ data: { id: 10, loan_type: "Term Loan", loan_number: "L-1" }, error: null }, { error: null }],
+      ...tables,
+    });
+    const { DELETE } = await importRoute();
+
+    const res = await DELETE(new NextRequest("http://localhost/api/loans?id=10"));
+
+    expect(res.status).toBe(500);
+    expect(supa.callCount("loans")).toBe(1); // the lookup only, never the delete
+  });
+
   it("blocks deletion while a private funding is still linked", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
@@ -993,6 +1019,8 @@ describe("GET /api/loans — hardening", () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     const supa = mockSupabaseAdmin({
       loans: [{ data: [], error: null, count: 0 }],
+      lenders: [{ data: [], error: null }],
+      vehicles: [{ data: [], error: null }],
     });
     const { GET } = await importRoute();
 
@@ -1000,6 +1028,33 @@ describe("GET /api/loans — hardening", () => {
 
     expect(res.status).toBe(200);
     expect(supa.callCount("loans")).toBe(1);
+  });
+});
+
+describe("GET /api/loans — search", () => {
+  async function search(tables: Parameters<typeof mockSupabaseAdmin>[0]) {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({ loans: [{ data: [], error: null, count: 0 }], ...tables });
+    const { GET } = await importRoute();
+    const res = await GET(new NextRequest("http://localhost/api/loans?search=HDFC"));
+    return { res, supa };
+  }
+
+  it("finds loans by the lender's name and by the vehicle", async () => {
+    const { res, supa } = await search({
+      lenders: [{ data: [{ id: 1 }, { id: 4 }], error: null }],
+      vehicles: [{ data: [{ id: 9 }], error: null }],
+    });
+    expect(res.status).toBe(200);
+    const at = supa.from.mock.calls.findIndex(([table]: unknown[]) => table === "loans");
+    const filter = supa.from.mock.results[at].value.or.mock.calls[0][0];
+    expect(filter).toContain("lender_id.in.(1,4)");
+    expect(filter).toContain("vehicle_id.in.(9)");
+  });
+
+  it("says so when the lenders can't be read, instead of finding nothing", async () => {
+    const { res } = await search({ lenders: [{ data: null, error: { message: "timeout" } }] });
+    expect(res.status).toBe(500);
   });
 });
 

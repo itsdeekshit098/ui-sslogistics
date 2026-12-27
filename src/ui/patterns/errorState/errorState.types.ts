@@ -1,7 +1,7 @@
 export interface ErrorStateProps {
-  /** Main title — defaults to "Something went wrong" */
+  /** Main title. Defaults to "The list did not load" on desktop, "Something went wrong" on a phone. */
   title?: string;
-  /** Supporting description — defaults to a generic message */
+  /** Supporting description — defaults to saying to check the internet */
   description?: string;
   /** Callback for the retry button. If omitted, no retry button is shown. */
   onRetry?: () => void;

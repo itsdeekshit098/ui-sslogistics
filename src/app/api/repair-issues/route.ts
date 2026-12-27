@@ -2,7 +2,7 @@ import { textFieldsProblem } from "@/lib/textFields";
 import { after } from "next/server";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { supabaseAdmin } from "@/lib/supabase";
-import { requireUserAuth, requireAdminAuth } from "@/lib/auth";
+import { requireAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 
 /** Longest each free-text field may be. */
@@ -10,7 +10,7 @@ const TEXT_LIMITS = { name: 100 };
 
 export async function GET() {
   try {
-    await requireUserAuth();
+    await requireAdminAuth();
 
     const { data, error } = await supabaseAdmin
       .from("repair_issue_options")

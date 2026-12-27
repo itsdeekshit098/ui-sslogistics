@@ -4,7 +4,7 @@ import { partOptionsList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
 import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
 import { useOptionalToast } from "@ui/components/toast";
-import { FormField } from "@ui/components/formField";
+import { FormField, WideSlot } from "@ui/components/formField";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
@@ -15,6 +15,8 @@ import type {
   PartFormState,
   Vendor,
 } from "./partModal.types";
+import { FormNotice } from "@ui/patterns/formNotice";
+import { plateText } from "@ui/utils/spacedPlate";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
@@ -24,7 +26,8 @@ import { AddVendorModal } from "@/components/addVendorModal";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { computeExpiryDateFromStrings as computeExpiryDate } from "@/utils/warrantyExpiry";
 import type { WarrantyItem } from "@/components/warrantyPage/warrantyPage.types";
-import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
+import { useVehicleLabel } from "@/hooks/useVehicleLabel";
+import { vehicleKeywords } from "@/lib/vehicleLabel";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
@@ -53,6 +56,8 @@ const PartForm: React.FC<{
   onVendorAdded,
   onPartAdded,
 }) => {
+  const isMobile = useIsMobile();
+  const labelVehicle = useVehicleLabel();
   const vehicleEmptyMessage = useVehicleEmptyMessage();
   const { toast } = useOptionalToast();
   const dispatch = useAppDispatch();
@@ -100,29 +105,28 @@ const PartForm: React.FC<{
   /** Everything wrong with the form as it stands; empty means it can be saved. */
   const collectErrors = (): Record<string, string> => {
     const errors: Record<string, string> = {};
+    const say = (phone: string, desktop: string) => (isMobile ? phone : desktop);
 
-    if (!formData.vehicleId) errors.vehicleId = "Vehicle is required";
-    if (!formData.partName.trim()) errors.partName = "Part name is required";
-    if (!formData.vendorId) errors.vendorId = "Vendor is required";
+    if (!formData.vehicleId) errors.vehicleId = say("Vehicle is required", "Choose the vehicle");
+    if (!formData.partName.trim()) errors.partName = say("Part name is required", "Choose the part");
+    if (!formData.vendorId) errors.vendorId = say("Vendor is required", "Choose the shop");
     if (
       !formData.cost ||
       Number(formData.cost) < 0 ||
       isNaN(Number(formData.cost))
     ) {
-      errors.cost = "Valid cost required";
+      errors.cost = say("Valid cost required", "Enter the cost");
     }
-    if (!formData.purchaseDate) errors.purchaseDate = "Purchase date required";
+    if (!formData.purchaseDate) errors.purchaseDate = say("Purchase date required", "Choose the date");
     if (
       !formData.warrantyDuration ||
       parseInt(formData.warrantyDuration) <= 0
     ) {
-      errors.warrantyDuration = "Valid warranty duration required";
+      errors.warrantyDuration = say("Valid warranty duration required", "Enter how long");
     }
 
     return errors;
   };
-  const isMobile = useIsMobile();
-  const canSave = Object.keys(collectErrors()).length === 0;
 
   const handleSubmit = async () => {
     if (loading) return;
@@ -163,23 +167,32 @@ const PartForm: React.FC<{
     setLoading(false);
   };
 
+  const selectedVehicle = vehicles.find((v) => v.id.toString() === formData.vehicleId);
+
   return (
     <>
       <ModalHeader>
         <ModalTitle>
-          {mode === "edit" ? "Edit Warranty Part" : "Add Part with Warranty"}
+          {isMobile ? (mode === "edit" ? "Edit Warranty Part" : "Add Part with Warranty") : mode === "edit" ? "Edit part" : "Add a part with a warranty"}
         </ModalTitle>
+        {isMobile ? (
         <ModalDescription>
           {mode === "edit"
             ? "Update the part details and warranty information."
             : "Record a part replacement directly — for past repairs or missed entries."}
         </ModalDescription>
+        ) : mode === "add" ? (
+          <ModalDescription>For a part from an old repair, or one you missed. For a new repair, add it while you log the repair.</ModalDescription>
+        ) : (
+          selectedVehicle && <ModalDescription>{plateText(selectedVehicle.vehicle_number)}. The vehicle stays as it was saved.</ModalDescription>
+        )}
       </ModalHeader>
 
       <ModalBody>
         <Stack>
           {/* Vehicle */}
-          <FormField label="Vehicle" required htmlFor="part-vehicle" error={fieldErrors.vehicleId}>
+          {(isMobile || mode === "add") && (
+          <FormField wideAt={1} wideSpan={6} label="Vehicle" required htmlFor="part-vehicle" error={fieldErrors.vehicleId}>
             <Combobox
               id="part-vehicle"
               disabled={loading || mode === "edit"}
@@ -190,19 +203,18 @@ const PartForm: React.FC<{
                 setFieldErrors((p) => ({ ...p, vehicleId: "" }));
               }}
               getOptionValue={(v) => v.id.toString()}
-              getOptionLabel={(v) =>
-                vehicleLabel(v)
-              }
+              getOptionLabel={labelVehicle}
               getOptionKeywords={vehicleKeywords}
-              placeholder="Search vehicle..."
+              placeholder={isMobile ? "Search vehicle..." : "Choose a vehicle"}
               emptyMessage={vehicleEmptyMessage}
               invalid={Boolean(fieldErrors.vehicleId)}
             />
           </FormField>
+          )}
 
           <Row>
             {/* Part Name */}
-            <FieldStack3 label="Part Name" required htmlFor={`${mode}PartTypeahead`} error={fieldErrors.partName}>
+            <FieldStack3 wideAt={2} wideSpan={3} wideLabel="Part" label="Part Name" required htmlFor={`${mode}PartTypeahead`} error={fieldErrors.partName}>
               <Combobox
                 disabled={loading}
                 id={`${mode}PartTypeahead`}
@@ -216,7 +228,7 @@ const PartForm: React.FC<{
                 }}
                 getOptionValue={(o) => o.name}
                 getOptionLabel={(o) => o.name}
-                placeholder="Search part..."
+                placeholder={isMobile ? "Search part..." : "Choose"}
                 emptyMessage="No match found."
                 invalid={Boolean(fieldErrors.partName)}
                 footer={
@@ -323,7 +335,7 @@ const PartForm: React.FC<{
             </FieldStack3>
 
             {/* Vendor */}
-            <FieldStack3 label="Vendor" required htmlFor="part-vendor" error={fieldErrors.vendorId}>
+            <FieldStack3 wideAt={3} wideSpan={3} wideLabel="Bought from" label="Vendor" required htmlFor="part-vendor" error={fieldErrors.vendorId}>
               <Combobox
                 id="part-vendor" disabled={loading}
                 options={vendors}
@@ -335,8 +347,8 @@ const PartForm: React.FC<{
                 getOptionValue={(v) => v.id.toString()}
                 getOptionLabel={(v) => v.name}
                 getOptionDescription={(v) => v.location || undefined}
-                placeholder="Search vendor..."
-                emptyMessage="No vendors found."
+                placeholder={isMobile ? "Search vendor..." : "Shop"}
+                emptyMessage={isMobile ? "No vendors found." : "No shops match."}
                 invalid={Boolean(fieldErrors.vendorId)}
                 footer={
                   <Row3
@@ -346,7 +358,7 @@ const PartForm: React.FC<{
                     onClick={() => setShowAddVendor(true)}
                   >
                     <PlusIcon size={14} />
-                    Add New Vendor
+                    {isMobile ? "Add New Vendor" : "Add a shop"}
                   </Row3>
                 }
               />
@@ -355,7 +367,7 @@ const PartForm: React.FC<{
 
           <Row>
             {/* Cost */}
-            <FieldStack3 label="Cost (₹)" required error={fieldErrors.cost}>
+            <FieldStack3 wideAt={4} wideSpan={3} wideLabel="Cost" label="Cost (₹)" required error={fieldErrors.cost}>
               {(control) => (
                 <MoneyInput {...control}
                   disabled={loading}
@@ -371,7 +383,7 @@ const PartForm: React.FC<{
             </FieldStack3>
 
             {/* Purchase Date */}
-            <FieldStack3 label="Purchase Date" required error={fieldErrors.purchaseDate}>
+            <FieldStack3 wideAt={5} wideSpan={3} wideLabel="Bought on" label="Purchase Date" required error={fieldErrors.purchaseDate}>
               {(control) => (
                 <DatePicker {...control}
                   disabled={loading}
@@ -398,7 +410,7 @@ const PartForm: React.FC<{
 
           <Row>
             {/* Warranty Duration */}
-            <FieldStack3 label="Warranty" required htmlFor="part-duration" error={fieldErrors.warrantyDuration}>
+            <FieldStack3 wideAt={6} wideSpan={3} label="Warranty" required htmlFor="part-duration" error={fieldErrors.warrantyDuration}>
               <Row4>
                 <NumberInput
                   id="part-duration"
@@ -451,12 +463,13 @@ const PartForm: React.FC<{
             </FieldStack3>
 
             {/* Notes */}
-            <FieldStack3 label="Expiry Date (auto)">
+            <FieldStack3 wideAt={7} wideSpan={3} wideLabel="Warranty ends" label="Expiry Date (auto)">
               {(control) => (
                 <StyledInput {...control}
                   disabled={loading}
                   type="text"
                   value={formData.warrantyExpiry ? formatDate(formData.warrantyExpiry) : ""}
+                  placeholder={isMobile ? undefined : "Worked out for you"}
                   readOnly
                 />
               )}
@@ -464,10 +477,10 @@ const PartForm: React.FC<{
           </Row>
 
           {/* Notes (Full Width) */}
-          <FormField label="Notes">
+          <FormField wideAt={8} wideSpan={6} optional label="Notes">
             {(control) => (
               <StyledTextarea {...control} disabled={loading}
-                placeholder="Any additional details..."
+                placeholder={isMobile ? "Any additional details..." : undefined}
                 value={formData.notes}
                 onChange={(e) =>
                   setFormData((p) => ({ ...p, notes: e.target.value }))
@@ -475,9 +488,14 @@ const PartForm: React.FC<{
               />
             )}
           </FormField>
+          {!isMobile && (
+            <WideSlot at={12}>
+              <FormNotice problems={Object.values(fieldErrors).filter(Boolean).length} error={submitError} onRetry={handleSubmit} retrying={loading} />
+            </WideSlot>
+          )}
         </Stack>
 
-        {submitError && (
+        {isMobile && submitError && (
           <StyledError tone="danger" scrollIntoView>
             {submitError}
           </StyledError>
@@ -486,7 +504,7 @@ const PartForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : mode === "edit" ? "Update Part" : "Add Part", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
+        primaryAction={{ label: isMobile ? (loading ? "Saving..." : mode === "edit" ? "Update Part" : "Add Part") : loading ? "Saving…" : mode === "edit" ? "Save changes" : "Save part", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
 
       <AddVendorModal

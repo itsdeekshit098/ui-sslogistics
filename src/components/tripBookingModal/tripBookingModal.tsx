@@ -5,11 +5,13 @@ import { driversList as storedDrivers } from "@/store/lists";
 import { phoneDigits } from "@/lib/phone";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
-import { useOptionalToast } from "@ui/components/toast";
+import { useSavedToast } from "@/hooks/useSavedToast";
+import { DateRangeField } from "@ui/mobile/dateRangeField";
+import { rangeCount } from "@ui/mobile/rangeCalendar";
 import { Text } from "@ui/components/text";
 import { FormField } from "@ui/components/formField";
 import React, { useState } from "react";
-import { callApi, type ApiResult } from "@/lib/callApi";
+import { callApi } from "@/lib/callApi";
 import { ArrowUpDownIcon, SaveIcon, UserPlusIcon } from "@ui/icons";
 import type { TripBookingModalProps } from "./tripBookingModal.types";
 import {
@@ -19,6 +21,7 @@ import {
 import type {
   TripBookingFormData,
   TripBookingWithDetails,
+  TripClash,
 } from "../tripBookingsPage/tripBookingsPage.types";
 import { VEHICLE_TYPES, SEATING_CAPACITY_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
 import type { VehicleType } from "@/components/vehiclesPage/vehiclesPage.types";
@@ -27,14 +30,18 @@ import type { Driver } from "@/components/driversPage/driversPage.types";
 import { Combobox } from "@ui/components/combobox";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { AddDriverModal } from "@/components/addDriverModal";
-import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
-import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
-import { DatePicker } from "@ui/components/datePicker";
+import { BookingClash, bookAnywayBody, clashesOf, whoIsBusy } from "@/components/bookingClash";
+import { Modal, ModalBody, ModalHeader, ModalTitle, ModalFooter } from "@ui/components/modal";
+import { useVehicleLabel } from "@/hooks/useVehicleLabel";
+import { vehicleKeywords } from "@/lib/vehicleLabel";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
 import { todayInIndia } from "@/lib/dateOnly";
+import { Alert } from "@ui/components/alert";
+import { FormNotice } from "@ui/patterns/formNotice";
+import { BookingAside } from "./bookingAside";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { StyledButton, Grid, Row, Row2, Row3, Stack, Stack3, StyledModalContent, StyledText2, StyledText3, StyledInput, StyledInput2, StyledInput3, StyledInput4, StyledSelectTrigger2, StyledTextarea, StyledError, PhoneHint, PhonePair } from "./tripBookingModal.styled";
+import { StyledButton, Grid, Row2, Row3, Stack, StyledModalContent, StyledText2, StyledText3, StyledInput, StyledInput2, StyledInput3, StyledInput4, StyledSelectTrigger2, StyledTextarea, StyledError, PhoneHint, PhonePair, AssignPair, NoticeRow, RouteFields, SwapSquare, WithAside } from "./tripBookingModal.styled";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
 
@@ -43,12 +50,13 @@ const PHONE_REGEX = /^[6-9]\d{9}$/;
 const TripBookingForm: React.FC<{
   mode: "create" | "edit";
   record?: TripBookingWithDetails;
+  copyOf?: TripBookingWithDetails;
   onClose: () => void;
   onSuccess: () => Promise<void>;
   vehicles: VehicleSummary[];
-}> = ({ mode, record, onClose, onSuccess, vehicles }) => {
+}> = ({ mode, record, copyOf, onClose, onSuccess, vehicles }) => {
   const vehicleEmptyMessage = useVehicleEmptyMessage("No matching vehicles found.");
-  const { toast } = useOptionalToast();
+  const saved = useSavedToast();
   const isEdit = mode === "edit";
 
   // Drivers for the picker. A failed load just leaves it empty.
@@ -75,13 +83,27 @@ const TripBookingForm: React.FC<{
         notes: record.notes || "",
       };
     }
+    if (copyOf) {
+      return {
+        ...getDefaultTripBookingFormData(),
+        customerName: copyOf.customer_name || "",
+        customerPhone: copyOf.customer_phone || "",
+        fromLocation: copyOf.from_location || "",
+        toLocation: copyOf.to_location || "",
+        vehicleType: copyOf.vehicle_type,
+        seatingCapacity: copyOf.seating_capacity ? String(copyOf.seating_capacity) : "",
+      };
+    }
     return getDefaultTripBookingFormData();
   });
 
+  const labelVehicle = useVehicleLabel();
   const isMobile = useIsMobile();
   const [loading, setLoading] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  // Trips the chosen vehicle or driver already has on these days, from the server.
+  const [clashes, setClashes] = useState<TripClash[]>([]);
 
   const swapLocations = () => {
     setFormData((prev) => ({
@@ -103,6 +125,11 @@ const TripBookingForm: React.FC<{
 
   const today = todayInIndia();
   const isPastStartDate = formData.startDate && formData.startDate < today;
+
+  // The last day of the trip: the first when none is given.
+  const lastDay = formData.endDate && formData.endDate > formData.startDate ? formData.endDate : formData.startDate;
+  // A phone warns from the first day; an edit on a desktop only once the trip is over.
+  const datesOver = isEdit && !isMobile ? Boolean(formData.startDate) && lastDay < today : isPastStartDate;
 
   const vehiclesOfType = formData.vehicleType
     ? vehicles.filter((v) => v.vehicle_type === formData.vehicleType)
@@ -168,12 +195,36 @@ const TripBookingForm: React.FC<{
 
     return errors;
   };
-  const canSave = Object.keys(collectErrors()).length === 0;
+  // The fields still wrong after a refused save; the notice counts them down as they are fixed.
+  const stillWrong = collectErrors();
+  const problems = Object.keys(fieldErrors).filter((key) => fieldErrors[key] && stillWrong[key]).length;
+  const advanceTooMuch = formData.quotedAmount !== "" && Number(formData.advanceAmount || 0) > Number(formData.quotedAmount);
   // Shown the moment the dates disagree, not only after Save is pressed.
   const endBeforeStart = Boolean(formData.startDate && formData.endDate && formData.endDate < formData.startDate);
   const endDateError = endBeforeStart ? "End date can't be before the start date" : fieldErrors.endDate;
 
-  const handleSubmit = async () => {
+  /** The booking as the server takes it. An edit sends null to clear a field; a new one leaves it out. */
+  const bookingBody = () => {
+    const none = isEdit ? null : undefined;
+    return {
+      ...(isEdit && record ? { id: record.id } : {}),
+      customer_name: formData.customerName.trim(),
+      customer_phone: formData.customerPhone.trim() || none,
+      from_location: formData.fromLocation.trim(),
+      to_location: formData.toLocation.trim(),
+      start_date: formData.startDate,
+      end_date: formData.endDate || none,
+      vehicle_type: formData.vehicleType,
+      seating_capacity: showsSeating && formData.seatingCapacity ? Number(formData.seatingCapacity) : none,
+      vehicle_id: formData.vehicleId ? Number(formData.vehicleId) : none,
+      driver_id: formData.driverId ? Number(formData.driverId) : none,
+      quoted_amount: formData.quotedAmount.trim() !== "" ? Number(formData.quotedAmount) : none,
+      advance_amount: isEdit || formData.advanceAmount.trim() ? Number(formData.advanceAmount || 0) : undefined,
+      notes: formData.notes.trim() || none,
+    };
+  };
+
+  const handleSubmit = async (bookAnyway = false) => {
     const errors = collectErrors();
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -183,75 +234,41 @@ const TripBookingForm: React.FC<{
     setLoading(true);
     setSubmitError(null);
 
-    let result: ApiResult<unknown>;
-
-    if (isEdit && record) {
-      result = await callApi("/api/trip-bookings", {
-        method: "PUT",
-        body: {
-          id: record.id,
-          customer_name: formData.customerName.trim(),
-          customer_phone: formData.customerPhone.trim() || undefined,
-          from_location: formData.fromLocation.trim(),
-          to_location: formData.toLocation.trim(),
-          start_date: formData.startDate,
-          end_date: formData.endDate || null,
-          vehicle_type: formData.vehicleType,
-          seating_capacity:
-            showsSeating && formData.seatingCapacity
-              ? Number(formData.seatingCapacity)
-              : null,
-          vehicle_id: formData.vehicleId ? Number(formData.vehicleId) : null,
-          driver_id: formData.driverId ? Number(formData.driverId) : null,
-          quoted_amount:
-            formData.quotedAmount.trim() !== "" ? Number(formData.quotedAmount) : null,
-          advance_amount: Number(formData.advanceAmount || 0),
-          notes: formData.notes.trim() || undefined,
-        },
-        fallbackError: "Failed to save booking",
-      });
-    } else {
-      result = await callApi("/api/trip-bookings", {
-        method: "POST",
-        body: {
-          customer_name: formData.customerName.trim(),
-          customer_phone: formData.customerPhone.trim() || undefined,
-          from_location: formData.fromLocation.trim(),
-          to_location: formData.toLocation.trim(),
-          start_date: formData.startDate,
-          end_date: formData.endDate || undefined,
-          vehicle_type: formData.vehicleType,
-          seating_capacity:
-            showsSeating && formData.seatingCapacity
-              ? Number(formData.seatingCapacity)
-              : undefined,
-          vehicle_id: formData.vehicleId ? Number(formData.vehicleId) : undefined,
-          driver_id: formData.driverId ? Number(formData.driverId) : undefined,
-          quoted_amount:
-            formData.quotedAmount.trim() !== "" ? Number(formData.quotedAmount) : undefined,
-          advance_amount: formData.advanceAmount.trim()
-            ? Number(formData.advanceAmount)
-            : undefined,
-          notes: formData.notes.trim() || undefined,
-        },
-        fallbackError: "Failed to save booking",
-      });
-    }
+    const result = await callApi("/api/trip-bookings", {
+      method: isEdit ? "PUT" : "POST",
+      body: { ...bookingBody(), ...(bookAnyway ? bookAnywayBody(clashes) : {}) },
+      fallbackError: "Failed to save booking",
+    });
 
     if (result.ok) {
-      toast({ title: "Booking saved", tone: "success" });
+      saved(isEdit ? "Booking saved" : "Trip booked", "Booking saved");
       await onSuccess();
       setLoading(false);
       onClose();
     } else {
-      setSubmitError(result.error);
+      // Not a failure when there are any: the server is asking whether to book twice.
+      const inTheWay = clashesOf(result);
+      setClashes(inTheWay);
+      if (inTheWay.length === 0) setSubmitError(result.error);
       setLoading(false);
     }
   };
 
+  /** Back to the form with whichever is busy cleared, and its picker open (the vehicle's first when both are). */
+  const chooseAnother = () => {
+    const busy = whoIsBusy(clashes);
+    setClashes([]);
+    setFormData((prev) => ({ ...prev, ...(busy.vehicle ? { vehicleId: "" } : {}), ...(busy.driver ? { driverId: "" } : {}) }));
+    // After the dialog has gone and given focus back.
+    setTimeout(() => {
+      const picker = document.getElementById(busy.vehicle ? "booking-assigned-vehicle" : "booking-driver");
+      picker?.scrollIntoView({ block: "center" });
+      picker?.focus();
+    }, 50);
+  };
+
   // A phone gets the form in sections with short labels, and dates and money
   // side by side. Start day and vehicle type are plain pickers on every width.
-  const label = (desktop: string, phone: string) => (isMobile ? phone : desktop);
   const Pair = isMobile ? PhonePair : Grid;
   const pickType = (nextType: VehicleType) => {
     setFormData((prev) => ({
@@ -262,10 +279,6 @@ const TripBookingForm: React.FC<{
     }));
     setFieldErrors((prev) => ({ ...prev, vehicleType: "" }));
   };
-  const tripDays =
-    formData.startDate && formData.endDate && formData.endDate >= formData.startDate
-      ? Math.round((Date.parse(formData.endDate) - Date.parse(formData.startDate)) / 86_400_000) + 1
-      : null;
 
   const swapButton = (
     <Row2
@@ -283,25 +296,19 @@ const TripBookingForm: React.FC<{
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{isMobile ? (isEdit ? "Edit booking" : "New booking") : isEdit ? "Edit Trip Booking" : "New Trip Booking"}</ModalTitle>
-        {!isMobile && (
-          <ModalDescription>
-            {isEdit
-              ? "Update booking details."
-              : "Record a confirmed advance booking for a future trip."}
-          </ModalDescription>
-        )}
+        <ModalTitle>{isEdit ? "Edit booking" : isMobile ? "New booking" : "Book a trip"}</ModalTitle>
       </ModalHeader>
 
       <ModalBody>
+        <WithAside>
         <Stack>
           {/* ── Customer ── */}
-          <FormCard title="Customer" phoneOrder={4}>
+          <FormCard title="Customer" wideTitle="Customer" phoneOrder={4}>
           <Grid>
-            <FormField label={label("Customer Name", "Name")} required htmlFor="booking-customer-name" error={fieldErrors.customerName}>
+            <FormField label="Name" required htmlFor="booking-customer-name" error={fieldErrors.customerName}>
               <StyledInput id="booking-customer-name" aria-invalid={Boolean(fieldErrors.customerName) || undefined}
                 disabled={loading}
-                placeholder="Person or company name"
+                placeholder={isMobile ? "Person or company name" : "Person or company"}
                 value={formData.customerName}
                 onChange={(e) => {
                   setFormData((prev) => ({ ...prev, customerName: e.target.value }));
@@ -309,7 +316,7 @@ const TripBookingForm: React.FC<{
                 }}
               />
             </FormField>
-            <FormField label={label("Customer Phone", "Phone")} error={fieldErrors.customerPhone}>
+            <FormField label="Phone" error={fieldErrors.customerPhone}>
               {(control) => (
                 <StyledInput2 {...control}
                   disabled={loading}
@@ -329,12 +336,12 @@ const TripBookingForm: React.FC<{
 
           {/* ── Route ── */}
           {/* Phones put Swap on the heading line, so From and To sit together. */}
-          <FormCard title="Route" action={isMobile ? swapButton : undefined} phoneOrder={1}>
-          <Stack3>
-            <FormField label={label("From Location", "From")} required htmlFor="booking-from-location" error={fieldErrors.fromLocation}>
+          <FormCard title="Route" wideTitle="Trip" action={isMobile ? swapButton : undefined} phoneOrder={1}>
+          <RouteFields>
+            <FormField label="From" required htmlFor="booking-from-location" error={fieldErrors.fromLocation}>
               <StyledInput3 id="booking-from-location" aria-invalid={Boolean(fieldErrors.fromLocation) || undefined}
                 disabled={loading}
-                placeholder="Origin"
+                placeholder={isMobile ? "Origin" : "Pick-up place"}
                 value={formData.fromLocation}
                 onChange={(e) => {
                   setFormData((prev) => ({ ...prev, fromLocation: e.target.value }));
@@ -342,11 +349,15 @@ const TripBookingForm: React.FC<{
                 }}
               />
             </FormField>
-            {!isMobile && <Row>{swapButton}</Row>}
-            <FormField label={label("To Location", "To")} required htmlFor="booking-to-location" error={fieldErrors.toLocation}>
+            {!isMobile && (
+              <SwapSquare variant="outline" size="icon" type="button" icon={<ArrowUpDownIcon size={16} />} hiddenLabel onClick={swapLocations} disabled={loading}>
+                Swap from and to
+              </SwapSquare>
+            )}
+            <FormField label="To" required htmlFor="booking-to-location" error={fieldErrors.toLocation}>
               <StyledInput4 id="booking-to-location" aria-invalid={Boolean(fieldErrors.toLocation) || undefined}
                 disabled={loading}
-                placeholder="Destination"
+                placeholder={isMobile ? "Destination" : "Drop place"}
                 value={formData.toLocation}
                 onChange={(e) => {
                   setFormData((prev) => ({ ...prev, toLocation: e.target.value }));
@@ -354,61 +365,49 @@ const TripBookingForm: React.FC<{
                 }}
               />
             </FormField>
-          </Stack3>
+          </RouteFields>
           </FormCard>
 
           {/* ── Dates ── */}
           <FormCard title="When" phoneOrder={2}>
-          <Pair>
-            <FormField label={label("Start Date", "Starts")} required htmlFor="booking-start-date" error={fieldErrors.startDate}>
+            <FormField label={isMobile ? "Trip dates" : "Dates"} required htmlFor="booking-dates" error={fieldErrors.startDate || endDateError}>
               <>
-                <DatePicker id="booking-start-date"
+                <DateRangeField
+                  id="booking-dates"
+                  testId="booking-dates"
+                  title="When is the trip?"
+                  placeholder={isMobile ? undefined : "First and last day"}
                   disabled={loading}
-                  today={todayInIndia()}
-                  value={formData.startDate || null}
-                  onValueChange={(value) => {
-                    setFormData((prev) => ({ ...prev, startDate: value ?? "" }));
-                    setFieldErrors((prev) => ({ ...prev, startDate: "" }));
+                  today={today}
+                  value={formData.startDate ? { start: formData.startDate, end: lastDay } : null}
+                  onValueChange={({ start, end }) => {
+                    // A one-day trip keeps no last day, as it always has.
+                    setFormData((prev) => ({ ...prev, startDate: start, endDate: end === start ? "" : end }));
+                    setFieldErrors((prev) => ({ ...prev, startDate: "", endDate: "" }));
                   }}
-                  invalid={!!fieldErrors.startDate}
+                  invalid={!!fieldErrors.startDate || !!endDateError}
                 />
-                {!fieldErrors.startDate && isPastStartDate && (
+                {!fieldErrors.startDate && datesOver && (
                   <StyledText2>
-                    This date is in the past — double check before saving.
+                    {isMobile || !isEdit ? "This date is in the past — double check before saving." : "These days are over. If the trip is finished, use Close trip instead."}
                   </StyledText2>
                 )}
               </>
             </FormField>
-            <FormField label={label("End Date", "Ends")} error={endDateError}>
-              {(control) => (
-                <DatePicker {...control}
-                  disabled={loading}
-                  today={todayInIndia()}
-                  min={formData.startDate || undefined}
-                  value={formData.endDate || null}
-                  onValueChange={(value) => {
-                    setFormData((prev) => ({ ...prev, endDate: value ?? "" }));
-                    setFieldErrors((prev) => ({ ...prev, endDate: "" }));
-                  }}
-                  invalid={!!endDateError}
-                />
-              )}
-            </FormField>
-          </Pair>
-          {isMobile && tripDays != null && <PhoneHint>{tripDays === 1 ? "1 day" : `${tripDays} days`}</PhoneHint>}
+          {isMobile && formData.startDate && <PhoneHint>{rangeCount({ start: formData.startDate, end: lastDay })}</PhoneHint>}
           </FormCard>
 
           {/* ── Vehicle Requirement ── */}
           <FormCard title="Vehicle" phoneOrder={3}>
           <Grid>
-            <FormField label={label("Vehicle Type", "Type")} required htmlFor="booking-vehicle-type" error={fieldErrors.vehicleType}>
+            <FormField label={isMobile ? "Type" : "Vehicle type"} required htmlFor="booking-vehicle-type" error={fieldErrors.vehicleType}>
               <Select
                 value={formData.vehicleType ?? ""}
                 onValueChange={(v) => pickType(v as VehicleType)}
                 disabled={loading}
               >
                 <StyledSelectTrigger2 id="booking-vehicle-type" aria-invalid={Boolean(fieldErrors.vehicleType) || undefined}>
-                  <SelectValue placeholder={isMobile ? "Choose type" : "Select vehicle type"} />
+                  <SelectValue placeholder={isMobile ? "Choose type" : "Choose a type"} />
                 </StyledSelectTrigger2>
                 <SelectContent>
                   {VEHICLE_TYPES.map((t) => (
@@ -420,11 +419,11 @@ const TripBookingForm: React.FC<{
               </Select>
             </FormField>
             {showsSeating && (
-              <FormField label={label("Seating Capacity", "Seats needed")} error={fieldErrors.seatingCapacity}>
+              <FormField label="Seats needed" optional error={fieldErrors.seatingCapacity}>
                 {(control) => (
                   <NumberInput {...control}
                     disabled={loading}
-                    placeholder="No. of seats"
+                    placeholder={isMobile ? "No. of seats" : "45"}
                     value={
                       formData.seatingCapacity === "" || formData.seatingCapacity === undefined
                         ? null
@@ -445,22 +444,23 @@ const TripBookingForm: React.FC<{
 
           {/* ── Assign vehicle (optional) ── */}
           <FormCard title="Assign now" description="You can do this later" phoneOrder={5}>
-          <FormField label={label("Assigned Vehicle (optional)", "Vehicle")} htmlFor="booking-assigned-vehicle">
+          <AssignPair>
+          <FormField label="Vehicle" optional htmlFor="booking-assigned-vehicle">
             <Combobox id="booking-assigned-vehicle"
               disabled={loading}
               options={vehiclesOfType}
               value={formData.vehicleId}
               onValueChange={(val) => setFormData((prev) => ({ ...prev, vehicleId: val }))}
               getOptionValue={(v) => v.id.toString()}
-              getOptionLabel={(v) => vehicleLabel(v)}
+              getOptionLabel={labelVehicle}
               getOptionKeywords={vehicleKeywords}
-              placeholder={isMobile ? "Not decided yet" : "Not decided yet — search to assign"}
+              placeholder={isMobile ? "Not decided yet" : "Decide later"}
               emptyMessage={vehicleEmptyMessage}
             />
           </FormField>
 
           {/* ── Driver (optional) ── */}
-          <FormField label={label("Driver (optional)", "Driver")} htmlFor="booking-driver">
+          <FormField label="Driver" optional htmlFor="booking-driver">
             <Combobox id="booking-driver"
               disabled={loading}
               options={driversList}
@@ -476,7 +476,7 @@ const TripBookingForm: React.FC<{
                 [d.phone, d.place].filter(Boolean).join(" · ") || undefined
               }
               getOptionKeywords={(d) => [d.name, d.phone || "", d.place || ""]}
-              placeholder={isMobile ? "Not decided yet" : "Search drivers..."}
+              placeholder={isMobile ? "Not decided yet" : "Decide later"}
               loading={driverList.loading}
               loadingMessage="Loading drivers…"
               emptyMessage={listEmptyMessage(driverList.error, "No drivers found.")}
@@ -494,16 +494,17 @@ const TripBookingForm: React.FC<{
               }
             />
           </FormField>
+          </AssignPair>
           </FormCard>
 
           {/* ── Amounts ── */}
-          <FormCard title="Price" phoneOrder={6}>
+          <FormCard title="Price" wideTitle="Money" phoneOrder={6}>
           <Pair>
-            <FormField label={label("Quoted Amount (₹)", "Price agreed")} error={fieldErrors.quotedAmount}>
+            <FormField label="Price agreed" error={fieldErrors.quotedAmount}>
               {(control) => (
                 <MoneyInput {...control}
                   disabled={loading}
-                  placeholder={isMobile ? "0" : "Amount agreed with customer"}
+                  placeholder="0"
                   value={
                     formData.quotedAmount === "" || formData.quotedAmount === undefined
                       ? null
@@ -517,7 +518,7 @@ const TripBookingForm: React.FC<{
                 />
               )}
             </FormField>
-            <FormField label={label("Advance Received (₹)", "Advance received")} error={fieldErrors.advanceAmount}>
+            <FormField label="Advance received" error={fieldErrors.advanceAmount}>
               {(control) => (
                 <MoneyInput {...control}
                   disabled={loading}
@@ -536,16 +537,17 @@ const TripBookingForm: React.FC<{
               )}
             </FormField>
           </Pair>
+          {!isMobile && advanceTooMuch && <Alert tone="warning">The advance is more than the price agreed. Check both.</Alert>}
           </FormCard>
 
           {/* ── Notes ── */}
           <FormCard phoneOrder={7}>
-          <FormField label="Notes" htmlFor="trip-booking-notes" error={fieldErrors.notes}>
+          <FormField label="Notes" optional htmlFor="trip-booking-notes" error={fieldErrors.notes}>
             <>
               <StyledTextarea aria-invalid={Boolean(fieldErrors.notes) || undefined}
               id="trip-booking-notes"
                 disabled={loading}
-                placeholder="Any additional details..."
+                placeholder={isMobile ? "Any additional details..." : "Anything the driver should know"}
                 value={formData.notes}
                 onChange={(e) => {
                   if (e.target.value.length <= NOTES_MAX_LENGTH) {
@@ -567,8 +569,11 @@ const TripBookingForm: React.FC<{
           </FormField>
           </FormCard>
         </Stack>
+        {!isMobile && <BookingAside form={formData} vehicle={vehicles.find((v) => String(v.id) === formData.vehicleId)?.vehicle_number} driver={driversList.find((d) => String(d.id) === formData.driverId)?.name} />}
+        </WithAside>
 
-        {submitError && (
+        {!isMobile && <NoticeRow><FormNotice problems={problems} error={submitError} onRetry={() => void handleSubmit()} retrying={loading} /></NoticeRow>}
+        {isMobile && submitError && (
           <StyledError tone="danger" scrollIntoView>
             {submitError}
           </StyledError>
@@ -577,7 +582,7 @@ const TripBookingForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: isMobile ? (isEdit ? "Save booking" : "Book trip") : isEdit ? "Update Booking" : "Save Booking", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, disabled: !isMobile && !canSave }}
+        primaryAction={{ label: isEdit ? (isMobile ? "Save booking" : "Save changes") : "Book trip", onClick: () => void handleSubmit(), icon: isMobile ? <SaveIcon size={16} /> : undefined, loading }}
       />
 
       <AddDriverModal
@@ -585,6 +590,16 @@ const TripBookingForm: React.FC<{
         onClose={() => setShowAddDriver(false)}
         onSuccess={handleDriverAdded}
         mode="nested"
+      />
+
+      <BookingClash
+        clashes={clashes}
+        startDate={formData.startDate}
+        endDate={formData.endDate || null}
+        saving={loading}
+        onClose={() => setClashes([])}
+        onChooseAnother={chooseAnother}
+        onBookAnyway={() => void handleSubmit(true)}
       />
     </>
   );
@@ -598,6 +613,7 @@ export const TripBookingModal: React.FC<TripBookingModalProps> = (props) => {
           <TripBookingForm
             mode={props.mode}
             record={props.record}
+            copyOf={props.copyOf}
             onClose={props.onClose}
             onSuccess={props.onSuccess}
             vehicles={props.vehicles}

@@ -67,25 +67,30 @@ describe("AuthProvider", () => {
     expect(screen.getByTestId("email").textContent).toBe("a@b.com");
   });
 
-  it("clears user/role when the session fetch fails", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("down")));
-
+  it("asks again, then counts as signed out, when a page opens and nothing answers", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockRejectedValue(new Error("down"));
+    vi.stubGlobal("fetch", fetchMock);
     render(
       <AuthProvider>
         <Consumer />
       </AuthProvider>,
     );
 
-    await waitFor(() => expect(screen.getByTestId("loading").textContent).toBe("false"));
+    await act(async () => { await vi.advanceTimersByTimeAsync(500); });
+    expect(screen.getByTestId("loading").textContent).toBe("true");
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(screen.getByTestId("loading").textContent).toBe("false");
     expect(screen.getByTestId("role").textContent).toBe("none");
+    vi.useRealTimers();
   });
 
-  it("clears user/role when the response is not ok/success", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({ ok: false, json: async () => ({ success: false }) }),
-    );
-
+  it("clears user/role at once when the server says not signed in", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: false, status: 401, json: async () => ({ success: false, code: "SESSION_INVALID" }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
     render(
       <AuthProvider>
         <Consumer />
@@ -94,6 +99,38 @@ describe("AuthProvider", () => {
 
     await waitFor(() => expect(screen.getByTestId("loading").textContent).toBe("false"));
     expect(screen.getByTestId("role").textContent).toBe("none");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["the network drops", () => Promise.reject(new Error("offline")), "admin"],
+    ["the server errors", () => Promise.resolve({ ok: false, status: 500, json: async () => ({ success: false }) }), "admin"],
+    ["the sign-in check is unavailable", () => Promise.resolve({ ok: false, status: 503, json: async () => ({ success: false, code: "AUTH_UNAVAILABLE" }) }), "admin"],
+    ["the session has really ended", () => Promise.resolve({ ok: false, status: 401, json: async () => ({ success: false, code: "SESSION_INVALID" }) }), "none"],
+  ])("on returning to the tab when %s", async (_name, answer, role) => {
+    vi.useFakeTimers();
+    const fetchMock = vi.fn().mockResolvedValueOnce({
+      ok: true, status: 200,
+      json: async () => ({ success: true, data: { id: "1", email: "a@b.com", role: "admin", displayName: "A" } }),
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(
+      <AuthProvider>
+        <Consumer />
+      </AuthProvider>,
+    );
+    await act(async () => { await vi.advanceTimersByTimeAsync(16_000); });
+    expect(screen.getByTestId("role").textContent).toBe("admin");
+
+    fetchMock.mockImplementation(answer);
+    Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId("role").textContent).toBe(role);
+    vi.useRealTimers();
   });
 
   it("re-fetches on visibilitychange when stale enough", async () => {

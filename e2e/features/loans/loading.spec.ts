@@ -18,11 +18,19 @@ const day = (date: string, total: number) => ({
   ],
 });
 
+const isWholeMonth = (query: URLSearchParams) => {
+  const [from, to] = [query.get("from") ?? "", query.get("to") ?? ""];
+  return from.endsWith("-01") && from.slice(0, 7) === to.slice(0, 7);
+};
+
 /** Holds each calendar request until the test answers it, keyed by its `from` date. */
 async function holdCalendar(page: Page) {
   const held = new Map<string, Route>();
   await page.route("**/api/loans/calendar?**", (route) => {
-    held.set(new URL(route.request().url()).searchParams.get("from") ?? "", route);
+    const query = new URL(route.request().url()).searchParams;
+    // The month on screen asks from the 1st to the last day; a desktop also asks for the weeks ahead.
+    if (!isWholeMonth(query)) return ok(route, { days: [], total_due: 0 });
+    held.set(query.get("from") ?? "", route);
   });
   return held;
 }
@@ -30,23 +38,23 @@ async function holdCalendar(page: Page) {
 test("the EMI calendar shows a skeleton and no total until the answer arrives", async ({ page }) => {
   const held = await holdCalendar(page);
   await page.goto("/admin/loans");
-  await page.getByRole("tab", { name: "EMI Calendar" }).click();
+  await page.getByRole("tab", { name: /^Calendar/ }).click();
 
   await expect(page.getByTestId("loans-calendar-loading")).toBeVisible();
-  await expect(page.getByText("Nothing due")).toHaveCount(0);
+  await expect(page.getByText(/^Nothing is left to pay in/)).toHaveCount(0);
 
   await expect.poll(() => held.size).toBe(1);
   const [route] = held.values();
   await ok(route, { days: [], total_due: 0 });
 
-  await expect(page.getByText("Nothing due")).toBeVisible();
+  await expect(page.getByText(/^Nothing is left to pay in/)).toBeVisible();
   await expect(page.getByTestId("loans-calendar-loading")).toHaveCount(0);
 });
 
 test("a slow answer for the month left behind never replaces the month on screen", async ({ page }) => {
   const held = await holdCalendar(page);
   await page.goto("/admin/loans");
-  await page.getByRole("tab", { name: "EMI Calendar" }).click();
+  await page.getByRole("tab", { name: /^Calendar/ }).click();
   await expect.poll(() => held.size).toBe(1);
   const [firstMonth] = held.keys();
 
@@ -71,16 +79,16 @@ test("a failed calendar says so and can be retried, without covering the other t
       : ok(route, { days: [], total_due: 0 }),
   );
   await page.goto("/admin/loans");
-  await page.getByRole("tab", { name: "EMI Calendar" }).click();
+  await page.getByRole("tab", { name: /^Calendar/ }).click();
   await expect(page.getByText("Calendar is unavailable")).toBeVisible();
-  await expect(page.getByText("Nothing due")).toHaveCount(0);
+  await expect(page.getByText(/^Nothing is left to pay in/)).toHaveCount(0);
 
-  await page.getByRole("tab", { name: "Loans" }).click();
+  await page.getByRole("tab", { name: /^Bank loans/ }).click();
   await expect(page.getByText("Calendar is unavailable")).toHaveCount(0);
 
   fail = false;
-  await page.getByRole("tab", { name: "EMI Calendar" }).click();
-  await expect(page.getByText("Nothing due")).toBeVisible();
+  await page.getByRole("tab", { name: /^Calendar/ }).click();
+  await expect(page.getByText(/^Nothing is left to pay in/)).toBeVisible();
 });
 
 test("on a phone the calendar is a month grid; tapping a date narrows the list to it", async ({ page }) => {

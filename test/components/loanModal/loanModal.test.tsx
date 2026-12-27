@@ -67,16 +67,16 @@ describe("LoanModal (edit)", () => {
     const onSuccess = vi.fn();
     render(<LoanModal isOpen loanToEdit={loan} onClose={vi.fn()} onSuccess={onSuccess} />);
 
-    expect(screen.getByLabelText(/Principal Amount/)).toHaveValue("200000.5");
-    expect(screen.getByLabelText(/Interest Rate/)).toHaveValue("10.25");
-    expect(screen.getByLabelText(/Processing Fee/)).toHaveValue("1500");
-    expect(screen.getByLabelText(/EMI Day of Month/)).toHaveValue("28");
-    expect(screen.getByLabelText(/Total Installments/)).toHaveValue("12");
-    expect(screen.getByLabelText(/Start Date/)).toHaveTextContent("31 Jan 2026");
-    expect(screen.getByLabelText(/First EMI Date/)).toHaveTextContent("28 Feb 2026");
+    expect(screen.getByLabelText(/^Loan amount/)).toHaveValue("200000.5");
+    expect(screen.getByLabelText(/^Interest rate/)).toHaveValue("10.25");
+    expect(screen.getByLabelText(/^Processing fee/)).toHaveValue("1500");
+    expect(screen.getByLabelText(/^EMI day/)).toHaveValue("28");
+    expect(screen.getByLabelText(/^Number of EMIs/)).toHaveValue("12");
+    expect(screen.getByLabelText(/^Loan given on/)).toHaveTextContent("31 Jan 2026");
+    expect(screen.getByLabelText(/^First EMI on/)).toHaveTextContent("28 Feb 2026");
 
-    fireEvent.change(screen.getByLabelText(/EMI Amount/), { target: { value: "21000" } });
-    fireEvent.click(screen.getByRole("button", { name: "Update Loan" }));
+    fireEvent.change(screen.getByLabelText(/^EMI\s*\*?$/), { target: { value: "21000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save changes" }));
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalled());
     const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT")!;
@@ -97,27 +97,35 @@ describe("LoanModal (edit)", () => {
 
   it("names the empty required fields instead of sending anything", async () => {
     render(<LoanModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Save Loan" }));
-    expect(await screen.findByText("Enter the principal amount")).toBeInTheDocument();
-    expect(screen.getByText("Enter the EMI amount")).toBeInTheDocument();
-    expect(screen.getByText("EMI day must be between 1 and 31")).toBeInTheDocument();
-    expect(screen.getByText("Enter the number of installments")).toBeInTheDocument();
-    expect(screen.getByLabelText(/Principal Amount/)).toHaveAttribute("aria-invalid", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Save loan" }));
+    expect(await screen.findByText("Enter the loan amount")).toBeInTheDocument();
+    expect(screen.getByText("Enter the EMI")).toBeInTheDocument();
+    expect(screen.getByText("Use a day from 1 to 31")).toBeInTheDocument();
+    expect(screen.getByText("Enter the number of EMIs")).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Loan amount/)).toHaveAttribute("aria-invalid", "true");
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
 
   it("clears the red errors on the fields it fills in when the start date is chosen", async () => {
     render(<LoanModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Save Loan" }));
-    expect(await screen.findByText("First EMI date is required")).toBeInTheDocument();
-    expect(screen.getByText("EMI day must be between 1 and 31")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save loan" }));
+    expect(await screen.findByText("Choose the first EMI date")).toBeInTheDocument();
+    expect(screen.getByText("Use a day from 1 to 31")).toBeInTheDocument();
 
     // Pick today as the start date from the calendar.
-    fireEvent.click(screen.getByLabelText(/Start Date/));
+    fireEvent.click(screen.getByLabelText(/^Loan given on/));
     fireEvent.click(await screen.findByRole("button", { name: "Today" }));
 
-    await waitFor(() => expect(screen.queryByText("First EMI date is required")).toBeNull());
-    expect(screen.queryByText("EMI day must be between 1 and 31")).toBeNull();
-    expect(screen.queryByText("Start date is required")).toBeNull();
+    await waitFor(() => expect(screen.queryByText("Choose the first EMI date")).toBeNull());
+    expect(screen.queryByText("Use a day from 1 to 31")).toBeNull();
+    expect(screen.queryByText("Choose the date the loan was given")).toBeNull();
+  });
+
+  it("keeps the phone's own form and words on a phone", async () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    render(<LoanModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Save loan" }));
+    expect(await screen.findByText("Enter the principal amount")).toBeInTheDocument();
+    expect(screen.getByText("Borrower is required")).toBeInTheDocument();
   });
 });

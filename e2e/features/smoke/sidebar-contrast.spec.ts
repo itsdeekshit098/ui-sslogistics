@@ -51,8 +51,6 @@ for (const scheme of ["light", "dark"] as const) {
     await installSmokeMocks(page);
     await page.goto("/admin", { waitUntil: "load" });
     await expect(page.getByTestId("sidebar-nav-vehicles")).toBeVisible();
-    // The sidebar starts shrunk; section labels only show once expanded.
-    await page.getByTestId("sidebar-toggle-btn").click();
     await expect(page.getByText("Operations").first()).toBeVisible();
 
     const checks: [string, string, number][] = [
@@ -68,16 +66,24 @@ for (const scheme of ["light", "dark"] as const) {
   });
 }
 
-test("the sidebar starts shrunk and expands on request", async ({ page }) => {
+test("the menu starts with names, closes to icons, and remembers that", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await installSmokeMocks(page);
   await page.goto("/admin", { waitUntil: "load" });
 
-  // Icons only, but each link still has its name.
-  const link = page.getByRole("link", { name: "Vehicles", exact: true }).and(page.getByTestId("sidebar-nav-vehicles"));
-  await expect(link).toBeVisible();
-  await expect(link).toHaveText("");
+  await expect(page.getByTestId("sidebar-nav-vehicles")).toContainText("Vehicles");
+  // Home is lit; the count comes from the same summary as the phone's.
+  await expect(page.getByTestId("sidebar-nav-dashboard")).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Trips, 1 waiting" })).toBeVisible();
 
-  await page.getByTestId("sidebar-toggle-btn").click();
-  await expect(page.getByTestId("sidebar-nav-vehicles")).toHaveText("Vehicles");
+  await page.getByRole("button", { name: "Close menu" }).click();
+  await page.reload({ waitUntil: "load" });
+
+  // Icons only, but each link still has its name.
+  const link = page.getByRole("link", { name: /^Vehicles/ }).and(page.getByTestId("sidebar-nav-vehicles"));
+  await expect(link).toBeVisible();
+  await expect(link).not.toContainText("Vehicles");
+
+  await page.getByRole("button", { name: "Open menu" }).click();
+  await expect(page.getByTestId("sidebar-nav-vehicles")).toContainText("Vehicles");
 });

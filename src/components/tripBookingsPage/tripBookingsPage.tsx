@@ -1,13 +1,12 @@
 "use client";
 
 import { useOpenFromLink } from "@/hooks/useOpenFromLink";
-import { getVehicleTypeLabel } from "@/components/vehiclesPage/vehiclesPage.utils";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { callApi } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useSearchParams } from "next/navigation";
-import { TruncatedText } from "@ui/components/truncatedText";
-import { PencilIcon, XIcon, CheckCircleIcon, ClockIcon, SearchIcon } from "@ui/icons";
+import { RouteIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
 import {
@@ -19,6 +18,7 @@ import type {
   TripBookingWithDetails,
   TripBookingFilters,
   TripBookingSummary,
+  TripListTotals,
 } from "./tripBookingsPage.types";
 import { useVehicles } from "@/hooks/useVehicles";
 import { lazyModal } from "@/lib/lazyModal";
@@ -27,38 +27,25 @@ import { PageHeader } from "@ui/patterns/pageHeader";
 import { Select, SelectContent, SelectItem, SelectValue } from "@ui/components/select";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
-import { Skeleton } from "@ui/components/skeleton";
 import { ErrorState } from "@ui/patterns/errorState";
-import { EmptyState } from "@ui/patterns/emptyState";
-import { Pagination } from "@ui/components/pagination";
-import { ListTable } from "@ui/patterns/enterpriseTable";
-import type { ColumnDef, RowAction } from "@ui/patterns/dataTable";
-import { css } from "styled-components";
-import { Box } from "@ui/components/box";
-import { Input } from "@ui/components/input";
-import { Box10, Box11, Box2, Box3, Box4, Box5, Box6, Box7, Box8, Box9, Row, Row2, Row3, Stack, StyledButton, StyledButton2, StyledButton3, StyledDatePicker, StyledSelectTrigger, Text2, Text3, Text4, Sub, Text7, Row4, Row5, Stack2, Stack3, StyledLabel, StyledText, StyledText2, StyledText3, Grid, StyledText4, Row7 } from "./tripBookingsPage.styled";
+import { Box7, Stack3, StyledDatePicker, StyledLabel, StyledSelectTrigger, Text7 } from "./tripBookingsPage.styled";
 import { todayInIndia } from "@/lib/dateOnly";
+import { TripBookingsDesktop } from "./tripBookingsDesktop";
+import { DESKTOP_TABS, desktopTabOf, filtersForDesktopTab, type DesktopTripTab } from "./tripBookingsDesktop.utils";
+import { TripPanel } from "./tripPanel";
 import { TripBookingsPhone } from "./tripBookingsPhone";
-import { previousDay, type TripTab } from "./tripBookingsPhone.utils";
-import { formatDate } from "@/lib/format";
+import { cancelBookingWords, previousDay, type TripTab } from "./tripBookingsPhone.utils";
 
 // Lazy-loaded: only needed once a user opens one of these modals, so they
 // shouldn't bloat the initial page chunk that has to load before anything
 // (including the skeleton) can paint.
 const TripBookingModal = lazyModal(() => import("../tripBookingModal").then((m) => m.TripBookingModal));
 const CompletedTripModal = lazyModal(() => import("../completedTripModal").then((m) => m.CompletedTripModal));
+const AssignDriverSheet = lazyModal(() => import("../assignDriverSheet").then((m) => m.AssignDriverSheet));
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 function todayStr(): string {
   return todayInIndia();
-}
-
-function isOverdue(booking: TripBookingWithDetails): boolean {
-  return booking.status === "confirmed" && booking.start_date < todayStr();
-}
-
-function isToday(booking: TripBookingWithDetails): boolean {
-  return booking.status === "confirmed" && booking.start_date === todayStr();
 }
 
 /** The list a phone tab shows, keeping the search. */
@@ -128,7 +115,14 @@ export function TripBookingsPage() {
   const [completeTarget, setCompleteTarget] = useState<TripBookingWithDetails | null>(null);
   const [showDirectComplete, setShowDirectComplete] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<TripBookingWithDetails | null>(null);
+  const [assignTarget, setAssignTarget] = useState<TripBookingWithDetails | null>(null);
+  // Desktop: the tab on screen, the trip open beside the list, what the list adds up to.
+  const [deskTab, setDeskTab] = useState<DesktopTripTab>("to_close");
+  const [panelTrip, setPanelTrip] = useState<TripBookingWithDetails | null>(null);
+  const [bookAgain, setBookAgain] = useState<TripBookingWithDetails | null>(null);
+  const [totals, setTotals] = useState<TripListTotals | null>(null);
   const cancel = useChangeData();
+  const saved = useSavedToast();
 
   const buildApiUrl = useCallback(
     (f: TripBookingFilters, includeSummary = true) => {
@@ -142,12 +136,16 @@ export function TripBookingsPage() {
       }
       if (f.upcoming) p.set("upcoming", "true");
       if (f.search.trim()) p.set("search", f.search.trim());
+      if (f.daysFrom) p.set("days_from", f.daysFrom);
+      if (f.daysTo) p.set("days_to", f.daysTo);
+      // The line under the completed trips on a desktop.
+      if (!isMobile && f.status === "completed") p.set("include_list_totals", "true");
       p.set("page", String(f.page));
       p.set("page_size", String(f.pageSize));
       if (includeSummary) p.set("include_summary", "true");
       return `/api/trip-bookings?${p.toString()}`;
     },
-    [],
+    [isMobile],
   );
 
   // Sets state only once the answer is in, so the first load can run from an effect.
@@ -159,11 +157,12 @@ export function TripBookingsPage() {
       const { includeSummary = true } = opts;
       requested.current = f;
       const number = ++requestNumber.current;
-      return callApi<{ data: TripBookingWithDetails[]; total: number; summary?: TripBookingSummary }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trip bookings" }).then((result) => {
-        if (number !== requestNumber.current) return;
+      return callApi<{ data: TripBookingWithDetails[]; total: number; summary?: TripBookingSummary; list_totals?: TripListTotals }>(buildApiUrl(f, includeSummary), { fallbackError: "Failed to fetch trip bookings" }).then((result) => {
+        if (number !== requestNumber.current) return undefined;
         if (result.ok) {
           setBookings(result.data.data || []);
           setTotalRecords(result.data.total ?? 0);
+          setTotals(result.data.list_totals ?? null);
           if (result.data.summary) {
             setSummary(result.data.summary);
             setSummaryLoaded(true);
@@ -175,6 +174,7 @@ export function TripBookingsPage() {
           setTotalRecords(0);
         }
         setFetching(false);
+        return result.ok ? result.data.summary : undefined;
       });
     },
     [buildApiUrl],
@@ -190,23 +190,49 @@ export function TripBookingsPage() {
     [loadBookings],
   );
 
-  // Phones open on Upcoming; desktop on every confirmed trip. Runs again if
-  // the width check settles after sign-in, so the right list is loaded.
+  const openDeskTab = (tab: DesktopTripTab, keep?: Partial<TripBookingFilters>) => {
+    setDeskTab(tab);
+    void fetchBookings(filtersForDesktopTab(tab, todayStr(), keep));
+  };
+
+  // Phones open on Upcoming, a desktop on what is waiting to be closed. Runs
+  // again if the width check settles after sign-in, so the right list is loaded.
   useEffect(() => {
-    if (!authLoading) {
-      const bookingIdParam = searchParams.get("booking_id");
-      // Home's Trips tile opens a tab: ?tab=to_close.
-      const tabParam = searchParams.get("tab");
+    if (authLoading) return;
+    // Home's Trips tile opens a tab: ?tab=to_close.
+    const tabParam = searchParams.get("tab");
+    // Opened from Search: start searched.
+    const search = searchParams.get("search") ?? "";
+    const bookingId = searchParams.get("booking_id");
+
+    if (isMobile) {
       const startTab: TripTab = tabParam === "to_close" || tabParam === "completed" ? tabParam : "upcoming";
-      const initial = bookingIdParam
-        ? { ...getDefaultTripBookingFilters(), status: "all" as const }
-        : isMobile
-          ? filtersForTab(startTab, getDefaultTripBookingFilters())
-          : getDefaultTripBookingFilters();
-      // Opened from the phone Search screen: start searched.
-      const search = searchParams.get("search");
+      const initial = bookingId ? { ...getDefaultTripBookingFilters(), status: "all" as const } : filtersForTab(startTab, getDefaultTripBookingFilters());
       void loadBookings(search ? { ...initial, search } : initial);
+      return;
     }
+
+    const start = async () => {
+      const today = todayStr();
+      let tab: DesktopTripTab = DESKTOP_TABS.find((t) => t === tabParam) ?? (search ? "all" : "to_close");
+      // Home's "Assign" links to one trip: open it beside the tab it is under.
+      if (bookingId && /^[1-9]\d*$/.test(bookingId)) {
+        const found = await callApi<{ data: TripBookingWithDetails[] }>(`/api/trip-bookings?id=${bookingId}`, { fallbackError: "Failed to fetch the trip" });
+        const trip = found.ok ? found.data.data?.[0] : undefined;
+        if (trip) {
+          tab = desktopTabOf(trip, today);
+          setPanelTrip(trip);
+        }
+      }
+      setDeskTab(tab);
+      const answer = await loadBookings(filtersForDesktopTab(tab, today, { search }));
+      // Nothing waiting to be closed: show what is coming up instead.
+      if (!tabParam && !search && tab === "to_close" && answer?.overdueCount === 0) {
+        setDeskTab("upcoming");
+        void loadBookings(filtersForDesktopTab("upcoming", today));
+      }
+    };
+    void start();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [authLoading, isMobile]);
 
@@ -301,8 +327,15 @@ export function TripBookingsPage() {
       fallbackError: "Failed to cancel booking",
     });
     if (!result.ok) return;
+    saved("Booking cancelled");
     await fetchBookings(filters);
     setCancelTarget(null);
+  };
+
+  // One pop-up at a time: the panel closes before the next opens, so focus moves cleanly.
+  const leavePanel = (then: () => void) => {
+    setPanelTrip(null);
+    then();
   };
 
   const displayData = bookings;
@@ -325,167 +358,6 @@ export function TripBookingsPage() {
     ? [filters.search].filter(Boolean).length
     : activeFilterCount;
   const hasActiveFilters = (isMobile ? phoneFilterCount : activeFilterCount) > 0;
-
-  const fmtCurrency = (v: number) => `₹${Number(v).toLocaleString("en-IN")}`;
-
-  const columns: ColumnDef<TripBookingWithDetails>[] = [
-    {
-      key: "customer",
-      header: "Customer",
-      cell: (b) => (
-        <Box>
-          <Box2><TruncatedText text={b.customer_name} maxWidth="10rem" /></Box2>
-          {b.customer_phone && (
-            <Box3>{b.customer_phone}</Box3>
-          )}
-        </Box>
-      ),
-    },
-    {
-      key: "route",
-      header: "Route",
-      cell: (b) => {
-        const route = [b.from_location, b.to_location].filter(Boolean).join(" → ");
-        return (
-          <Text2><TruncatedText text={route || "—"} maxWidth="11rem" /></Text2>
-        );
-      },
-    },
-    {
-      key: "start_date",
-      header: "Start Date",
-      cell: (b) => (
-        <Row>
-          <Text3>{formatDate(b.start_date)}</Text3>
-          {isOverdue(b) && <Row4>Overdue</Row4>}
-          {isToday(b) && <Row5>Today</Row5>}
-        </Row>
-      ),
-    },
-    {
-      key: "vehicle",
-      header: isMobile ? "Vehicle" : "Vehicle / Driver",
-      cell: (b) => (
-        <Box>
-          <Text4>
-            {b.vehicles?.vehicle_number || (
-              <TruncatedText
-                text={`${getVehicleTypeLabel(b.vehicle_type)}${b.seating_capacity ? ` · ${b.seating_capacity} seats` : ""}, not assigned`}
-                maxWidth="10rem"
-              />
-            )}
-          </Text4>
-          {!isMobile && b.drivers?.name && (
-            <Box3><TruncatedText text={b.drivers.name} maxWidth="10rem" /></Box3>
-          )}
-        </Box>
-      ),
-    },
-    ...(isMobile
-      ? [
-          {
-            key: "driver",
-            header: "Driver",
-            cell: (b: TripBookingWithDetails) => (
-              <Text4><TruncatedText text={b.drivers?.name || "—"} maxWidth="14rem" /></Text4>
-            ),
-          },
-        ]
-      : []),
-    {
-      key: "amounts",
-      header: "Payment",
-      align: "right",
-      cell: (b) =>
-        b.status === "completed" &&
-        b.amount_received != null &&
-        b.total_cost != null ? (
-          <Box4>
-            <Box5>Received {fmtCurrency(b.amount_received)}</Box5>
-            <Box6 $bTotalCost={Boolean(b.amount_received - b.total_cost >= 0)}>
-              Profit {fmtCurrency(b.amount_received - b.total_cost)}
-            </Box6>
-          </Box4>
-        ) : (
-          <Box4>
-            {b.quoted_amount != null && (
-              <Box5>Balance due {fmtCurrency(Math.max(b.quoted_amount - (b.advance_amount || 0), 0))}</Box5>
-            )}
-            <Sub>Quoted {b.quoted_amount != null ? fmtCurrency(b.quoted_amount) : "—"}</Sub>
-            <Sub>Advance {fmtCurrency(b.advance_amount || 0)}</Sub>
-          </Box4>
-        ),
-    },
-    {
-      key: "status",
-      header: "Status",
-      mobile: "trailing",
-      cell: (b) => (
-        <Row7 $statusConfirmed={Boolean((b.status) === "confirmed")} $statusCompleted={Boolean(!((b.status) === "confirmed") && ((b.status) === "completed"))}>{TRIP_BOOKING_STATUS_LABELS[b.status]}</Row7>
-      ),
-    },
-    // Phone only: completing a trip is the most common action, so it gets its own
-    // button on the card instead of living behind "⋯" (desktop has the row icon).
-    ...(isMobile && canEdit
-      ? [
-          {
-            key: "complete",
-            header: "Complete",
-            mobile: "footer" as const,
-            cell: (b: TripBookingWithDetails) =>
-              b.status === "confirmed" ? (
-                <StyledButton
-                  data-testid={`trip-bookings-card-complete-${b.id}`}
-                  onClick={(e: React.MouseEvent) => {
-                    e.stopPropagation();
-                    setCompleteTarget(b);
-                  }}
-                  icon={<CheckCircleIcon size={16} />}
-                >
-                  Complete trip
-                </StyledButton>
-              ) : null,
-          },
-        ]
-      : []),
-  ];
-
-  const rowActions: RowAction<TripBookingWithDetails>[] = [
-    {
-      key: "complete",
-      label: "Complete trip",
-      icon: <CheckCircleIcon size={14} />,
-      hidden: (b) => !canEdit || b.status !== "confirmed",
-      onClick: (b) => setCompleteTarget(b),
-      testId: (b) => `trip-bookings-complete-btn-${b.id}`,
-    },
-    {
-      key: "edit",
-      label: "Edit trip",
-      icon: <PencilIcon size={14} />,
-      hidden: (b) => !canManage || b.status === "cancelled",
-      onClick: handleEdit,
-      testId: (b) => `trip-bookings-edit-btn-${b.id}`,
-    },
-    {
-      key: "cancel",
-      label: "Cancel booking",
-      icon: <XIcon size={14} />,
-      variant: "danger",
-      hidden: (b) => !canManage || b.status !== "confirmed",
-      onClick: (b) => setCancelTarget(b),
-      testId: (b) => `trip-bookings-cancel-btn-${b.id}`,
-    },
-  ];
-
-  // The actions column is as wide as its buttons, so leave out any that no listed trip offers.
-  const shownActions = displayData.length
-    ? rowActions.filter((a) => displayData.some((b) => !a.hidden?.(b)))
-    : rowActions;
-
-  // A placeholder while anything is being fetched; "—" if the totals never came.
-  const total = (value: string | number) =>
-    fetching ? <Skeleton width="4rem" height="1.25rem" /> : summaryLoaded ? value : "—";
 
   // The filter drawer, forms and confirm dialog, shared by the phone and desktop layouts.
   function renderOverlays() {
@@ -560,8 +432,12 @@ export function TripBookingsPage() {
       {showModal && !editRecord && (
         <TripBookingModal
           mode="create"
+          copyOf={bookAgain ?? undefined}
           isOpen={showModal}
-          onClose={() => setShowModal(false)}
+          onClose={() => {
+            setShowModal(false);
+            setBookAgain(null);
+          }}
           onSuccess={handleSuccess}
           vehicles={vehicles}
         />
@@ -633,18 +509,19 @@ export function TripBookingsPage() {
           cancel.clearError();
         }}
         onConfirm={handleCancel}
-        title="Cancel Booking"
-        description={`Are you sure you want to cancel the booking for ${cancelTarget?.customer_name || "this customer"}? This action cannot be undone.`}
+        title="Cancel this booking?"
+        description=""
         confirmText="Cancel Booking"
         isLoading={cancel.loading}
         error={cancel.error}
+        phone={cancelTarget && { ...cancelBookingWords(cancelTarget), icon: <RouteIcon size={20} />, tone: "warning" }}
       />
       </>
     );
   }
 
   if (authLoading) return <PageSkeleton variant="admin" />;
-  if (error && bookings.length === 0)
+  if (isMobile && error && bookings.length === 0)
     return (
       <ErrorState
         title="Error"
@@ -696,161 +573,79 @@ export function TripBookingsPage() {
           onRecordUnbooked={() => setShowDirectComplete(true)}
           onCloseTrip={(b) => setCompleteTarget(b)}
           onEdit={handleEdit}
+          onAssignDriver={setAssignTarget}
           onCancelBooking={(b) => setCancelTarget(b)}
         />
         {renderOverlays()}
+        {assignTarget && (
+          <AssignDriverSheet trip={assignTarget} today={todayStr()} onClose={() => setAssignTarget(null)} onSaved={handleSuccess} />
+        )}
       </Box7>
     );
   }
 
   return (
-    <Box7>
-      <PageHeader
-        title="Trips"
-        description="Plan trips, complete them, and review final costs and profit in one place."
-        actions={
-          canEdit ? (
-            <>
-              <StyledButton variant="outline" onClick={() => setShowDirectComplete(true)} icon={<CheckCircleIcon size={16} />}>
-                Record Completed Trip
-              </StyledButton>
-            </>
-          ) : undefined
-        }
-        primaryAction={
-          canEdit
-            ? { label: "New Booking", testId: "trip-bookings-add-btn", onClick: handleAddNew }
-            : undefined
+    <>
+      <TripBookingsDesktop
+        bookings={displayData}
+        fetching={fetching}
+        error={error}
+        summary={summary}
+        summaryLoaded={summaryLoaded}
+        totals={totals}
+        today={todayStr()}
+        tab={deskTab}
+        filters={filters}
+        totalRecords={totalRecords}
+        searchText={searchText}
+        onTabChange={(tab) => {
+          stopSearchTimer();
+          openDeskTab(tab, { ...requested.current, search: searchText });
+        }}
+        onSearchChange={handleSearchChange}
+        onSearchNow={(text) => {
+          setSearchText(text);
+          runSearch(text);
+        }}
+        onDatesChange={(dates) => {
+          stopSearchTimer();
+          fetchBookings({ ...requested.current, search: searchText, daysFrom: dates?.from || undefined, daysTo: dates?.to || undefined, page: 1 });
+        }}
+        onClear={() => {
+          stopSearchTimer();
+          setSearchText("");
+          openDeskTab(deskTab);
+        }}
+        onRetry={() => fetchBookings(requested.current)}
+        onPageChange={handlePageChange}
+        onPageSizeChange={handlePageSizeChange}
+        canEdit={canEdit}
+        canManage={canManage}
+        onAddNew={handleAddNew}
+        onRecordUnbooked={() => setShowDirectComplete(true)}
+        onOpen={setPanelTrip}
+        onCloseTrip={setCompleteTarget}
+        onEdit={handleEdit}
+        onCancelBooking={setCancelTarget}
+      />
+      <TripPanel
+        booking={panelTrip}
+        today={todayStr()}
+        onClose={() => setPanelTrip(null)}
+        canEdit={canEdit}
+        canManage={canManage}
+        onCloseTrip={(b) => leavePanel(() => setCompleteTarget(b))}
+        onEdit={(b) => leavePanel(() => handleEdit(b))}
+        onCancelBooking={(b) => leavePanel(() => setCancelTarget(b))}
+        onBookAgain={(b) =>
+          leavePanel(() => {
+            setBookAgain(b);
+            setEditRecord(null);
+            setShowModal(true);
+          })
         }
       />
-
-      <Stack className="ss-panel">
-        {/* ── Summary Strip ── */}
-        <Box8>
-          <Grid
-            className="ss-stat-strip"
-            data-testid="trip-bookings-summary"
-          >
-            <Stack2>
-              <StyledText>Upcoming</StyledText>
-              <StyledText2>{total(summary.upcomingCount)}</StyledText2>
-            </Stack2>
-            <Stack2>
-              <StyledText>Overdue</StyledText>
-              <StyledText3>
-                {total(summary.overdueCount)}
-              </StyledText3>
-            </Stack2>
-            <Stack2>
-              <StyledText>Completed</StyledText>
-              <StyledText2>{total(summary.completedCount)}</StyledText2>
-            </Stack2>
-            <Stack2>
-              <StyledText>Cancelled</StyledText>
-              <StyledText2>{total(summary.cancelledCount)}</StyledText2>
-            </Stack2>
-            <Stack2>
-              <StyledText>Completed Revenue</StyledText>
-              <StyledText2>{total(fmtCurrency(summary.totalReceived))}</StyledText2>
-            </Stack2>
-            <Stack2>
-              <StyledText>Completed Profit</StyledText>
-              <StyledText4 $summaryTotalProfit={Boolean(summary.totalProfit >= 0)}>
-                {total(fmtCurrency(summary.totalProfit))}
-              </StyledText4>
-            </Stack2>
-          </Grid>
-        </Box8>
-
-        {/* ── Content ── */}
-        <Box9>
-          <Row2>
-            <Box10>
-              <Input
-                data-testid="trip-bookings-search-input"
-                placeholder="Search customer name or phone..."
-                value={searchText}
-                onChange={(e) => handleSearchChange(e.target.value)}
-                clearable
-                clearLabel="Clear search"
-                onClear={() => runSearch("")}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") runSearch((e.target as HTMLInputElement).value);
-                }}
-                icon={<SearchIcon size={16} />}
-              />
-            </Box10>
-            <Row3>
-              {hasActiveFilters && (
-                <StyledButton2 variant="ghost" size="sm" onClick={clearAllFilters}>
-                  Clear all
-                </StyledButton2>
-              )}
-              <StyledButton3
-                onClick={openDrawer}
-                showLabel="desktop"
-                count={activeFilterCount}
-              />
-            </Row3>
-          </Row2>
-
-          {error ? (
-            <ErrorState
-              title="Couldn't load trip bookings"
-              description={error}
-              onRetry={() => fetchBookings(filters)}
-            />
-          ) : !fetching && displayData.length === 0 ? (
-            <EmptyState
-              title="No trip bookings found"
-              description={
-                hasActiveFilters
-                  ? "Try adjusting your filters."
-                  : "Record a customer's advance booking so it's not forgotten."
-              }
-              actionLabel={hasActiveFilters ? "Clear Filters" : "New Booking"}
-              onAction={hasActiveFilters ? clearAllFilters : handleAddNew}
-              icon={ClockIcon}
-            />
-          ) : (
-            <>
-              {/* Table — ListTable renders it as cards below md */}
-              <ListTable caption="Trip bookings"
-                columns={columns}
-                data={displayData}
-                rowKey={(b) => String(b.id)}
-                loading={fetching}
-                showActions={canEdit}
-                rowActions={shownActions}
-                rowCss={(b) =>
-                  isOverdue(b)
-                    ? css`background-color: rgba(220, 38, 38, 0.04);`
-                    : isToday(b)
-                      ? css`background-color: rgba(217, 119, 6, 0.05);`
-                      : undefined
-                }
-              />
-            
-
-            </>
-          )}
-
-          {totalRecords > 0 && (
-            <Box11>
-              <Pagination
-                page={filters.page}
-                totalCount={totalRecords}
-                pageSize={filters.pageSize}
-                loading={fetching}
-                onPageChange={handlePageChange}
-                onPageSizeChange={handlePageSizeChange}
-              />
-            </Box11>
-          )}
-        </Box9>
-      </Stack>
-
       {renderOverlays()}
-    </Box7>
+    </>
   );
 }

@@ -21,3 +21,20 @@ export function likeOrPattern(search: string): string {
   const wildcarded = `%${escapeLike(search)}%`;
   return `"${wildcarded.replace(/[\\"]/g, "\\$&")}"`;
 }
+
+/**
+ * The ways a searched number plate may be saved: most are "TS09UB4521", some
+ * "TS 09 UB 4521", and screens show the spaces.
+ */
+export function plateSpellings(search: string): string[] {
+  const joined = search.replace(/\s+/g, "");
+  const spaced = joined.replace(/([a-z])(?=\d)|(\d)(?=[a-z])/gi, "$& ");
+  return [...new Set([search, joined, spaced])];
+}
+
+/** An `.or()` filter that finds a number plate however it was typed or saved. */
+export function plateOrFilter(column: string, search: string): string {
+  return plateSpellings(search)
+    .map((text) => `${column}.ilike.${likeOrPattern(text)}`)
+    .join(",");
+}

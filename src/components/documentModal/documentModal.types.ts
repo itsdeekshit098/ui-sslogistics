@@ -10,4 +10,6 @@ export interface DocumentModalProps {
      * phone opens from a vehicle's Papers tile. Without it, all six.
      */
     only?: string;
+    /** With `only`: open a paper already on file at its upload, not at the file (Renew). */
+    upload?: boolean;
 }

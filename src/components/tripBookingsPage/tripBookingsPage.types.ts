@@ -49,7 +49,38 @@ export interface TripBookingWithDetails extends TripBooking {
   } | null;
 }
 
+/** Who a trip in the way keeps busy: the vehicle, the driver, or both. */
+export type BusyWith = "vehicle" | "driver" | "both";
+
+/** One trip the person was shown before they chose "Book anyway". */
+export interface SeenClash {
+  id: number;
+  busy: BusyWith;
+}
+
+/** Another trip on the same days with the same vehicle or driver (409 `VEHICLE_ALREADY_BOOKED` or `DRIVER_ALREADY_BOOKED`). */
+export interface TripClash extends SeenClash {
+  status: TripBookingStatus;
+  customer_name: string | null;
+  from_location: string | null;
+  to_location: string | null;
+  start_date: string;
+  end_date: string | null;
+  vehicles: { vehicle_number: string } | null;
+  drivers: { name: string } | null;
+}
+
+/** A driver already on a trip on the days asked about (`GET /api/trip-bookings/busy-drivers`), with the first such trip. */
+export interface BusyDriver {
+  driver_id: number;
+  trip: Pick<TripClash, "id" | "from_location" | "to_location" | "start_date" | "end_date">;
+}
+
 export interface CreateTripBookingPayload {
+  /** Book although the vehicle or driver has another trip on these days; the person has seen it. */
+  allow_double_booking?: boolean;
+  /** The trips the person was shown. Anything else in the way is asked about again. */
+  seen_clashes?: SeenClash[];
   customer_name: string;
   customer_phone?: string;
   from_location: string;
@@ -67,6 +98,9 @@ export interface CreateTripBookingPayload {
 
 export interface UpdateTripBookingPayload {
   id: number;
+  /** As on create; asked for only when the vehicle, the driver or the days change. */
+  allow_double_booking?: boolean;
+  seen_clashes?: SeenClash[];
   customer_name?: string;
   customer_phone?: string;
   from_location?: string;
@@ -129,6 +163,9 @@ export interface TripBookingFilters {
   toDate: string;
   search: string;
   upcoming: boolean;
+  /** Desktop: trips with any day between these two. */
+  daysFrom?: string;
+  daysTo?: string;
   page: number;
   pageSize: number;
 }
@@ -154,8 +191,16 @@ export interface TripBookingSummary {
   totalProfit: number;
 }
 
+/** What the completed trips in a list add up to, all pages. */
+export interface TripListTotals {
+  received: number;
+  cost: number;
+  profit: number;
+}
+
 export interface TripBookingListResponse {
   data: TripBookingWithDetails[];
   total: number;
   summary?: TripBookingSummary;
+  list_totals?: TripListTotals;
 }

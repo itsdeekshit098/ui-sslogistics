@@ -1,5 +1,6 @@
 "use client";
 
+import { tapArea } from "@ui/styles/mixins";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Anchor } from "@ui/components/anchor";
@@ -69,6 +70,7 @@ const round = css`
 `;
 
 export const RoundLink = styled(Anchor)<{ $small?: boolean; $busy?: boolean }>`
+  ${tapArea}
   ${round}
   ${(p) =>
     p.$busy &&

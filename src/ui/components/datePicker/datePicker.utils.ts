@@ -68,6 +68,23 @@ export function clampToRange(iso: ISODate, min?: ISODate, max?: ISODate): ISODat
   return iso;
 }
 
+/** Where a key moves the focused day in a month grid (arrows, Home/End, Page Up/Down, with Shift by year), or undefined for any other key. */
+export function keyTarget(key: string, shift: boolean, focused: ISODate, weekStartsOn: number): ISODate | undefined {
+  // Days since the start of the focused day's week.
+  const intoWeek = (weekdayOf(parseISODate(focused)!) - weekStartsOn + 7) % 7;
+  const keys: Record<string, ISODate | undefined> = {
+    ArrowLeft: addDays(focused, -1),
+    ArrowRight: addDays(focused, 1),
+    ArrowUp: addDays(focused, -7),
+    ArrowDown: addDays(focused, 7),
+    Home: addDays(focused, -intoWeek),
+    End: addDays(focused, 6 - intoWeek),
+    PageUp: shift ? addYears(focused, -1) : addMonths(focused, -1),
+    PageDown: shift ? addYears(focused, 1) : addMonths(focused, 1),
+  };
+  return keys[key];
+}
+
 export interface Day {
   iso: ISODate;
   /** Belongs to the shown month (rather than the previous/next month's overflow). */

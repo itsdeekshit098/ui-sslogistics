@@ -31,6 +31,19 @@ describe("ListRow", () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it("is a radio button when it is one choice of a list", () => {
+    const onClick = vi.fn();
+    render(
+      <div role="radiogroup">
+        <ListRow title="Ravi" selected onClick={onClick} />
+        <ListRow title="Imran" selected={false} onClick={onClick} />
+      </div>,
+    );
+    expect(screen.getByRole("radio", { name: "Ravi" })).toBeChecked();
+    fireEvent.click(screen.getByRole("radio", { name: "Imran" }));
+    expect(onClick).toHaveBeenCalledOnce();
+  });
+
   it("puts actions and the call button beside the row, never inside its link", () => {
     render(
       <ListRow

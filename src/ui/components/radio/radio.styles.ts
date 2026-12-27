@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, radius, space } from "../../tokens/tokens";
-import { colorTransition, focusRing, onHover, text } from "../../styles/mixins";
+import { color, desktop, radius, space } from "../../tokens/tokens";
+import { colorTransition, focusRing, onDesktop, onHover, text } from "../../styles/mixins";
 
 export const Wrapper = styled.label<{ $disabled: boolean }>`
   @layer ui {
@@ -59,6 +59,13 @@ export const Dot = styled.input<{ $size?: "sm" | "md" | "lg" }>`
       background-color: ${color.primaryForeground};
     }
   }
+
+  ${onDesktop(css`
+    border-width: 1.5px;
+    &:not(:checked) {
+      background-color: ${desktop.field};
+    }
+  `)}
 `;
 
 export const Group = styled.fieldset<{ $horizontal: boolean }>`

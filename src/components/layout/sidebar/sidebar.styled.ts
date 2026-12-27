@@ -1,355 +1,176 @@
 "use client";
 
+import Image from "next/image";
+import Link from "next/link";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
-import Link from "next/link";
+import { ButtonBase } from "@ui/components/buttonBase";
 import { Text } from "@ui/components/text";
-import { LockIcon } from "@ui/icons";
-import { Button } from "@ui/components/button";
-import Image from "next/image";
+import { customScrollbar, desktopText } from "@ui/styles/mixins";
+import { desktop, desktopType } from "@ui/tokens/tokens";
 
-export const Box2 = styled(Box)<{ $collapsedIsMobile?: boolean }>`
+/* Navy in light and dark. Never drawn on a phone, which has the bottom bar. */
+export const Root = styled(Box).attrs({ forwardedAs: "aside" })<{ $collapsed: boolean }>`
   position: relative;
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    width: 18rem;
-  `}
-  ${(p) => (p.$collapsedIsMobile) && css`
-    width: 68px;
-  `}
+  z-index: 40;
+  display: none;
+  width: ${({ $collapsed }) => ($collapsed ? "4.5rem" : "14.5rem")};
+  height: 100dvh;
   flex-shrink: 0;
-  border-right-style: var(--tw-border-style);
-  border-right-width: 1px;
-  border-color: var(--sidebar-border);
-  @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in oklab, var(--sidebar-border) 50%, transparent);
-  }
   background-color: var(--sidebar-background);
   color: var(--sidebar-text);
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    @media (width >= 48rem) {
-      width: 16rem;
-    }
-  `}
+  transition: width 200ms cubic-bezier(0.4, 0, 0.2, 1);
+  @media (width >= 48rem) {
+    display: block;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
 `;
 
-export const Stack = styled(Box)`
+/** A short window scrolls the menu, not the page. */
+export const Scroll = styled(Box)`
+  ${customScrollbar}
   display: flex;
   height: 100%;
-  max-height: 100vh;
-  width: 100%;
   flex-direction: column;
-`;
-
-export const Row = styled(Box)<{ $collapsedIsMobile?: boolean }>`
-  display: flex;
-  align-items: center;
-  ${(p) => (p.$collapsedIsMobile) && css`
-    justify-content: center;
-    padding-inline: 0rem;
-  `}
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    padding-inline: 1.25rem;
-  `}
-  padding-block: 0.75rem;
-`;
-
-export const SidebarLogoLink = styled(Link)`
-  display: flex;
-  width: 100%;
-  align-items: center;
-  justify-content: center;
-  gap: 0.75rem;
-`;
-
-export const Box3 = styled(Box)`
-  width: 100%;
-  flex: 1;
+  gap: 1rem;
+  overflow-x: hidden;
   overflow-y: auto;
-  padding-top: 0.5rem;
-  padding-bottom: 0.75rem;
+  padding: 1rem 0.75rem 1.5rem;
 `;
 
-export const Stack2 = styled(Box)<{ $collapsedIsMobile?: boolean }>`
-  display: flex;
-  width: 100%;
-  flex-direction: column;
-  gap: 0.25rem;
-  ${(p) => (p.$collapsedIsMobile) && css`
-    padding-inline: 0.5rem;
-  `}
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    padding-inline: 0.75rem;
-  `}
-`;
-
-export const Box5 = styled(Box)`
-  margin-block: 0.5rem;
-  height: 1px;
-  background-color: var(--sidebar-foreground);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--sidebar-foreground) 10%, transparent);
+const focus = css`
+  &:focus-visible {
+    outline: 2px solid var(--sidebar-foreground);
+    outline-offset: -2px;
   }
 `;
 
-export const Box6 = styled(Box)<{ $sectionIndex?: boolean }>`
-  ${(p) => (p.$sectionIndex) && css`
-    margin-top: 1rem;
-  `}
-  padding-inline: 0.75rem;
-  padding-bottom: 0.25rem;
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  --tw-font-weight: 500;
-  font-weight: 500;
-  color: var(--sidebar-foreground);
-  @supports (color: color-mix(in lab, red, red)) {
-    color: color-mix(in oklab, var(--sidebar-foreground) 50%, transparent);
-  }
-`;
-
-export const Row2 = styled(Link)<{ $collapsedIsMobile?: boolean; $isActive?: boolean }>`
+export const Brand = styled(Link)<{ $collapsed: boolean }>`
   display: flex;
-  width: 100%;
-  align-items: center;
-  ${(p) => (p.$collapsedIsMobile) && css`
-    justify-content: center;
-  `}
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    gap: 0.75rem;
-  `}
-  border-radius: var(--radius);
-  ${(p) => (p.$isActive) && css`
-    background-color: var(--sidebar-active);
-  `}
-  ${(p) => (p.$collapsedIsMobile) && css`
-    padding-inline: 0.5rem;
-  `}
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    padding-inline: 0.75rem;
-  `}
-  padding-block: 0.5rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  ${(p) => (!p.$isActive) && css`
-    --tw-font-weight: 500;
-    font-weight: 500;
-  `}
-  ${(p) => (p.$isActive) && css`
-    --tw-font-weight: 600;
-    font-weight: 600;
-  `}
-  color: var(--sidebar-foreground);
-  transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, --tw-gradient-from, --tw-gradient-via, --tw-gradient-to;
-  transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
-  transition-duration: var(--tw-duration, 150ms);
-  ${(p) => (!p.$isActive) && css`
-    &:hover {
-      @media (hover: hover) {
-        background-color: var(--sidebar-border);
-      }
-    }
-  `}
-`;
-
-export const Text2 = styled(Text)`
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-`;
-
-export const Row3 = styled(Box)<{ $collapsedIsMobile?: boolean }>`
-  display: flex;
-  width: 100%;
-  cursor: not-allowed;
-  align-items: center;
-  ${(p) => (p.$collapsedIsMobile) && css`
-    justify-content: center;
-  `}
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    gap: 0.75rem;
-  `}
-  border-radius: var(--radius);
-  ${(p) => (p.$collapsedIsMobile) && css`
-    padding-inline: 0.5rem;
-  `}
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    padding-inline: 0.75rem;
-  `}
-  padding-block: 0.5rem;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  --tw-font-weight: 500;
-  font-weight: 500;
-  color: var(--sidebar-foreground);
-  @supports (color: color-mix(in lab, red, red)) {
-    color: color-mix(in oklab, var(--sidebar-foreground) 40%, transparent);
-  }
-`;
-
-export const StyledLockIcon = styled(LockIcon)`
-  margin-left: auto;
+  height: 2.5rem;
   flex-shrink: 0;
-  opacity: 50%;
-`;
-
-export const Text3 = styled(Text)`
-  color: var(--muted-foreground);
-`;
-
-export const Box7 = styled(Box)`
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(0.5rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(0.5rem * calc(1 - var(--tw-space-y-reverse)));
-  }
-  border-top-style: var(--tw-border-style);
-  border-top-width: 1px;
-  border-color: var(--sidebar-border);
-  @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in oklab, var(--sidebar-border) 50%, transparent);
-  }
-  padding: 0.75rem;
-`;
-
-export const Row4 = styled(Box)`
-  margin-bottom: 0.5rem;
-  display: flex;
   align-items: center;
-  justify-content: space-between;
-  border-radius: var(--radius);
-  background-color: var(--sidebar-border);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--sidebar-border) 50%, transparent);
-  }
-  padding-inline: 0.75rem;
-  padding-block: 0.5rem;
+  justify-content: ${({ $collapsed }) => ($collapsed ? "center" : "flex-start")};
+  border-radius: ${desktop.radiusControl};
+  ${focus}
 `;
 
-export const Text4 = styled(Text)`
+export const Logo = styled(Image)`
+  width: 152px;
+  height: 32px;
+  margin-left: 0.5rem;
+  object-fit: contain;
+  object-position: left;
+`;
+
+export const LogoMark = styled(Image)`
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+`;
+
+export const Nav = styled(Box).attrs({ forwardedAs: "nav" })`
+  display: flex;
+  flex-direction: column;
+  gap: 1.125rem;
+`;
+
+export const Group = styled(Box)`
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+`;
+
+export const GroupName = styled(Text)`
+  padding: 0 0.75rem 0.25rem;
   font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  --tw-font-weight: 500;
-  font-weight: 500;
+  line-height: 1rem;
+  font-weight: 600;
+  white-space: nowrap;
   color: var(--sidebar-muted);
 `;
 
-export const Row5 = styled(Box)`
+export const GroupLine = styled(Box)`
+  height: 1px;
+  margin: 0 0.5rem 0.5rem;
+  background-color: var(--sidebar-line);
+`;
+
+export const ItemLink = styled(Link)<{ $collapsed: boolean; $active: boolean }>`
+  position: relative;
   display: flex;
+  /* A tooltip wraps the link when only icons show, so it can't stretch by itself. */
+  width: ${({ $collapsed }) => ($collapsed ? "3rem" : "100%")};
+  height: 2.25rem;
   align-items: center;
+  justify-content: ${({ $collapsed }) => ($collapsed ? "center" : "flex-start")};
   gap: 0.75rem;
-  border-radius: var(--radius);
-  background-color: var(--sidebar-border);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--sidebar-border) 30%, transparent);
+  padding: ${({ $collapsed }) => ($collapsed ? "0" : "0 0.75rem")};
+  border-radius: ${desktop.radiusControl};
+  ${desktopText(desktopType.body)}
+  font-weight: ${({ $active }) => ($active ? 600 : 500)};
+  color: ${({ $active }) => ($active ? "var(--sidebar-foreground)" : "var(--sidebar-text)")};
+  background-color: ${({ $active }) => ($active ? "var(--sidebar-active)" : "transparent")};
+  ${focus}
+  @media (hover: hover) {
+    &:hover {
+      ${({ $active }) => !$active && "background-color: var(--sidebar-border);"}
+    }
   }
-  padding: 0.5rem;
 `;
 
-export const Row6 = styled(Box)`
-  display: flex;
-  height: 2.5rem;
-  width: 2.5rem;
+export const ItemIcon = styled.svg`
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--sidebar-border);
-  background-color: var(--sidebar-border);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--sidebar-border) 50%, transparent);
-  }
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  --tw-font-weight: 600;
-  font-weight: 600;
-  color: var(--sidebar-text);
 `;
 
-export const Stack3 = styled(Box)`
-  display: flex;
+export const ItemName = styled(Text)`
   flex: 1;
-  flex-direction: column;
-  overflow: hidden;
-`;
-
-export const Text5 = styled(Text)`
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
   white-space: nowrap;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-  --tw-font-weight: 500;
-  font-weight: 500;
-  color: var(--sidebar-text);
 `;
 
-export const SidebarToggleBtn = styled(Button)`
+export const Count = styled(Text)<{ $collapsed: boolean }>`
+  min-width: 1.375rem;
+  padding: 0 0.375rem;
+  border-radius: 10px;
+  background-color: ${desktop.count};
+  color: ${desktop.countForeground};
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: 600;
+  text-align: center;
+  ${({ $collapsed }) =>
+    $collapsed &&
+    css`
+      position: absolute;
+      top: -6px;
+      right: -5px;
+    `}
+`;
+
+export const ToggleButton = styled(ButtonBase)`
   position: absolute;
-  top: 3.5rem;
-  right: 0rem;
-  z-index: 50;
+  top: 3.125rem;
+  right: -15px;
   display: flex;
-  height: 1.75rem;
-  width: 1.75rem;
-  --tw-translate-x: calc(1/2 * 100%);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  --tw-translate-y: calc(calc(1/2 * 100%) * -1);
-  translate: var(--tw-translate-x) var(--tw-translate-y);
-  cursor: pointer;
+  width: 30px;
+  height: 30px;
   align-items: center;
   justify-content: center;
-  border-radius: calc(infinity * 1px);
-  border-style: var(--tw-border-style);
-  border-width: 1px;
-  border-color: var(--sidebar-border);
+  border-radius: 15px;
   background-color: var(--sidebar-background);
-  padding: 0rem;
-  color: oklch(70.4% 0.04 256.788);
-  --tw-shadow: var(--shadow-sm);
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  --tw-ring-shadow: var(--tw-ring-inset,) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color, currentcolor);
-  box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
-  --tw-ring-color: var(--background);
-  transition-property: all;
-  transition-timing-function: var(--tw-ease, cubic-bezier(0.4, 0, 0.2, 1));
-  transition-duration: var(--tw-duration, 150ms);
-  &:hover {
-    @media (hover: hover) {
+  color: var(--sidebar-foreground);
+  box-shadow: 0 0 0 2px var(--background);
+  cursor: pointer;
+  &:focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  @media (hover: hover) {
+    &:hover {
       background-color: var(--sidebar-border);
     }
   }
-  &:hover {
-    @media (hover: hover) {
-      color: #fff;
-    }
-  }
-`;
-
-export const SidebarIcon = styled.svg`
-  flex-shrink: 0;
-  color: var(--sidebar-foreground);
-`;
-
-export const StyledBox2 = styled(Box2)`
-  transition: width 0.35s cubic-bezier(0.4, 0, 0.2, 1);
-`;
-
-export const StyledImage = styled(Image)<{ $collapsedIsMobile?: boolean }>`
-  display: block;
-  ${(p) => (p.$collapsedIsMobile) && css`
-    width: 44px;
-  `}
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    width: 180px;
-  `}
-  ${(p) => (p.$collapsedIsMobile) && css`
-    height: 44px;
-  `}
-  ${(p) => (!p.$collapsedIsMobile) && css`
-    height: 33px;
-  `}
-  object-fit: contain;
-  flex-shrink: 0;
 `;

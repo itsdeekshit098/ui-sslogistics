@@ -1,39 +1,31 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { Skeleton } from "@ui/components/skeleton";
 import { clearLookups } from "@/store/lookupsSlice";
 import { useAppDispatch } from "@/store/hooks";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { callApi } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { useLoadData } from "@/hooks/useLoadData";
 import { lazyModal } from "@/lib/lazyModal";
 import { Trash2Icon, SlidersIcon, PlusIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { Input } from "@ui/components/input";
 import { Badge } from "@ui/components/badge";
-import { Tabs, tabPanelProps } from "@ui/components/tabs";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@ui/components/select";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Card, CardDescription, CardHeader } from "@ui/components/card";
 import type { LookupOption } from "@/components/lookupSelect";
+import { LISTS } from "./listSettings.constants";
+import { ListSettingsDesktop } from "./listSettingsDesktop";
 import { Box2, Box3, Box4, Row, Row2, Row3, Row4, Row5, StyledButton, StyledCardContent, StyledList, Text2, LoadingRows } from "./listSettings.styled";
 
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
-// The lists exposed for management here. A category only needs adding to this
-// array to become editable — the table and the API are generic
-// (see sql/29_add_lookup_options.sql).
-const CATEGORIES = [
-  { key: "loan_type", label: "Loan Types" },
-  { key: "client_type", label: "Client Types" },
-  { key: "contact_role", label: "Contact Roles" },
-  { key: "payment_method", label: "Payment Methods" },
-  { key: "bank_name", label: "Bank Names" },
-];
-
 export function ListSettings() {
   const isMobile = useIsMobile();
-  const [activeCategory, setActiveCategory] = useState(CATEGORIES[0].key);
+  const [activeCategory, setActiveCategory] = useState(LISTS[0].key);
   // include_inactive so switched-off options remain manageable here, even
   // though the pickers elsewhere hide them.
   const optionList = useLoadData<{ data: LookupOption[] }>(
@@ -48,6 +40,23 @@ export function ListSettings() {
   const setOptions = (change: (list: LookupOption[]) => LookupOption[]) =>
     optionList.updateData((current) => ({ data: change(current?.data ?? []) }));
 
+  // Wide screens show how many choices every list has; the open list is counted
+  // from what is on screen, so it is right after an add or a delete.
+  const [loadedCounts, setLoadedCounts] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (isMobile) return;
+    let left = false;
+    for (const { key } of LISTS) {
+      void callApi<{ data: LookupOption[] }>(`/api/lookups?category=${encodeURIComponent(key)}&include_inactive=true`).then((result) => {
+        if (!left && result.ok) setLoadedCounts((counts) => ({ ...counts, [key]: result.data.data.length }));
+      });
+    }
+    return () => {
+      left = true;
+    };
+  }, [isMobile]);
+
+  const saved = useSavedToast();
   const [newLabel, setNewLabel] = useState("");
   const [adding, setAdding] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -73,6 +82,7 @@ export function ListSettings() {
       // Dropdowns using this list load it again.
       dispatch(clearLookups(activeCategory));
       setNewLabel("");
+      saved("Option added");
     } else {
       setError(result.error);
     }
@@ -90,6 +100,7 @@ export function ListSettings() {
     if (result.ok) {
       const updated = result.data.option;
       setOptions((prev) => prev.map((o) => (o.id === option.id ? updated : o)));
+      saved(updated.is_active ? "Option shown in lists" : "Option hidden from lists");
       // Dropdowns using this list load it again.
       dispatch(clearLookups(activeCategory));
     } else {
@@ -112,10 +123,67 @@ export function ListSettings() {
       return;
     }
     setOptions((prev) => prev.filter((o) => o.id !== deleteTarget.id));
+    saved("Option deleted");
     // Dropdowns using this list load it again.
     dispatch(clearLookups(activeCategory));
     setDeleteTarget(null);
   };
+
+  const deleteModal = (
+    <ConfirmModal
+      isOpen={!!deleteTarget}
+      onClose={() => {
+        setDeleteTarget(null);
+        setDeleteError(null);
+      }}
+      onConfirm={handleDelete}
+      title="Delete Option"
+      description={`Delete "${deleteTarget?.label}"? Records already using it keep their value, but it won't be offered again.`}
+      confirmText="Delete"
+      isLoading={deleteLoading}
+      error={deleteError}
+      phone={
+        deleteTarget && {
+          ...deleteWords("option", {
+            name: deleteTarget.label,
+            text: "Records that already use it keep it. It is not offered again.",
+          }),
+          icon: <SlidersIcon size={20} />,
+        }
+      }
+    />
+  );
+
+  if (!isMobile) {
+    const openList = (key: string) => {
+      if (optionList.data) setLoadedCounts((counts) => ({ ...counts, [activeCategory]: options.length }));
+      setActiveCategory(key);
+      setNewLabel("");
+      setError(null);
+    };
+    return (
+      <>
+        <ListSettingsDesktop
+          active={activeCategory}
+          onActive={openList}
+          counts={optionList.data ? { ...loadedCounts, [activeCategory]: options.length } : loadedCounts}
+          options={options}
+          loading={loading}
+          loadError={optionList.error}
+          onRetry={optionList.reload}
+          error={actionError}
+          newLabel={newLabel}
+          onNewLabel={setNewLabel}
+          adding={adding}
+          onAdd={() => void handleAdd()}
+          busyId={busyId}
+          onToggle={(option) => void handleToggleActive(option)}
+          onDelete={setDeleteTarget}
+        />
+        {deleteModal}
+      </>
+    );
+  }
 
   return (
     <Card>
@@ -134,30 +202,20 @@ export function ListSettings() {
 
       <StyledCardContent>
         {/* Five lists don't fit a phone's width as tabs: there it is a picker. */}
-        {isMobile ? (
           <Select value={activeCategory} onValueChange={setActiveCategory}>
             <SelectTrigger aria-label="List" data-testid="lists-picker">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {CATEGORIES.map((c) => (
+              {LISTS.map((c) => (
                 <SelectItem key={c.key} value={c.key}>
                   {c.label}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
-        ) : (
-          <Tabs
-            idPrefix="lists"
-            items={CATEGORIES}
-            value={activeCategory}
-            onValueChange={setActiveCategory}
-          />
-        )}
 
         <Box2
-          {...(isMobile ? {} : tabPanelProps(activeCategory, "lists"))}
         >
           <Row2>
             <Input
@@ -240,19 +298,7 @@ export function ListSettings() {
         </Box2>
       </StyledCardContent>
 
-      <ConfirmModal
-        isOpen={!!deleteTarget}
-        onClose={() => {
-          setDeleteTarget(null);
-          setDeleteError(null);
-        }}
-        onConfirm={handleDelete}
-        title="Delete Option"
-        description={`Delete "${deleteTarget?.label}"? Records already using it keep their value, but it won't be offered again.`}
-        confirmText="Delete"
-        isLoading={deleteLoading}
-        error={deleteError}
-      />
+      {deleteModal}
     </Card>
   );
 }

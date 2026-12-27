@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { useOptionalToast } from "@ui/components/toast";
 import { SaveIcon } from "@ui/icons";
 import React, { useCallback, useState } from "react";
@@ -21,6 +22,7 @@ const CreateVehicleForm: React.FC<{
   onClose: () => void;
   onSuccess: () => void | Promise<void>;
 }> = ({ onClose, onSuccess }) => {
+  const isMobile = useIsMobile();
   const { toast } = useOptionalToast();
   const { formData, errors, submitError, loading, handleChange, handleSelectChange, handleVehicleTypeChange, handleOwnerTypeChange, handleNumberChange, handleSubmit } =
     useVehicleForm({
@@ -47,9 +49,9 @@ const CreateVehicleForm: React.FC<{
   return (
     <>
       <ModalHeader>
-        <ModalTitle>Add New Vehicle</ModalTitle>
+        <ModalTitle>{isMobile ? "Add New Vehicle" : "Add a vehicle"}</ModalTitle>
         <StyledModalDescription>
-          Register a new vehicle to the fleet.
+          {isMobile ? "Register a new vehicle to the fleet." : "You can add its papers and photos after saving."}
         </StyledModalDescription>
       </ModalHeader>
       <ModalBody>
@@ -83,17 +85,17 @@ const CreateVehicleForm: React.FC<{
           onSuccess={handleOwnerAdded}
         />
 
-        <Box4>
+        {isMobile && <Box4>
           After saving, add the RC, FC, insurance and other documents with
           &quot;Manage Docs&quot; in the vehicle list.
-        </Box4>
+        </Box4>}
       </Box2>
       </ModalBody>
       {/* Pinned below the scrolling fields, like every other form — on a
           phone the buttons were at the very bottom of a long scroll. */}
       <ModalFooter
         secondaryAction={{ label: "Cancel", "data-testid": "components-createVehicleModal-createVehicleModal-button-1" }}
-        primaryAction={{ label: loading ? "Saving..." : "Save Vehicle", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, "data-testid": "components-createVehicleModal-createVehicleModal-button-2" }}
+        primaryAction={{ label: loading ? isMobile ? "Saving..." : "Saving…" : isMobile ? "Save Vehicle" : "Save vehicle", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading, "data-testid": "components-createVehicleModal-createVehicleModal-button-2" }}
       />
     </>
   );

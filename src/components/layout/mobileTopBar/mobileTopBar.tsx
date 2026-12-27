@@ -3,7 +3,9 @@
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeftIcon } from "@ui/icons";
 import { PHONE_BAR_ACTIONS_ID } from "@ui/components/floatingActionButton";
-import { BOTTOM_NAV_ITEMS } from "../mobileBottomNav/mobileBottomNav.constants";
+import { useAuth } from "@/context/AuthContext";
+import type { UserRole } from "@/lib/routePermissions";
+import { bottomNavItems } from "../mobileBottomNav/mobileBottomNav.constants";
 import { matchNavItem, phoneName } from "../navConfig";
 import type { MobileTopBarProps } from "./mobileTopBar.types";
 import { Actions, BackButton, Bar, BarHeading, BarSub, BarTitles, Title } from "./mobileTopBar.styled";
@@ -14,11 +16,9 @@ const PHONE_ONLY_PAGES: Record<string, string> = {
   "/admin/notifications": "Notifications",
 };
 
-const TAB_HREFS = new Set<string>(BOTTOM_NAV_ITEMS.map((item) => item.href));
-
 /**
  * Phone top bar, three shapes (v2 design):
- * - a bottom-bar tab (Trips, Attendance): a large title, the page's main
+ * - a bottom-bar tab of the role (Trips, Attendance; Diesel for a driver): a large title, the page's main
  *   action as a solid pill and any icon button as a white circle before it;
  * - a module opened from More (Vehicles, Loans, …): a back chevron, an 18px
  *   title (and a quiet line under it), the main action as a soft "+ Add" pill;
@@ -29,11 +29,12 @@ export function MobileTopBar({ className, path, pending = false }: MobileTopBarP
   const currentPath = usePathname();
   const pathname = path ?? currentPath;
   const router = useRouter();
+  const { userRole } = useAuth();
   const match = matchNavItem(pathname);
   const extra = PHONE_ONLY_PAGES[pathname];
   const name = extra ?? (match ? phoneName(match.item) : "Home");
   const isRecord = !extra && !!match?.isDetail;
-  const isTab = !extra && !isRecord && TAB_HREFS.has(match?.item.href ?? "/admin");
+  const isTab = !extra && !isRecord && bottomNavItems(userRole as UserRole | null).some((item) => item.href === (match?.item.href ?? "/admin"));
   const shape = isTab ? "tab" : isRecord ? "record" : "module";
   const title = extra ?? match?.item.phoneTitle ?? name;
   const sub = !extra && !isRecord ? match?.item.phoneSub : undefined;

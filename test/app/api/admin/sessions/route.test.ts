@@ -14,7 +14,7 @@ vi.mock("@/lib/supabase", () => ({
   },
 }));
 
-import { requireSuperAdminAuth } from "@test/authMock";
+import { getCurrentSessionId, requireSuperAdminAuth } from "@test/authMock";
 import { logActivity } from "@test/activityLogMock";
 import { SUPERADMIN_USER, forbiddenError } from "@test/fixtures";
 
@@ -92,6 +92,23 @@ describe("GET /api/admin/sessions", () => {
 
     expect(res.status).toBe(200);
     expect(body.data.users[0].sessions[0].device).toBe("iPhone");
+  });
+
+  it("searches everyone by name or email, pages the matches, and says which session is this one", async () => {
+    requireSuperAdminAuth.mockResolvedValue(SUPERADMIN_USER);
+    getCurrentSessionId.mockResolvedValueOnce("s9");
+    const person = (id: string, email: string, display_name?: string) => ({ id, email, user_metadata: { display_name }, app_metadata: {}, created_at: "2026-01-01" });
+    const first = Array.from({ length: 200 }, (_, i) => person(`a${i}`, `other${i}@test.com`));
+    listUsers.mockResolvedValueOnce({ data: { users: first }, error: null });
+    listUsers.mockResolvedValueOnce({ data: { users: [person("k", "k@test.com", "Kiran Kumar"), person("m", "KIRAN2@test.com")] }, error: null });
+    rpc.mockResolvedValue({ data: [], error: null });
+    const { GET } = await importRoute();
+
+    const body = await (await GET(new NextRequest(`${URL}?search=kiran&page=2&perPage=1`))).json();
+
+    expect(body.data.total).toBe(2);
+    expect(body.data.users.map((u: { id: string }) => u.id)).toEqual(["m"]);
+    expect(body.data.currentSessionId).toBe("s9");
   });
 
   it("gracefully degrades to an empty session list when the RPC hasn't been created yet", async () => {

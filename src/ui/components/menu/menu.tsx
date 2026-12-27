@@ -14,7 +14,7 @@ import type { MenuItem, MenuProps } from "./menu.types";
  * disabled ones), Home/End jump, Enter/Space choose, Escape closes and returns
  * focus to the button, Tab closes.
  */
-export function Menu({ trigger, items, label, placement = "bottom-end" }: MenuProps) {
+export function Menu({ trigger, items, label, description, placement = "bottom-end" }: MenuProps) {
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const isMobile = useIsMobile();
@@ -78,14 +78,15 @@ export function Menu({ trigger, items, label, placement = "bottom-end" }: MenuPr
           <Item
             type="button"
             role="menuitem"
+            data-testid={item["data-testid"]}
             disabled={item.disabled}
             $danger={item.tone === "danger"}
             onClick={() => choose(item)}
           >
             {item.icon && <IconSlot aria-hidden="true">{item.icon}</IconSlot>}
             <Label>
-              {item.label}
-              {item.disabled && item.disabledReason && <Reason>{item.disabledReason}</Reason>}
+              <span data-part="name">{item.label}</span>
+              {item.disabled && item.disabledReason ? <Reason>{item.disabledReason}</Reason> : item.description && <Reason>{item.description}</Reason>}
             </Label>
           </Item>
         </Fragment>
@@ -108,7 +109,7 @@ export function Menu({ trigger, items, label, placement = "bottom-end" }: MenuPr
         "aria-expanded": open,
       })}
       {isMobile ? (
-        <BottomSheet open={open} onClose={() => setOpen(false)} title={label}>
+        <BottomSheet open={open} onClose={() => setOpen(false)} title={label} description={description}>
           {list}
         </BottomSheet>
       ) : (

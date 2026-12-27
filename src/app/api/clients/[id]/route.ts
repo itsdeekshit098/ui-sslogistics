@@ -1,6 +1,7 @@
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { parseId } from "../../loans/loans.utils";
 import { supabaseAdmin } from "@/lib/supabase";
+import { deleteBlock } from "../clientDelete.utils";
 import { apiError, apiSuccess, handleApiError, serverError } from "@/lib/apiResponse";
 
 // One client's profile: who they are, what they owe, who to call, and what runs
@@ -35,6 +36,7 @@ export async function GET(
       { data: balance },
       { data: contacts, error: contactsErr },
       { data: deployments, error: deploymentsErr },
+      { count: entryCount, error: entriesErr },
     ] = await Promise.all([
       supabaseAdmin
         .from("client_balances")
@@ -54,10 +56,32 @@ export async function GET(
         .eq("client_id", id)
         .order("is_active", { ascending: false })
         .order("vehicle_type", { ascending: true }),
+      // Undone pairs count too: they are history a delete would erase.
+      supabaseAdmin
+        .from("client_ledger_entries")
+        .select("id", { count: "exact", head: true })
+        .eq("client_id", id),
     ]);
+
+    // Bills still standing: an undone one leaves the count, as it leaves the balance.
+    const [{ data: bills }, { data: undone }] = await Promise.all([
+      supabaseAdmin
+        .from("client_ledger_entries")
+        .select("id")
+        .eq("client_id", id)
+        .eq("entry_type", "BILL")
+        .is("reverses_entry_id", null),
+      supabaseAdmin
+        .from("client_ledger_entries")
+        .select("reverses_entry_id")
+        .eq("client_id", id)
+        .not("reverses_entry_id", "is", null),
+    ]);
+    const undoneIds = new Set((undone ?? []).map((row) => row.reverses_entry_id as number));
 
     if (contactsErr) return serverError(contactsErr);
     if (deploymentsErr) return serverError(deploymentsErr);
+    if (entriesErr) return serverError(entriesErr);
 
     // Fleet mix rolls linked vehicles and declared buckets into one count per
     // type, which is how the user thinks about it ("4 buses, 2 containers").
@@ -74,6 +98,12 @@ export async function GET(
       contacts: contacts ?? [],
       deployments: deployments ?? [],
       fleet_mix: fleetMix,
+      bill_count: (bills ?? []).filter((row) => !undoneIds.has(row.id as number)).length,
+      delete_block: deleteBlock({
+        entries: entryCount ?? 0,
+        contacts: contacts?.length ?? 0,
+        vehicles: deployments?.length ?? 0,
+      }),
     });
   } catch (err: unknown) {
     return handleApiError(err);

@@ -1,10 +1,12 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { useLoadData } from "@/hooks/useLoadData";
 import { ErrorState } from "@ui/patterns/errorState";
 import { Alert } from "@ui/components/alert";
 import { useRef, useState } from "react";
 import { callApi } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { saveBlob } from "@/lib/saveFile";
 import JSZip from "jszip";
 import { Button } from "@ui/components/button";
@@ -12,11 +14,11 @@ import { Spinner } from "@ui/components/spinner";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { Modal } from "@ui/components/modal";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { prepareUpload } from "@/lib/prepareUpload";
+import { SHRINK_OVER_BYTES, prepareUpload } from "@/lib/prepareUpload";
 import { useFileDownload } from "@/hooks/useFileDownload";
 import { PhoneViewerHead } from "@/components/phoneViewerHead";
 import { StyledFileInput as ChoiceInput, UploadChoice, UploadChoices } from "@/components/documentModal/documentModal.styled";
-import { UploadCloudIcon, CameraIcon, EyeIcon, DownloadIcon, Trash2Icon, FileTextIcon, CheckIcon, XIcon } from "@ui/icons";
+import { UploadCloudIcon, CameraIcon, EyeIcon, DownloadIcon, Trash2Icon, FileTextIcon, CheckIcon, PlusIcon, XIcon } from "@ui/icons";
 import {
   formatFileSize,
   isImageMime,
@@ -24,7 +26,7 @@ import {
   type AttachmentsPanelProps,
 } from "./attachmentsPanel.types";
 import { Paragraph } from "@ui/components/text";
-import { Box3, Box4, Box5, Grid, Paragraph2, Paragraph3, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAnchor, StyledButton, StyledEmptyState, StyledFileInput, StyledFileTextIcon, StyledImage, Text2, Text3, Text4, Text5, StyledModalContent, StyledFrame2, StyledImage22, Hint } from "./attachmentsPanel.styled";
+import { Box3, Box4, Box5, Grid, Paragraph2, Paragraph3, Pressable, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, StyledAnchor, StyledButton, StyledEmptyState, StyledFileInput, StyledFileTextIcon, StyledImage, Text2, Text3, Text4, Text5, StyledModalContent, StyledFrame2, StyledImage22, Hint, AddPaper, AddPaperText, PlaceInput, PlaceName, PlaceTile } from "./attachmentsPanel.styled";
 
 const VIEW_URL = (id: number, download = false) =>
   `/api/attachments/view?id=${id}${download ? "&download=true" : ""}`;
@@ -35,10 +37,13 @@ export function AttachmentsPanel({
   canManage,
   accept,
   layout,
+  places,
+  adding,
 }: AttachmentsPanelProps) {
   const isMobile = useIsMobile();
   const files = useFileDownload();
   const [error, setError] = useState<string | null>(null);
+  const saved = useSavedToast();
   const [uploading, setUploading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<Attachment | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -70,7 +75,7 @@ export function AttachmentsPanel({
     setPreviewError(false);
   }
 
-  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleUpload = async (e: React.ChangeEvent<HTMLInputElement>, caption?: string) => {
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
@@ -80,6 +85,11 @@ export function AttachmentsPanel({
     let failure: string | null = null;
     for (const picked of Array.from(files)) {
       const file = await prepareUpload(picked);
+      // The host refuses anything bigger, so it is said before the upload starts.
+      if (!isMobile && file.size > SHRINK_OVER_BYTES) {
+        failure = `“${file.name}” is ${formatFileSize(file.size)}. A PDF can be up to 4 MB. Save it smaller, or add a photo of the paper.`;
+        break;
+      }
       if (file.size > 10 * 1024 * 1024) {
         failure = `"${file.name}" exceeds the 10 MB limit`;
         break;
@@ -88,6 +98,7 @@ export function AttachmentsPanel({
       formData.append("file", file);
       formData.append("owner_type", ownerType);
       formData.append("owner_id", String(ownerId));
+      if (caption) formData.append("caption", caption);
 
       const result = await callApi("/api/attachments", {
         method: "POST",
@@ -100,7 +111,10 @@ export function AttachmentsPanel({
       }
     }
     if (failure) setError(failure);
-    else reload();
+    else {
+      saved("File added");
+      reload();
+    }
     setUploading(false);
     // So that picking the same file again still counts as a change.
     e.target.value = "";
@@ -167,11 +181,22 @@ export function AttachmentsPanel({
     if (result.ok) {
       list.updateData((data) => data && { ...data, data: data.data.filter((a) => a.id !== deleteTarget.id) });
       setDeleteTarget(null);
+      saved("File deleted");
     } else {
       setError(result.error);
     }
     setDeleting(false);
   };
+
+  // The last place ("Other") can always take one more; the rest are asked for once.
+  const placesLeft = !isMobile && canManage && places ? places.filter((name, i) => i === places.length - 1 || !attachments.some((a) => a.caption === name)) : [];
+  const placeTiles = placesLeft.map((name) => (
+    <PlaceTile key={name} $busy={uploading}>
+      <PlaceInput accept={picks} aria-label={`Add a photo: ${name}`} onChange={(e) => void handleUpload(e, name)} disabled={uploading} />
+      <PlusIcon size={16} />
+      {name}
+    </PlaceTile>
+  ));
 
   return (
     <Stack>
@@ -189,7 +214,7 @@ export function AttachmentsPanel({
                 accept="image/*"
                 capture="environment"
                 aria-label="Take a photo"
-                onChange={handleUpload}
+                onChange={(e) => void handleUpload(e)}
                 disabled={uploading}
               />
               <CameraIcon size={20} />
@@ -200,7 +225,7 @@ export function AttachmentsPanel({
                 accept={picks}
                 multiple
                 aria-label="Choose files"
-                onChange={handleUpload}
+                onChange={(e) => void handleUpload(e)}
                 disabled={uploading}
               />
               <FileTextIcon size={20} />
@@ -211,9 +236,17 @@ export function AttachmentsPanel({
         </>
       )}
 
-      {!phoneChoices && (canManage || (layout === "grid" && attachments.length > 0)) && (
+      {adding && !isMobile && canManage && !loading && !loadError && (
+        <AddPaper $busy={uploading}>
+          <PlaceInput accept={picks} multiple aria-label={attachments.length === 0 ? adding.first : adding.another} onChange={(e) => void handleUpload(e)} disabled={uploading} />
+          {uploading ? "Uploading…" : attachments.length === 0 ? adding.first : adding.another}
+          <AddPaperText>{adding.text} PDF up to 4 MB, or a photo.</AddPaperText>
+        </AddPaper>
+      )}
+
+      {!phoneChoices && !(adding && !isMobile) && (canManage || (layout === "grid" && attachments.length > 0)) && (
         <Row>
-          {canManage && (
+          {canManage && placeTiles.length === 0 && (
             <Box3
               $attachmentsLoading={Boolean(layout === "grid" && attachments.length === 0 && !loading)}
             >
@@ -221,7 +254,7 @@ export function AttachmentsPanel({
                 ref={fileInputRef}
                 accept={picks}
                 multiple
-                onChange={handleUpload}
+                onChange={(e) => void handleUpload(e)}
                 disabled={uploading}
               />
               <Button
@@ -285,8 +318,8 @@ export function AttachmentsPanel({
         </Row3>
       ) : loadError ? (
         <ErrorState title="Couldn't load files" description={loadError} onRetry={reload} />
-      ) : attachments.length === 0 ? (
-        phoneChoices ? null : <StyledEmptyState
+      ) : attachments.length === 0 && placeTiles.length === 0 ? (
+        phoneChoices || (adding && !isMobile && canManage) ? null : <StyledEmptyState
           icon={layout === "grid" ? UploadCloudIcon : FileTextIcon}
           title={layout === "grid" ? "Add your first photo" : "Nothing uploaded yet"}
           description={
@@ -369,9 +402,11 @@ export function AttachmentsPanel({
                   </Row7>
                 )}
               </Row5>
+              {!isMobile && a.caption && <PlaceName>{a.caption}</PlaceName>}
             </Box4>
             );
           })}
+          {!selectMode && placeTiles}
         </Grid>
       ) : (
         <Stack3>
@@ -426,6 +461,17 @@ export function AttachmentsPanel({
         description={`Remove "${deleteTarget?.file_name}"? This cannot be undone.`}
         confirmText="Delete"
         isLoading={deleting}
+        error={isMobile ? error : null}
+        phone={
+          deleteTarget && {
+            ...deleteWords("file", {
+              name: deleteTarget.file_name,
+              lines: [formatFileSize(deleteTarget.size_bytes)],
+              text: "The file is removed for everyone.",
+            }),
+            icon: <FileTextIcon size={20} />,
+          }
+        }
       />
 
       {preview && (

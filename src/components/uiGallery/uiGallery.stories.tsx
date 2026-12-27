@@ -73,6 +73,7 @@ import {
 import { todayInIndia } from "@/lib/dateOnly";
 import type { Args, Story } from "./uiGallery.types";
 import { jsx, TONES } from "./uiGallery.utils";
+import { DESKTOP_STORIES, FOUNDATION_STORIES } from "./uiGallery.desktopStories";
 import { PHONE_STORIES } from "./uiGallery.phoneStories";
 import { Box2, Box3, Box5, Box6, Grid, Grid2, Paragraph2, Paragraph3, Row10, Row11, Row2, Row3, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, Stack7, StyledCard, StyledCard2, StyledInput, StyledMoneyInput, StyledNumberInput, StyledPanel, StyledSelectTrigger, StyledStatStrip, StyledTextarea, Text10, Text2, Text3, Text4, Text5, Text6, Text7, Text8, Text9, TypeSample, StyledBox4, StyledBox42, StyledRow4, StyledRow5, StyledStack6 } from "./uiGallery.stories.styled";
 
@@ -90,6 +91,7 @@ const BADGE_VARIANTS: readonly BadgeVariant[] = [
   "warning-subtle",
   "destructive-subtle",
   "info-subtle",
+  "neutral-subtle",
 ];
 const SPINNER_SIZES: readonly SpinnerSize[] = ["xs", "sm", "md", "lg", "xl"];
 
@@ -917,7 +919,7 @@ const numberPlate: Story = {
   id: "number-plate",
   name: "Number plate",
   group: "Data display",
-  description: "A vehicle number drawn as its yellow plate, so a vehicle is recognised at a glance in a list. It never wraps or shortens.",
+  description: "A vehicle number drawn as its yellow plate, so a vehicle is recognised at a glance in a list. It never wraps or shortens. In a sentence or a table use `plateText` from `@ui/utils/spacedPlate`, which spaces the number the same way.",
   controls: {
     children: { type: "text", default: "TN 09 AB 1234" },
     size: { type: "select", options: ["sm", "lg"], default: "sm" },
@@ -1145,6 +1147,7 @@ const confirmControls = {
     default: "This can't be undone. Its documents are removed too.",
   },
   confirmText: { type: "text", default: "Delete" },
+  facts: { type: "boolean", default: true },
   isLoading: { type: "boolean", default: false },
 } as const;
 
@@ -1168,15 +1171,16 @@ const confirmModal: Story = {
           title={String(args.title)}
           description={String(args.description)}
           confirmText={String(args.confirmText)}
+          facts={args.facts ? [{ label: "Vehicle", value: "TS 09 UD 0456" }, { label: "Papers", value: "6 files" }] : undefined}
           isLoading={Boolean(args.isLoading)}
         />
       </>
     );
   },
-  code: (args) =>
+  code: ({ facts, ...args }) =>
     jsx("ConfirmModal", args, confirmControls, {
       always: ["title", "description"],
-      extra: ["isOpen={open}", "onClose={close}", "onConfirm={remove}"],
+      extra: ["isOpen={open}", "onClose={close}", "onConfirm={remove}", ...(facts ? ['facts={[{ label: "Vehicle", value: plate }]}'] : [])],
     }),
 };
 
@@ -2216,6 +2220,7 @@ const periodStepper: Story = {
 export const STORIES: Story[] = [
   colors,
   typography,
+  ...FOUNDATION_STORIES,
   button,
   menu,
   tooltip,
@@ -2266,6 +2271,7 @@ export const STORIES: Story[] = [
   passwordInput,
   filterButton,
   periodStepper,
+  ...DESKTOP_STORIES,
   ...PHONE_STORIES,
 ];
 

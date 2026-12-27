@@ -75,6 +75,12 @@ export interface ClientSummary {
   totalOutstanding: number;
   totalAdvance: number;
   clientsWithDues: number;
+  /** Owed by clients who have not paid for over 30 days, and who they are, the largest first. */
+  lateAmount?: number;
+  lateClients?: string[];
+  /** Paid this month so far, and by whom. */
+  receivedThisMonth?: number;
+  receivedFrom?: string[];
 }
 
 export interface LedgerEntry {

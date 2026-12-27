@@ -1,5 +1,6 @@
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 import { color, phone, phoneType, shadow } from "../../tokens/tokens";
+import { media } from "../../tokens/media";
 import { phoneText, playOnce } from "../../styles/mixins";
 import { enterFrom } from "../../tokens/keyframes";
 
@@ -72,6 +73,18 @@ export const Buttons = styled.div<{ $fill?: boolean }>`
     gap: ${phone.gapSm};
 
     ${(p) => (p.$fill ? "& > * { flex: 1 1 0; min-width: 0; }" : "")}
+
+    /* The narrowest phones: each button takes the room its words need. */
+    ${(p) =>
+      p.$fill &&
+      css`
+        ${media.smallPhone} {
+          & > * {
+            flex: 1 1 auto;
+            padding-inline: 0.5rem;
+          }
+        }
+      `}
   }
 `;
 

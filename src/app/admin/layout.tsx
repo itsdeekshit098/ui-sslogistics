@@ -1,23 +1,26 @@
 "use client";
 import { ToastProvider } from "@ui/components/toast";
-import { SignOutButton } from "@/components/signOutButton";
+import { useMenuOpen } from "@/hooks/useMenuOpen";
 import { useIdleTimeout } from "@/hooks/useIdleTimeout";
 import { usePendingNavigation } from "@/hooks/usePendingNavigation";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { RouteAccent } from "@/components/layout/routeAccent";
+import { DesktopHeader, SearchReload, type HeaderSearch } from "@/components/layout/desktopHeader";
+import { Sidebar } from "@/components/layout/sidebar";
 import { MobileDrawer, MobileDrawerContext } from "@/components/layout/mobileDrawer";
 import { MobileBottomNav } from "@/components/layout/mobileBottomNav";
 import { HomeSummaryProvider } from "@/hooks/useHomeSummary";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AccessGate } from "@/components/noAccess";
 import { callApi } from "@/lib/callApi";
+import { PushKeeper } from "@/components/pushNotifications";
+import { signInHref } from "@/lib/returnPath";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
-import { ThemeToggle } from "@/components/themeToggle";
-import { NotificationBell } from "@/components/notificationBell";
 import { StoreProvider } from "@/components/storeProvider";
 import { Spinner } from "@ui/components/spinner";
-import { AdminBoot, AdminLayout2, AdminMain, PendingPage, Box2, Box3, Box4, Box5, Box6, Box7, Row, Row2, Stack, Stack2, StyledMobileTopBar, StyledSidebar, Text2, Text3 } from "./layout.styled";
+import { AdminBoot, AdminLayout2, AdminMain, PendingPage, Stack, StyledMobileTopBar } from "./layout.styled";
 
 /** 15 minutes idle → silent auto-logout */
 const IDLE_MS = 15 * 60 * 1000;
@@ -28,11 +31,13 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  // Starts as the icon rail; stays as the user leaves it until the next load.
-  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(true);
+  // Open with names at first, then however this computer last left it.
+  const [isMenuOpen, toggleMenu] = useMenuOpen();
+  // The last search asked for from the top bar, so a list already open starts again with it.
+  const [search, setSearch] = useState<HeaderSearch | null>(null);
   const pathname = usePathname();
   const router = useRouter();
-  const { user, loading, refreshSession } = useAuth();
+  const { user, userRole, loading, refreshSession } = useAuth();
   // Phone chrome is mounted only on phones (not just CSS-hidden), so desktop
   // has no hidden duplicate title, nav links or menu in the DOM.
   const isMobile = useIsMobile();
@@ -51,37 +56,9 @@ export default function AdminLayout({
   // as "signed in on another device".
   useEffect(() => {
     if (!loading && !user && !idleTimeoutTriggeredRef.current) {
-      router.replace("/login?reason=session_expired");
+      router.replace(signInHref("session_expired", window.location.pathname + window.location.search));
     }
   }, [loading, user, router]);
-
-  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
-  const userMenuTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  const handleUserMenuEnter = () => {
-    if (userMenuTimeoutRef.current) {
-      clearTimeout(userMenuTimeoutRef.current);
-    }
-    setIsUserMenuOpen(true);
-  };
-
-  const handleUserMenuLeave = () => {
-    userMenuTimeoutRef.current = setTimeout(() => {
-      setIsUserMenuOpen(false);
-    }, 150);
-  };
-
-  // Close user menu on Escape key press
-  useEffect(() => {
-    if (!isUserMenuOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setIsUserMenuOpen(false);
-      }
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isUserMenuOpen]);
 
   const openMobileMenu = useCallback(() => setIsMobileMenuOpen(true), []);
   const closeMobileMenu = useCallback(() => setIsMobileMenuOpen(false), []);
@@ -95,10 +72,11 @@ export default function AdminLayout({
   // ── Idle Timeout — silent logout after 15 min ─────────
   const handleIdleTimeout = useCallback(async () => {
     idleTimeoutTriggeredRef.current = true;
+    const from = window.location.pathname + window.location.search;
     // Best-effort sign out: the user is sent to the login page either way.
     await callApi("/api/auth/signout", { method: "POST" });
     await refreshSession();
-    router.push("/login?reason=idle_timeout");
+    router.push(signInHref("idle_timeout", from));
     router.refresh();
   }, [router, refreshSession]);
 
@@ -140,15 +118,13 @@ export default function AdminLayout({
   }
 
   return (
+    <AccessGate role={userRole ?? null} enabled={!isMobile}>
     <StoreProvider>
     <ToastProvider>
-    <HomeSummaryProvider enabled={isMobile && !!user} path={pathname ?? ""}>
+    <HomeSummaryProvider enabled={!!user} path={pathname ?? ""}>
+    <PushKeeper />
     <Stack>
-        {/* Desktop Sidebar */}
-        <StyledSidebar
-          collapsed={isSidebarCollapsed}
-          onToggleCollapse={() => setIsSidebarCollapsed((prev) => !prev)}
-        />
+        {!isMobile && <Sidebar collapsed={!isMenuOpen} onToggleCollapse={toggleMenu} />}
 
         <AdminLayout2
           data-testid="admin-layout"
@@ -159,47 +135,7 @@ export default function AdminLayout({
             <StyledMobileTopBar path={shownPath} pending={pendingPath !== null} />
           )}
 
-          {/* Desktop Header */}
-          <Row forwardedAs="header">
-            <NotificationBell />
-            <ThemeToggle />
-            <Box2 />
-            <Box3
-              onMouseEnter={handleUserMenuEnter}
-              onMouseLeave={handleUserMenuLeave}
-            >
-              <Row2
-                variant="outline"
-                type="button"
-                onClick={() => setIsUserMenuOpen((prev) => !prev)}
-                aria-expanded={isUserMenuOpen}
-                aria-haspopup="true"
-                aria-label="User Account Menu"
-              >
-                {(user?.displayName || user?.email)?.charAt(0).toUpperCase() || "U"}
-              </Row2>
-
-              {isUserMenuOpen && (
-                <Box4>
-                  {/* Custom Beak Arrow pointing to user icon */}
-                  <Box5 />
-
-                  <Stack2>
-                    <Box6>
-                      <Text2>
-                        Account
-                      </Text2>
-                      <Text3>
-                        {user?.displayName || user?.email || "User"}
-                      </Text3>
-                    </Box6>
-                    <Box7></Box7>
-                    <SignOutButton variant="mobile" />
-                  </Stack2>
-                </Box4>
-              )}
-            </Box3>
-          </Row>
+          {!isMobile && <DesktopHeader onSearch={(next) => setSearch((last) => ({ ...next, n: (last?.n ?? 0) + 1 }))} />}
 
           <AdminMain forwardedAs="main"
             // Phones: globals.css gives this extra bottom padding so the
@@ -214,7 +150,9 @@ export default function AdminLayout({
               </PendingPage>
             )}
             <MobileDrawerContext.Provider value={openMobileMenu}>
-              <RouteAccent>{children}</RouteAccent>
+              <RouteAccent>
+                <SearchReload search={search}>{children}</SearchReload>
+              </RouteAccent>
             </MobileDrawerContext.Provider>
           </AdminMain>
         </AdminLayout2>
@@ -227,5 +165,6 @@ export default function AdminLayout({
     </HomeSummaryProvider>
     </ToastProvider>
     </StoreProvider>
+    </AccessGate>
   );
 }

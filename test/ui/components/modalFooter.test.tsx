@@ -41,3 +41,29 @@ describe("ModalFooter actions", () => {
     expect(close).toHaveBeenCalledWith(false);
   });
 });
+
+describe("ModalFooter summary", () => {
+  it("shows the figure and its working before the button, and nothing without them", () => {
+    const { rerender, baseElement } = render(
+      <Modal open onOpenChange={() => {}}>
+        <ModalContent>
+          <ModalTitle>Close trip</ModalTitle>
+          <ModalFooter summary="₹23,670 profit" detail="₹36,000 − ₹12,330" primaryAction={{ label: "Close trip" }} />
+        </ModalContent>
+      </Modal>,
+    );
+    const figure = screen.getByText("₹23,670 profit");
+    expect(screen.getByText("₹36,000 − ₹12,330")).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Close trip" });
+    expect(figure.compareDocumentPosition(button) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    rerender(
+      <Modal open onOpenChange={() => {}}>
+        <ModalContent>
+          <ModalTitle>Close trip</ModalTitle>
+          <ModalFooter primaryAction={{ label: "Close trip" }} />
+        </ModalContent>
+      </Modal>,
+    );
+    expect(baseElement.querySelector("[data-ui='modal-footer-summary']")).toBeNull();
+  });
+});

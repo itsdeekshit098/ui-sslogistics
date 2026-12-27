@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { callApi, downloadFile } from "@/lib/callApi";
 import { lazyModal } from "@/lib/lazyModal";
 import { CalendarIcon, SearchIcon, UsersIcon, DownloadIcon } from "@ui/icons";
@@ -12,15 +13,27 @@ import { formatMonth } from "@/lib/format";
 import { isAdmin } from "@/lib/routePermissions";
 import { Button } from "@ui/components/button";
 import { PageHeader } from "@ui/patterns/pageHeader";
-import { SegmentedControl } from "@ui/components/segmentedControl";
-import { Tabs } from "@ui/components/tabs";
 import { LoadingOverlay } from "@ui/components/loadingOverlay";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { ErrorState } from "@ui/patterns/errorState";
 import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { AttendanceDayList } from "./attendanceDayList";
 import { AttendanceMonthView } from "./attendanceMonthView";
-import { AttendanceRollCall } from "./attendanceRollCall";
+import {
+  DayBar,
+  DarkButton,
+  Note,
+  Problem,
+  SaveBar,
+  SaveButtons,
+  Saved,
+  Strong,
+} from "./attendanceDesktop.styled";
+import { DayFilters, DayPicker, DayProgress, MonthStepper, QuickMarks, RegisterLegend } from "./attendanceDesktop";
+import { DeskPage } from "@/components/desktopParts";
+import { Alert } from "@ui/components/alert";
+import { Skeleton } from "@ui/components/skeleton";
+import { ListBar, ListBody, ListCard, ListFoot, ListSearch } from "@ui/patterns/listCard";
 import { PhoneBulkCard, PhoneDayCard, PhoneFilterChips, PhoneMonthHead } from "./attendancePhone";
 import { DaySub, DayTitle, PhoneExport, Root as PhoneRoot } from "./attendancePhone.styled";
 import {
@@ -41,21 +54,10 @@ import {
   type SaveAttendancePayload,
   type ShiftCount,
 } from "./attendancePage.types";
-import {
-  fullDayFor,
-  addMonths,
-  daysAgoLabel,
-  formatDayLabel,
-  formatMonthShort,
-  formatWeekday,
-  isFullDay,
-  isMarked,
-  matchesFilter,
-  sameMark,
-} from "./attendancePage.utils";
+import { EMPTY_MARK, fullDayFor, addMonths, mostlyUnmarked, daysAgoLabel, formatDayLabel, isFullDay, isMarked, matchesFilter, sameMark } from "./attendancePage.utils";
 import { Calendar } from "@ui/components/datePicker";
 import { Popover } from "@ui/components/popover";
-import { DateLabel, AttendanceMonthInput, AttendanceSaveBar2, AttendanceSearchInput, Box10, Box11, Box4, Box5, Box8, Box9, Paragraph2, Paragraph3, Paragraph4, Paragraph5, Row, Row10, Row11, Row12, Row13, Row3, StyledAlertTriangleIcon, StyledButton2, StyledSegmentedControl, Text10, Text2, Text3, Text4, Text5, Text7, Text8, StyledStepper } from "./attendancePage.styled";
+import { DateLabel, AttendanceSearchInput, Box4, Box5, Paragraph2, Paragraph3, StyledAlertTriangleIcon, StyledSegmentedControl, Text7 } from "./attendancePage.styled";
 
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
@@ -67,26 +69,23 @@ const ShiftCountModal = lazyModal(
 
 type View = "day" | "month";
 
-const NO_COUNTS = {
-  total: 0,
-  present: 0,
-  absent: 0,
-  leave: 0,
-  holiday: 0,
-  unmarked: 0,
-  shift: { A: 0, B: 0, C: 0 },
-};
-
-const VIEW_TABS = [
-  { key: "day", label: "Daily marking" },
-  { key: "month", label: "Monthly register" },
-];
-
 export function AttendancePage() {
+  // A driver's Home opens the register (`?view=month`), not today's marking.
+  const link = useSearchParams();
+  const opensOnMonth = link?.get("view") === "month";
+  // A salary's "days not marked" opens the month it is about.
+  const askedMonth = link?.get("month") ?? "";
+  const firstMonth = /^\d{4}-(0[1-9]|1[0-2])$/.test(askedMonth) && askedMonth <= todayInIndia().slice(0, 7) ? askedMonth : null;
   const { userRole, loading: authLoading } = useAuth();
   const isMobile = useIsMobile();
   // Wages are worked out from the export, so it is offered to admins only.
   const canExport = isAdmin(userRole);
+  // A driver is sent only their own row, so there is nobody to search for or
+  // filter, and the page speaks to them.
+  const own = userRole === "driver";
+  const heading = own
+    ? { title: "My attendance", description: "Your days, as the office marked them." }
+    : { title: "Attendance", description: "Who drove which shift, day by day." };
   // Who runs which shifts is part of marking, so the same roles that may mark
   // may change it.
   const canSetShifts = isAdmin(userRole);
@@ -102,8 +101,8 @@ export function AttendancePage() {
   const [saveError, setSaveError] = useState<string | null>(null);
   const [justSaved, setJustSaved] = useState(false);
 
-  const [view, setView] = useState<View>("day");
-  const [month, setMonth] = useState<string | null>(null);
+  const [view, setView] = useState<View>(opensOnMonth ? "month" : "day");
+  const [month, setMonth] = useState<string | null>(opensOnMonth ? firstMonth : null);
   const [monthData, setMonthData] = useState<AttendanceMonth | null>(null);
   const [monthLoading, setMonthLoading] = useState(false);
   const [monthError, setMonthError] = useState<string | null>(null);
@@ -200,8 +199,12 @@ export function AttendancePage() {
       initialFetchDone.current = true;
       // The first load uses the initial state (loading, no errors).
       void requestDay();
+      if (opensOnMonth) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- the page's first fetch
+        void fetchMonth(firstMonth ?? todayInIndia().slice(0, 7));
+      }
     }
-  }, [authLoading, requestDay]);
+  }, [authLoading, requestDay, fetchMonth, opensOnMonth, firstMonth]);
 
   // The server's `today` is only as fresh as the last load. A page left open
   // past midnight would keep treating yesterday as today — "next day" stayed
@@ -262,8 +265,14 @@ export function AttendancePage() {
   );
 
   const visibleDrivers = useMemo(
-    () => drivers.filter((d) => matchesFilter(markOf(d.driver_id), filter) && matchesSearch(d)),
-    [drivers, markOf, filter, matchesSearch],
+    () =>
+      drivers.filter(
+        (d) =>
+          matchesFilter(markOf(d.driver_id), filter) &&
+          matchesSearch(d) &&
+          (isMobile || filter !== "unmarked" || d.pay_type !== "PER_TRIP"),
+      ),
+    [drivers, markOf, filter, matchesSearch, isMobile],
   );
 
   const visibleMonth = useMemo(
@@ -273,9 +282,10 @@ export function AttendancePage() {
 
   const copyableFromYesterday = useMemo(
     () =>
-      drivers.filter((d) => !isMarked(markOf(d.driver_id)) && d.previous && isMarked(d.previous))
-        .length,
-    [drivers, markOf],
+      drivers.filter(
+        (d) => !isMarked(markOf(d.driver_id)) && d.previous && isMarked(d.previous) && (isMobile || d.pay_type !== "PER_TRIP"),
+      ).length,
+    [drivers, markOf, isMobile],
   );
 
   const editable = !!day?.editable && !saving;
@@ -292,6 +302,7 @@ export function AttendancePage() {
       const next = { ...prev };
       for (const driver of drivers) {
         if (isMarked(prev[driver.driver_id] ?? { shifts: [], status: null })) continue;
+        if (!isMobile && driver.pay_type === "PER_TRIP") continue;
         const mark = pick(driver);
         if (mark) next[driver.driver_id] = mark;
       }
@@ -377,7 +388,7 @@ export function AttendancePage() {
     if (isMobile) {
       return (
         <Box5>
-          <PageHeader title="Attendance" description="Who drove which shift, day by day." />
+          <PageHeader title={heading.title} description={heading.description} />
           <PhoneRoot>
             <PhoneBarSlot>
               <StyledSegmentedControl
@@ -386,41 +397,44 @@ export function AttendancePage() {
                   { key: "day", label: "Day" },
                   { key: "month", label: "Month" },
                 ]}
-                value="day"
+                value={view}
                 onValueChange={() => {}}
                 disabled
               />
             </PhoneBarSlot>
-            <PhoneSearch label="Search drivers" active={false} onCancel={() => {}} disabled>
-              {null}
-            </PhoneSearch>
+            {!own && (
+              <PhoneSearch label="Search drivers" active={false} onCancel={() => {}} disabled>
+                {null}
+              </PhoneSearch>
+            )}
             <PhoneDayCardSkeleton />
-            <PhoneFiltersSkeleton />
+            {!own && <PhoneFiltersSkeleton />}
             <PhoneDayListSkeleton />
           </PhoneRoot>
         </Box5>
       );
     }
     return (
-      <Box5>
-        <PageHeader title="Attendance" description="Who drove which shift, day by day." />
-        <Box8>
-          <AttendanceRollCall
-            loading
-            compact={isMobile}
-            counts={NO_COUNTS}
-            filter="all"
-            onFilter={() => {}}
-          />
-        </Box8>
-        <RowsSkeleton rows={8} />
-      </Box5>
+      <DeskPage>
+        <PageHeader title={heading.title} description={own ? heading.description : undefined} />
+        <ListCard>
+          {!own && (
+            <DayBar>
+              <Skeleton width="17rem" height="2.5rem" />
+              <DayProgress drivers={[]} markOf={() => EMPTY_MARK} loading />
+            </DayBar>
+          )}
+          <ListBody>
+            <RowsSkeleton rows={8} />
+          </ListBody>
+        </ListCard>
+      </DeskPage>
     );
   }
   if (!day) {
     return (
       <ErrorState
-        title="Couldn't load attendance"
+        title={isMobile ? "Couldn't load attendance" : "Attendance did not load"}
         description={dayError ?? undefined}
         onRetry={() => fetchDay()}
       />
@@ -430,111 +444,17 @@ export function AttendancePage() {
   const isToday = day.date === today;
   const activeMonth = month ?? day.date.slice(0, 7);
 
-  const filterItems: { key: AttendanceFilter; label: string; count: number }[] = [
-    { key: "all", label: "All", count: counts.total },
-    { key: "unmarked", label: isMobile ? "Left" : "Not marked", count: counts.unmarked },
-    // A shift no driver runs is dropped: with everyone on two shifts, a "C 0"
-    // chip would read as nobody having been marked for it.
-    ...SHIFTS.filter((s) => counts.rostered[s] > 0).map((s) => ({
-      key: s as AttendanceFilter,
-      // A phone has no room for the word; a wider screen says what "A" is.
-      label: isMobile ? s : `Shift ${s}`,
-      count: counts.shift[s],
-    })),
-    { key: "off", label: isMobile ? "Off" : "Absent / Leave", count: counts.absent + counts.leave },
-    // Dropped entirely when nobody's on holiday — not a chip anyone needs to
-    // see "Holiday 0" for on a normal day.
-    ...(counts.holiday > 0 ? [{ key: "holiday" as AttendanceFilter, label: "Holiday", count: counts.holiday }] : []),
-  ];
-  // No figures from the day being left while the next one loads.
-  const chips = dayLoading ? filterItems.map((item) => ({ ...item, count: undefined })) : filterItems;
-
-  const dateStepper = (
-    <Row>
-      <StyledStepper
-        previousLabel="Previous day"
-        nextLabel="Next day"
-        onPrevious={() => goToDate(addDays(day.date, -1))}
-        onNext={() => goToDate(addDays(day.date, 1))}
-        nextDisabled={isToday}
-        disabled={saving}
-      >
-        {/* The label doubles as the date picker: tapping it opens the calendar. */}
-        <DateLabel
-          type="button"
-          ref={setDateAnchor}
-          data-testid="attendance-date-input"
-          aria-label={`Choose date, ${formatDayLabel(day.date)} selected`}
-          aria-haspopup="dialog"
-          aria-expanded={calendarOpen}
-          disabled={saving}
-          onClick={() => setCalendarOpen((open) => !open)}
-        >
-          {isMobile ? (
-            // Two short lines instead of one long one, so the stepper, search
-            // and Day/Month switch all fit a 360px-wide phone.
-            <>
-              <Text2>
-                {formatDayLabel(day.date).split(", ")[1]}
-              </Text2>
-              <Text3>
-                {isToday ? "Today" : formatWeekday(day.date)}
-              </Text3>
-            </>
-          ) : (
-            <Text4>
-              {isToday
-                ? `Today, ${formatDayLabel(day.date).split(", ")[1]}`
-                : formatDayLabel(day.date)}
-            </Text4>
-          )}
-        </DateLabel>
-        <Popover
-          open={calendarOpen && !saving}
-          onOpenChange={setCalendarOpen}
-          anchor={dateAnchor}
-          width={288}
-          minRoom={320}
-        >
-          <Calendar
-            value={day.date}
-            today={today}
-            max={today}
-            autoFocus
-            onSelect={(date) => {
-              setCalendarOpen(false);
-              goToDate(date);
-            }}
-          />
-        </Popover>
-      </StyledStepper>
-      {!isToday && (
-        <StyledButton2
-          variant="ghost"
-          size="sm"
-          disabled={saving}
-          onClick={() => goToDate(today)}
-        >
-          Today
-        </StyledButton2>
-      )}
-    </Row>
-  );
-
-  const monthStepper = (
-    <StyledStepper
-      previousLabel="Previous month"
-      nextLabel="Next month"
-      onPrevious={() => openMonth(addMonths(activeMonth, -1))}
-      onNext={() => openMonth(addMonths(activeMonth, 1))}
-      nextDisabled={activeMonth >= today.slice(0, 7)}
-      disabled={saving}
-    >
-      <Text5>
-        {isMobile ? formatMonthShort(activeMonth) : formatMonth(activeMonth)}
-      </Text5>
-    </StyledStepper>
-  );
+  // A driver paid per trip loses nothing by a blank day, so on a desktop they
+  // are never "not marked" and the quick buttons leave them alone.
+  const toFill = drivers.filter((d) => d.pay_type !== "PER_TRIP" && !isMarked(markOf(d.driver_id)));
+  const deskChips = [
+    { key: "all" as AttendanceFilter, label: "All", count: counts.total },
+    { key: "unmarked" as AttendanceFilter, label: "Not marked", count: toFill.length },
+    { key: "off" as AttendanceFilter, label: "Off", count: counts.absent + counts.leave },
+    ...(counts.holiday > 0 || filter === "holiday" ? [{ key: "holiday" as AttendanceFilter, label: "Holiday", count: counts.holiday }] : []),
+    // A shift no driver runs is dropped: "Shift C 0" would read as nobody having been marked for it.
+    ...SHIFTS.filter((s) => counts.rostered[s] > 0).map((s) => ({ key: s as AttendanceFilter, label: `Shift ${s}`, count: counts.shift[s] })),
+  ].map((item) => (dayLoading ? { ...item, count: undefined } : item));
 
   const fillFullDay = () =>
     fillUnmarked((d) =>
@@ -587,48 +507,25 @@ export function AttendancePage() {
     </>
   );
 
-  const bulkActions = day.editable && counts.unmarked > 0 && (
-    <>
-      <Button
-        variant="outline"
-        size="sm"
-        data-testid="attendance-fill-full-day"
-        disabled={saving}
-        onClick={() =>
-          fillUnmarked((d) =>
-            d.pay_type === "PER_TRIP" ? { shifts: [], status: "PRESENT" } : fullDayFor(d.shift_count),
-          )
-        }
-      >
-        {isMobile ? "Full day" : "Mark full day"}
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={saving}
-        onClick={() => fillUnmarked(() => ({ shifts: [], status: "ABSENT" }))}
-      >
-        {isMobile ? "Absent" : "Mark absent"}
-      </Button>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={saving || copyableFromYesterday === 0}
-        onClick={() => fillUnmarked((d) => (d.previous && isMarked(d.previous) ? d.previous : null))}
-      >
-        {isMobile ? "As yesterday" : "Copy yesterday"}
-      </Button>
-    </>
+  const NoteText = isMobile ? Paragraph2 : Note;
+  const readOnlyNote = !day.editable && (
+    <NoteText>
+      {own ? "Marked by the office. Ask them if something is wrong." : "Only an admin can mark attendance."}
+    </NoteText>
   );
 
-  const readOnlyNote = !day.editable && (
-    <Paragraph2>
-      Only an admin can mark attendance.
-    </Paragraph2>
+  const notLinked = (
+    <EmptyState
+      title="This login isn’t linked to you yet"
+      description="Ask the office to link it. Then your own days show here."
+      icon={UsersIcon}
+    />
   );
 
   const dayBody =
-    drivers.length === 0 ? (
+    drivers.length === 0 && own ? (
+      notLinked
+    ) : drivers.length === 0 ? (
       <EmptyState
         title="No drivers yet"
         description="Add drivers on the Drivers page to start marking attendance."
@@ -636,19 +533,27 @@ export function AttendancePage() {
       />
     ) : visibleDrivers.length === 0 ? (
       <EmptyState
-        title={filter === "unmarked" && !search ? "Everyone is marked" : "No drivers here"}
+        title={filter === "unmarked" && !search ? "Everyone is marked" : isMobile ? "No drivers here" : "No driver here"}
         description={
           filter === "unmarked" && !search
             ? "Every driver has a mark for this day."
-            : "No drivers match this filter."
+            : isMobile
+              ? "No drivers match this filter."
+              : "Nobody matches this filter or search on this day."
         }
         icon={SearchIcon}
+        actionLabel={isMobile ? undefined : "Show everyone"}
+        onAction={() => {
+          setFilter("all");
+          setSearch("");
+        }}
       />
     ) : (
       <AttendanceDayList
         drivers={visibleDrivers}
         marks={marks}
         editable={editable}
+        readOnly={!day.editable}
         isMobile={isMobile}
         onChange={setMark}
         onEditShiftCount={canSetShifts ? setShiftCountDriver : undefined}
@@ -657,12 +562,20 @@ export function AttendancePage() {
 
   const monthBody = monthError ? (
     <ErrorState
-      title="Couldn't load the register"
+      title={isMobile ? "Couldn't load the register" : "The month did not load"}
       description={monthError}
       onRetry={() => fetchMonth(activeMonth)}
     />
   ) : !monthData || (isMobile && monthLoading) ? (
-    isMobile ? <PhoneMonthListSkeleton /> : <RowsSkeleton />
+    isMobile ? (
+      <PhoneMonthListSkeleton />
+    ) : (
+      <ListBody>
+        <RowsSkeleton />
+      </ListBody>
+    )
+  ) : own && monthData.drivers.length === 0 ? (
+    notLinked
   ) : !visibleMonth || visibleMonth.drivers.length === 0 ? (
     <EmptyState
       title={query ? "No drivers found" : "Nothing marked"}
@@ -676,17 +589,19 @@ export function AttendancePage() {
       <AttendanceMonthView
         data={visibleMonth}
         isMobile={isMobile}
+        canMark={isAdmin(userRole)}
         onOpenDay={goToDate}
         onEditShiftCount={canSetShifts ? setShiftCountDriver : undefined}
       />
     </LoadingOverlay>
   );
 
-  const searchField = (
+  const searchField = !own && (
     <Box4>
       <AttendanceSearchInput
         data-testid="attendance-search-input"
-        placeholder={isMobile ? "Search driver or place" : "Search driver or place..."}
+        placeholder={isMobile ? "Search driver or place" : "Driver or place"}
+        aria-label={isMobile ? undefined : "Driver or place"}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
         disabled={saving}
@@ -700,7 +615,7 @@ export function AttendancePage() {
   const exportButton = canExport && (
     <Button
       variant="outline"
-      size="sm"
+      size={isMobile ? "sm" : undefined}
       data-testid="attendance-export-btn"
       disabled={
         saving || exporting || monthLoading || !monthData || monthData.drivers.length === 0
@@ -713,11 +628,185 @@ export function AttendancePage() {
     </Button>
   );
 
+  const overlays = (
+    <>
+      <ConfirmModal
+        isOpen={isMobile && confirmDiscard}
+        onClose={() => setConfirmDiscard(false)}
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          discard();
+        }}
+        title="Discard unsaved changes?"
+        description={`${dirty.length} ${dirty.length === 1 ? "change" : "changes"} for ${formatDayLabel(day.date)} will be lost.`}
+        confirmText="Discard"
+        icon={<StyledAlertTriangleIcon size={24} />}
+      />
+
+      <ConfirmModal
+        isOpen={pendingDate !== null}
+        onClose={() => setPendingDate(null)}
+        onConfirm={() => {
+          const target = pendingDate;
+          setPendingDate(null);
+          if (!target) return;
+          // Drop the marks now, not when the new day arrives — until then
+          // the Save button would still offer what was just discarded.
+          discard();
+          setView("day");
+          setFilter("all");
+          void fetchDay(target);
+        }}
+        title="Discard unsaved changes?"
+        description={`${dirty.length} ${dirty.length === 1 ? "change" : "changes"} for ${formatDayLabel(day.date)} ${dirty.length === 1 ? "has" : "have"} not been saved.`}
+        confirmText="Discard"
+        icon={<StyledAlertTriangleIcon size={24} />}
+      />
+
+      <ShiftCountModal
+        driver={shiftCountDriver}
+        month={view === "month" ? activeMonth : day.date.slice(0, 7)}
+        onClose={() => setShiftCountDriver(null)}
+        onSaved={() => {
+          // The count changes what a full day is, so both views are stale.
+          void fetchDay(day.date);
+          if (monthData) void fetchMonth(monthData.month);
+        }}
+      />
+    </>
+  );
+
+  if (!isMobile) {
+    const currentMonth = today.slice(0, 7);
+    const changes = `${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}`;
+    return (
+      <DeskPage>
+        <PageHeader
+          title={heading.title}
+          description={own ? heading.description : undefined}
+          actions={
+            <>
+              <Button
+                variant="outline"
+                icon={<CalendarIcon size={16} />}
+                data-testid="attendance-view-toggle"
+                disabled={saving}
+                onClick={() => changeView(view === "day" ? "month" : "day")}
+              >
+                {view === "day" ? "Month" : "Day"}
+              </Button>
+              {view === "month" && exportButton}
+            </>
+          }
+        />
+        {exportError && view === "month" && <Alert tone="danger">{exportError}</Alert>}
+
+        {view === "day" ? (
+          <ListCard>
+            <DayBar>
+              <DayPicker date={day.date} today={today} disabled={saving} onPick={goToDate} />
+              {!own && <DayProgress drivers={drivers} markOf={markOf} loading={dayLoading} />}
+            </DayBar>
+            {!dayLoading && day.editable && drivers.length > 0 && (
+              <QuickMarks
+                unmarked={toFill.length}
+                disabled={saving}
+                yesterdayDisabled={copyableFromYesterday === 0}
+                onFullDay={fillFullDay}
+                onYesterday={fillYesterday}
+                onAbsent={fillAbsent}
+              />
+            )}
+            {readOnlyNote}
+            {!own && <DayFilters items={deskChips} value={filter} onChange={setFilter} disabled={saving} search={<ListSearch>{searchField}</ListSearch>} />}
+            {dayError && (
+              <Problem tone="danger" action={<Button size="sm" variant="outline" onClick={() => fetchDay(day.date)}>Try again</Button>}>
+                {dayError}
+              </Problem>
+            )}
+            <LoadingOverlay busy={dayLoading}>{dayBody}</LoadingOverlay>
+          </ListCard>
+        ) : (
+          <>
+            {canSetShifts && !monthLoading && monthData && activeMonth === currentMonth && mostlyUnmarked(monthData) && (
+              <Alert
+                tone="warning"
+                action={
+                  <Button size="sm" variant="outline" onClick={() => goToDate(today)}>
+                    Mark today
+                  </Button>
+                }
+              >
+                Most days this month are not marked. A day with no mark is paid in full.
+              </Alert>
+            )}
+            <ListCard>
+              <ListBar tools={!own && <ListSearch>{searchField}</ListSearch>}>
+                <MonthStepper month={activeMonth} currentMonth={currentMonth} disabled={saving} onPick={openMonth} />
+              </ListBar>
+              {monthBody}
+              {!!visibleMonth?.drivers.length && !monthError && (
+                <ListFoot>
+                  <RegisterLegend />
+                </ListFoot>
+              )}
+            </ListCard>
+          </>
+        )}
+
+        {/* Outside the card on purpose: the card clips what overflows it, which
+            would stop the bar from sticking to the bottom of the page. */}
+        {dirty.length > 0 ? (
+          <SaveBar role="status" data-testid="attendance-save-bar">
+            <Strong>
+              {confirmDiscard
+                ? `Discard ${changes}? The day goes back to what was saved.`
+                : saveError
+                  ? `Not saved. ${saveError}`
+                  : `${changes} for ${formatDayLabel(day.date)}`}
+            </Strong>
+            <SaveButtons>
+              {confirmDiscard ? (
+                <>
+                  <DarkButton variant="outline" onClick={() => setConfirmDiscard(false)}>
+                    Keep them
+                  </DarkButton>
+                  <Button
+                    variant="destructive"
+                    onClick={() => {
+                      setConfirmDiscard(false);
+                      discard();
+                    }}
+                  >
+                    Discard
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <DarkButton variant="outline" onClick={() => setConfirmDiscard(true)} disabled={saving}>
+                    Discard
+                  </DarkButton>
+                  <Button data-testid="attendance-save-btn" onClick={save} loading={saving}>
+                    {saving ? "Saving…" : saveError ? "Try again" : "Save attendance"}
+                  </Button>
+                </>
+              )}
+            </SaveButtons>
+          </SaveBar>
+        ) : (
+          justSaved && (
+            <Saved tone="success">Attendance saved for {formatDayLabel(day.date)}.</Saved>
+          )
+        )}
+        {overlays}
+      </DeskPage>
+    );
+  }
+
   return (
     <Box5>
-      <PageHeader title="Attendance" description="Who drove which shift, day by day." />
+      <PageHeader title={heading.title} description={heading.description} />
 
-      {isMobile ? (
         <PhoneRoot>
           <PhoneBarSlot>
             <StyledSegmentedControl
@@ -731,15 +820,17 @@ export function AttendancePage() {
               disabled={saving}
             />
           </PhoneBarSlot>
-          <PhoneSearch
-            label="Search drivers"
-            active={search !== ""}
-            onCancel={() => setSearch("")}
-            disabled={saving}
-            testId="attendance-search-phone"
-          >
-            {searchField}
-          </PhoneSearch>
+          {!own && (
+            <PhoneSearch
+              label="Search drivers"
+              active={search !== ""}
+              onCancel={() => setSearch("")}
+              disabled={saving}
+              testId="attendance-search-phone"
+            >
+              {searchField}
+            </PhoneSearch>
+          )}
 
           {view === "day" ? (
             <>
@@ -754,13 +845,16 @@ export function AttendancePage() {
                 disabled={saving}
                 counts={counts}
                 loading={dayLoading}
+                own={own}
               />
-              <PhoneFilterChips
-                items={phoneChips}
-                value={filter}
-                onChange={setFilter}
-                disabled={saving}
-              />
+              {!own && (
+                <PhoneFilterChips
+                  items={phoneChips}
+                  value={filter}
+                  onChange={setFilter}
+                  disabled={saving}
+                />
+              )}
               {dayLoading ? (
                 <PhoneDayListSkeleton />
               ) : (
@@ -808,96 +902,12 @@ export function AttendancePage() {
             </PhoneRoot>
           )}
         </PhoneRoot>
-      ) : (
-        <>
-          {view === "day" && (
-            <Box8>
-              <AttendanceRollCall
-                loading={dayLoading}
-                counts={counts}
-                filter={filter}
-                onFilter={setFilter}
-                disabled={saving}
-              />
-            </Box8>
-          )}
-
-          <Box9 className="ss-panel">
-            <Box10>
-              <Tabs
-                idPrefix="attendance"
-                divider={false}
-                items={VIEW_TABS.map((tab) => ({ ...tab, disabled: saving }))}
-                value={view}
-                onValueChange={changeView}
-              />
-            </Box10>
-
-            {view === "day" ? (
-              <>
-                <Row10>
-                  {dateStepper}
-                  {bulkActions ? (
-                    <Row11>
-                      <Text8>
-                        {counts.unmarked} unmarked:
-                      </Text8>
-                      {bulkActions}
-                    </Row11>
-                  ) : (
-                    readOnlyNote
-                  )}
-                </Row10>
-                <Row10>
-                  <SegmentedControl
-                    idPrefix="attendance-filter"
-                    items={chips}
-                    value={filter}
-                    onValueChange={(key) => setFilter(key as AttendanceFilter)}
-                    disabled={saving}
-                  />
-                  {searchField}
-                </Row10>
-                {dayError && <Paragraph4>{dayError}</Paragraph4>}
-                <LoadingOverlay busy={dayLoading}>{dayBody}</LoadingOverlay>
-              </>
-            ) : (
-              <>
-                <Row10>
-                  <Row12>
-                    {monthStepper}
-                    <AttendanceMonthInput
-                      data-testid="attendance-month-input"
-                      aria-label="Choose month"
-                      value={activeMonth}
-                      currentMonth={today.slice(0, 7)}
-                      max={today.slice(0, 7)}
-                      disabled={saving}
-                      onValueChange={(month) => month && openMonth(month)}
-                    />
-                  </Row12>
-                  <Row13>
-                    {exportError && <Text7>{exportError}</Text7>}
-                    {searchField}
-                    {exportButton}
-                  </Row13>
-                </Row10>
-                <Box11>{monthBody}</Box11>
-              </>
-            )}
-          </Box9>
-        </>
-      )}
-
-      {/* Outside the panel on purpose: the panel clips overflow, which would
-          stop the desktop bar from sticking to the bottom of the scrolling page. */}
-      {isMobile ? (
-        // Phones: a bar docked above the bottom bar, in words, never over a
-        // row (the page reserves its height). Discard asks first, since one
-        // tap could undo a whole day's marking.
-        // "Saved" belongs to the day just marked, so it isn't carried
-        // over to the register; unsaved marks are, and can be saved there.
-        (dirty.length > 0 || (justSaved && view === "day")) && (
+      {/* A bar docked above the bottom bar, in words, never over a row (the page
+          reserves its height). Discard asks first, since one tap could undo a
+          whole day's marking. "Saved" belongs to the day just marked, so it
+          isn't carried over to the register; unsaved marks are, and can be
+          saved there. */}
+      {(dirty.length > 0 || (justSaved && view === "day")) && (
           <ActionBar
             testId="attendance-save-bar"
             summary={`${dirty.length} unsaved ${dirty.length === 1 ? "change" : "changes"}`}
@@ -916,80 +926,9 @@ export function AttendancePage() {
               {saving ? "Saving…" : saveError ? "Try again" : "Save"}
             </Button>
           </ActionBar>
-        )
-      ) : dirty.length > 0 ? (
-        <AttendanceSaveBar2
-          data-testid="attendance-save-bar"
-        >
-          <Text8>
-            {dirty.length} unsaved {dirty.length === 1 ? "change" : "changes"} for{" "}
-            {formatDayLabel(day.date)}
-          </Text8>
-          {saveError && (
-            <Text10 role="alert">
-              {saveError}
-            </Text10>
-          )}
-          <Row3>
-            <Button variant="ghost" onClick={discard} disabled={saving}>
-              Discard
-            </Button>
-            <Button data-testid="attendance-save-btn" onClick={save} disabled={saving}>
-              {saving ? "Saving…" : "Save attendance"}
-            </Button>
-          </Row3>
-        </AttendanceSaveBar2>
-      ) : (
-        justSaved && (
-          <Paragraph5 role="status">
-            Attendance saved for {formatDayLabel(day.date)}.
-          </Paragraph5>
-        )
-      )}
+        )}
 
-      <ConfirmModal
-        isOpen={confirmDiscard}
-        onClose={() => setConfirmDiscard(false)}
-        onConfirm={() => {
-          setConfirmDiscard(false);
-          discard();
-        }}
-        title="Discard unsaved changes?"
-        description={`${dirty.length} ${dirty.length === 1 ? "change" : "changes"} for ${formatDayLabel(day.date)} will be lost.`}
-        confirmText="Discard"
-        icon={<StyledAlertTriangleIcon size={24} />}
-      />
-
-      <ConfirmModal
-        isOpen={pendingDate !== null}
-        onClose={() => setPendingDate(null)}
-        onConfirm={() => {
-          const target = pendingDate;
-          setPendingDate(null);
-          if (!target) return;
-          // Drop the marks now, not when the new day arrives — until then
-          // the Save button would still offer what was just discarded.
-          discard();
-          setView("day");
-          setFilter("all");
-          void fetchDay(target);
-        }}
-        title="Discard unsaved changes?"
-        description={`${dirty.length} ${dirty.length === 1 ? "change" : "changes"} for ${formatDayLabel(day.date)} have not been saved.`}
-        confirmText="Discard"
-        icon={<StyledAlertTriangleIcon size={24} />}
-      />
-
-      <ShiftCountModal
-        driver={shiftCountDriver}
-        month={view === "month" ? activeMonth : day.date.slice(0, 7)}
-        onClose={() => setShiftCountDriver(null)}
-        onSaved={() => {
-          // The count changes what a full day is, so both views are stale.
-          void fetchDay(day.date);
-          if (monthData) void fetchMonth(monthData.month);
-        }}
-      />
+      {overlays}
     </Box5>
   );
 }

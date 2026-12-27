@@ -287,3 +287,70 @@ describe("POST /api/loans/[id]/payments/[paymentId]/reverse", () => {
     );
   });
 });
+
+describe("reversing a foreclosure", () => {
+  const FORECLOSURE = { ...ORIGINAL_PAYMENT, installment_id: null, payment_type: "FORECLOSURE" };
+  const REVERSAL = { id: 99, loan_id: 10, payment_type: "FORECLOSURE", reverses_payment_id: 50 };
+
+  async function reverse(rpc: unknown, original: Record<string, unknown> = FORECLOSURE) {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin(
+      { loan_payments: [{ data: original, error: null }, { data: null, error: null }, { data: REVERSAL, error: null }] },
+      { reverse_loan_foreclosure: rpc as never },
+    );
+    const { POST } = await importRoute();
+    const res = await POST(jsonRequest(URL, "POST", { reason: "typed twice" }), paramsFor("10", "50"));
+    return { res, supa };
+  }
+
+  it("reopens the loan in one database call, keeps the response shape, and logs both", async () => {
+    const { res, supa } = await reverse({ data: { payment: REVERSAL, reopened: true }, error: null });
+
+    expect(res.status).toBe(201);
+    expect((await res.json()).data).toEqual({ payment: REVERSAL });
+    expect(supa.rpc).toHaveBeenCalledExactlyOnceWith("reverse_loan_foreclosure", {
+      p_loan_id: 10,
+      p_payment_id: 50,
+      p_notes: "Reversal of #50: typed twice",
+      p_user: ADMIN_USER.id,
+      p_today: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+    });
+    expect(supa.callCount("loan_payments")).toBe(2); // the two checks; the insert is the function's
+    expect(logActivity).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "UPDATE_LOAN",
+        recordId: 10,
+        details: { changes: { status: "ACTIVE", closed_on: null }, reversed_payment_id: 50 },
+      }),
+    );
+  });
+
+  it("logs no status change when the loan was not reopened", async () => {
+    const { res } = await reverse({ data: { payment: REVERSAL, reopened: false }, error: null });
+    expect(res.status).toBe(201);
+    expect(logActivity).toHaveBeenCalledTimes(1);
+    expect(logActivity).toHaveBeenCalledWith(expect.objectContaining({ action: "REVERSE_LOAN_PAYMENT" }));
+  });
+
+  it("409s when a second reversal slips past the first check", async () => {
+    const { res } = await reverse({ data: null, error: { code: "23505", message: "duplicate key" } });
+    expect(res.status).toBe(409);
+  });
+
+  it("says nothing was saved when the database function is not there yet", async () => {
+    const { res } = await reverse({ data: null, error: { code: "PGRST202", message: "no function" } });
+    expect(res.status).toBe(503);
+    expect(logActivity).not.toHaveBeenCalled();
+  });
+
+  it("never touches the loan's status when any other payment is reversed", async () => {
+    for (const payment_type of ["EMI", "PREPAYMENT", "CHARGE", "ADJUSTMENT"]) {
+      logActivity.mockReset();
+      const { res, supa } = await reverse({ data: null, error: { message: "must not be called" } }, { ...ORIGINAL_PAYMENT, payment_type });
+      expect(res.status).toBe(201);
+      expect(supa.rpcCallCount()).toBe(0);
+      expect(supa.callCount("loans")).toBe(0);
+      expect(logActivity).toHaveBeenCalledTimes(1);
+    }
+  });
+});

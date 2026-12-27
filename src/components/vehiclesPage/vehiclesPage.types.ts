@@ -2,7 +2,7 @@
 export const VEHICLE_STATUSES = ["Active", "Maintenance", "Idle"] as const;
 export type VehicleStatus = (typeof VEHICLE_STATUSES)[number];
 
-/** active/expiring_soon/expired for FC & insurance, computed server-side (see /api/vehicles GET) */
+/** active/expiring_soon/expired for each dated paper, computed server-side (see /api/vehicles GET) */
 export type DocExpiryStatus = "active" | "expiring_soon" | "expired";
 
 export const DOC_EXPIRY_STATUS_OPTIONS: { value: DocExpiryStatus | ""; label: string }[] = [
@@ -121,14 +121,23 @@ export interface Vehicle {
   permit_url?: string;
   pollution_url?: string;
   tax_url?: string;
-  // Document validity dates (insurance + FC only, for expiry reminders)
+  // Document validity dates, for expiry reminders (the papers in src/lib/datedPapers.ts)
   insurance_start_date?: string | null;
   insurance_end_date?: string | null;
   fc_start_date?: string | null;
   fc_end_date?: string | null;
-  /** Server-computed from insurance_end_date/fc_end_date — null when no date is set */
+  permit_start_date?: string | null;
+  permit_end_date?: string | null;
+  pollution_start_date?: string | null;
+  pollution_end_date?: string | null;
+  tax_start_date?: string | null;
+  tax_end_date?: string | null;
+  /** Server-computed from the end date — null when no date is set */
   insurance_status?: DocExpiryStatus | null;
   fc_status?: DocExpiryStatus | null;
+  permit_status?: DocExpiryStatus | null;
+  pollution_status?: DocExpiryStatus | null;
+  tax_status?: DocExpiryStatus | null;
   // Fuel / performance
   expected_kml?: number | null;
   tank_capacity?: number | null;

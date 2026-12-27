@@ -1,5 +1,12 @@
+import type { ConfirmPhoneWords } from "@ui/patterns/confirmModal";
 import { formatCurrency, formatDayMonth } from "@/lib/format";
-import type { LoanBalance, LoanInstallment } from "@/components/loansPage/loansPage.types";
+import {
+  getPaymentTypeLabel,
+  type Loan,
+  type LoanBalance,
+  type LoanInstallment,
+  type LoanPayment,
+} from "@/components/loansPage/loansPage.types";
 
 /** Whole days from `from` to `to`, both YYYY-MM-DD. */
 function daysBetween(from: string, to: string): number {
@@ -98,4 +105,61 @@ export function installmentKind(installment: Pick<LoanInstallment, "status">): I
     default:
       return "upcoming";
   }
+}
+
+/** What undoing a payment does to its EMI. `paidWithout` is what the EMI's other payments come to. */
+function emiAfterUndo(i: LoanInstallment, paidWithout: number, today: string): string {
+  const emi = `EMI ${i.installment_no}`;
+  if (i.manual_status) return `${emi} stays marked ${i.manual_status.toLowerCase()}.`;
+  if (paidWithout >= i.amount_due - 0.004) return `${emi} stays paid.`;
+  if (paidWithout > 0.004) return i.status === "PARTIAL" ? `${emi} stays partly paid.` : `${emi} goes back to partly paid.`;
+  return i.due_date < today ? `${emi} becomes unpaid and overdue again.` : `${emi} becomes unpaid again.`;
+}
+
+/** What a phone calls the entry it undoes: "Undo charge", "Undo foreclosure", "Undo payment". */
+export function undoNoun({ payment_type }: Pick<LoanPayment, "payment_type">): string {
+  return payment_type === "CHARGE" ? "charge" : payment_type === "FORECLOSURE" ? "foreclosure" : "payment";
+}
+
+/**
+ * What a phone asks before a loan payment is undone: the payment, then what
+ * changes. `reopens` is true for the foreclosure that closed the loan.
+ */
+export function undoPaymentWords(
+  payment: LoanPayment,
+  {
+    loan,
+    installment,
+    reopens,
+    today,
+  }: {
+    loan: Pick<Loan, "status" | "outstanding_override"> & { lenders?: { name: string } | null };
+    installment: LoanInstallment | null;
+    reopens: boolean;
+    today: string;
+  },
+): ConfirmPhoneWords {
+  const charge = payment.payment_type === "CHARGE";
+  const what = undoNoun(payment);
+  const label =
+    payment.payment_type === "EMI" && installment ? `EMI ${installment.installment_no}` : getPaymentTypeLabel(payment.payment_type);
+
+  let effect: string;
+  if (reopens) effect = "The loan becomes active again and its unpaid EMIs come back.";
+  else if (charge) effect = "The charge no longer counts. What is left to pay on the loan does not change.";
+  else if (loan.status === "FORECLOSED") effect = "The loan stays closed.";
+  else {
+    if (installment) effect = emiAfterUndo(installment, installment.amount_paid - payment.amount, today);
+    else if (loan.outstanding_override != null) effect = "What is left to pay stays the figure the lender gave.";
+    else effect = `The ${formatCurrency(payment.amount)} goes back to what is left to pay.`;
+    if (loan.status === "CLOSED") effect += " The loan stays closed.";
+  }
+
+  return {
+    title: `Undo this ${what}?`,
+    name: `${formatCurrency(payment.amount)} · ${label}`,
+    lines: [[loan.lenders?.name, formatDayMonth(payment.paid_on), payment.reference ?? payment.payment_method].filter(Boolean).join(" · ")],
+    text: `${effect} The ${what} stays in the list, crossed out, so the history is complete.`,
+    confirmText: `Undo ${what}`,
+  };
 }

@@ -5,7 +5,10 @@ import { phoneDigits } from "@/lib/phone";
 import { techniciansList } from "@/store/lists";
 import { useAppDispatch } from "@/store/hooks";
 import { useOptionalToast } from "@ui/components/toast";
-import { FormField } from "@ui/components/formField";
+import { FormField, WideSlot } from "@ui/components/formField";
+import { CheckboxGroup } from "@ui/components/checkbox";
+import { FormNotice } from "@ui/patterns/formNotice";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
 import { XIcon, SaveIcon, PlusIcon } from "@ui/icons";
@@ -29,6 +32,7 @@ const AddTechnicianForm: React.FC<{
   onSpecializationAdded,
   technicianToEdit,
 }) => {
+  const isMobile = useIsMobile();
   const { toast } = useOptionalToast();
   const dispatch = useAppDispatch();
   const isEdit = !!technicianToEdit;
@@ -106,11 +110,11 @@ const AddTechnicianForm: React.FC<{
     const errors: Record<string, string> = {};
 
     if (!formData.name.trim()) {
-      errors.name = "Name is required";
+      errors.name = isMobile ? "Name is required" : "Enter the name";
     }
 
     if (formData.phone.trim() && !PHONE_REGEX.test(formData.phone.trim())) {
-      errors.phone = "Invalid Indian mobile number (10 digits)";
+      errors.phone = isMobile ? "Invalid Indian mobile number (10 digits)" : "Enter a 10-digit mobile number";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -136,7 +140,7 @@ const AddTechnicianForm: React.FC<{
     setLoading(false);
 
     if (result.ok) {
-      toast({ title: "Technician saved", tone: "success" });
+      toast({ title: isMobile ? "Technician saved" : "Mechanic saved", tone: "success" });
       // Every dropdown that offers this list shows the change: a new record is
       // added to the stored list; an edit clears it so it loads again.
       dispatch(isEdit ? techniciansList.clear() : techniciansList.add(result.data.technician));
@@ -147,53 +151,96 @@ const AddTechnicianForm: React.FC<{
     }
   };
 
+  // The app's own list, then any skill only this mechanic has.
+  const skillNames = localSpecializations.map((s) => s.name);
+  const skillChoices = [...skillNames, ...formData.specializations.filter((s) => !skillNames.includes(s))];
+
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{isEdit ? "Edit Technician" : "Add New Technician"}</ModalTitle>
-        <ModalDescription>
+        <ModalTitle>{isMobile ? (isEdit ? "Edit Technician" : "Add New Technician") : isEdit ? "Edit mechanic" : "Add a mechanic"}</ModalTitle>
+        {isMobile && <ModalDescription>
           {isEdit
             ? "Update technician details and specializations."
             : "Create a new technician profile."}
-        </ModalDescription>
+        </ModalDescription>}
       </ModalHeader>
 
       <ModalBody>
         <Stack>
-        <FormField label="Name" required htmlFor="name" error={fieldErrors.name}>
+        <FormField wideAt={1} wideSpan={6} wideLabel="Name or workshop" label="Name" required htmlFor="name" error={fieldErrors.name}>
           {(control) => (
             <Input {...control} disabled={loading}
-              placeholder="Technician name"
+              placeholder={isMobile ? "Technician name" : "Workshop name"}
               value={formData.name}
               onChange={handleChange}
             />
           )}
         </FormField>
 
-        <FormField label="Phone Number" htmlFor="phone" error={fieldErrors.phone}>
+        <FormField wideAt={2} wideSpan={3} wideLabel="Phone" label="Phone Number" htmlFor="phone" error={fieldErrors.phone}>
           {(control) => (
             <Input {...control} disabled={loading}
               type="tel"
               inputMode="numeric"
               maxLength={10}
               autoComplete="tel"
-              placeholder="10-digit mobile number"
+              placeholder={isMobile ? "10-digit mobile number" : "10-digit mobile"}
               value={formData.phone}
               onChange={handleChange}
             />
           )}
         </FormField>
 
-        <FormField label="Location / Address" htmlFor="location">
+        <FormField wideAt={3} wideSpan={3} wideLabel="Place" label="Location / Address" htmlFor="location">
           {(control) => (
             <Input {...control} disabled={loading}
-              placeholder="Workshop location"
+              placeholder={isMobile ? "Workshop location" : "Workshop place"}
               value={formData.location}
               onChange={handleChange}
             />
           )}
         </FormField>
 
+        {!isMobile && (
+          <>
+            <WideSlot at={4}>
+              <CheckboxGroup
+                variant="boxes"
+                label="What do they work on?"
+                showLabel
+                disabled={loading}
+                items={skillChoices.map((name) => ({ value: name, label: name }))}
+                value={formData.specializations}
+                onValueChange={(next) => setFormData((prev) => ({ ...prev, specializations: next }))}
+              />
+            </WideSlot>
+            <FormField label="Something else" optional wideAt={5} wideSpan={6} hint="It joins the list for next time.">
+              {(control) => (
+                <Row5>
+                  <StyledInput3
+                    {...control}
+                    disabled={loading}
+                    maxLength={100}
+                    placeholder="Painting, glass work"
+                    value={customSpec}
+                    onChange={(e) => setCustomSpec(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addCustomSpecialization();
+                      }
+                    }}
+                  />
+                  <StyledButton type="button" variant="outline" onClick={addCustomSpecialization} disabled={!customSpec.trim() || loading}>
+                    Add
+                  </StyledButton>
+                </Row5>
+              )}
+            </FormField>
+          </>
+        )}
+        {isMobile && (
         <Stack2>
           <StyledLabel>Specializations</StyledLabel>
           <Row>
@@ -250,8 +297,14 @@ const AddTechnicianForm: React.FC<{
             </StyledButton>
           </Row5>
         </Stack2>
+        )}
 
-        {submitError && (
+        {!isMobile && (
+          <WideSlot at={6}>
+            <FormNotice problems={Object.values(fieldErrors).filter(Boolean).length} error={submitError} onRetry={handleSubmit} retrying={loading} />
+          </WideSlot>
+        )}
+        {isMobile && submitError && (
           <StyledError tone="danger" scrollIntoView>
             {submitError}
           </StyledError>
@@ -261,7 +314,7 @@ const AddTechnicianForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: isEdit ? "Update Technician" : "Save Technician", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: isMobile ? (isEdit ? "Update Technician" : "Save Technician") : loading ? "Saving…" : isEdit ? "Save changes" : "Save mechanic", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
     </>
   );

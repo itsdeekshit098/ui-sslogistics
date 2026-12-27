@@ -1,203 +1,91 @@
 "use client";
 
-import { Fragment } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronsLeftIcon, ChevronsRightIcon } from "@ui/icons";
-import { SignOutButton } from "@/components/signOutButton";
-import { ThemeToggle } from "@/components/themeToggle";
 import { Tooltip } from "@ui/components/tooltip";
 import { useAuth } from "@/context/AuthContext";
+import { useHomeSummary } from "@/hooks/useHomeSummary";
+import { homeCounts } from "@/components/mobileDashboard/mobileDashboard.utils";
 import type { UserRole } from "@/lib/routePermissions";
-import { filterNavSections, matchNavItem } from "../navConfig";
-import { Box3, Box5, Box6, Box7, Row, Row2, Row3, Row4, Row5, Row6, SidebarLogoLink, SidebarToggleBtn, Stack, Stack2, Stack3, StyledLockIcon, Text2, Text3, Text4, Text5, SidebarIcon, StyledBox2, StyledImage } from "./sidebar.styled";
+import { filterNavSections, matchNavItem, menuName } from "../navConfig";
+import { Brand, Count, Group, GroupLine, GroupName, ItemIcon, ItemLink, ItemName, Logo, LogoMark, Nav, Root, Scroll, ToggleButton } from "./sidebar.styled";
 
 interface SidebarProps {
-  className?: string;
-  onClose?: () => void;
-  collapsed?: boolean;
-  onToggleCollapse?: () => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
 }
 
-export function Sidebar({
-  className,
-  onClose,
-  collapsed = false,
-  onToggleCollapse,
-}: SidebarProps) {
+/**
+ * The desktop menu: every page the role may open, in three groups, with a red
+ * count of what is waiting there (the server's figures, as on the phone's
+ * bar). Closed, it is a strip of icons, each named by a tooltip.
+ */
+export function Sidebar({ collapsed, onToggleCollapse }: SidebarProps) {
   const pathname = usePathname();
-  const isMobile = !!onClose;
-  const { user, userRole, loading: authLoading } = useAuth();
-
-  const filteredSections = authLoading
-    ? []
-    : filterNavSections(userRole as UserRole | null);
-  const activeHref = matchNavItem(pathname)?.item.href;
+  const { userRole, loading } = useAuth();
+  const { summary } = useHomeSummary();
+  const counts = summary ? homeCounts(summary.needs_you) : {};
+  const sections = loading ? [] : filterNavSections(userRole as UserRole | null);
+  const match = matchNavItem(pathname);
+  // Every page lives under /admin; one that is not in the menu does not light Home.
+  const activeHref = match?.item.href === "/admin" && match.isDetail ? undefined : match?.item.href;
+  const toggleLabel = collapsed ? "Open menu" : "Close menu";
 
   return (
-    <StyledBox2
-      className={className}
-      $collapsedIsMobile={Boolean(collapsed && !isMobile)}
-    >
-      <Stack>
-        {/* Brand Header */}
-        <Row
-          $collapsedIsMobile={Boolean(collapsed && !isMobile)}
-        >
-          <SidebarLogoLink
-            data-testid="sidebar-logo-link"
-            href="/"
-            className="group"
-            onClick={onClose}
-          >
-            <StyledImage
-              src={collapsed && !isMobile ? "/favicon.png" : "/logo/sslogo.png"}
-              alt="Sri Srinivasa Logo"
-              width={collapsed && !isMobile ? 44 : 180}
-              height={collapsed && !isMobile ? 44 : 33}
-              $collapsedIsMobile={Boolean(collapsed && !isMobile)}
-              priority
-            />
-          </SidebarLogoLink>
-        </Row>
-
-        {/* Navigation */}
-        <Box3 className="scrollbar-custom">
-          <Stack2 forwardedAs="nav"
-            $collapsedIsMobile={Boolean(collapsed && !isMobile)}
-          >
-            {filteredSections.map((section, sectionIndex) => (
-                  <Fragment key={section.label}>
-                    {collapsed && !isMobile ? (
-                      sectionIndex > 0 && <Box5 />
-                    ) : (
-                      <Box6
-                        $sectionIndex={Boolean(sectionIndex > 0)}
-                      >
-                        {section.label}
-                      </Box6>
-                    )}
-
-                    {section.items.map((item) => {
-                      const isActive = activeHref === item.href;
-                      const isEnabled = item.enabled;
-
-                      const iconEl = (
-                        <SidebarIcon as={item.icon} size={18} />
-                      );
-
-                      if (isEnabled) {
-                        const link = (
-                          <Row2
-                            data-testid={`sidebar-nav-${item.name.toLowerCase().replace(/\s+/g, "-")}`}
-                            key={item.href}
-                            href={item.href}
-                            onClick={onClose}
-                            aria-label={collapsed && !isMobile ? item.name : undefined}
-                            $collapsedIsMobile={Boolean(collapsed && !isMobile)}
-                            $isActive={Boolean(isActive)}
-                          >
-                            {iconEl}
-                            {(!collapsed || isMobile) && (
-                              <Text2>{item.name}</Text2>
-                            )}
-                          </Row2>
-                        );
-
-                        if (collapsed && !isMobile) {
-                          return (
-                            <Tooltip
-                              key={item.href}
-                              content={item.name}
-                              position="right"
-                            >
-                              {link}
-                            </Tooltip>
-                          );
-                        }
-
-                        return link;
-                      }
-
-                      const disabledItem = (
-                        <Row3
-                          key={item.href}
-                          $collapsedIsMobile={Boolean(collapsed && !isMobile)}
-                        >
-                          {iconEl}
-                          {(!collapsed || isMobile) && (
-                            <>
-                              <Text2>{item.name}</Text2>
-                              <StyledLockIcon
-                                size={12}
-                              />
-                            </>
-                          )}
-                        </Row3>
-                      );
-
-                      if (collapsed && !isMobile) {
-                        return (
-                          <Tooltip
-                            key={item.href}
-                            content={
-                              <Text3>
-                                {item.name} (coming soon)
-                              </Text3>
-                            }
-                            position="right"
-                          >
-                            {disabledItem}
-                          </Tooltip>
-                        );
-                      }
-
-                      return disabledItem;
-                    })}
-                  </Fragment>
-                ))}
-          </Stack2>
-        </Box3>
-
-        {/* Footer — Pinned to bottom (Mobile only) */}
-        {isMobile && (
-          <Box7>
-            <Row4>
-              <Text4>
-                Appearance
-              </Text4>
-              <ThemeToggle />
-            </Row4>
-            <Row5>
-              <Row6>
-                {(user?.displayName || user?.email)?.charAt(0).toUpperCase() ||
-                  "U"}
-              </Row6>
-              <Stack3>
-                <Text5>
-                  {user?.displayName || user?.email || "User"}
-                </Text5>
-              </Stack3>
-              <SignOutButton variant="icon" />
-            </Row5>
-          </Box7>
-        )}
-
-        {/* Collapse Toggle — desktop only */}
-        {!isMobile && onToggleCollapse && (
-          <SidebarToggleBtn
-            variant="ghost"
-            data-testid="sidebar-toggle-btn"
-            onClick={onToggleCollapse}
-            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? (
-              <ChevronsRightIcon size={16} />
-            ) : (
-              <ChevronsLeftIcon size={16} />
-            )}
-          </SidebarToggleBtn>
-        )}
-      </Stack>
-    </StyledBox2>
+    <Root $collapsed={collapsed} data-testid="sidebar">
+      <Scroll>
+        <Brand data-testid="sidebar-logo-link" href="/admin" aria-label="Home" $collapsed={collapsed}>
+          {collapsed ? (
+            <LogoMark src="/favicon.png" alt="" width={40} height={40} priority />
+          ) : (
+            <Logo src="/logo/sslogo.png" alt="" width={152} height={32} priority />
+          )}
+        </Brand>
+        <Nav aria-label="Main">
+          {sections.map((section) => (
+            <Group key={section.label}>
+              {collapsed ? <GroupLine aria-hidden="true" /> : <GroupName>{section.label}</GroupName>}
+              {section.items.map((item) => {
+                const active = activeHref === item.href;
+                const name = menuName(item);
+                const waiting = counts[item.href] ?? 0;
+                const link = (
+                  <ItemLink
+                    key={item.href}
+                    data-testid={`sidebar-nav-${item.name.toLowerCase().replace(/\s+/g, "-")}`}
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    aria-label={waiting > 0 ? `${name}, ${waiting} waiting` : collapsed ? name : undefined}
+                    $collapsed={collapsed}
+                    $active={active}
+                  >
+                    <ItemIcon as={item.icon} size={18} aria-hidden="true" />
+                    {!collapsed && <ItemName>{name}</ItemName>}
+                    {waiting > 0 && <Count $collapsed={collapsed}>{waiting > 99 ? "99+" : waiting}</Count>}
+                  </ItemLink>
+                );
+                return collapsed ? (
+                  <Tooltip key={item.href} content={name} position="right">
+                    {link}
+                  </Tooltip>
+                ) : (
+                  link
+                );
+              })}
+            </Group>
+          ))}
+        </Nav>
+      </Scroll>
+      <ToggleButton
+        type="button"
+        data-testid="sidebar-toggle-btn"
+        onClick={onToggleCollapse}
+        aria-label={toggleLabel}
+        aria-expanded={!collapsed}
+        title={toggleLabel}
+      >
+        {collapsed ? <ChevronsRightIcon size={16} /> : <ChevronsLeftIcon size={16} />}
+      </ToggleButton>
+    </Root>
   );
 }

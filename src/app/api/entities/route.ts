@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/activityLog";
 import { parsePageParams } from "@/lib/pagination";
 import { likeOrPattern } from "@/lib/escapeLike";
 import { normalizeName } from "@/lib/normalizeName";
+import { entityUsage } from "./entityUsage";
 
 // Entities are the single master list of parties: our own proprietorships and
 // the family members behind them (FIRM / PERSON, INTERNAL), plus external
@@ -497,47 +498,19 @@ export async function DELETE(req: Request) {
     // would 500 instead of giving the same friendly 400 as every other case.
     // bank_accounts.holder_entity_id (sql/34) is a not-null FK with the same
     // gap.
-    const [vehicles, loans, fundings, firms, clients, bankAccounts] = await Promise.all([
-      supabaseAdmin
-        .from("vehicles")
-        .select("id", { count: "exact", head: true })
-        .eq("owner_entity_id", id),
-      supabaseAdmin
-        .from("loans")
-        .select("id", { count: "exact", head: true })
-        .eq("borrower_entity_id", id),
-      supabaseAdmin
-        .from("fundings")
-        .select("id", { count: "exact", head: true })
-        .or(`borrower_entity_id.eq.${id},counterparty_entity_id.eq.${id}`),
-      supabaseAdmin
-        .from("entities")
-        .select("id", { count: "exact", head: true })
-        .eq("proprietor_entity_id", id),
-      supabaseAdmin
-        .from("clients")
-        .select("id", { count: "exact", head: true })
-        .eq("entity_id", id),
-      supabaseAdmin
-        .from("bank_accounts")
-        .select("id", { count: "exact", head: true })
-        .eq("holder_entity_id", id),
-    ]);
+    const { vehicles, loans, fundings, firms, clients, bankAccounts, error: usageError } = await entityUsage(id);
+    if (usageError) return serverError(usageError);
 
-    for (const result of [vehicles, loans, fundings, firms, clients, bankAccounts]) {
-      if (result.error) return serverError(result.error);
-    }
-
-    if ((vehicles.count ?? 0) > 0) {
+    if (vehicles > 0) {
       return apiError(
-        `Cannot delete "${entity.name}" because ${vehicles.count} vehicle(s) are assigned to it. Reassign those vehicles first.`,
+        `Cannot delete "${entity.name}" because ${vehicles} vehicle(s) are assigned to it. Reassign those vehicles first.`,
         400,
       );
     }
 
     const blocking: string[] = [];
-    if (loans.count) blocking.push(`${loans.count} loan(s)`);
-    if (fundings.count) blocking.push(`${fundings.count} private funding(s)`);
+    if (loans) blocking.push(`${loans} loan(s)`);
+    if (fundings) blocking.push(`${fundings} private funding(s)`);
 
     if (blocking.length > 0) {
       return apiError(
@@ -546,23 +519,23 @@ export async function DELETE(req: Request) {
       );
     }
 
-    if ((firms.count ?? 0) > 0) {
+    if (firms > 0) {
       return apiError(
-        `Cannot delete "${entity.name}" because ${firms.count} firm(s) list it as proprietor. Clear those first.`,
+        `Cannot delete "${entity.name}" because ${firms} firm(s) list it as proprietor. Clear those first.`,
         400,
       );
     }
 
-    if ((clients.count ?? 0) > 0) {
+    if (clients > 0) {
       return apiError(
-        `Cannot delete "${entity.name}" because ${clients.count} client account(s) are linked to it. Unlink those first.`,
+        `Cannot delete "${entity.name}" because ${clients} client account(s) are linked to it. Unlink those first.`,
         400,
       );
     }
 
-    if ((bankAccounts.count ?? 0) > 0) {
+    if (bankAccounts > 0) {
       return apiError(
-        `Cannot delete "${entity.name}" because ${bankAccounts.count} bank account(s) are held in its name. Remove those first.`,
+        `Cannot delete "${entity.name}" because ${bankAccounts} bank account(s) are held in its name. Remove those first.`,
         400,
       );
     }

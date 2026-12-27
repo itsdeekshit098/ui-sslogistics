@@ -1,6 +1,6 @@
 # 0008 — Driver-role visibility on `/api/drivers`, and Flutter's missing similar-name flow
 
-- **Status:** Accepted (driver-role visibility) / Done 2 Dec 2026 (Flutter similar-name flow)
+- **Status:** Accepted (driver-role visibility; tightened 23 Dec 2026) / Done 2 Dec 2026 (Flutter similar-name flow)
 - **Date:** 2026-10-31
 - **Area:** drivers (`src/app/api/drivers/route.ts`, `../mobile_sslogistics/lib/features/drivers/`, `lib/features/diesel/`)
 
@@ -41,3 +41,14 @@ A live test of the Drivers module (admin role) found two gaps:
 ## Update, 2 Dec 2026
 
 The Flutter flow was built: `DriverRepository.createDriver` throws a `SimilarDriverException` (carrying the matches) on a 409 `SIMILAR_DRIVER_EXISTS`; the add sheet lists them and the button becomes "Add anyway", which resends with `confirm_similar: true`. Editing the name clears the prompt. The photo-link field also checks for `http://`/`https://` before the request is sent.
+
+## Update, 23 Dec 2026
+
+A review of the driver role, signed in as a driver, showed that hiding the licence number was not enough: `?search=` still matched on it, so part of a number named its owner. The rule is now that a driver gets the columns their screens show and nothing else:
+
+- `GET /api/drivers`: `id, name, phone, place, is_active`, active drivers only, and no search by licence number. `phone` stays, for the reason above.
+- `GET /api/vehicles`: the picker's columns (`VEHICLE_SUMMARY_COLUMNS`). The owner, FC, insurance and papers filters answer 403, because filtering would reveal what the columns hide.
+- `GET /api/diesel-records`: `created_by` and `verified_by` (an email address) only on the driver's own fills.
+- `GET /api/vehicle-owners`, `/api/part-options`, `/api/repair-issues`, `/api/specializations` and every attachments method: 403. No driver screen uses them.
+
+Both questions left open then are answered by [0040](0040-driver-logins-show-their-own-things.md), 24 Dec 2026: a login is tied to a driver, who gets only their own row of `/api/drivers` and can log a fill only as themselves. They still see the fills of every vehicle, with other drivers' names left out. `test/app/api/driverAccess.test.ts` holds the rule.

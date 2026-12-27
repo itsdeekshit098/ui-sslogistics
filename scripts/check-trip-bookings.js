@@ -6,6 +6,7 @@
 // Supabase directly via the service-role key) since it runs as a
 // standalone GitHub Actions job, not an API route.
 const { createClient } = require("@supabase/supabase-js");
+const { sendWebPush } = require("./lib/webPush");
 
 const SUPABASE_URL = process.env.SUPABASE_URL;
 const SUPABASE_SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -60,11 +61,11 @@ async function resolveUserIdsForRoles(roles) {
 }
 
 async function sendPushToUsers(userIds, { title, body, data = {} }) {
-  if (!firebaseReady || userIds.length === 0) return;
+  if (userIds.length === 0) return;
 
   const { data: tokenRows, error } = await supabase
     .from("device_push_tokens")
-    .select("token")
+    .select("id, token, platform")
     .in("user_id", userIds);
 
   if (error) {
@@ -72,8 +73,12 @@ async function sendPushToUsers(userIds, { title, body, data = {} }) {
     return;
   }
 
-  const tokens = (tokenRows || []).map((r) => r.token);
-  if (tokens.length === 0) return;
+  const rows = tokenRows || [];
+  await sendWebPush(supabase, rows.filter((r) => r.platform === "web"), { title, body, linkPath: data.linkPath });
+
+  // The Flutter app's phones, through Firebase.
+  const tokens = rows.filter((r) => r.platform !== "web").map((r) => r.token);
+  if (!firebaseReady || tokens.length === 0) return;
 
   const stringData = {};
   for (const [k, v] of Object.entries(data)) stringData[k] = String(v);
@@ -184,7 +189,7 @@ async function checkUpcomingBookings() {
     return;
   }
 
-  const userIds = await resolveUserIdsForRoles(["admin", "staff"]);
+  const userIds = await resolveUserIdsForRoles(["superadmin", "admin", "staff"]);
   if (userIds.length === 0) {
     console.warn("No admin/staff users found — skipping trip booking notifications.");
     return;

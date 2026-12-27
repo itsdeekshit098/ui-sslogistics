@@ -68,6 +68,11 @@ export function labelFromCode(value: string | null | undefined): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
+/** How something was paid, as people write it: "NEFT" and "UPI" stay in capitals, "CASH" → "Cash". */
+export function paymentMethodLabel(code: string | null | undefined): string {
+  return code && ["NEFT", "RTGS", "IMPS", "UPI"].includes(code) ? code : labelFromCode(code);
+}
+
 /** A phone number as a "tel:" link; null when there's nothing to dial. */
 export function telHref(phone: string | null | undefined): string | null {
   const digits = (phone ?? "").replace(/[^\d+]/g, "");

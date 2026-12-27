@@ -52,14 +52,37 @@ const putBody = () => {
   return call ? JSON.parse(call[1].body) : null;
 };
 
-describe("ClientModal active switch", () => {
+const onPhone = () =>
+  vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+
+describe("ClientModal on a wide screen", () => {
+  it("marks a client not active, and says what that does", async () => {
+    renderWithStore(<ClientModal isOpen clientToEdit={client} onClose={vi.fn()} onSuccess={vi.fn()} />);
+    fireEvent.click(screen.getByRole("radio", { name: "Not active" }));
+    expect(screen.getByText(/no bill or payment can be added/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("client-form-save"));
+    await waitFor(() => expect(putBody()).not.toBeNull());
+    expect(putBody()).toMatchObject({ id: 7, name: "Acme", is_active: false });
+  });
+
+  it("asks for the name before saving, and sends nothing", () => {
+    renderWithStore(<ClientModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    fireEvent.click(screen.getByTestId("client-form-save"));
+    expect(screen.getByLabelText(/^Name/)).toHaveAttribute("aria-invalid", "true");
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
+  });
+});
+
+describe("ClientModal active switch, on a phone", () => {
+  beforeEach(onPhone);
+
   it("is on for an active client and is sent as false once switched off", async () => {
     renderWithStore(<ClientModal isOpen clientToEdit={client} onClose={vi.fn()} onSuccess={vi.fn()} />);
     const toggle = screen.getByRole("switch", { name: "Active" });
     expect(toggle).toHaveAttribute("aria-checked", "true");
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute("aria-checked", "false");
-    fireEvent.click(screen.getByRole("button", { name: "Update Client" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save client" }));
     await waitFor(() => expect(putBody()).not.toBeNull());
     expect(putBody().is_active).toBe(false);
   });

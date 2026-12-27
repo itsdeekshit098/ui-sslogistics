@@ -99,6 +99,7 @@ describe("GET /api/clients/[id]", () => {
       client_contacts: [
         { data: [{ id: 5, name: "Jane", is_primary: true }], error: null },
       ],
+      client_ledger_entries: [{ data: null, error: null, count: 4 }],
       client_deployments: [
         {
           data: [
@@ -122,6 +123,7 @@ describe("GET /api/clients/[id]", () => {
     expect(body.data.deployments).toHaveLength(3);
     // Inactive TRUCK deployment is excluded from the fleet mix.
     expect(body.data.fleet_mix).toEqual({ BUS: 3 });
+    expect(body.data.delete_block).toBe("Not possible: there are bills or payments");
   });
 
   it("returns null balance and empty lists when none exist", async () => {
@@ -131,6 +133,7 @@ describe("GET /api/clients/[id]", () => {
       client_balances: [{ data: null, error: null }],
       client_contacts: [{ data: null, error: null }],
       client_deployments: [{ data: null, error: null }],
+      client_ledger_entries: [{ data: null, error: null, count: 0 }],
     });
     const { GET } = await importRoute();
 
@@ -142,6 +145,29 @@ describe("GET /api/clients/[id]", () => {
     expect(body.data.contacts).toEqual([]);
     expect(body.data.deployments).toEqual([]);
     expect(body.data.fleet_mix).toEqual({});
+    expect(body.data.delete_block).toBeNull();
+  });
+});
+
+describe("GET /api/clients/[id] bill_count", () => {
+  it("counts the bills still standing, not the undone ones", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      clients: [{ data: { id: 1, name: "Acme" }, error: null }],
+      client_balances: [{ data: null, error: null }],
+      client_contacts: [{ data: [], error: null }],
+      client_deployments: [{ data: [], error: null }],
+      client_ledger_entries: [
+        { data: null, error: null, count: 4 },
+        { data: [{ id: 11 }, { id: 12 }, { id: 13 }], error: null },
+        { data: [{ reverses_entry_id: 12 }, { reverses_entry_id: 40 }], error: null },
+      ],
+    });
+    const { GET } = await importRoute();
+
+    const body = await (await GET(new NextRequest("http://localhost/api/clients/1"), params("1"))).json();
+
+    expect(body.data.bill_count).toBe(2);
   });
 });
 

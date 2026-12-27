@@ -100,6 +100,10 @@ const LABELS: Record<string, string> = {
   UPDATE_TRIP_BOOKING: "Updated trip",
   DELETE_TRIP_BOOKING: "Deleted trip",
   REVOKE_SESSIONS: "Signed a user out",
+  CREATE_DRIVER_LOGIN: "Made a driver's app login",
+  LINK_DRIVER_LOGIN: "Linked a driver's app login",
+  RESET_DRIVER_LOGIN: "Made a new password for a driver",
+  REMOVE_DRIVER_LOGIN: "Removed a driver's app login",
   ENABLE_MAINTENANCE_MODE: "Turned on maintenance mode",
   DISABLE_MAINTENANCE_MODE: "Turned off maintenance mode",
   SET_MIN_APP_VERSION: "Set minimum app version",
@@ -180,7 +184,7 @@ export type ActionArea =
 /** Which part of the system an action belongs to; it picks the icon. */
 export function actionArea(action: string, tableName: string): ActionArea {
   if (action.endsWith("_DOCUMENT") || action.endsWith("_ATTACHMENT")) return "document";
-  if (["BAN_USER", "UNBAN_USER", "REVOKE_SESSIONS", "RESET_PASSWORD"].includes(action)) return "account";
+  if (["BAN_USER", "UNBAN_USER", "REVOKE_SESSIONS", "RESET_PASSWORD"].includes(action) || action.endsWith("_DRIVER_LOGIN")) return "account";
   const table = tableName.toLowerCase();
   const byTable: [string, ActionArea][] = [
     ["diesel", "diesel"],
@@ -254,4 +258,84 @@ export function groupByDay<T extends { created_at: string }>(entries: T[]): { da
     else groups.push({ day, entries: [entry] });
   }
   return groups;
+}
+
+// ─── Repeated entries (wide screens) ─────────────────────────────────────────
+
+/** What happened, in the words the wide screen uses: "Added", "Edited", "paper". */
+export function plainAction(action: string): string {
+  return actionLabel(action)
+    .replace(/^Created /, "Added ")
+    .replace(/^(Updated|Set) /, "Edited ")
+    .replace(/\bdocument\b/, "paper")
+    .replace(/\battachment\b/, "paper")
+    .replace(/\btechnician\b/, "mechanic")
+    .replace(/\b(entity|vehicle owner)\b/, "firm or person");
+}
+
+/** The whole line: "Edited driver Kiran Kumar", "Deleted paper of TS11UB3090". */
+export function changeTitle(action: string, subject: string | null): string {
+  const what = plainAction(action);
+  if (!subject) return what;
+  if (action === "RESET_DRIVER_LOGIN") return `Made a new password for ${subject}`;
+  if (action.endsWith("_DRIVER_LOGIN")) return `${what.replace("a driver's app login", "the app login")} of ${subject}`;
+  return /\bpaper$/.test(what) ? `${what} of ${subject}` : `${what} ${subject}`;
+}
+
+interface Repeatable {
+  id: number;
+  action: string;
+  created_at: string;
+  user_id: string | null;
+  user_email: string | null;
+  record_id: number | null;
+  details: Record<string, unknown> | null;
+  subject_name?: string;
+}
+
+/** What a line is about. A trip goes by its own number: two trips can have the same driver or vehicle. */
+export function lineSubject(entry: Repeatable): string | null {
+  if (/TRIP_BOOKING|EXTERNAL_TRIP/.test(entry.action) && entry.record_id) return `#${entry.record_id}`;
+  return entrySubject(entry.details ?? {}, entry.record_id, entry.subject_name);
+}
+
+/**
+ * One day's entries with the repeats put together: the same change, to the
+ * same thing, by the same person. Each group sits where its newest entry was.
+ * Display only: every entry is still inside its group.
+ */
+export function groupRepeats<T extends Repeatable>(entries: T[]): T[][] {
+  const groups = new Map<string, T[]>();
+  for (const entry of entries) {
+    const subject = lineSubject(entry);
+    // With nothing to say what it was about, two entries can't be called the same,
+    // except attendance, which is always about a day.
+    const about = subject ?? (entry.action === "MARK_DRIVER_ATTENDANCE" ? "attendance" : `entry ${entry.id}`);
+    const key = [entry.action, about, entry.user_id ?? entry.user_email ?? ""].join("|");
+    const group = groups.get(key);
+    if (group) group.push(entry);
+    else groups.set(key, [entry]);
+  }
+  return [...groups.values()];
+}
+
+/** The days a group of attendance entries was about: "24, 23, 22 and 21 December". */
+export function markedDays(entries: { details: Record<string, unknown> | null }[]): string | null {
+  const days = [...new Set(entries.map((e) => e.details?.date).filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)))]
+    .sort()
+    .reverse();
+  if (days.length === 0) return null;
+  const month = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-IN", { month: "long", timeZone: "UTC" });
+  const sameMonth = days.every((day) => day.slice(0, 7) === days[0].slice(0, 7));
+  const words = days.map((day, i) => `${Number(day.slice(8))}${!sameMonth || i === days.length - 1 ? ` ${month(day)}` : ""}`);
+  return words.length === 1 ? words[0] : `${words.slice(0, -1).join(", ")} and ${words.at(-1)}`;
+}
+
+/** The first day of "this week" (from Monday) or "this month", for a filter. */
+export function periodStart(period: "today" | "week" | "month", today: string): string {
+  if (period === "today") return today;
+  if (period === "month") return `${today.slice(0, 7)}-01`;
+  const date = new Date(`${today}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() - ((date.getUTCDay() + 6) % 7));
+  return date.toISOString().slice(0, 10);
 }

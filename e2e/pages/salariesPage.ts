@@ -23,7 +23,7 @@ export function visibleDriverName(page: Page, name: string) {
 export async function openDriver(page: Page, name = "Ravi Kumar"): Promise<void> {
   await visibleDriverName(page, name).click();
   await expect(page.getByRole("dialog")).toBeVisible();
-  await expect(page.getByRole("heading", { name })).toBeVisible();
+  await expect(page.getByRole("heading", { name }).first()).toBeVisible();
 }
 
 export function assertApiCallsAreMocked(mocks: MockApi): void {

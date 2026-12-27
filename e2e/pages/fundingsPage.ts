@@ -7,7 +7,7 @@ export class FundingsPage {
 
   async openFundingsTab(): Promise<void> {
     await this.page.goto("/admin/loans");
-    await this.page.getByRole("tab", { name: "Private Fundings" }).click();
+    await this.page.getByRole("tab", { name: /^Borrowed/ }).click();
   }
 
   async pickTypeahead(label: string, searchText: string, optionName: string): Promise<void> {

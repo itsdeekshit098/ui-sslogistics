@@ -35,6 +35,20 @@ test("Search has no Cancel: × empties the box and the back arrow leaves", async
   await expect(input).toHaveValue("");
 });
 
+test("a driver, who has no list to search, gets no search box on Home", async ({ page }) => {
+  await installSmokeMocks(page);
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: { success: true, data: { id: "mock-driver", email: "driver@example.test", role: "driver", displayName: "Mock Driver" } } }),
+  );
+  await page.goto("/admin");
+  await expect(page.getByTestId("driver-home-hero")).toBeVisible();
+  await expect(page.getByTestId("home-search")).toHaveCount(0);
+
+  await page.goto("/admin/search");
+  await expect(page.getByText("Nothing to search")).toBeVisible();
+  await expect(page.getByTestId("search-input")).toHaveCount(0);
+});
+
 test("Settings' dropdown lists are a picker on a phone, not tabs running off the edge", async ({ page }) => {
   await installSmokeMocks(page);
   await page.goto("/admin/settings");

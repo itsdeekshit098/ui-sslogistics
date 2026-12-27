@@ -97,7 +97,7 @@ describe("sumLiveEntries", () => {
       { id: 2, entry_type: "DEDUCTION", amount: 200, reverses_entry_id: null },
       { id: 3, entry_type: "ADVANCE", amount: 500, reverses_entry_id: null },
     ];
-    expect(sumLiveEntries(entries)).toEqual({ advances: 1500, deductions: 200 });
+    expect(sumLiveEntries(entries)).toEqual({ advances: 1500, deductions: 200, owed_from_last_month: 0 });
   });
 
   it("excludes a reversed entry and its reversal — the pair nets to zero", () => {
@@ -105,7 +105,7 @@ describe("sumLiveEntries", () => {
       { id: 1, entry_type: "ADVANCE", amount: 1000, reverses_entry_id: null },
       { id: 2, entry_type: "ADVANCE", amount: -1000, reverses_entry_id: 1 },
     ];
-    expect(sumLiveEntries(entries)).toEqual({ advances: 0, deductions: 0 });
+    expect(sumLiveEntries(entries)).toEqual({ advances: 0, deductions: 0, owed_from_last_month: 0 });
   });
 
   it("still counts an entry that was never reversed, alongside a separate reversed pair", () => {
@@ -114,11 +114,11 @@ describe("sumLiveEntries", () => {
       { id: 2, entry_type: "ADVANCE", amount: -1000, reverses_entry_id: 1 },
       { id: 3, entry_type: "DEDUCTION", amount: 300, reverses_entry_id: null },
     ];
-    expect(sumLiveEntries(entries)).toEqual({ advances: 0, deductions: 300 });
+    expect(sumLiveEntries(entries)).toEqual({ advances: 0, deductions: 300, owed_from_last_month: 0 });
   });
 
   it("returns zero totals for an empty entry list", () => {
-    expect(sumLiveEntries([])).toEqual({ advances: 0, deductions: 0 });
+    expect(sumLiveEntries([])).toEqual({ advances: 0, deductions: 0, owed_from_last_month: 0 });
   });
 
   it("coerces a string amount to a number", () => {
@@ -177,6 +177,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 0,
       advances: 0,
       deductions: 0,
+      owedFromLastMonth: 0,
     });
     expect(result).toEqual({ unpaid_days: 2, attendance_cut: 0, net_pay: null });
   });
@@ -189,6 +190,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 0,
       advances: 0,
       deductions: 0,
+      owedFromLastMonth: 0,
     });
     expect(result).toEqual({ unpaid_days: 0, attendance_cut: 0, net_pay: 30000 });
   });
@@ -201,6 +203,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 0,
       advances: 0,
       deductions: 0,
+      owedFromLastMonth: 0,
     });
     // day's pay = 1000; cut = 1000 * 2 = 2000
     expect(result.attendance_cut).toBe(2000);
@@ -215,6 +218,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 2,
       advances: 0,
       deductions: 0,
+      owedFromLastMonth: 0,
     });
     const withAbsent = computeMonthlyPay({
       monthlySalary: 30000,
@@ -223,6 +227,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 0,
       advances: 0,
       deductions: 0,
+      owedFromLastMonth: 0,
     });
     expect(withLeave.attendance_cut).toBe(withAbsent.attendance_cut);
   });
@@ -235,6 +240,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 1,
       advances: 0,
       deductions: 0,
+      owedFromLastMonth: 0,
     });
     expect(result.unpaid_days).toBe(2);
     expect(result.attendance_cut).toBe(2000);
@@ -248,6 +254,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 10, // 40 unpaid days against a 30-day month would overshoot without the cap
       advances: 0,
       deductions: 0,
+      owedFromLastMonth: 0,
     });
     expect(result.attendance_cut).toBe(30000);
     expect(result.net_pay).toBe(0 - 0 - 0); // salary - cut(=salary) - 0 - 0
@@ -261,6 +268,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 0,
       advances: 5000,
       deductions: 1000,
+      owedFromLastMonth: 0,
     });
     expect(result.net_pay).toBe(24000);
   });
@@ -273,6 +281,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 0,
       advances: 15000,
       deductions: 0,
+      owedFromLastMonth: 0,
     });
     expect(result.net_pay).toBe(-5000);
   });
@@ -286,6 +295,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 0,
       advances: 0,
       deductions: 0,
+      owedFromLastMonth: 0,
     });
     expect(result.attendance_cut).toBe(968);
   });
@@ -300,6 +310,7 @@ describe("computeMonthlyPay", () => {
       leaveDays: 0,
       advances: 0,
       deductions: 0,
+      owedFromLastMonth: 0,
     });
     expect(result.attendance_cut).toBe(0);
   });
@@ -307,38 +318,38 @@ describe("computeMonthlyPay", () => {
 
 describe("computePerTripPay", () => {
   it("returns net_pay=null when the rate is not set", () => {
-    expect(computePerTripPay({ ratePerTrip: null, tripCount: 10, advances: 0, deductions: 0 })).toEqual({
+    expect(computePerTripPay({ ratePerTrip: null, tripCount: 10, advances: 0, deductions: 0, owedFromLastMonth: 0 })).toEqual({
       net_pay: null,
     });
   });
 
   it("returns net_pay=null when the trip count has not been entered", () => {
-    expect(computePerTripPay({ ratePerTrip: 500, tripCount: null, advances: 0, deductions: 0 })).toEqual({
+    expect(computePerTripPay({ ratePerTrip: 500, tripCount: null, advances: 0, deductions: 0, owedFromLastMonth: 0 })).toEqual({
       net_pay: null,
     });
   });
 
   it("multiplies rate by trip count", () => {
     expect(
-      computePerTripPay({ ratePerTrip: 500, tripCount: 40, advances: 0, deductions: 0 }),
+      computePerTripPay({ ratePerTrip: 500, tripCount: 40, advances: 0, deductions: 0, owedFromLastMonth: 0 }),
     ).toEqual({ net_pay: 20000 });
   });
 
   it("subtracts advances and deductions, same as the monthly rule", () => {
     expect(
-      computePerTripPay({ ratePerTrip: 500, tripCount: 40, advances: 2000, deductions: 500 }),
+      computePerTripPay({ ratePerTrip: 500, tripCount: 40, advances: 2000, deductions: 500, owedFromLastMonth: 0 }),
     ).toEqual({ net_pay: 17500 });
   });
 
   it("allows net pay to go negative when advances exceed what was earned", () => {
     expect(
-      computePerTripPay({ ratePerTrip: 500, tripCount: 2, advances: 5000, deductions: 0 }),
+      computePerTripPay({ ratePerTrip: 500, tripCount: 2, advances: 5000, deductions: 0, owedFromLastMonth: 0 }),
     ).toEqual({ net_pay: -4000 });
   });
 
   it("has no per-day attendance cut at all — a zero trip count is simply zero pay", () => {
     expect(
-      computePerTripPay({ ratePerTrip: 500, tripCount: 0, advances: 0, deductions: 0 }),
+      computePerTripPay({ ratePerTrip: 500, tripCount: 0, advances: 0, deductions: 0, owedFromLastMonth: 0 }),
     ).toEqual({ net_pay: 0 });
   });
 });
@@ -407,6 +418,7 @@ describe("totalsFor", () => {
       attendance_cut: 1000,
       advances: 500,
       deductions: 200,
+      owed_from_last_month: 0,
       net_pay: 28300,
       ...overrides,
     }) as SalaryRow;
@@ -444,6 +456,7 @@ describe("totalsFor", () => {
       attendance_cut: 0,
       advances: 0,
       deductions: 0,
+      owed_from_last_month: 0,
       net_pay: 0,
       drivers_without_salary: 0,
     });
@@ -487,5 +500,47 @@ describe("moneyMessage", () => {
     expect(moneyMessage("invalid", "Enter an amount")).toBe("Enter an amount");
     expect(moneyMessage("too_large", "Enter an amount")).toMatch(/too large/);
     expect(moneyMessage("too_precise", "Enter an amount")).toMatch(/2 decimal places/);
+  });
+});
+
+describe("a month settled short", () => {
+  const month = { monthlySalary: 30000, daysInMonth: 30, absentDays: 0, leaveDays: 0 };
+  const carried = (entry_type: string, amount: number): EntryRow => ({
+    id: 1, entry_type, amount, reverses_entry_id: null, settlement_id: 9,
+  });
+  const nextNet = (entry: EntryRow) => {
+    const sums = sumLiveEntries([entry]);
+    return computeMonthlyPay({ ...month, ...sums, owedFromLastMonth: sums.owed_from_last_month }).net_pay;
+  };
+
+  it("adds what was left unpaid to next month instead of cutting it again", () => {
+    // Owed 30,000 and paid 29,000: next month must come to 31,000.
+    expect(sumLiveEntries([carried("DEDUCTION", 1000)])).toEqual({
+      advances: 0, deductions: 0, owed_from_last_month: 1000,
+    });
+    expect(nextNet(carried("DEDUCTION", 1000))).toBe(31000);
+  });
+
+  it("still takes an overpayment off next month", () => {
+    expect(nextNet(carried("ADVANCE", 1000))).toBe(29000);
+  });
+
+  it("still cuts a deduction entered by hand", () => {
+    expect(nextNet({ ...carried("DEDUCTION", 1000), settlement_id: null })).toBe(29000);
+  });
+
+  it("drops out once the settlement is undone", () => {
+    expect(
+      sumLiveEntries([
+        { ...carried("DEDUCTION", 1000), settlement_id: null },
+        { id: 2, entry_type: "DEDUCTION", amount: 1000, reverses_entry_id: 1 },
+      ]).owed_from_last_month,
+    ).toBe(0);
+  });
+
+  it("adds it for a per-trip driver too, and leaves no floating-point dust", () => {
+    const none = { advances: 0, deductions: 0 };
+    expect(computePerTripPay({ ratePerTrip: 50, tripCount: 12, ...none, owedFromLastMonth: 100 }).net_pay).toBe(700);
+    expect(computePerTripPay({ ratePerTrip: 33.1, tripCount: 3, ...none, owedFromLastMonth: 0 }).net_pay).toBe(99.3);
   });
 });

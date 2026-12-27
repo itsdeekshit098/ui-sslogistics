@@ -3,17 +3,16 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { ChevronLeftIcon, ChevronRightIcon, ChevronsLeftIcon, ChevronsRightIcon } from "../../icons";
 import {
-  addDays,
   addMonths,
   addYears,
   clampToRange,
   formatLong,
   formatMonthYear,
   isOutOfRange,
+  keyTarget,
   monthGrid,
   parseISODate,
   weekdayNames,
-  weekdayOf,
   type ISODate,
 } from "./datePicker.utils";
 import { Day, DayCell, Grid, Header, NavButton, NavGroup, Root, Title, Weekday } from "./calendar.styles";
@@ -67,19 +66,7 @@ export function Calendar({ value, onSelect, today, min, max, weekStartsOn = 0, a
   };
 
   const onKeyDown = (event: KeyboardEvent) => {
-    // Days since the start of the focused day's week.
-    const intoWeek = (weekdayOf(parseISODate(focused)!) - weekStartsOn + 7) % 7;
-    const keys: Record<string, ISODate | undefined> = {
-      ArrowLeft: addDays(focused, -1),
-      ArrowRight: addDays(focused, 1),
-      ArrowUp: addDays(focused, -7),
-      ArrowDown: addDays(focused, 7),
-      Home: addDays(focused, -intoWeek),
-      End: addDays(focused, 6 - intoWeek),
-      PageUp: event.shiftKey ? addYears(focused, -1) : addMonths(focused, -1),
-      PageDown: event.shiftKey ? addYears(focused, 1) : addMonths(focused, 1),
-    };
-    const next = keys[event.key];
+    const next = keyTarget(event.key, event.shiftKey, focused, weekStartsOn);
     if (!next) return;
     event.preventDefault();
     move(next);

@@ -1,6 +1,8 @@
+import type { User } from "@supabase/supabase-js";
+import { parseWholeNumber } from "@/app/api/vehicles/vehicles.utils";
 import { logger } from "@/lib/logger";
 import { supabaseAdmin } from "@/lib/supabase";
-import { requireSuperAdminAuth } from "@/lib/auth";
+import { getCurrentSessionId, requireSuperAdminAuth } from "@/lib/auth";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
 
@@ -43,6 +45,31 @@ function parseDevice(ua: string | null): string {
   return "Unknown device";
 }
 
+/** Supabase can't search its users, so a search reads them all, up to this many pages. */
+const SEARCH_PAGE = 200;
+const SEARCH_MOST_PAGES = 10;
+
+/** One page of users, or one page of those whose name or email holds `search`. */
+async function findUsers(page: number, perPage: number, search: string) {
+  if (!search) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page, perPage });
+    return { users: data?.users ?? [], total: (data && "total" in data && data.total) || 0, error };
+  }
+  const wanted = search.toLowerCase();
+  const found: User[] = [];
+  for (let p = 1; p <= SEARCH_MOST_PAGES; p++) {
+    const { data, error } = await supabaseAdmin.auth.admin.listUsers({ page: p, perPage: SEARCH_PAGE });
+    if (error) return { users: [], total: 0, error };
+    found.push(
+      ...data.users.filter((u) =>
+        [u.email, u.user_metadata?.display_name].some((text) => typeof text === "string" && text.toLowerCase().includes(wanted)),
+      ),
+    );
+    if (data.users.length < SEARCH_PAGE) break;
+  }
+  return { users: found.slice((page - 1) * perPage, page * perPage), total: found.length, error: null };
+}
+
 // ─── GET — List users with their active sessions ───
 
 export async function GET(req: Request) {
@@ -50,21 +77,16 @@ export async function GET(req: Request) {
     await requireSuperAdminAuth();
 
     const { searchParams } = new URL(req.url);
-    const page = parseInt(searchParams.get("page") || "1", 10);
-    const perPage = parseInt(searchParams.get("perPage") || "20", 10);
+    const page = parseWholeNumber(searchParams.get("page"), 1);
+    const perPage = Math.min(200, parseWholeNumber(searchParams.get("perPage"), 20));
 
     // 1. Get users for the current page
-    const { data: usersData, error: usersError } =
-      await supabaseAdmin.auth.admin.listUsers({
-        page,
-        perPage,
-      });
+    const search = (searchParams.get("search") ?? "").trim().slice(0, 100);
+    const { users: allUsers, total, error: usersError } = await findUsers(page, perPage, search);
 
     if (usersError) {
       return serverError(usersError, { op: "list users" }, "Failed to load users");
     }
-
-    const allUsers = usersData.users || [];
 
     // 2. Get all active sessions via RPC
     const { data: sessionsData, error: sessionsError } =
@@ -107,7 +129,9 @@ export async function GET(req: Request) {
 
     return apiSuccess({
       users,
-      total: usersData.total || 0,
+      total,
+      /** The device this answer goes to, for "This device". */
+      currentSessionId: await getCurrentSessionId(),
       page,
       perPage,
     });

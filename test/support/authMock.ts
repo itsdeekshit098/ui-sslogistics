@@ -16,6 +16,7 @@ export const requireUserAuth = vi.fn();
 export const requireAdminAuth = vi.fn();
 export const requireStrictAdminAuth = vi.fn();
 export const requireSuperAdminAuth = vi.fn();
+export const getCurrentSessionId = vi.fn(async (): Promise<string | null> => null);
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- signature must match the real isAdmin(role) for callers that pass it through
 export const isAdmin = vi.fn((role: string | null | undefined) => true);
 
@@ -24,5 +25,6 @@ vi.mock("@/lib/auth", () => ({
   requireAdminAuth: (...args: unknown[]) => requireAdminAuth(...args),
   requireStrictAdminAuth: (...args: unknown[]) => requireStrictAdminAuth(...args),
   requireSuperAdminAuth: (...args: unknown[]) => requireSuperAdminAuth(...args),
+  getCurrentSessionId: () => getCurrentSessionId(),
   isAdmin: (role: string | null | undefined) => isAdmin(role),
 }));

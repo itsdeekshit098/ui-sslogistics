@@ -20,7 +20,8 @@ export const INITIAL_MONTH = "2026-06";
 
 export type MockOptions = {
   failListOnce?: boolean;
-  failDetailOnce?: boolean;
+  /** Fails while true. A test sets it to false when the server should recover: counting requests is unreliable, as a cancelled one may never arrive. */
+  failDetail?: boolean;
   failNextMutation?: string;
   failExport?: boolean;
   emptySheet?: boolean;
@@ -51,6 +52,7 @@ export function salaryRow(overrides: Partial<SalaryRow> = {}): SalaryRow {
     advances: 0,
     deductions: 0,
     net_pay: 28000,
+    owed_from_last_month: 0,
     carry_forward_in: 0,
     is_settled: false,
     ...overrides,
@@ -70,6 +72,7 @@ export function sheetFixture(month: string, rows: SalaryRow[] = [salaryRow()]): 
       attendance_cut: salaried.reduce((sum, row) => sum + row.attendance_cut, 0),
       advances: salaried.reduce((sum, row) => sum + row.advances, 0),
       deductions: salaried.reduce((sum, row) => sum + row.deductions, 0),
+      owed_from_last_month: salaried.reduce((sum, row) => sum + row.owed_from_last_month, 0),
       net_pay: salaried.reduce((sum, row) => sum + (row.net_pay ?? 0), 0),
       drivers_without_salary: rows.filter((row) => row.monthly_salary == null).length,
     },
@@ -129,7 +132,6 @@ export async function installSalaryMocks(page: Page, options: MockOptions = {}):
     [UNSALARIED_DRIVER_ID, unsalariedDetail()],
   ]);
   let failListOnce = options.failListOnce ?? false;
-  let failedDetailAttempts = options.failDetailOnce ? 2 : 0;
   let failNextMutation = options.failNextMutation ?? null;
   let nextEntryId = 20;
   let nextSettlementId = 30;
@@ -234,8 +236,7 @@ export async function installSalaryMocks(page: Page, options: MockOptions = {}):
 
     const detailMatch = path.match(/^\/api\/driver-salaries\/(\d+)$/);
     if (detailMatch && method === "GET") {
-      if (failedDetailAttempts > 0) {
-        failedDetailAttempts -= 1;
+      if (options.failDetail) {
         return route.fulfill({
           status: 500,
           contentType: "application/json",

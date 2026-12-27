@@ -51,6 +51,12 @@ export interface ListRowProps extends Omit<HTMLAttributes<HTMLDivElement>, "titl
   chevron?: boolean;
   /** Marks the row as selected or current (`aria-current`). */
   current?: boolean;
+  /**
+   * Makes the row one choice of a list: with it set (true or false) the row is a
+   * radio button with a round tick at the end, tinted when chosen. Put the rows
+   * in an element with `role="radiogroup"`.
+   */
+  selected?: boolean;
   /** Greys the row and stops taps. */
   disabled?: boolean;
   /**

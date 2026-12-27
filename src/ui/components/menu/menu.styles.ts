@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, fontSize, fontWeight, radius, space } from "../../tokens/tokens";
-import { colorTransition, onPhone, text } from "../../styles/mixins";
+import { color, desktop, fontSize, fontWeight, radius, space } from "../../tokens/tokens";
+import { colorTransition, onDesktop, onPhone, text } from "../../styles/mixins";
 
 export const List = styled.div`
   @layer ui {
@@ -15,6 +15,11 @@ export const List = styled.div`
       background-color: ${color.card};
     }
   }
+
+  ${onDesktop(css`
+    min-width: 12.5rem;
+    padding: ${space[0.5]};
+  `)}
 `;
 
 export const Item = styled.button<{ $danger: boolean }>`
@@ -56,6 +61,21 @@ export const Item = styled.button<{ $danger: boolean }>`
     min-height: ${space[12]};
     border-radius: ${radius.base};
     font-size: ${fontSize.phoneBody};
+
+    /* Only the action is greyed: the reason it can't be used must still read well. */
+    &:disabled {
+      opacity: 1;
+    }
+    &:disabled > [aria-hidden],
+    &:disabled [data-part="name"] {
+      opacity: 50%;
+    }
+  `)}
+
+  ${onDesktop(css`
+    min-height: ${desktop.menuItem};
+    gap: ${space[2.5]};
+    border-radius: ${desktop.radiusControl};
   `)}
 `;
 

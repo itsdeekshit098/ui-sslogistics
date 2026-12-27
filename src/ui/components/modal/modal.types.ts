@@ -110,6 +110,10 @@ export interface ModalHeaderProps {
 export interface ModalFooterProps {
   /** Your own buttons. Leave out when you give actions. */
   children?: ReactNode;
+  /** A figure that stays in view beside the button while the form scrolls ("₹23,670 profit"). */
+  summary?: ReactNode;
+  /** A quieter line under it ("₹36,000 − ₹12,330"). */
+  detail?: ReactNode;
   /** The main button, on the right. While it is `loading`, the dialog is `busy`. */
   primaryAction?: ModalAction;
   /** The button before it, usually Cancel. Closes the dialog. */

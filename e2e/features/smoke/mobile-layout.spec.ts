@@ -33,7 +33,7 @@ test.describe("phone layout", () => {
     });
     await page.goto("/admin");
     const today = page.getByTestId("home-today");
-    for (const label of ["Trips", "Attendance", "Vehicles", "Insurance / FC"]) await expect(today).toContainText(label);
+    for (const label of ["Trips", "Attendance", "Vehicles", "Papers"]) await expect(today).toContainText(label);
     await expect(page.getByTestId("home-needs-loading")).toBeVisible();
     await expect(page.getByTestId("home-money-loading")).toBeVisible();
     await expect(page.getByTestId("home-coming-up-loading")).toBeVisible();
@@ -200,7 +200,7 @@ test.describe("phone layout", () => {
 test("desktop has no phone chrome", async ({ page }) => {
   await installSmokeMocks(page);
   await page.goto("/admin");
-  await expect(page.getByTestId("admin-dashboard-card-loans")).toBeVisible();
+  await expect(page.getByTestId("desktop-home")).toBeVisible();
   await expect(page.getByTestId("mobile-dashboard")).toHaveCount(0);
   await expect(page.getByTestId("admin-mobile-topbar")).toHaveCount(0);
   await expect(page.getByTestId("admin-bottom-nav")).toHaveCount(0);

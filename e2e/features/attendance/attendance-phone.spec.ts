@@ -77,6 +77,21 @@ test.describe("attendance on a phone", () => {
     await expect(bar.getByRole("status")).toHaveText("Saved for Sat, 5 Dec");
   });
 
+  for (const width of [320, 390]) {
+    test(`every mark button is itself at least 44px tall at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 740 });
+      await mockDay(page, { fail: false });
+      await page.goto("/admin/attendance");
+      const marks = page.locator("main").getByRole("button", { name: /^(Full day.*|Present.*|Shift [ABC]|Off and more .*|Clear .*)$/ });
+      await expect(marks.first()).toBeVisible();
+      const heights = await marks.evaluateAll((all) => all.map((b) => [b.textContent, b.getBoundingClientRect().height] as const));
+      for (const label of ["Full day", "A", "B", "C", "Present", "Off"]) {
+        expect(heights.some(([text]) => text?.trim().startsWith(label)), label).toBe(true);
+      }
+      expect(heights.filter(([, h]) => h < 44)).toEqual([]);
+    });
+  }
+
   test("names wrap instead of being cut off", async ({ page }) => {
     await mockDay(page, { fail: false });
     await page.goto("/admin/attendance");

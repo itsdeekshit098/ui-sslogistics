@@ -86,6 +86,13 @@ export async function buildLoanSummary() {
     .eq("status", "OPEN")
     .eq("direction", "BORROWED");
 
+  // How many are lent out: a count for its tab, never added to what is owed.
+  const { count: openLent } = await supabaseAdmin
+    .from("fundings")
+    .select("id", { count: "exact", head: true })
+    .eq("status", "OPEN")
+    .eq("direction", "LENT");
+
   const { data: fundingRows } = await supabaseAdmin
     .from("funding_balances")
     .select("principal_outstanding")
@@ -104,6 +111,7 @@ export async function buildLoanSummary() {
     overdueAmount,
     activeLoans: active.length,
     openFundings: openFundings ?? 0,
+    openLent: openLent ?? 0,
     fundingPrincipalOutstanding,
   };
 }

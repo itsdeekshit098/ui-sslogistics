@@ -1,5 +1,6 @@
 "use client";
 
+import { desktop } from "@ui/tokens/tokens";
 import { FormField } from "@ui/components/formField";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
@@ -242,4 +243,19 @@ export const PhoneButtons = styled(Row3)`
       grid-column: 1 / -1;
     }
   }
+`;
+
+/** From 768px: one of the three choices, the picked one ringed in blue. */
+export const WideOption = styled(ButtonBase)<{ $on: boolean }>`
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.125rem;
+  padding: 0.75rem;
+  border: 1px solid ${(p) => (p.$on ? desktop.selectedRing : desktop.lineStrong)};
+  border-radius: ${desktop.radiusBox};
+  background-color: ${(p) => (p.$on ? desktop.selected : desktop.field)};
+  color: ${(p) => (p.$on ? desktop.selectedForeground : "inherit")};
+  font-size: 0.875rem;
+  text-align: left;
 `;

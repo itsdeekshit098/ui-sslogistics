@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
 import { enterFrom } from "../../tokens/keyframes";
 import { color, fontWeight, mix, motion, palette, phone, radius, shadow, space } from "../../tokens/tokens";
-import { onDesktop, playOnce, text } from "../../styles/mixins";
+import { onDesktop, playOnce, tapArea, text } from "../../styles/mixins";
 
 /** Fixed to the bottom-right corner, above the page. Phone widths only. */
 export const Corner = styled.div`
@@ -79,6 +79,7 @@ export const Fab = styled.button<{ $accent?: string; $disabled: boolean }>`
  * Its label stays on one line; pages keep these labels short.
  */
 export const BarAction = styled.button<{ $disabled: boolean }>`
+  ${tapArea}
   @layer ui {
     display: inline-flex;
     flex-shrink: 0;

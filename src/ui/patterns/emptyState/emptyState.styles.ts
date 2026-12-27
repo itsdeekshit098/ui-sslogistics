@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, fontSize, fontWeight, radius, space } from "../../tokens/tokens";
-import { onPhone, text } from "../../styles/mixins";
+import { color, control, fontSize, fontWeight, radius, space, desktopType } from "../../tokens/tokens";
+import { desktopText, onDesktop, onPhone, text } from "../../styles/mixins";
 import { Button } from "../../components/button";
 
 export const Root = styled.div`
@@ -16,6 +16,11 @@ export const Root = styled.div`
 
   ${onPhone(css`
     padding: ${space[8]};
+  `)}
+
+  ${onDesktop(css`
+    gap: ${space[3]};
+    padding: ${space[14]} ${space[5]};
   `)}
 `;
 
@@ -48,6 +53,11 @@ export const IconBox = styled.div`
       width: ${space[7]};
     }
   `)}
+
+  ${onDesktop(css`
+    /* The words say it; the design has no picture here. */
+    display: none;
+  `)}
 `;
 
 export const Title = styled.h3`
@@ -61,6 +71,11 @@ export const Title = styled.h3`
     margin-bottom: ${space[1.5]};
     ${text("base")}
   `)}
+
+  ${onDesktop(css`
+    margin-bottom: 0;
+    ${desktopText(desktopType.section)}
+  `)}
 `;
 
 export const Description = styled.p`
@@ -69,6 +84,11 @@ export const Description = styled.p`
     color: ${color.mutedForeground};
     max-width: 24rem;
   }
+
+  ${onDesktop(css`
+    max-width: 26.25rem;
+    ${desktopText(desktopType.body)}
+  `)}
 `;
 
 /** The call-to-action: a full-width, taller button on phones. */
@@ -83,5 +103,11 @@ export const Action = styled(Button)`
     width: 100%;
     font-size: ${fontSize.phoneBody};
     font-weight: ${fontWeight.semibold};
+  `)}
+
+  ${onDesktop(css`
+    margin-top: 0;
+    height: ${control.height};
+    padding-inline: ${space[3.5]};
   `)}
 `;

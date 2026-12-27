@@ -8,9 +8,12 @@ import { notifyRoles } from "@/lib/notifications";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { VEHICLE_STATUSES } from "@/components/vehiclesPage/vehiclesPage.types";
 import { computeExpiryStatus, getStatusDates, EXPIRY_STATUSES, type ExpiryStatus } from "@/utils/expiryStatus";
-import { escapeLike } from "@/lib/escapeLike";
-import { parseId } from "@/app/api/loans/loans.utils";
+import { plateOrFilter, plateSpellings } from "@/lib/escapeLike";
+import { isAdmin } from "@/lib/routePermissions";
+import { isValidDateString, parseId } from "@/app/api/loans/loans.utils";
 import {
+  PAPER_DATE_FIELDS,
+  changesOnlyPaperDates,
   DEFAULT_PAGE_SIZE,
   FUTURE_SERVICE_DATE_MESSAGE,
   isFutureServiceDate,
@@ -19,7 +22,10 @@ import {
   validateVehicleChoices,
   validateVehicleNumbers,
   validateVehicleText,
+  VEHICLE_SUMMARY_COLUMNS,
 } from "./vehicles.utils";
+import { DATED_PAPERS, type PaperInfo } from "@/lib/datedPapers";
+import { FIRST_DATED_PAPERS, isMissingPaperDates, paperDatesNotReady } from "./paper-dates.utils";
 
 /** Allowed columns for vehicle insert/update — prevents mass assignment */
 const ALLOWED_VEHICLE_FIELDS = [
@@ -40,15 +46,15 @@ const ALLOWED_VEHICLE_FIELDS = [
   "owner_type",
   "owner_name",
   "owner_entity_id",
-  "insurance_start_date",
-  "insurance_end_date",
-  "fc_start_date",
-  "fc_end_date",
+  ...PAPER_DATE_FIELDS,
 ] as const;
 
 const SEATING_CAPACITY_VEHICLE_TYPES = ["CAR", "BUS", "TEMPO_TRAVELLER"] as const;
 const VALID_FUEL_TYPES = ["DIESEL", "PETROL", "CNG", "LPG", "ELECTRIC", "HYBRID", "LNG"] as const;
 const VALID_OWNER_TYPES = ["OWN", "EXTERNAL"] as const;
+
+/** A whole row; only the paper dates are read here. */
+type VehicleRow = Record<string, unknown> & Partial<Record<PaperInfo["end"], string | null>>;
 
 /** Rejects a status the vehicle_status column would refuse with a raw 500. */
 function validateStatus(body: Record<string, unknown>): Response | null {
@@ -131,12 +137,8 @@ async function validateOwnerFields(body: Record<string, unknown>): Promise<Respo
  * or null.
  */
 function validateDocumentDates(body: Record<string, unknown>): Response | null {
-  const pairs: [string, string, string][] = [
-    ["insurance_start_date", "insurance_end_date", "Insurance"],
-    ["fc_start_date", "fc_end_date", "FC"],
-  ];
 
-  for (const [startKey, endKey, label] of pairs) {
+  for (const { start: startKey, end: endKey, name: label } of DATED_PAPERS) {
     const startValue = body[startKey];
     const endValue = body[endKey];
 
@@ -146,6 +148,8 @@ function validateDocumentDates(body: Record<string, unknown>): Response | null {
       // A half-typed year ("0002-11-16") parses fine but is never a real date.
       if (
         isNaN(parsed.getTime()) ||
+        // JavaScript reads "2027-02-31" as 3 March; the database refuses it. A time after the date is allowed.
+        !isValidDateString(String(value).slice(0, 10)) ||
         parsed.getUTCFullYear() < 1900 ||
         parsed.getUTCFullYear() > 2100
       ) {
@@ -175,13 +179,9 @@ async function validateDateOrderAgainstStored(
   body: Record<string, unknown>,
   vehicleId: number,
 ): Promise<Response | null> {
-  const pairs: [string, string, string][] = [
-    ["insurance_start_date", "insurance_end_date", "Insurance"],
-    ["fc_start_date", "fc_end_date", "FC"],
-  ];
   const has = (v: unknown) => v !== null && v !== undefined && v !== "";
 
-  for (const [startKey, endKey, label] of pairs) {
+  for (const { start: startKey, end: endKey, name: label } of DATED_PAPERS) {
     const hasStart = startKey in body;
     const hasEnd = endKey in body;
     if (hasStart === hasEnd) continue; // neither, or both (already compared)
@@ -194,6 +194,7 @@ async function validateDateOrderAgainstStored(
       .select(otherKey)
       .eq("id", vehicleId)
       .maybeSingle();
+    if (isMissingPaperDates(error)) return paperDatesNotReady();
     if (error) return serverError(error);
     const other = (data as Record<string, unknown> | null)?.[otherKey];
     if (!has(other)) continue;
@@ -208,24 +209,18 @@ async function validateDateOrderAgainstStored(
 }
 
 /**
- * Insurance/FC validity dates are meaningless without the document itself —
- * blocks setting insurance_start_date/insurance_end_date or fc_start_date/
- * fc_end_date unless the corresponding *_url is present either in this same
- * request body or already saved on the vehicle. `vehicleId` is null on
+ * Validity dates are meaningless without the document itself: a paper's dates
+ * are refused unless its *_url is present either in this same request body or
+ * already saved on the vehicle. `vehicleId` is null on
  * create, where the document can never already exist in the DB.
  */
 async function validateDateRequiresDocument(
   body: Record<string, unknown>,
   vehicleId: number | null,
 ): Promise<Response | null> {
-  const checks: [string, string, string, string][] = [
-    ["insurance_start_date", "insurance_end_date", "insurance_url", "Insurance"],
-    ["fc_start_date", "fc_end_date", "fc_url", "FC"],
-  ];
-
   const hasValue = (v: unknown) => v !== null && v !== undefined && v !== "";
 
-  for (const [startKey, endKey, urlKey, label] of checks) {
+  for (const { start: startKey, end: endKey, url: urlKey, name: label } of DATED_PAPERS) {
     if (!hasValue(body[startKey]) && !hasValue(body[endKey])) continue;
 
     let hasDoc = hasValue(body[urlKey]);
@@ -283,25 +278,35 @@ const PG_CHECK_VIOLATION = "23514";
 const PG_NO_ROWS = "PGRST116";
 
 /**
- * The database backstop for the start <= end rule (sql/52): two saves that
+ * The database backstop for the start <= end rule (sql/52, sql/56): two saves that
  * each passed the read-then-write check can still collide, and the CHECK
  * constraint is what refuses the second one.
  */
 function dateOrderViolation(error: { code?: string; message?: string }): Response | null {
   if (error.code !== PG_CHECK_VIOLATION) return null;
-  const message = error.message ?? "";
-  if (message.includes("vehicles_fc_dates_order")) {
-    return apiError("FC end date must be on or after the start date", 400);
-  }
-  if (message.includes("vehicles_insurance_dates_order")) {
-    return apiError("Insurance end date must be on or after the start date", 400);
-  }
+  const paper = DATED_PAPERS.find((p) => error.message?.includes(`vehicles_${p.key}_dates_order`));
+  if (paper) return apiError(`${paper.name} end date must be on or after the start date`, 400);
   return null;
+}
+
+/** Rows read for a list sorted by papers; far more than the fleet. */
+const WHOLE_FLEET = 1000;
+
+function withPaperStatuses(row: VehicleRow, today: string, cutoff: string): VehicleRow {
+  return { ...row, ...Object.fromEntries(DATED_PAPERS.map((p) => [p.status, computeExpiryStatus(row[p.end], today, cutoff)])) } as VehicleRow;
+}
+
+/** Lower comes first: ended papers (more of them first), then ending soon, then the rest. The sort keeps newest first within each. */
+function paperUrgency(row: VehicleRow): number {
+  const count = (state: ExpiryStatus) => DATED_PAPERS.filter((p) => row[p.status] === state).length;
+  const ended = count("expired");
+  if (ended) return -100 - ended;
+  return count("expiring_soon") ? -50 : 0;
 }
 
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    const authUser = await requireUserAuth();
 
     const { searchParams } = new URL(req.url);
     const page = parseWholeNumber(searchParams.get("page"), 1);
@@ -321,72 +326,98 @@ export async function GET(req: Request) {
     if (rawId !== null && onlyId === null) return apiError("Invalid vehicle id", 400);
 
     // An unknown value used to be ignored, quietly returning the whole fleet.
-    const expiryFilter = (name: string): ExpiryStatus | null | Response => {
+    // "missing" is a paper with no file, whatever its dates say.
+    const expiryFilter = (name: string): ExpiryStatus | "missing" | null | Response => {
       const value = searchParams.get(name)?.trim();
       if (!value) return null;
+      if (value === "missing") return value;
       if (!(EXPIRY_STATUSES as readonly string[]).includes(value)) {
-        return apiError(`Invalid ${name}. Allowed values: ${EXPIRY_STATUSES.join(", ")}`, 400);
+        return apiError(`Invalid ${name}. Allowed values: ${[...EXPIRY_STATUSES, "missing"].join(", ")}`, 400);
       }
       return value as ExpiryStatus;
     };
-    const fcStatus = expiryFilter("fcStatus");
-    if (fcStatus instanceof Response) return fcStatus;
-    const insuranceStatus = expiryFilter("insuranceStatus");
-    if (insuranceStatus instanceof Response) return insuranceStatus;
-    // "papers=due": vehicles whose FC or insurance has ended or ends soon, the
+    const paperFilters: { paper: PaperInfo; status: ExpiryStatus | "missing" }[] = [];
+    for (const paper of DATED_PAPERS) {
+      const wanted = expiryFilter(paper.filter);
+      if (wanted instanceof Response) return wanted;
+      if (wanted) paperFilters.push({ paper, status: wanted });
+    }
+    // "papers=due": vehicles with a paper that has ended or ends soon, the
     // same papers the home summary counts as needing attention.
     const papers = searchParams.get("papers")?.trim() ?? "";
     if (papers && papers !== "due") return apiError("Invalid papers. Allowed value: due", 400);
+
+    // A driver picks a vehicle for a diesel fill and sees no more of it: not who
+    // owns it, not its papers, and no filter that would tell them either.
+    const pickerOnly = authUser.role === "driver";
+    if (pickerOnly && (ownerType || ownerName || paperFilters.length > 0 || papers)) {
+      return apiError("You can’t filter vehicles by owner or papers", 403);
+    }
+
+    // The desktop list: the most urgent papers first, and a count for each of its chips.
+    const byUrgency = searchParams.get("sort") === "papers" && !pickerOnly;
 
     const from = (page - 1) * pageSize;
     const to = from + pageSize - 1;
     const { today, cutoff } = getStatusDates();
 
-    let query = supabaseAdmin
-      .from("vehicles")
-      .select("*", { count: "exact" })
-      .order("id", { ascending: false });
+    const listQuery = (duePapers: readonly PaperInfo[], whole = false) => {
+      let query = supabaseAdmin
+        .from("vehicles")
+        .select(pickerOnly ? VEHICLE_SUMMARY_COLUMNS : "*", { count: "exact" })
+        .order("id", { ascending: false });
 
-    if (onlyId !== null) query = query.eq("id", onlyId);
-    if (search) {
-      // Escape Postgres LIKE wildcards (%, _ and \) to prevent pattern injection
-      query = query.ilike("vehicle_number", `%${escapeLike(search)}%`);
-    }
-    if (type) {
-      query = query.eq("vehicle_type", type);
-    }
-    if (status) {
-      query = query.eq("status", status);
-    }
-    if (ownerType) {
-      query = query.eq("owner_type", ownerType);
-    }
-    if (ownerName) {
-      query = query.eq("owner_name", ownerName);
-    }
-    if (fuelType) {
-      query = query.eq("fuel_type", fuelType);
-    }
-    if (fcStatus === "expired") {
-      query = query.lt("fc_end_date", today);
-    } else if (fcStatus === "expiring_soon") {
-      query = query.gte("fc_end_date", today).lte("fc_end_date", cutoff);
-    } else if (fcStatus === "active") {
-      query = query.gt("fc_end_date", cutoff);
-    }
-    if (papers === "due") {
-      // Both dates are the server's own (YYYY-MM-DD), never user text.
-      query = query.or(`fc_end_date.lte.${cutoff},insurance_end_date.lte.${cutoff}`);
-    }
-    if (insuranceStatus === "expired") {
-      query = query.lt("insurance_end_date", today);
-    } else if (insuranceStatus === "expiring_soon") {
-      query = query.gte("insurance_end_date", today).lte("insurance_end_date", cutoff);
-    } else if (insuranceStatus === "active") {
-      query = query.gt("insurance_end_date", cutoff);
-    }
+      if (onlyId !== null) query = query.eq("id", onlyId);
+      if (search) {
+        query = query.or(plateOrFilter("vehicle_number", search));
+      }
+      if (type) {
+        query = query.eq("vehicle_type", type);
+      }
+      if (status && !whole) {
+        query = query.eq("status", status);
+      }
+      if (ownerType) {
+        query = query.eq("owner_type", ownerType);
+      }
+      if (ownerName) {
+        query = query.eq("owner_name", ownerName);
+      }
+      if (fuelType) {
+        query = query.eq("fuel_type", fuelType);
+      }
+      for (const { paper, status: wanted } of paperFilters) {
+        if (wanted === "missing") query = query.is(paper.url, null);
+        else if (wanted === "expired") query = query.lt(paper.end, today);
+        else if (wanted === "expiring_soon") query = query.gte(paper.end, today).lte(paper.end, cutoff);
+        else query = query.gt(paper.end, cutoff);
+      }
+      if (papers === "due" && !whole) {
+        // The cutoff is the server's own (YYYY-MM-DD), never user text.
+        query = query.or(duePapers.map((p) => `${p.end}.lte.${cutoff}`).join(","));
+      }
 
-    query = query.range(from, to);
+      return whole ? query.range(0, WHOLE_FLEET - 1) : query.range(from, to);
+    };
+
+    if (byUrgency) {
+      const { data, error } = await listQuery(DATED_PAPERS, true);
+      if (isMissingPaperDates(error)) return paperDatesNotReady();
+      if (error) return serverError(error);
+      const fleet = ((data ?? []) as unknown as VehicleRow[]).map((row) => withPaperStatuses(row, today, cutoff));
+      const due = (row: VehicleRow) => DATED_PAPERS.some((p) => row[p.status] === "expired" || row[p.status] === "expiring_soon");
+      const inState = (state: string) => fleet.filter((row) => row.status === state).length;
+      const chips = { all: fleet.length, papers_due: fleet.filter(due).length, active: inState("Active"), idle: inState("Idle"), maintenance: inState("Maintenance") };
+      const shown = fleet
+        .filter((row) => (!status || row.status === status) && (papers !== "due" || due(row)))
+        .sort((a, b) => paperUrgency(a) - paperUrgency(b));
+      return apiSuccess({
+        data: shown.slice(from, to + 1),
+        total: shown.length,
+        stats: { total: shown.length, active: 0, maintenance: 0, idle: 0, ...Object.fromEntries(VEHICLE_STATUSES.map((s) => [s.toLowerCase(), shown.filter((r) => r.status === s).length])) },
+        chips,
+      });
+    }
 
     // The list and the stats tiles don't depend on each other, so they run
     // together rather than one after the other.
@@ -394,18 +425,26 @@ export async function GET(req: Request) {
     // sql/18_extend_get_vehicles_summary_filters.sql applied in
     // Supabase (adds p_owner_type/p_owner_name/p_fuel_type, all optional)
     // so the tiles reflect every active filter, not just search/type/status.
-    const [{ data, error, count }, { data: statsData, error: statsError }] = await Promise.all([
-      query,
-      supabaseAdmin.rpc("get_vehicles_summary", {
-        p_search: search || null,
-        p_type: type || null,
-        p_status: status || null,
-        p_owner_type: ownerType || null,
-        p_owner_name: ownerName || null,
-        p_fuel_type: fuelType || null,
-      }),
+    const [listed, ...counted] = await Promise.all([
+      listQuery(DATED_PAPERS),
+      // The function looks for one spelling at a time. A plate is saved in one
+      // of them, so the counts add up without counting a vehicle twice.
+      ...(search ? plateSpellings(search) : [null]).map((plate) =>
+        supabaseAdmin.rpc("get_vehicles_summary", {
+          p_search: plate,
+          p_type: type || null,
+          p_status: status || null,
+          p_owner_type: ownerType || null,
+          p_owner_name: ownerName || null,
+          p_fuel_type: fuelType || null,
+        }),
+      ),
     ]);
+    const statsError = counted.find((result) => result.error)?.error;
 
+    // Before sql/56 is applied, "due" can only look at the two older papers.
+    const { data, error, count } = isMissingPaperDates(listed.error) ? await listQuery(FIRST_DATED_PAPERS) : listed;
+    if (isMissingPaperDates(error)) return paperDatesNotReady();
     if (error) {
       return serverError(error);
     }
@@ -422,19 +461,19 @@ export async function GET(req: Request) {
       Sentry.captureException(new Error(statsError.message), {
         extra: { error: statsError.message, code: statsError?.code, hint: statsError?.hint },
       });
-    } else if (statsData && statsData.length > 0) {
-      const row = statsData[0];
-      stats.total = Number(row.total_count || 0);
-      stats.active = Number(row.active_count || 0);
-      stats.maintenance = Number(row.maintenance_count || 0);
-      stats.idle = Number(row.idle_count || 0);
+    } else {
+      for (const { data: rows } of counted) {
+        const row = rows?.[0];
+        stats.total += Number(row?.total_count || 0);
+        stats.active += Number(row?.active_count || 0);
+        stats.maintenance += Number(row?.maintenance_count || 0);
+        stats.idle += Number(row?.idle_count || 0);
+      }
     }
 
-    const rows = (data ?? []).map((row) => ({
-      ...row,
-      fc_status: computeExpiryStatus(row.fc_end_date, today, cutoff),
-      insurance_status: computeExpiryStatus(row.insurance_end_date, today, cutoff),
-    }));
+    if (pickerOnly) return apiSuccess({ data: data ?? [], total: count ?? 0, stats });
+
+    const rows = ((data ?? []) as unknown as VehicleRow[]).map((row) => withPaperStatuses(row, today, cutoff));
 
     return apiSuccess({ data: rows, total: count ?? 0, stats });
   } catch (err: unknown) {
@@ -512,6 +551,7 @@ export async function POST(req: Request) {
       }
       const orderError = dateOrderViolation(error);
       if (orderError) return orderError;
+      if (isMissingPaperDates(error)) return paperDatesNotReady();
       return serverError(error);
     }
 
@@ -534,7 +574,7 @@ export async function POST(req: Request) {
 
     after(() =>
       notifyRoles({
-        roles: ["admin", "staff"],
+        roles: ["superadmin", "admin", "staff"],
         type: "vehicle_created",
         title: "New vehicle added",
         body: `${authUser.displayName} added vehicle ${payload.vehicle_number}`,
@@ -552,9 +592,14 @@ export async function POST(req: Request) {
 
 export async function PUT(req: Request) {
   try {
-    const authUser = await requireStrictAdminAuth();
+    const authUser = await requireAdminAuth();
     const body = await readJsonObject(req);
     if (!body) return apiError("Invalid request body", 400);
+
+    // Staff renew papers, so they may save a paper's dates and nothing else (decision 0037).
+    if (!isAdmin(authUser.role) && !changesOnlyPaperDates(body)) {
+      return apiError("Only an admin can change a vehicle's details", 403);
+    }
 
     if (body.id === undefined || body.id === null || body.id === "") {
       return apiError("Missing vehicle ID", 400);
@@ -641,6 +686,7 @@ export async function PUT(req: Request) {
       }
       const orderError = dateOrderViolation(error);
       if (orderError) return orderError;
+      if (isMissingPaperDates(error)) return paperDatesNotReady();
       // `.single()` on an update that matched no row: the vehicle isn't there.
       if (error.code === PG_NO_ROWS) {
         return apiError("Vehicle not found", 404);
@@ -664,7 +710,7 @@ export async function PUT(req: Request) {
 
     after(() =>
       notifyRoles({
-        roles: ["admin", "staff"],
+        roles: ["superadmin", "admin", "staff"],
         type: "vehicle_updated",
         title: "Vehicle updated",
         body: `${authUser.displayName} updated vehicle ${updated?.vehicle_number ?? id}`,
@@ -837,7 +883,7 @@ export async function DELETE(req: Request) {
 
     after(() =>
       notifyRoles({
-        roles: ["admin", "staff"],
+        roles: ["superadmin", "admin", "staff"],
         type: "vehicle_deleted",
         title: "Vehicle deleted",
         body: `${authUser.displayName} deleted vehicle ${vehicle.vehicle_number}`,

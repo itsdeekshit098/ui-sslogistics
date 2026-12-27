@@ -5,7 +5,12 @@ import { useAppDispatch } from "@/store/hooks";
 import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
 import { useOptionalToast } from "@ui/components/toast";
-import { FormField } from "@ui/components/formField";
+import { FormField, WideSlot } from "@ui/components/formField";
+import { CheckboxGroup } from "@ui/components/checkbox";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { Heading } from "@ui/components/text";
+import { FormNotice } from "@ui/patterns/formNotice";
+import { plateText } from "@ui/utils/spacedPlate";
 import React, { useState, useEffect } from "react";
 import { callApi, type ApiResult } from "@/lib/callApi";
 import { XIcon, PlusIcon, UserPlusIcon, SaveIcon } from "@ui/icons";
@@ -19,6 +24,7 @@ import type {
   RepairCategory,
   RepairFormData,
   RepairPartInput,
+  RepairRecordWithVehicle,
   Vendor,
   WarrantyDurationUnit,
 } from "@/components/repairRecordsPage";
@@ -32,7 +38,8 @@ import { AddTechnicianModal } from "@/components/addTechnicianModal";
 import { AddVendorModal } from "@/components/addVendorModal";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import { computeExpiryDateFromStrings as computeExpiryDate } from "@/utils/warrantyExpiry";
-import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
+import { useVehicleLabel } from "@/hooks/useVehicleLabel";
+import { vehicleKeywords } from "@/lib/vehicleLabel";
 import { DatePicker } from "@ui/components/datePicker";
 import { MoneyInput } from "@ui/components/moneyInput";
 import { NumberInput } from "@ui/components/numberInput";
@@ -40,10 +47,12 @@ import { todayInIndia } from "@/lib/dateOnly";
 import { Box } from "@ui/components/box";
 import { FormCard } from "@ui/components/formCard";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
-import { Grid, Grid2, Grid3, Row, Row10, Row11, Row12, Row13, Row14, Row2, Row3, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, StyledBox, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledButton, StyledButton2, StyledInput, StyledInput2, StyledLabel, StyledModalContent, StyledPackageIcon, StyledSelectTrigger, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledTextarea, StyledZapIcon, StyledError } from "./repairModal.styled";
+import { PartGrid, PartsHead, Grid2, Grid3, Row, Row10, Row11, Row12, Row13, Row14, Row4, Row5, Row6, Row7, Row8, Row9, Stack, Stack2, Stack3, Stack4, Stack5, StyledBox2, StyledBox3, StyledBox4, StyledBox5, StyledButton, StyledButton2, StyledInput, StyledInput2, StyledLabel, StyledModalContent, StyledPackageIcon, StyledSelectTrigger, StyledSettingsIcon, StyledText, StyledText2, StyledText3, StyledText4, StyledTextarea, StyledZapIcon, StyledError } from "./repairModal.styled";
 import { formatDate } from "@/lib/format";
 
 // ─── Part row form shape ───
+
+const SOMETHING_ELSE = "Something else";
 
 interface PartFormRow {
   _key: string; // client-side key for React list
@@ -91,6 +100,7 @@ const RepairForm: React.FC<{
   specializations: RepairModalProps["specializations"];
   repairOptions: RepairModalProps["repairOptions"];
   onIssueAdded: RepairModalProps["onIssueAdded"];
+  onFixed: RepairModalProps["onFixed"];
   onTechnicianAdded: RepairModalProps["onTechnicianAdded"];
   onSpecializationAdded: RepairModalProps["onSpecializationAdded"];
 }> = ({
@@ -104,9 +114,11 @@ const RepairForm: React.FC<{
   specializations,
   repairOptions,
   onIssueAdded,
+  onFixed,
   onTechnicianAdded,
   onSpecializationAdded,
 }) => {
+  const labelVehicle = useVehicleLabel();
   const isMobile = useIsMobile();
   const vehicleEmptyMessage = useVehicleEmptyMessage();
   const { toast } = useOptionalToast();
@@ -136,6 +148,8 @@ const RepairForm: React.FC<{
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [customIssue, setCustomIssue] = useState("");
+  // The desktop's "Something else" box.
+  const [otherOpen, setOtherOpen] = useState(false);
 
   const [showAddTechnician, setShowAddTechnician] = useState(false);
   const [addingIssue, setAddingIssue] = useState(false);
@@ -318,6 +332,7 @@ const RepairForm: React.FC<{
         issues: [...prev.issues, newIssueName],
       }));
       setCustomIssue("");
+      setOtherOpen(false);
       setFieldErrors((prev) => ({ ...prev, issues: "" }));
     } else {
       setFieldErrors((prev) => ({
@@ -375,32 +390,36 @@ const RepairForm: React.FC<{
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
+    const say = (phone: string, desktop: string) => (isMobile ? phone : desktop);
 
     if (!isEdit && !formData.vehicleId) {
-      errors.vehicleId = "Vehicle is required";
+      errors.vehicleId = say("Vehicle is required", "Choose the vehicle");
     }
     if (!formData.category) {
-      errors.category = "Category is required";
+      errors.category = say("Category is required", "Choose the kind");
     }
     if (formData.issues.length === 0) {
-      errors.issues = "Select at least one issue";
+      errors.issues = say("Select at least one issue", "Tick what was wrong");
+    }
+    if (!isMobile && otherOpen && customIssue.trim()) {
+      errors.issues = "Press Add first, so it joins the list";
     }
     if (!formData.date) {
-      errors.date = "Date is required";
+      errors.date = say("Date is required", "Choose the date");
     }
     if (!formData.technicianId) {
-      errors.technicianId = "Technician is required";
+      errors.technicianId = say("Technician is required", "Choose the mechanic");
     }
 
     // Strict cost validation
     if (!formData.cost || formData.cost.trim() === "") {
-      errors.cost = "Cost is required";
+      errors.cost = say("Cost is required", "Enter the cost");
     } else {
       const parsedCost = Number(formData.cost);
       if (isNaN(parsedCost) || !isFinite(parsedCost)) {
-        errors.cost = "Please enter a valid number";
+        errors.cost = say("Please enter a valid number", "Enter a number");
       } else if (parsedCost < 0) {
-        errors.cost = "Cost must be ≥ 0";
+        errors.cost = say("Cost must be ≥ 0", "Enter 0 or more");
       }
     }
 
@@ -409,24 +428,24 @@ const RepairForm: React.FC<{
       for (let i = 0; i < parts.length; i++) {
         const p = parts[i];
         if (!p.part_name.trim()) {
-          errors[`part_${i}_name`] = `Part #${i + 1}: name required`;
+          errors[`part_${i}_name`] = say(`Part #${i + 1}: name required`, "Choose the part");
           break;
         }
         if (!p.vendor_id) {
-          errors[`part_${i}_vendor`] = `Part #${i + 1}: vendor required`;
+          errors[`part_${i}_vendor`] = say(`Part #${i + 1}: vendor required`, "Choose the shop");
           break;
         }
         if (!p.cost || Number(p.cost) < 0 || isNaN(Number(p.cost))) {
-          errors[`part_${i}_cost`] = `Part #${i + 1}: valid cost required`;
+          errors[`part_${i}_cost`] = say(`Part #${i + 1}: valid cost required`, "Enter the cost");
           break;
         }
         if (!p.purchase_date) {
-          errors[`part_${i}_date`] = `Part #${i + 1}: purchase date required`;
+          errors[`part_${i}_date`] = say(`Part #${i + 1}: purchase date required`, "Choose the date");
           break;
         }
         if (!p.warranty_duration || parseInt(p.warranty_duration) <= 0) {
           errors[`part_${i}_warranty`] =
-            `Part #${i + 1}: warranty duration required`;
+            say(`Part #${i + 1}: warranty duration required`, "Enter how long");
           break;
         }
       }
@@ -434,7 +453,7 @@ const RepairForm: React.FC<{
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setSubmitError("Please fix the validation errors below.");
+      setSubmitError(isMobile ? "Please fix the validation errors below." : null);
       return;
     }
 
@@ -471,6 +490,7 @@ const RepairForm: React.FC<{
           description: formData.description || undefined,
           cost: Number(formData.cost),
           technician_id: parseInt(formData.technicianId),
+          status: isMobile ? undefined : formData.status,
           parts: showParts ? buildPartsPayload() : undefined,
         },
         fallbackError: "Failed to save record",
@@ -482,10 +502,35 @@ const RepairForm: React.FC<{
       await onSuccess();
       setLoading(false);
       onClose();
+      // Saved as fixed for the first time: the page asks where the vehicle is.
+      if (!isMobile && formData.status === "Closed" && record?.status !== "Closed") onFixed?.(savedRepair(result.data));
     } else {
       setSubmitError(result.error);
       setLoading(false);
     }
+  };
+
+  /** The repair as it was just saved, for the dialog that follows. */
+  const savedRepair = (answer: unknown): RepairRecordWithVehicle => {
+    const mechanic = technicians.find((t) => t.id.toString() === formData.technicianId);
+    const now = new Date().toISOString();
+    return {
+      id: record?.id ?? (answer as { id?: number } | null)?.id ?? 0,
+      vehicle_id: record?.vehicle_id ?? Number(formData.vehicleId),
+      repair_date: formData.date,
+      category: formData.category!,
+      issues: formData.issues,
+      description: formData.description || null,
+      cost: Number(formData.cost),
+      status: "Closed",
+      technician_id: Number(formData.technicianId),
+      created_by: null,
+      updated_by: null,
+      created_at: record?.created_at ?? now,
+      updated_at: now,
+      vehicles: selectedVehicle,
+      technicians: mechanic && { id: mechanic.id, name: mechanic.name, phone: mechanic.phone ?? null, specializations: mechanic.specializations },
+    } as RepairRecordWithVehicle;
   };
 
   // ─── Selected vehicle info ───
@@ -493,24 +538,33 @@ const RepairForm: React.FC<{
     (v) => v.id.toString() === formData.vehicleId,
   );
 
+  // Every problem on the list, any the record already has, then "Something else".
+  const listed = formData.category ? (repairOptions[formData.category] ?? []) : [];
+  const issueChoices = [...listed, ...formData.issues.filter((name) => !listed.includes(name)), SOMETHING_ELSE];
+
   return (
     <>
       <ModalHeader>
         <ModalTitle>
-          {isMobile ? (isEdit ? "Edit repair" : "Log a repair") : isEdit ? "Edit Repair Record" : "New Repair Record"}
+          {isEdit ? "Edit repair" : "Log a repair"}
         </ModalTitle>
-        <ModalDescription>
-          {isEdit
-            ? "Update repair details or close this record."
-            : "Record a new repair entry for a vehicle."}
-        </ModalDescription>
+        {isMobile ? (
+          <ModalDescription>{isEdit ? "Update repair details or close this record." : "Record a new repair entry for a vehicle."}</ModalDescription>
+        ) : (
+          isEdit && (
+            <ModalDescription>
+              {[selectedVehicle && plateText(selectedVehicle.vehicle_number), formatDate(formData.date), formData.category === "electrical" ? "Electrical" : "Mechanical"].filter(Boolean).join(" · ")}. These stay as they were logged.
+            </ModalDescription>
+          )
+        )}
       </ModalHeader>
 
       <ModalBody>
         <Stack>
           <FormCard title="What happened">
           {/* ── Vehicle ── */}
-          <FormField label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId}>
+          {(isMobile || !isEdit) && (
+          <FormField wideAt={1} wideSpan={3} label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId}>
             <>
               {isEdit && selectedVehicle ? (
                 <Row
@@ -533,11 +587,9 @@ const RepairForm: React.FC<{
                       setSubmitError(null);
                     }}
                     getOptionValue={(v) => v.id.toString()}
-                    getOptionLabel={(v) =>
-                      vehicleLabel(v)
-                    }
+                    getOptionLabel={labelVehicle}
                     getOptionKeywords={vehicleKeywords}
-                    placeholder="Search vehicle..."
+                    placeholder={isMobile ? "Search vehicle..." : "Choose a vehicle"}
                     emptyMessage={vehicleEmptyMessage}
                     invalid={Boolean(fieldErrors.vehicleId)}
                   />
@@ -545,9 +597,11 @@ const RepairForm: React.FC<{
               )}
             </>
           </FormField>
+          )}
 
           {/* ── Date ── */}
-          <FormField label="Date" required htmlFor="date" error={fieldErrors.date}>
+          {(isMobile || !isEdit) && (
+          <FormField wideAt={2} wideSpan={3} label="Date" required htmlFor="date" error={fieldErrors.date}>
             <>
               {isEdit ? (
                 <Row
@@ -568,8 +622,73 @@ const RepairForm: React.FC<{
               )}
             </>
           </FormField>
+          )}
 
           {/* ── Category (radio-style cards) ── */}
+          {!isMobile && !isEdit && (
+            <FormField label="What kind?" required error={fieldErrors.category} wideAt={3} wideSpan={6}>
+              <SegmentedControl
+                fullWidth
+                aria-label="What kind?"
+                idPrefix="repair-kind"
+                disabled={loading}
+                items={[
+                  { key: "mechanical", label: "Mechanical" },
+                  { key: "electrical", label: "Electrical" },
+                ]}
+                value={formData.category ?? ""}
+                onValueChange={(v) => handleCategorySelect(v as RepairCategory)}
+              />
+            </FormField>
+          )}
+          {!isMobile && formData.category && (
+            <WideSlot at={4}>
+              <CheckboxGroup
+                variant="boxes"
+                label="What was wrong?"
+                showLabel
+                disabled={loading}
+                items={issueChoices.map((name) => ({ value: name, label: name }))}
+                value={otherOpen ? [...formData.issues, SOMETHING_ELSE] : formData.issues}
+                onValueChange={(next) => {
+                  setOtherOpen(next.includes(SOMETHING_ELSE));
+                  setFormData((prev) => ({ ...prev, issues: next.filter((name) => name !== SOMETHING_ELSE) }));
+                  setFieldErrors((prev) => ({ ...prev, issues: "" }));
+                }}
+                error={otherOpen ? undefined : fieldErrors.issues}
+              />
+            </WideSlot>
+          )}
+          {!isMobile && formData.category && otherOpen && (
+            <FormField label="What else was wrong" wideAt={5} wideSpan={6} error={fieldErrors.issues} hint="It joins the list for next time.">
+              {(control) => (
+                <Row4>
+                  <StyledInput
+                    {...control}
+                    placeholder="Say it in a few words"
+                    maxLength={100}
+                    disabled={loading || addingIssue}
+                    value={customIssue}
+                    onChange={(e) => {
+                      setCustomIssue(e.target.value);
+                      setFieldErrors((prev) => ({ ...prev, issues: "" }));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addCustomIssue();
+                      }
+                    }}
+                  />
+                  <StyledButton type="button" variant="outline" onClick={addCustomIssue} disabled={!customIssue.trim() || addingIssue} loading={addingIssue}>
+                    Add
+                  </StyledButton>
+                </Row4>
+              )}
+            </FormField>
+          )}
+          {isMobile && (
+            <>
           <Stack2>
             <StyledLabel>
               {isMobile ? "Kind" : "Category"}
@@ -590,7 +709,7 @@ const RepairForm: React.FC<{
                   {formData.category}
                 </StyledText3>
               </Row>
-            ) : isMobile ? (
+            ) : !isEdit ? (
               // A choice in a phone form is a picker, not cards.
               <Select
                 value={formData.category ?? ""}
@@ -605,39 +724,7 @@ const RepairForm: React.FC<{
                   <SelectItem value="mechanical">Mechanical: engine, brakes, clutch</SelectItem>
                 </SelectContent>
               </Select>
-            ) : (
-              <Grid>
-                {/* Electrical */}
-                <Row2
-                  $categoryElectrical={Boolean(formData.category === "electrical")}
-                  onClick={() => handleCategorySelect("electrical")}
-                >
-                  <Box>
-                    <StyledBox>Electrical</StyledBox>
-                    <StyledBox2>
-                      Battery, lights, wiring
-                    </StyledBox2>
-                  </Box>
-                  <StyledZapIcon size={20} />
-                </Row2>
-
-                {/* Mechanical */}
-                <Row3
-                  $categoryMechanical={Boolean(formData.category === "mechanical")}
-                  onClick={() => handleCategorySelect("mechanical")}
-                >
-                  <Box>
-                    <StyledBox>Mechanical</StyledBox>
-                    <StyledBox2>
-                      Engine, brakes, clutch
-                    </StyledBox2>
-                  </Box>
-                  <StyledSettingsIcon
-                    size={20}
-                  />
-                </Row3>
-              </Grid>
-            )}
+            ) : null}
 
             {fieldErrors.category && (
               <StyledText2 role="alert">{fieldErrors.category}</StyledText2>
@@ -746,13 +833,15 @@ const RepairForm: React.FC<{
               )}
             </Stack2>
           )}
+            </>
+          )}
 
           </FormCard>
 
           <FormCard title="Who fixed it">
           {/* ── Technician & Cost ── */}
           <Grid3>
-            <FormField label={isMobile ? "Mechanic" : "Technician"} required htmlFor="technicianId" error={fieldErrors.technicianId}>
+            <FormField wideAt={6} wideSpan={3} label="Mechanic" required htmlFor="technicianId" error={fieldErrors.technicianId}>
               <Combobox
                 id="technicianId"
                 options={technicians}
@@ -778,8 +867,8 @@ const RepairForm: React.FC<{
                   t.name,
                   ...(t.specializations || []),
                 ]}
-                placeholder={isMobile ? "Search mechanic" : "Search technician..."}
-                emptyMessage={listEmptyMessage(techniciansFailed, "No technicians found.")}
+                placeholder={isMobile ? "Search mechanic" : "Choose a mechanic"}
+                emptyMessage={listEmptyMessage(techniciansFailed, isMobile ? "No technicians found." : "No mechanics match.")}
                 invalid={Boolean(fieldErrors.technicianId)}
                 footer={
                   <Row7
@@ -793,12 +882,12 @@ const RepairForm: React.FC<{
                     onClick={() => setShowAddTechnician(true)}
                   >
                     <UserPlusIcon size={16} />
-                    Add New Technician
+                    {isMobile ? "Add New Technician" : "Add a mechanic"}
                   </Row7>
                 }
               />
             </FormField>
-            <FormField label="Cost (₹)" required htmlFor="cost" error={fieldErrors.cost}>
+            <FormField wideAt={7} wideSpan={3} wideLabel="Cost" label="Cost (₹)" required htmlFor="cost" error={fieldErrors.cost}>
               {(control) => (
                 <MoneyInput {...control}
                   placeholder="0.00"
@@ -811,10 +900,10 @@ const RepairForm: React.FC<{
           </Grid3>
 
           {/* ── Description ── */}
-          <FormField label={isMobile ? "Details" : "Description / Notes"} htmlFor="description">
+          <FormField wideAt={9} wideSpan={6} optional label={isMobile ? "Details" : "What was done"} htmlFor="description">
             {(control) => (
               <Textarea {...control}
-                placeholder="Describe the work done or parts replaced..."
+                placeholder={isMobile ? "Describe the work done or parts replaced..." : "Parts changed, work done"}
                 value={formData.description}
                 onChange={handleChange}
                 rows={3}
@@ -826,8 +915,31 @@ const RepairForm: React.FC<{
 
           <FormCard title="Parts" description="Parts with a warranty show in Warranty">
           {/* ── Parts Toggle ── */}
+          {!isMobile && (
+            <WideSlot at={10}>
+              <PartsHead>
+                <Heading level={3}>New parts with a warranty</Heading>
+                {!showParts && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    icon={<PlusIcon size={16} />}
+                    disabled={loading}
+                    onClick={() => {
+                      setShowParts(true);
+                      if (parts.length === 0) setParts([createBlankPart()]);
+                    }}
+                    data-testid="repair-add-part"
+                  >
+                    Add a part
+                  </Button>
+                )}
+              </PartsHead>
+            </WideSlot>
+          )}
+          <WideSlot at={11}>
           <Box>
-            <Row8
+            {isMobile && <Row8
               $showParts={Boolean(showParts)}
               onClick={() => {
                 const next = !showParts;
@@ -856,7 +968,7 @@ const RepairForm: React.FC<{
               >
                 {showParts ? "▼" : "▶"}
               </StyledBox5>
-            </Row8>
+            </Row8>}
 
             {/* ── Parts Form ── */}
             {showParts && (
@@ -864,8 +976,8 @@ const RepairForm: React.FC<{
                 {parts.map((part, idx) => (
                   <Stack4 key={part._key}>
                     <Row9>
-                      <StyledText4>Part #{idx + 1}</StyledText4>
-                      {idx > 0 && (
+                      <StyledText4>{isMobile ? `Part #${idx + 1}` : `Part ${idx + 1}`}</StyledText4>
+                      {(idx > 0 || !isMobile) && (
                         <Row10
                           variant="ghost"
                           size="icon"
@@ -878,9 +990,9 @@ const RepairForm: React.FC<{
                       )}
                     </Row9>
 
-                    <Grid>
+                    <PartGrid>
                       {/* Part Name */}
-                      <FormField label="Part Name" required htmlFor={`repairPartTypeahead_${part._key}`} error={fieldErrors[`part_${idx}_name`]}>
+                      <FormField wideLabel="Part" label="Part Name" required htmlFor={`repairPartTypeahead_${part._key}`} error={fieldErrors[`part_${idx}_name`]}>
                         <Combobox
                           id={`repairPartTypeahead_${part._key}`}
                           options={partOptions}
@@ -896,7 +1008,7 @@ const RepairForm: React.FC<{
                           }}
                           getOptionValue={(o) => o.name}
                           getOptionLabel={(o) => o.name}
-                          placeholder="Select Part"
+                          placeholder={isMobile ? "Select Part" : "Choose"}
                           emptyMessage={listEmptyMessage(partOptionList.error, "No match found.")}
                           invalid={Boolean(fieldErrors[`part_${idx}_name`])}
                           footer={
@@ -1028,7 +1140,7 @@ const RepairForm: React.FC<{
                       </FormField>
 
                       {/* Vendor */}
-                      <FormField label="Vendor" required htmlFor={`repair-part-vendor-${idx}`}>
+                      <FormField wideLabel="Bought from" label="Vendor" required htmlFor={`repair-part-vendor-${idx}`} error={isMobile ? undefined : fieldErrors[`part_${idx}_vendor`]}>
                         <Combobox
                           id={`repair-part-vendor-${idx}`}
                           options={vendors}
@@ -1039,8 +1151,8 @@ const RepairForm: React.FC<{
                           getOptionValue={(v) => v.id.toString()}
                           getOptionLabel={(v) => v.name}
                           getOptionDescription={(v) => v.location || undefined}
-                          placeholder="Search vendor..."
-                          emptyMessage={listEmptyMessage(vendorList.error, "No vendors found.")}
+                          placeholder={isMobile ? "Search vendor..." : "Shop"}
+                          emptyMessage={listEmptyMessage(vendorList.error, isMobile ? "No vendors found." : "No shops match.")}
                           footer={
                             <Row7
                               variant="ghost"
@@ -1052,14 +1164,14 @@ const RepairForm: React.FC<{
                               }}
                             >
                               <PlusIcon size={14} />
-                              Add New Vendor
+                              {isMobile ? "Add New Vendor" : "Add a shop"}
                             </Row7>
                           }
                         />
                       </FormField>
 
                       {/* Cost */}
-                      <FormField label="Cost (₹)" required error={fieldErrors[`part_${idx}_cost`]}>
+                      <FormField wideLabel="Cost" label="Cost (₹)" required error={fieldErrors[`part_${idx}_cost`]}>
                         {(control) => (
                           <MoneyInput {...control}
                             placeholder="0.00"
@@ -1071,7 +1183,7 @@ const RepairForm: React.FC<{
                       </FormField>
 
                       {/* Purchase Date */}
-                      <FormField label="Purchase Date" required error={fieldErrors[`part_${idx}_date`]}>
+                      <FormField wideLabel="Bought on" label="Purchase Date" required error={fieldErrors[`part_${idx}_date`]}>
                         {(control) => (
                           <DatePicker {...control}
                             today={todayInIndia()}
@@ -1121,12 +1233,12 @@ const RepairForm: React.FC<{
                       </FormField>
 
                       {/* Notes */}
-                      <FormField label="Expiry Date (auto)">
+                      <FormField wideLabel="Warranty ends" label="Expiry Date (auto)">
                         {(control) => (
-                          <StyledInput2 {...control} type="text" value={part.warranty_expiry ? formatDate(part.warranty_expiry) : ""} readOnly />
+                          <StyledInput2 {...control} type="text" value={part.warranty_expiry ? formatDate(part.warranty_expiry) : ""} placeholder={isMobile ? undefined : "Worked out for you"} readOnly />
                         )}
                       </FormField>
-                    </Grid>
+                    </PartGrid>
 
                     {/* Notes (Full Width) */}
                     <Stack5 label="Notes">
@@ -1142,7 +1254,7 @@ const RepairForm: React.FC<{
                     </Stack5>
 
                     {/* Part-level error display */}
-                    {Object.keys(fieldErrors)
+                    {isMobile && Object.keys(fieldErrors)
                       .filter((k) => k.startsWith(`part_${idx}_`))
                       .map((k) => (
                         <StyledText2 key={k}>
@@ -1163,11 +1275,29 @@ const RepairForm: React.FC<{
               </Stack3>
             )}
           </Box>
+          </WideSlot>
 
           </FormCard>
 
+          {!isMobile && (
+            <FormField label="Is it fixed?" wideAt={8} wideSpan={6}>
+              <SegmentedControl
+                fullWidth
+                aria-label="Is it fixed?"
+                idPrefix="repair-fixed"
+                disabled={loading}
+                items={[
+                  { key: "Open", label: "Open" },
+                  { key: "Closed", label: "Fixed" },
+                ]}
+                value={formData.status}
+                onValueChange={(v) => setFormData((prev) => ({ ...prev, status: v as RepairFormData["status"] }))}
+              />
+            </FormField>
+          )}
+
           {/* ── Status Toggle (edit only) ── */}
-          {isEdit && (
+          {isMobile && isEdit && (
             <FormCard title="Status">
             <Row14>
               <Box>
@@ -1189,10 +1319,15 @@ const RepairForm: React.FC<{
             </Row14>
             </FormCard>
           )}
+          {!isMobile && (
+            <WideSlot at={12}>
+              <FormNotice problems={Object.values(fieldErrors).filter(Boolean).length} error={submitError} onRetry={handleSubmit} retrying={loading} />
+            </WideSlot>
+          )}
         </Stack>
 
         {/* ── Error banner ── */}
-        {submitError && (
+        {isMobile && submitError && (
           <StyledError tone="danger" scrollIntoView>
             {submitError}
           </StyledError>
@@ -1202,7 +1337,7 @@ const RepairForm: React.FC<{
       {/* ── Footer ── */}
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: loading ? "Saving..." : isMobile ? "Save repair" : isEdit ? "Update Record" : "Save Record", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: loading ? (isMobile ? "Saving..." : "Saving…") : isMobile || !isEdit ? "Save repair" : "Save changes", onClick: handleSubmit, icon: <SaveIcon size={16} />, loading: loading }}
       />
 
       {/* ── Stacked Add Technician Modal ── */}
@@ -1259,6 +1394,7 @@ const RepairModal: React.FC<RepairModalProps> = (props) => {
             specializations={specializations}
             repairOptions={repairOptions}
             onIssueAdded={onIssueAdded}
+            onFixed={props.onFixed}
             onTechnicianAdded={onTechnicianAdded}
             onSpecializationAdded={onSpecializationAdded}
           />

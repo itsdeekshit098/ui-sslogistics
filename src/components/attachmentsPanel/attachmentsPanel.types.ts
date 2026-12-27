@@ -23,6 +23,10 @@ export interface AttachmentsPanelProps {
   accept: string;
   /** Thumbnail grid for photos, filename rows for documents. */
   layout: "grid" | "list";
+  /** From 768px: a place to add each named photo ("Front") that has none yet. The name is saved as its caption. */
+  places?: readonly string[];
+  /** From 768px, a list of papers: the words on the box that adds one ("Add the first paper", "Bill copy or slip."). */
+  adding?: { first: string; another: string; text: string };
 }
 
 export function isImageMime(mime: string): boolean {

@@ -22,6 +22,25 @@ const PAGED_LIST_PATHS = new Set([
 ]);
 
 /** Home's figures for an admin, fixed so screenshots are stable. */
+/** What stands behind those counts, for the desktop Home (`GET /api/home/details`). */
+export const HOME_DETAILS = {
+  today: "2026-12-08",
+  papers_ended: [],
+  to_close: { customers: ["Anitha Rao"], to_collect: 53500 },
+  vehicles: { maintenance: 1, idle: 1 },
+  repairs: { open: 1, oldest: { vehicle_number: "TS09UD0456", issue: "Clutch", days_open: 36 } },
+  money: {
+    oldest_overdue_emi: { lender: "State Bank of India", days_late: 44 },
+    interest_due: null,
+    next_payments: [
+      { kind: "emi", date: "2026-12-15", name: "HDFC Bank", amount: 52900, about: false },
+      { kind: "interest", date: "2026-12-20", name: "Ramesh Gupta", amount: 6000, about: true },
+    ],
+    monthly_emi: 161650,
+    salaries_this_month: 84250.5,
+  },
+};
+
 export const HOME_SUMMARY = {
   today: "2026-12-08",
   today_stats: {
@@ -52,6 +71,7 @@ export const HOME_SUMMARY = {
     { id: 1, customer_name: "Anitha Rao", from_location: "Kukatpally", to_location: "Tirupati", start_date: "2026-12-12", end_date: "2026-12-14", vehicle_number: "TS09UB4521", driver_name: "Ravi Kumar" },
     { id: 2, customer_name: "Kakatiya Textiles", from_location: "Warangal", to_location: "Hyderabad", start_date: "2026-12-18", end_date: null, vehicle_number: null, driver_name: null },
   ],
+  next_without_driver: { id: 2, customer_name: "Kakatiya Textiles", from_location: "Warangal", to_location: "Hyderabad", start_date: "2026-12-18", end_date: null, vehicle_number: null, driver_name: null },
 };
 
 const PLAIN_ARRAY_LIST_PATHS = new Set(["/api/lenders", "/api/lookups"]);
@@ -154,6 +174,16 @@ export async function installSmokeMocks(page: Page): Promise<void> {
         contentType: "application/json",
         body: JSON.stringify(successfulJson({ data: [], total: 0 })),
       });
+    }
+
+    if (path === "/api/driver-attendance" && method === "GET") {
+      const month = url.searchParams.get("month");
+      const when = month ? { month } : { date: url.searchParams.get("date") ?? "2026-06-15" };
+      return route.fulfill({ json: successfulJson({ ...when, today: "2026-06-15", editable: false, drivers: [] }) });
+    }
+
+    if (path === "/api/home/details" && method === "GET") {
+      return route.fulfill({ json: successfulJson(HOME_DETAILS) });
     }
 
     if (path === "/api/home/summary" && method === "GET") {

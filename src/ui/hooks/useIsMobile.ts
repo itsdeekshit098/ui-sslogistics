@@ -5,7 +5,11 @@ import { useSyncExternalStore } from "react";
 // phone layout alongside md: styles.
 const QUERY = "(max-width: 767.98px)";
 
+// A test page has no matchMedia; it draws as a desktop does.
+const canAsk = () => typeof window.matchMedia === "function";
+
 function subscribe(onChange: () => void) {
+  if (!canAsk()) return () => {};
   const mq = window.matchMedia(QUERY);
   mq.addEventListener("change", onChange);
   return () => mq.removeEventListener("change", onChange);
@@ -24,7 +28,7 @@ function subscribe(onChange: () => void) {
 export function useIsMobile() {
   return useSyncExternalStore(
     subscribe,
-    () => window.matchMedia(QUERY).matches,
+    () => canAsk() && window.matchMedia(QUERY).matches,
     () => false,
   );
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { KIND_TONE, notificationGroup, notificationKind, notificationWhen } from "@/components/notificationBell/notificationPhone.utils";
+import { KIND_TONE, notificationGroup, notificationKind, notificationTone, notificationWhen } from "@/components/notificationBell/notificationPhone.utils";
 
 const TODAY = "2026-12-04";
 
@@ -25,5 +25,13 @@ describe("notifications on a phone", () => {
   it("gives a time for today's and a date for older ones", () => {
     expect(notificationWhen("2026-12-04T03:30:00Z", TODAY)).toBe("9:00 am");
     expect(notificationWhen("2026-11-02T03:30:00Z", TODAY)).toBe("2 Nov");
+  });
+});
+
+describe("notificationTone", () => {
+  it("is red for a paper that has ended and yellow for one that ends soon", () => {
+    expect(notificationTone({ type: "document_expiring", title: "Insurance expired" })).toBe("danger");
+    expect(notificationTone({ type: "document_expiring", title: "Fitness Certificate (FC) expiring soon" })).toBe("warning");
+    expect(notificationTone({ type: "loan_emi_overdue", title: "EMI overdue" })).toBe("danger");
   });
 });

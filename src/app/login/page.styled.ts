@@ -1,14 +1,16 @@
 "use client";
 
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import Link from "next/link";
 import { ArrowLeftIcon } from "@ui/icons";
-import { Paragraph } from "@ui/components/text";
+import { Heading, Paragraph, Text } from "@ui/components/text";
 import { Form } from "@ui/components/form";
 import { Button } from "@ui/components/button";
 import { Spinner } from "@ui/components/spinner";
 import Image from "next/image";
+import { onDesktop, onPhone, tapArea } from "@ui/styles/mixins";
+import { desktop } from "@ui/tokens/tokens";
 
 export const Row = styled(Box)`
   position: relative;
@@ -29,6 +31,7 @@ export const Row = styled(Box)`
 `;
 
 export const AppLoginLink1 = styled(Link)`
+  ${tapArea}
   position: absolute;
   top: 1.5rem;
   left: 1.5rem;
@@ -122,6 +125,9 @@ export const StyledButton2 = styled(Button)`
   height: auto;
   width: 100%;
   padding-block: 0.625rem;
+  ${onPhone(css`
+    min-height: var(--m-tap);
+  `)}
 `;
 
 export const StyledSpinner = styled(Spinner)`
@@ -131,4 +137,190 @@ export const StyledSpinner = styled(Spinner)`
 export const StyledImage = styled(Image)`
   margin: 0 auto 1rem;
   object-fit: contain;
+`;
+
+/** Phones only: a password is reset by an admin, there is no link to send. */
+export const ForgotNote = styled(Paragraph)`
+  margin-top: 1rem;
+  text-align: center;
+  font-size: var(--m-text-secondary);
+  line-height: var(--m-leading-secondary);
+  color: var(--muted-foreground);
+  ${onDesktop(css`
+    display: none;
+  `)}
+`;
+
+/* Plain media queries: `onDesktop` writes into the library's layer, where
+   the unlayered rules above would beat it. */
+
+/* ── Desktop: two halves, the brand on the left and the form on the right ── */
+
+export const LoginPage = styled(Row)`
+  @media (width >= 48rem) {
+    align-items: stretch;
+    padding: 0;
+    background-color: var(--card);
+  }
+`;
+
+export const BrandHalf = styled(Box)`
+  display: none;
+  @media (width >= 48rem) {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 2rem;
+    padding: 3.5rem;
+    background-color: var(--sidebar-background);
+    color: var(--sidebar-foreground);
+  }
+`;
+
+export const BrandLogo = styled(Image)`
+  width: 230px;
+  height: 48px;
+  object-fit: contain;
+  object-position: left;
+`;
+
+export const BrandLine = styled(Paragraph)`
+  max-width: 27.5rem;
+  margin: 0;
+  font-size: 2rem;
+  line-height: 2.625rem;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+`;
+
+export const BrandNote = styled(Paragraph)`
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.25rem;
+  color: var(--sidebar-muted);
+`;
+
+export const FormHalf = styled(Box)`
+  display: contents;
+  @media (width >= 48rem) {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    padding: 5rem 3.5rem;
+  }
+`;
+
+export const LoginBox = styled(Box2)`
+  @media (width >= 48rem) {
+    max-width: 23.75rem;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+`;
+
+export const HomeLink = styled(AppLoginLink1)`
+  @media (width >= 48rem) {
+    top: 2rem;
+    right: 2rem;
+    left: auto;
+  }
+`;
+
+/** The phone's logo and its message box; desktop has its own. */
+export const PhoneBrand = styled(Box3)`
+  @media (width >= 48rem) {
+    display: none;
+  }
+`;
+
+export const PhoneMessage = styled(Box4)`
+  @media (width >= 48rem) {
+    display: none;
+  }
+`;
+
+export const DesktopTitle = styled(Heading)`
+  display: none;
+  @media (width >= 48rem) {
+    display: block;
+    margin: 0 0 1.25rem;
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+    font-weight: 600;
+    letter-spacing: -0.5px;
+  }
+`;
+
+export const DesktopMessage = styled(Box)`
+  display: none;
+  @media (width >= 48rem) {
+    display: block;
+    margin-bottom: 1.25rem;
+  }
+`;
+
+/** A star like FormField's own; on a phone these fields have never had one. */
+export const Star = styled(Text)`
+  color: var(--destructive);
+  @media (width < 48rem) {
+    display: none;
+  }
+`;
+
+export const LoginForm2 = styled(StyledForm)`
+  @media (width >= 48rem) {
+    :where(& > :not(:last-child)) {
+      margin-block-end: 1.25rem;
+    }
+  }
+`;
+
+export const SubmitButton = styled(StyledButton2)`
+  @media (width >= 48rem) {
+    height: 2.75rem;
+    padding-block: 0;
+  }
+`;
+
+export const ForgotLine = styled(Paragraph)`
+  display: none;
+  @media (width >= 48rem) {
+    display: block;
+    margin: 1.25rem 0 0;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--muted-foreground);
+  }
+`;
+
+/* ── Desktop: Choose your password, one card on the page ── */
+
+export const PasswordPage = styled(Row)`
+  @media (width >= 48rem) {
+    padding: 3.5rem;
+    background-color: var(--background);
+  }
+`;
+
+export const PasswordCard = styled(Box2)`
+  @media (width >= 48rem) {
+    max-width: 27.5rem;
+    border-radius: ${desktop.radiusCard};
+    box-shadow: none;
+  }
+`;
+
+export const PasswordHead = styled(Box3)`
+  @media (width >= 48rem) {
+    margin-bottom: 1.25rem;
+    text-align: left;
+    & > img {
+      display: none;
+    }
+  }
 `;

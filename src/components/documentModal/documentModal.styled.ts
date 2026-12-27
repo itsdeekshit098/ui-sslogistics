@@ -1,12 +1,12 @@
 "use client";
 
+import { toneColors } from "@ui/styles/tone";
 import styled from "styled-components";
 import { Box } from "@ui/components/box";
 import { ModalContent } from "@ui/components/modal";
 import { Button } from "@ui/components/button";
 import { Heading, Text, Paragraph } from "@ui/components/text";
 import { FileInput } from "@ui/components/fileInput";
-import { UploadCloudIcon, EyeIcon } from "@ui/icons";
 
 export const StyledModalContent = styled(ModalContent)`
   width: 95vw;
@@ -16,15 +16,6 @@ export const StyledModalContent = styled(ModalContent)`
   padding: 0rem;
   @media (width >= 40rem) {
     border-radius: var(--radius);
-  }
-`;
-
-export const Box2 = styled(Box)`
-  max-height: 85vh;
-  overflow-y: auto;
-  padding: 1rem;
-  @media (width >= 48rem) {
-    padding: 1.5rem;
   }
 `;
 
@@ -150,72 +141,6 @@ export const Row4 = styled(Box)`
   }
 `;
 
-export const ComponentsDocumentModalDocumentModalButton1 = styled(Button)`
-  border-color: oklch(92.5% 0.084 155.995);
-  background-color: #fff;
-  color: oklch(52.7% 0.154 150.069);
-  &:hover {
-    @media (hover: hover) {
-      background-color: oklch(96.2% 0.044 156.743);
-    }
-  }
-  &:is(.dark *) {
-    border-color: color-mix(in srgb, oklch(39.3% 0.095 152.535) 50%, transparent);
-    @supports (color: color-mix(in lab, red, red)) {
-      border-color: color-mix(in oklab, oklch(39.3% 0.095 152.535) 50%, transparent);
-    }
-  }
-  &:is(.dark *) {
-    background-color: #000;
-  }
-  &:is(.dark *) {
-    color: oklch(79.2% 0.209 151.711);
-  }
-  &:is(.dark *) {
-    &:hover {
-      @media (hover: hover) {
-        background-color: color-mix(in srgb, oklch(39.3% 0.095 152.535) 40%, transparent);
-        @supports (color: color-mix(in lab, red, red)) {
-          background-color: color-mix(in oklab, oklch(39.3% 0.095 152.535) 40%, transparent);
-        }
-      }
-    }
-  }
-`;
-
-export const ComponentsDocumentModalDocumentModalButton2 = styled(Button)`
-  border-color: var(--destructive);
-  @supports (color: color-mix(in lab, red, red)) {
-    border-color: color-mix(in oklab, var(--destructive) 30%, transparent);
-  }
-  background-color: #fff;
-  color: var(--destructive);
-  &:hover {
-    @media (hover: hover) {
-      border-color: var(--destructive);
-      @supports (color: color-mix(in lab, red, red)) {
-        border-color: color-mix(in oklab, var(--destructive) 50%, transparent);
-      }
-    }
-  }
-  &:hover {
-    @media (hover: hover) {
-      background-color: var(--destructive);
-      @supports (color: color-mix(in lab, red, red)) {
-        background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
-      }
-    }
-  }
-  &:hover {
-    @media (hover: hover) {
-      color: var(--destructive);
-    }
-  }
-  &:is(.dark *) {
-    background-color: #000;
-  }
-`;
-
 export const Stack2 = styled(Box)`
   position: relative;
   display: flex;
@@ -256,13 +181,6 @@ export const StyledFileInput = styled(FileInput)`
   opacity: 0%;
 `;
 
-export const StyledUploadCloudIcon = styled(UploadCloudIcon)`
-  margin-bottom: 0.25rem;
-  height: 1.5rem;
-  width: 1.5rem;
-  color: var(--muted-foreground);
-`;
-
 export const Text2 = styled(Text)`
   font-size: 0.75rem;
   line-height: var(--tw-leading, calc(1 / 0.75));
@@ -296,10 +214,6 @@ export const Paragraph2 = styled(Paragraph)`
   color: var(--muted-foreground);
 `;
 
-export const StyledEyeIcon = styled(EyeIcon)`
-  margin-right: 0.5rem;
-`;
-
 /* One paper's sheet (a phone opens it from a vehicle's Papers tile). */
 export const UploadChoices = styled(Box)`
   display: grid;
@@ -324,24 +238,16 @@ export const UploadChoice = styled(Box)<{ $busy: boolean }>`
 
 export const DateGrid = styled(Box)`
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* Side by side where a whole date fits, else one under the other. */
+  grid-template-columns: repeat(auto-fit, minmax(9.25rem, 1fr));
   gap: 0.625rem;
 `;
 
-/** "Delete this paper": an outlined button in red, at the foot of one paper's sheet. */
+/** Plain red words, not a second big button; it still asks first. */
 export const DeleteButton = styled(Button)`
-  width: 100%;
-  gap: 0.375rem;
-  color: var(--destructive);
-  border-color: color-mix(in oklab, var(--destructive) 35%, var(--border));
-`;
-
-export const DeleteNote = styled(Paragraph)`
-  margin-top: -0.375rem;
-  text-align: center;
-  font-size: var(--m-text-caption);
-  line-height: var(--m-leading-caption);
-  color: var(--muted-foreground);
+  align-self: center;
+  min-height: var(--m-tap);
+  color: var(--destructive-subtle-foreground);
 `;
 
 /** One paper on file: a tile saying what kind of file, its name and how long it is valid. */
@@ -351,7 +257,7 @@ export const FileHead = styled(Box)`
   gap: 0.75rem;
 `;
 
-export const FileTile = styled(Box)<{ $pdf: boolean }>`
+export const FileTile = styled(Box)<{ $tone: "danger" | "warning" | "primary" }>`
   display: flex;
   flex: none;
   width: 3.5rem;
@@ -361,9 +267,8 @@ export const FileTile = styled(Box)<{ $pdf: boolean }>`
   justify-content: center;
   gap: 0.125rem;
   border-radius: var(--m-radius-control);
-  color: ${({ $pdf }) => ($pdf ? "var(--destructive)" : "var(--primary-text)")};
-  background-color: ${({ $pdf }) =>
-    $pdf ? "var(--destructive-subtle)" : "color-mix(in oklab, var(--primary) 12%, var(--card))"};
+  color: ${({ $tone }) => toneColors[$tone].onSubtle};
+  background-color: ${({ $tone }) => toneColors[$tone].subtle};
 `;
 
 export const FileKind = styled(Text)`

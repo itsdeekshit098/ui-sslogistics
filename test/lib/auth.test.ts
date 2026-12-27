@@ -113,6 +113,22 @@ describe("getAuthUser", () => {
   });
 });
 
+describe("when Supabase can't be reached", () => {
+  it.each([
+    { name: "AuthRetryableFetchError", status: 0 },
+    { name: "AuthApiError", status: 500 },
+    { name: "AuthApiError", status: 429 },
+  ])("reports it as unavailable, not signed out (%o)", async (error) => {
+    getUser.mockResolvedValue({ data: { user: null }, error });
+    await expect(requireUserAuth()).rejects.toThrow(/^AUTH_UNAVAILABLE/);
+  });
+
+  it("still treats a rejected token as signed out", async () => {
+    getUser.mockResolvedValue({ data: { user: null }, error: { name: "AuthApiError", status: 403 } });
+    await expect(requireUserAuth()).rejects.toThrow(/^UNAUTHORIZED/);
+  });
+});
+
 describe("requireUserAuth", () => {
   it("throws UNAUTHORIZED when there is no session", async () => {
     getUser.mockResolvedValue({ data: { user: null } });

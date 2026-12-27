@@ -1,4 +1,5 @@
 import { supabaseAdmin } from "@/lib/supabase";
+import { parseId } from "@/app/api/loans/loans.utils";
 import { requireUserAuth } from "@/lib/auth";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 
@@ -9,11 +10,11 @@ export async function PUT(req: Request) {
 
     const body = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
     if (!body) return apiError("Invalid request body", 400);
-    const { id } = body;
-
-    if (id === null || id === undefined) {
+    if (body.id === null || body.id === undefined) {
       return apiError("Missing id", 400);
     }
+    const id = parseId(body.id);
+    if (id === null) return apiError("Invalid notification id", 400);
 
     const { error } = await supabaseAdmin
       .from("notifications")

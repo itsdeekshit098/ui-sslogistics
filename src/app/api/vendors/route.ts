@@ -1,6 +1,6 @@
 import { textFieldsProblem } from "@/lib/textFields";
 import { after } from "next/server";
-import { requireAdminAuth, requireUserAuth } from "@/lib/auth";
+import { requireAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 import { likeOrPattern } from "@/lib/escapeLike";
 import { apiError, apiSuccess, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
@@ -15,7 +15,8 @@ const TEXT_LIMITS = { name: 100, phone: 20, location: 150 };
 
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    // Not drivers: phone numbers of people outside the company, and no driver screen reads it.
+    await requireAdminAuth();
 
     const { searchParams } = new URL(req.url);
     const page = Math.max(1, Number(searchParams.get("page")) || 1);

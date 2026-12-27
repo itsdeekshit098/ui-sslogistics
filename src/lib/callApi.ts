@@ -56,10 +56,24 @@ function noteSessionEnded(url: string, status: number, code: unknown) {
   window.dispatchEvent(new Event(SESSION_ENDED_EVENT));
 }
 
+/**
+ * Sent on `window` after a write (anything but a GET) that the server accepted;
+ * `detail` is the route's path. For figures shown outside the screen that saved,
+ * such as the red counts on the phone's bottom bar (`useHomeSummary`).
+ */
+export const DATA_SAVED_EVENT = "ss:data-saved";
+
+function noteDataSaved(url: string, method: string) {
+  if (method === "GET" || typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent<string>(DATA_SAVED_EVENT, { detail: new URL(url, window.location.href).pathname }));
+}
+
+const isForm = (body: unknown): body is FormData => typeof FormData !== "undefined" && body instanceof FormData;
+
 /** The `fetch` settings for a body: JSON for an object, as-is for a file upload. */
 function bodySettings(body: unknown): RequestInit {
   if (body === undefined) return {};
-  if (typeof FormData !== "undefined" && body instanceof FormData) return { body };
+  if (isForm(body)) return { body };
   return { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
 }
 
@@ -72,7 +86,24 @@ function bodySettings(body: unknown): RequestInit {
  * if (result.ok) console.log(result.data);
  * else console.log(result.error);
  */
-export async function callApi<T>(url: string, options: CallApiOptions = {}): Promise<ApiResult<T>> {
+export function callApi<T>(url: string, options: CallApiOptions = {}): Promise<ApiResult<T>> {
+  const { method = "GET", body, signal } = options;
+  if (method === "GET" || signal || isForm(body)) return send<T>(url, options);
+
+  // Two presses in the same instant, before the button could lock, would save
+  // the same thing twice. The second one gets the first one's answer.
+  const key = `${method} ${url} ${JSON.stringify(body)}`;
+  const running = savesRunning.get(key);
+  if (running) return running as Promise<ApiResult<T>>;
+  const sent = send<T>(url, options).finally(() => savesRunning.delete(key));
+  savesRunning.set(key, sent);
+  return sent;
+}
+
+/** Saves sent and not yet answered, by what they send. */
+const savesRunning = new Map<string, Promise<ApiResult<unknown>>>();
+
+async function send<T>(url: string, options: CallApiOptions): Promise<ApiResult<T>> {
   const { method = "GET", body, signal, fallbackError = "Something went wrong" } = options;
 
   // Step 1: send the request. `fetch` only throws when there is no reply at all
@@ -91,6 +122,7 @@ export async function callApi<T>(url: string, options: CallApiOptions = {}): Pro
   // Step 3: `fetch` does not throw for 400 or 500, so check here. Any 2xx
   // status (200, 201, ...) counts as success; so does a 2xx with no body.
   if (res.ok && (json === null || json.success)) {
+    noteDataSaved(url, method);
     return { ok: true, data: json?.data as T, status: res.status, message: json?.message };
   }
   noteSessionEnded(url, res.status, json?.code);

@@ -26,7 +26,7 @@ export interface HomeSummary {
     drivers_to_mark: number | null;
     vehicles_active: number | null;
     vehicles_total: number | null;
-    /** Vehicles whose insurance or FC has ended or ends in the next 30 days (each vehicle once). */
+    /** Vehicles with a dated paper (FC, insurance, permit, pollution, road tax) that has ended or ends in the next 30 days (each vehicle once). */
     vehicles_papers_due: number | null;
     diesel_litres_month: number;
   };
@@ -37,7 +37,7 @@ export interface HomeSummary {
     drivers_unmarked: number | null;
     /** Confirmed upcoming bookings with no driver. */
     bookings_without_driver: number | null;
-    /** Insurance and FC papers ending in the next 30 days. */
+    /** Dated papers ending in the next 30 days. */
     documents_expiring: number | null;
     documents_expired: number | null;
     /** Overdue EMIs across active loans. */
@@ -52,4 +52,6 @@ export interface HomeSummary {
   } | null;
   /** The next three confirmed bookings from today; null for drivers. */
   coming_up: HomeUpcomingTrip[] | null;
+  /** The soonest of `bookings_without_driver`, for Home's Assign button; null when there is none. */
+  next_without_driver?: HomeUpcomingTrip | null;
 }

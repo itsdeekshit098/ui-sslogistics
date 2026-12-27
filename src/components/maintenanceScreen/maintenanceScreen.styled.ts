@@ -44,3 +44,11 @@ export const Paragraph2 = styled(Paragraph)`
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   color: oklch(70.4% 0.04 256.788);
 `;
+
+/** Desktop: over whatever page was open. */
+export const DesktopCover = styled(Box)`
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  overflow-y: auto;
+`;

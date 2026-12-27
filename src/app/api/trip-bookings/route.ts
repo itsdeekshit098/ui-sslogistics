@@ -1,10 +1,11 @@
 import { tripInputProblem, validateCostItems } from "@/app/api/external-trips/trip.utils";
-import { parseId } from "@/app/api/loans/loans.utils";
+import { isValidDateString, parseId } from "@/app/api/loans/loans.utils";
+import { checkClashes } from "./trip-clash.utils";
 import { after } from "next/server";
 import { parsePageParams } from "@/lib/pagination";
 import { todayInIndia } from "@/lib/dateOnly";
 import { supabaseAdmin } from "@/lib/supabase";
-import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
+import { requireAdminAuth, requireStrictAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { likeOrPattern } from "@/lib/escapeLike";
@@ -26,11 +27,21 @@ function todayStr(): string {
   return todayInIndia();
 }
 
+/** Rows read at a time when adding up a list. */
+const TOTALS_PAGE = 1000;
+
+/** The `.or()` that finds a trip by its customer, phone or either place. */
+function searchFilter(search: string): string {
+  const pattern = likeOrPattern(search);
+  return ["customer_name", "customer_phone", "from_location", "to_location"].map((column) => `${column}.ilike.${pattern}`).join(",");
+}
+
 // ─── GET ───
 
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    // Not drivers: customer phones, costs and profit, and no driver screen reads it.
+    await requireAdminAuth();
 
     const { searchParams } = new URL(req.url);
     const status = searchParams.get("status");
@@ -38,6 +49,12 @@ export async function GET(req: Request) {
     const fromDate = searchParams.get("from_date");
     const toDate = searchParams.get("to_date");
     const search = searchParams.get("search")?.trim();
+    // Trips with any day between the two, unlike from_date/to_date, which look at the first day only.
+    const daysFrom = searchParams.get("days_from");
+    const daysTo = searchParams.get("days_to");
+    for (const day of [daysFrom, daysTo]) {
+      if (day !== null && !isValidDateString(day)) return apiError("Invalid date", 400);
+    }
     const upcoming = searchParams.get("upcoming") === "true";
     const { from: offset, to: rangeEnd, pageSize } = parsePageParams(searchParams, {
       defaultPageSize: 10,
@@ -133,6 +150,12 @@ export async function GET(req: Request) {
     if (status && VALID_STATUSES.includes(status as TripBookingStatus)) {
       dataQuery = dataQuery.eq("status", status);
     }
+    const idParam = searchParams.get("id");
+    if (idParam !== null) {
+      const id = parseId(idParam);
+      if (id === null) return apiError("Invalid booking id", 400);
+      dataQuery = dataQuery.eq("id", id);
+    }
     const vehicleParam = searchParams.get("vehicle_id");
     if (vehicleParam !== null) {
       const vehicleId = parseId(vehicleParam);
@@ -151,13 +174,14 @@ export async function GET(req: Request) {
         dataQuery = dataQuery.lte("start_date", toDate);
       }
     }
+    // The trip's last day (its first, when it has no other) is on or after the start of the range.
+    const runsInto = daysFrom ? `end_date.gte.${daysFrom},and(end_date.is.null,start_date.gte.${daysFrom})` : null;
+    if (daysTo) dataQuery = dataQuery.lte("start_date", daysTo);
+    if (runsInto) dataQuery = dataQuery.or(runsInto);
     if (search) {
       // Raw text in an .or() string is parsed as filter syntax: a comma
       // 500s, and crafted text can add its own OR conditions.
-      const pattern = likeOrPattern(search);
-      dataQuery = dataQuery.or(
-        `customer_name.ilike.${pattern},customer_phone.ilike.${pattern}`,
-      );
+      dataQuery = dataQuery.or(searchFilter(search));
     }
 
     const { data, error, count } = await dataQuery;
@@ -166,10 +190,37 @@ export async function GET(req: Request) {
       return serverError(error);
     }
 
+    // What the trips in the list add up to, all pages of them.
+    let listTotals;
+    if (searchParams.get("include_list_totals") === "true") {
+      let received = 0;
+      let cost = 0;
+      for (let start = 0; ; start += TOTALS_PAGE) {
+        let q = supabaseAdmin
+          .from("trip_bookings")
+          .select("total_cost, amount_received")
+          .eq("status", "completed")
+          .order("id", { ascending: true })
+          .range(start, start + TOTALS_PAGE - 1);
+        if (daysTo) q = q.lte("start_date", daysTo);
+        if (runsInto) q = q.or(runsInto);
+        if (search) q = q.or(searchFilter(search));
+        const { data: rows, error: totalsError } = await q;
+        if (totalsError) return serverError(totalsError);
+        for (const row of rows ?? []) {
+          received += Number(row.amount_received ?? 0);
+          cost += Number(row.total_cost ?? 0);
+        }
+        if ((rows ?? []).length < TOTALS_PAGE) break;
+      }
+      listTotals = { received, cost, profit: received - cost };
+    }
+
     return apiSuccess({
       data: data || [],
       total: count ?? 0,
       summary,
+      ...(listTotals ? { list_totals: listTotals } : {}),
     });
   } catch (err: unknown) {
     return handleApiError(err);
@@ -275,6 +326,18 @@ export async function POST(req: Request) {
       return apiError("Notes must be 500 characters or fewer", 400);
     }
 
+    // Asked last, once the rest of the booking is known to be good.
+    const { refusal, bookedOver } = await checkClashes(
+      {
+        vehicleId: body.vehicle_id ? Number(body.vehicle_id) : null,
+        driverId: body.driver_id ? Number(body.driver_id) : null,
+        startDate: body.start_date,
+        endDate: body.end_date || null,
+      },
+      body,
+    );
+    if (refusal) return refusal;
+
     const insertPayload = {
       customer_name: customerName,
       customer_phone: customerPhone || null,
@@ -318,6 +381,7 @@ export async function POST(req: Request) {
         details: {
           vehicle_type: insertPayload.vehicle_type,
           start_date: insertPayload.start_date,
+          ...(bookedOver.length > 0 ? { double_booked_with: bookedOver } : {}),
         },
       });
     });
@@ -345,7 +409,7 @@ export async function PUT(req: Request) {
 
     const { data: existing, error: existingErr } = await supabaseAdmin
       .from("trip_bookings")
-      .select("id, status, vehicle_type, start_date, end_date, driver_id")
+      .select("id, status, vehicle_type, start_date, end_date, vehicle_id, driver_id")
       .eq("id", Number(id))
       .single();
 
@@ -549,6 +613,30 @@ export async function PUT(req: Request) {
       }
     }
 
+    // Asks only about what this edit changes: a new phone number on a trip
+    // booked twice on purpose must not ask again, nor must giving it a driver
+    // ask about its vehicle. New days ask about both.
+    let bookedOver: number[] = [];
+    if (existing.status === "confirmed" && updatePayload.status === undefined) {
+      const vehicleId = (fields.vehicle_id !== undefined ? updatePayload.vehicle_id : existing.vehicle_id) as number | null;
+      const driverId = (fields.driver_id !== undefined ? updatePayload.driver_id : existing.driver_id) as number | null;
+      const startDate = (updatePayload.start_date ?? existing.start_date) as string;
+      const endDate = (fields.end_date !== undefined ? updatePayload.end_date : existing.end_date) as string | null;
+      const newDays = startDate !== existing.start_date || endDate !== existing.end_date;
+      const check = await checkClashes(
+        {
+          vehicleId: newDays || vehicleId !== existing.vehicle_id ? vehicleId : null,
+          driverId: newDays || driverId !== existing.driver_id ? driverId : null,
+          startDate,
+          endDate,
+          exceptId: existing.id,
+        },
+        fields,
+      );
+      if (check.refusal) return check.refusal;
+      bookedOver = check.bookedOver;
+    }
+
     const { data: updated, error } = await supabaseAdmin
       .from("trip_bookings")
       .update(updatePayload)
@@ -568,7 +656,7 @@ export async function PUT(req: Request) {
         userDisplayName: authUser.displayName,
         tableName: "trip_bookings",
         recordId: Number(id),
-        details: updatePayload,
+        details: bookedOver.length > 0 ? { ...updatePayload, double_booked_with: bookedOver } : updatePayload,
       });
     });
 

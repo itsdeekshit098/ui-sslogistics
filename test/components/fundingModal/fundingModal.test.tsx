@@ -37,47 +37,54 @@ afterEach(() => {
 describe("FundingModal", () => {
   it("defaults the date to today in India and previews a month's interest as you type", async () => {
     renderWithStore(<FundingModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    expect(screen.getByLabelText(/Date Borrowed/)).toHaveTextContent("15 Jun 2026");
+    expect(screen.getByLabelText(/^Date/)).toHaveTextContent("15 Jun 2026");
 
-    fireEvent.change(screen.getByLabelText(/Amount Borrowed/), { target: { value: "100000" } });
-    fireEvent.change(screen.getByLabelText(/Rate \(%\)/), { target: { value: "2" } });
-    expect(await screen.findByText(/a full month costs/)).toHaveTextContent("₹2,000");
+    fireEvent.change(screen.getByLabelText(/^Amount/), { target: { value: "100000" } });
+    fireEvent.change(screen.getByLabelText(/^Interest\s*\*?$/), { target: { value: "2" } });
+    expect(await screen.findByText("₹2,000")).toBeInTheDocument();
   });
 
   it("says what is missing and sends nothing", async () => {
     const onSuccess = vi.fn();
     renderWithStore(<FundingModal isOpen onClose={vi.fn()} onSuccess={onSuccess} />);
-    fireEvent.click(screen.getByRole("button", { name: "Save Funding" }));
-    expect(await screen.findByText("Funder is required")).toBeInTheDocument();
-    expect(screen.getByText("Enter the amount borrowed")).toBeInTheDocument();
-    expect(screen.getByText("Enter the rate")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Choose who lent it")).toBeInTheDocument();
+    expect(screen.getByText("Enter an amount greater than zero")).toBeInTheDocument();
+    expect(screen.getByText("Enter the interest")).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
     expect(onSuccess).not.toHaveBeenCalled();
   });
 
   it("rejects an interest day outside 1–31 and refuses a pasted third decimal", async () => {
     renderWithStore(<FundingModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    const amount = screen.getByLabelText(/Amount Borrowed/);
+    const amount = screen.getByLabelText(/^Amount/);
     fireEvent.change(amount, { target: { value: "12.34" } });
     fireEvent.change(amount, { target: { value: "12.345" } }); // a paste with a third decimal is refused whole
     expect(amount).toHaveValue("12.34");
-    fireEvent.change(screen.getByLabelText(/Interest Expected On/), { target: { value: "45" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save Funding" }));
-    expect(await screen.findByText("Day must be between 1 and 31")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText(/Interest is due on/), { target: { value: "45" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Use a day from 1 to 31")).toBeInTheDocument();
     await waitFor(() => expect(fetchMock.mock.calls.some(([, i]) => i?.method === "POST")).toBe(false));
   });
 
   it("clears the funder's \"required\" message once a funder is picked", async () => {
     renderWithStore(<FundingModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
-    fireEvent.click(screen.getByRole("button", { name: "Save Funding" }));
-    expect(await screen.findByText("Funder is required")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(await screen.findByText("Choose who lent it")).toBeInTheDocument();
 
-    const funder = screen.getByRole("combobox", { name: /Funder/ });
+    const funder = screen.getByRole("combobox", { name: /Who lent it/ });
     await waitFor(() => expect(funder).toBeEnabled()); // disabled while the funders load
     fireEvent.focus(funder); // the list opens on focus
     fireEvent.click(await screen.findByRole("option", { name: /Ravi Funder/ }));
-    await waitFor(() => expect(screen.queryByText("Funder is required")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText("Choose who lent it")).not.toBeInTheDocument());
     // the other messages stay until those fields are fixed
-    expect(screen.getByText("Enter the amount borrowed")).toBeInTheDocument();
+    expect(screen.getByText("Enter an amount greater than zero")).toBeInTheDocument();
+  });
+
+  it("keeps the phone's own form on a phone", async () => {
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }));
+    renderWithStore(<FundingModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Save/ }));
+    expect(await screen.findByText("Funder is required")).toBeInTheDocument();
   });
 });

@@ -1,20 +1,23 @@
 "use client";
 
-import { useOptionalToast } from "@ui/components/toast";
 import { phoneDigits } from "@/lib/phone";
 import { FormField } from "@ui/components/formField";
 import { SaveIcon } from "@ui/icons";
-import React, { useState } from "react";
-import { callApi } from "@/lib/callApi";
+import React from "react";
 import { Input } from "@ui/components/input";
 import { LookupSelect } from "@/components/lookupSelect";
 import { Modal, ModalBody, ModalHeader, ModalTitle, ModalDescription, ModalFooter } from "@ui/components/modal";
 import type { ClientContact } from "@/components/clientsPage/clientsPage.types";
 import { Grid, Stack, StyledCheckbox, Text4, Text5, StyledModalContent, StyledError } from "./contactModal.styled";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { ContactFormDesktop } from "./contactFormDesktop";
+import { useContactForm } from "./contactModal.hooks";
 
 export interface ContactModalProps {
   isOpen: boolean;
   clientId: number;
+  /** Shown under the title on a wide screen. */
+  clientName?: string;
   contactToEdit?: ClientContact | null;
   onClose: () => void;
   onSuccess: () => void;
@@ -26,64 +29,28 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
   onClose,
   onSuccess,
 }) => {
-  const { toast } = useOptionalToast();
-  const isEdit = !!contactToEdit;
-
-  const [name, setName] = useState(contactToEdit?.name ?? "");
-  const [role, setRole] = useState(contactToEdit?.role ?? "");
-  const [designation, setDesignation] = useState(contactToEdit?.designation ?? "");
-  const [phone, setPhone] = useState(contactToEdit?.phone ?? "");
-  const [altPhone, setAltPhone] = useState(contactToEdit?.alt_phone ?? "");
-  const [email, setEmail] = useState(contactToEdit?.email ?? "");
-  const [isPrimary, setIsPrimary] = useState(contactToEdit?.is_primary ?? false);
-
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
-
-  const handleSubmit = async () => {
-    const errors: Record<string, string> = {};
-    if (!name.trim()) errors.name = "Name is required";
-    if (phone.trim() && !/^[6-9]\d{9}$/.test(phone.trim())) {
-      errors.phone = "Enter a valid 10-digit mobile number";
-    }
-    if (altPhone.trim() && !/^[6-9]\d{9}$/.test(altPhone.trim())) {
-      errors.altPhone = "Enter a valid 10-digit mobile number";
-    }
-
-    if (Object.keys(errors).length > 0) {
-      setFieldErrors(errors);
-      return;
-    }
-
-    setLoading(true);
-    setError(null);
-
-    const payload: Record<string, unknown> = {
-      name: name.trim(),
-      role: role || null,
-      designation: designation.trim() || null,
-      phone: phone.trim() || null,
-      alt_phone: altPhone.trim() || null,
-      email: email.trim() || null,
-      is_primary: isPrimary,
-    };
-    if (isEdit) payload.id = contactToEdit!.id;
-
-    const result = await callApi(`/api/clients/${clientId}/contacts`, {
-      method: isEdit ? "PUT" : "POST",
-      body: payload,
-      fallbackError: "Failed to save contact",
-    });
-    if (result.ok) {
-      toast({ title: isEdit ? "Contact updated" : "Contact added", tone: "success" });
-      onSuccess();
-      onClose();
-    } else {
-      setError(result.error);
-    }
-    setLoading(false);
-  };
+  const {
+    isEdit,
+    name,
+    setName,
+    role,
+    setRole,
+    designation,
+    setDesignation,
+    phone,
+    setPhone,
+    altPhone,
+    setAltPhone,
+    email,
+    setEmail,
+    isPrimary,
+    setIsPrimary,
+    loading,
+    error,
+    fieldErrors,
+    setFieldErrors,
+    handleSubmit,
+  } = useContactForm({ clientId, contactToEdit, onClose, onSuccess });
 
   return (
     <>
@@ -206,12 +173,16 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
   );
 };
 
-export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, ...rest }) => (
+export const ContactModal: React.FC<ContactModalProps> = ({ isOpen, ...rest }) => {
+  const isMobile = useIsMobile();
+  if (!isMobile) return isOpen ? <ContactFormDesktop {...rest} /> : null;
+  return (
   <Modal open={isOpen} onOpenChange={(open) => !open && rest.onClose()}>
     <StyledModalContent>
       {isOpen && <ContactForm {...rest} />}
     </StyledModalContent>
   </Modal>
-);
+  );
+};
 
 export default ContactModal;

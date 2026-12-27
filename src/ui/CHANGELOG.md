@@ -2,6 +2,49 @@
 
 Changes to `src/ui`, newest first. What a user sees is in [docs/CHANGELOG.md](../../docs/CHANGELOG.md); how to use the library is in [docs/ui/README.md](../../docs/ui/README.md).
 
+## 2026-12-25 — The desktop look
+
+From 768px only; phones do not change by a pixel. See [decision 0043](../../docs/decisions/0043-one-desktop-look.md).
+
+- **Added:** the `--d-*` tokens, `desktop` and `desktopType` in `tokens.ts`, and the `desktopText(step)` mixin.
+- **Added:** `variant="boxes"` and `instruction` on `CheckboxGroup`; `facts` on `ConfirmModal`; `neutral-subtle` on `Badge`; `CopyIcon` and `BanIcon`; `spacedPlate` and `plateText` in `utils/spacedPlate`.
+- **Changed:** buttons, fields, chips, badges, tabs, menus, tables, cards, pop-ups, `StatCard`, `PageHeader` and `Panel` take the desktop corners, sizes and colours. `SegmentedControl` and `FilterChips` are a row of 36px boxes.
+- **Changed:** `FilterDrawer` is a centred pop-up with "Clear all" and "Show results" (a phone still says "Apply Filters"). Focus moves in, Tab stays inside, and focus goes back to the button.
+- **Added:** `FormNotice`: "2 things need fixing before you can save.", or a failed save with Try again. `IconBox`: a coloured box with an icon at the start of a line.
+- **Fixed:** `DatePicker` and `MonthPicker` pass on `aria-invalid`, and get the red edge on desktop. `TwoLine` keeps a phone number on one line. `EnterpriseTable` columns sit closer together below 1152px.
+- **Fixed:** a `Popover` sized by its content and lined up on the right (`bottom-end`) is measured first, so a "⋯" menu no longer opens past the edge of the screen.
+- **Added:** `alignTo` on `Popover`: the element the pop-up lines up with, when that is not the button that opened it.
+- **Added:** `ListCard` with `ListBar`, `ListSearch`, `ListHead`, `ListFoot` and `ListPager`; `RowMenu` and `RowEnd`; `RecordBox`, `FactList`, `FigureBox`, `FigureLines` and `FigureBar` in `recordParts`; `TwoLine`, `NameLink`; `CopyButton`.
+- **Changed:** `ConfirmModal` with `phone` words shows the same words from 768px, the record in a box. `keepText` and `wideText` change them there.
+- **Changed:** `DateRangeField` opens its calendar under the field from 768px. `FormField` takes `optional` and `FormCard` takes `wideTitle`, both seen only from 768px.
+- **Changed:** `EmptyState` and `ErrorState` have no icon box. `ErrorState` has its own words from 768px ("The list did not load") and a blue "Try again"; a phone keeps its words.
+
+## 2026-12-25 — Phone pickers
+
+- **Added:** `RangeCalendar` and `DateRangeField` (`mobile/`): a first and last day chosen in one calendar.
+- **Added:** `selected` on `ListRow`: the row is a radio button with a round tick. Put the rows in a `role="radiogroup"`.
+- **Added:** `description` on `Menu` (under the phone sheet's title) and on each item.
+- **Changed:** on a phone, a disabled menu item greys its icon and name but not the reason under it.
+
+## 2026-12-25 — A clearer confirm on a phone
+
+- **Added:** `phone` on `ConfirmModal`: on a phone it draws the record as a card (`name`, `lines`, `icon` or `initials`), an optional `warning`, what will happen, then "Keep it" and a red button with `confirmText`. Wider screens keep their own dialog, and without `phone` nothing changes. Its story is in the gallery's Phone group.
+
+## 2026-12-24 — A darker faint grey
+
+- **Changed:** `--m-text-tertiary` is `#5f6980` in light mode (was `#7a849c`), so small text reaches 4.5:1 on a card and on the page's grey. Dark mode keeps its own value.
+
+## 2026-12-23 — Waiting counts and a figure in a form's foot
+
+- **Added:** `countTone: "warning"` on a `SegmentedControl` item draws its count as a small yellow badge.
+- **Added:** `tapArea` in `styles/mixins`: a 44px touch area on phones around a control drawn smaller. `Button`, `SegmentedControl`, `FilterChips`, the top-bar action and a card's "⋯" use it.
+- **Added:** `summary` and `detail` on `ModalFooter`: a figure beside the button that stays in view while the form scrolls.
+
+## 2026-12-23 — One × in a search field
+
+- **Changed:** `StatTiles` with one tile gives it the full width.
+- **Fixed:** a `clearable` `Input` with `type="search"` hides the browser's own × beside ours.
+
 ## 2026-12-10 — Review fixes
 
 - **Fixed:** after a refused save, a `Modal` scrolls to the highest invalid field on screen, not the first in the markup (a phone sheet may reorder its sections).

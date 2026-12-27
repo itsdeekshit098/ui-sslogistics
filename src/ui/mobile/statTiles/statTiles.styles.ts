@@ -26,6 +26,10 @@ export const Tile = styled.div`
     text-align: start;
     text-decoration: none;
     -webkit-tap-highlight-color: transparent;
+    /* A lone figure fills the card rather than leaving half of it empty. */
+    &:only-child {
+      grid-column: 1 / -1;
+    }
     &:is(a, button) {
       cursor: pointer;
     }

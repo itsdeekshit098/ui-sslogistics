@@ -3,6 +3,7 @@
 import { AlertTriangleIcon, CalendarIcon, HandCoinsIcon, ReceiptIcon, UndoIcon } from "@ui/icons";
 import { Button } from "@ui/components/button";
 import { SegmentedControl } from "@ui/components/segmentedControl";
+import { ActionBar } from "@ui/mobile/actionBar";
 import { FactList } from "@ui/mobile/factList";
 import { ListRow } from "@ui/mobile/listRow";
 import { RecordHero } from "@ui/mobile/recordHero";
@@ -21,6 +22,7 @@ import { useState } from "react";
 import { RowsSkeleton } from "@/components/rowsSkeleton";
 import { formatCurrency, formatDate, formatDayMonth, formatMonth } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
+import { ledgerNote } from "@/lib/confirmWords";
 import {
   getFundingEntryTypeLabel,
   type Funding,
@@ -50,14 +52,14 @@ import {
 } from "@/components/phoneDetail";
 import { interestMonthBadge, interestMonthLine, rateWords } from "./fundingDetailPhone.utils";
 
-function entryIcon(type: FundingEntryType, reversal: boolean) {
+export function entryIcon(type: FundingEntryType, reversal: boolean) {
   if (reversal) return <UndoIcon size={20} />;
   if (type === "INTEREST_PAID") return <ReceiptIcon size={20} />;
   if (type === "PRINCIPAL_REPAID") return <UndoIcon size={20} />;
   return <HandCoinsIcon size={20} />;
 }
 
-function entryTone(type: FundingEntryType): "success" | "primary" | "warning" {
+export function entryTone(type: FundingEntryType): "success" | "primary" | "warning" {
   if (type === "INTEREST_PAID") return "success";
   if (type === "PRINCIPAL_REPAID") return "primary";
   return "warning";
@@ -79,8 +81,8 @@ export interface FundingDetailPhoneProps {
 /**
  * A private funding on a phone: the interest due now, what principal is left
  * and what a month costs, then interest by month, the entries and the rate
- * history. "Pay interest" sits in the top bar; repaying, borrowing more and
- * changing the rate are behind its "⋯".
+ * history. Repaying and paying interest, the two done most, stay in the fixed
+ * bar; borrowing more and changing the rate are under the head.
  */
 export function FundingDetailPhone({
   funding,
@@ -120,7 +122,7 @@ export function FundingDetailPhone({
     ? [
         {
           key: "reverse",
-          label: "Reverse",
+          label: "Undo entry",
           icon: <UndoIcon size={18} />,
           variant: "danger",
           hidden: (e) => e.is_reversed || e.is_reversal,
@@ -169,19 +171,23 @@ export function FundingDetailPhone({
 
       {canManage && open && (
         <ActionGrid>
-          <Button onClick={() => onEntry("INTEREST_PAID", computed.interest_due)} data-testid="funding-pay-interest">
-            {lent ? "Receive interest" : "Pay interest"}
-          </Button>
-          <Button variant="secondary" onClick={() => onEntry("PRINCIPAL_REPAID", computed.principal_outstanding)}>
-            {lent ? "Recover principal" : "Repay principal"}
-          </Button>
-          <Button variant="secondary" onClick={() => onEntry("PRINCIPAL_TAKEN", null)}>
+          <Button variant="tonal" onClick={() => onEntry("PRINCIPAL_TAKEN", null)}>
             {lent ? "Lend more" : "Borrow more"}
           </Button>
-          <Button variant="secondary" onClick={onChangeRate}>
+          <Button variant="tonal" onClick={onChangeRate}>
             Change rate
           </Button>
         </ActionGrid>
+      )}
+      {canManage && open && (
+        <ActionBar testId="funding-actions">
+          <Button variant="secondary" onClick={() => onEntry("PRINCIPAL_REPAID", computed.principal_outstanding)}>
+            {lent ? "Recover principal" : "Repay principal"}
+          </Button>
+          <Button onClick={() => onEntry("INTEREST_PAID", computed.interest_due)} data-testid="funding-pay-interest">
+            {lent ? "Receive interest" : "Pay interest"}
+          </Button>
+        </ActionBar>
       )}
 
       <SectionCard testId="funding-interest-due">
@@ -261,10 +267,10 @@ export function FundingDetailPhone({
                   title={getFundingEntryTypeLabel(e.entry_type, funding.direction)}
                   lines={[
                     [formatDayMonth(e.entry_date), e.reference ?? e.payment_method].filter(Boolean).join(" · "),
-                    e.description ? { content: e.description, clamp: true } : null,
+                    ledgerNote(e.description) ? { content: ledgerNote(e.description), clamp: true } : null,
                   ]}
                   amount={e.is_reversed ? <Struck><Money value={e.amount} /></Struck> : <Money value={e.amount} />}
-                  badge={e.is_reversal ? { label: "Reversal", variant: "outline" } : e.is_reversed ? { label: "Reversed", variant: "secondary" } : null}
+                  badge={e.is_reversal ? { label: "Correction", variant: "outline" } : e.is_reversed ? { label: "Undone", variant: "secondary" } : null}
                 />
               )}
             />

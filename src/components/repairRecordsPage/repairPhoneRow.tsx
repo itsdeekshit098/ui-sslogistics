@@ -2,6 +2,7 @@
 
 import { NumberPlate } from "@ui/components/numberPlate";
 import { Money } from "@ui/components/money";
+import { statusLabel } from "@/lib/statusLabels";
 import { formatDayMonth, labelFromCode } from "@/lib/format";
 import { Inline, PartIcon } from "@/components/phoneList";
 import { ListRow } from "@ui/mobile/listRow";
@@ -56,7 +57,7 @@ export function RepairPhoneRow({ repair: r, showVehicle }: { repair: RepairRecor
         note ? { content: note, clamp: true } : null,
       ]}
       amount={<Money value={r.cost} />}
-      badge={open ? { label: "Open", variant: "warning-subtle" } : { label: "Fixed", variant: "success-subtle" }}
+      badge={statusLabel("repair", open ? "open" : "fixed", { phone: true })}
     />
   );
 }

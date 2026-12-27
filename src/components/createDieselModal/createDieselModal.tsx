@@ -6,7 +6,11 @@ import { listEmptyMessage, useStoredList } from "@/hooks/useStoredList";
 import { useVehicleEmptyMessage } from "@/hooks/useVehicles";
 import { Alert } from "@ui/components/alert";
 import { useOptionalToast } from "@ui/components/toast";
-import { FormField } from "@ui/components/formField";
+import { FormField, WideSlot } from "@ui/components/formField";
+import { SegmentedControl } from "@ui/components/segmentedControl";
+import { FormNotice } from "@ui/patterns/formNotice";
+import { FigureBar } from "@ui/patterns/recordParts";
+import { lastFillHint, odometerNotice, useLastFill } from "./createDieselModal.utils";
 import { FormCard } from "@ui/components/formCard";
 import React, { useState, useMemo } from "react";
 import { callApi } from "@/lib/callApi";
@@ -30,8 +34,11 @@ import type {
   FillType,
   PaymentMethod,
 } from "@/app/admin/diesel-records/dieselRecords.types";
-import { vehicleLabel, vehicleKeywords } from "@/lib/vehicleLabel";
-import { Box2, Box3, Box4, Box5, Box6, ComponentsCreateDieselModalCreateDieselModalButton1, Grid, Row, Row2, Row3, StyledAlertTriangleIcon, StyledModalContent, StyledModalDescription, Text2, Text3 } from "./createDieselModal.styled";
+import { useAuth } from "@/context/AuthContext";
+import { canEdit } from "@/lib/routePermissions";
+import { useVehicleLabel } from "@/hooks/useVehicleLabel";
+import { vehicleKeywords } from "@/lib/vehicleLabel";
+import { Box2, Box3, Box4, Box5, Box6, Grid, Row, Row2, StyledAlertTriangleIcon, StyledModalContent, StyledModalDescription, Text2, Text3 } from "./createDieselModal.styled";
 import { todayInIndia } from "@/lib/dateOnly";
 import { DatePicker } from "@ui/components/datePicker";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
@@ -60,8 +67,12 @@ const CreateDieselForm: React.FC<{
   vehicles: CreateDieselModalProps["vehicles"];
   defaultVehicleId?: string;
 }> = ({ onClose, onSuccess, vehicles, defaultVehicleId }) => {
+  const labelVehicle = useVehicleLabel();
   const vehicleEmptyMessage = useVehicleEmptyMessage();
   const isMobile = useIsMobile();
+  // Only the office adds drivers; the server refuses anyone else.
+  const { userRole } = useAuth();
+  const canAddDriver = canEdit(userRole);
   const { toast } = useOptionalToast();
   const [formData, setFormData] = useState(() => ({
     ...getDefaultFormData(),
@@ -74,6 +85,12 @@ const CreateDieselForm: React.FC<{
   // Every driver, inactive included, from the store; the picker filters what it offers.
   const driverList = useStoredList(storedDrivers);
   const driversList = driverList.list;
+  // A driver's fill is always their own (the server sees to it), so they get no
+  // picker: the list holds only them, or nobody when their login isn't linked.
+  const isDriver = userRole === "driver";
+  const ownName = isDriver ? (driversList[0]?.name ?? "") : null;
+  const driverName = ownName ?? formData.driverName;
+  const notLinked = isDriver && !driverList.loading && !driverList.error && driversList.length === 0;
   const [showAddDriver, setShowAddDriver] = useState(false);
 
   const handleDriverAdded = (newDriver: Driver) => {
@@ -117,23 +134,24 @@ const CreateDieselForm: React.FC<{
 
   const handleSubmit = async () => {
     const errors: Record<string, string> = {};
-    if (!formData.date) errors.date = "Date is required";
-    if (!formData.time) errors.time = "Time is required";
-    if (!formData.vehicleId) errors.vehicleId = "Vehicle is required";
-    if (!formData.driverName.trim())
-      errors.driverName = "Driver name is required";
-    if (!formData.currentOdo) errors.currentOdo = "Odometer is required";
+    const say = (phone: string, desktop: string) => (isMobile ? phone : desktop);
+    if (!formData.date) errors.date = say("Date is required", "Choose the date");
+    if (!formData.time) errors.time = say("Time is required", "Enter the time");
+    if (!formData.vehicleId) errors.vehicleId = say("Vehicle is required", "Choose the vehicle");
+    if (!driverName.trim())
+      errors.driverName = isDriver ? "Your name hasn’t loaded yet. Close this and try again." : say("Driver name is required", "Choose the driver");
+    if (!formData.currentOdo) errors.currentOdo = say("Odometer is required", "Enter the odometer reading");
     else if (parseFloat(formData.currentOdo) < 0)
-      errors.currentOdo = "Must be ≥ 0";
-    if (!formData.fuelLitres) errors.fuelLitres = "Fuel is required";
+      errors.currentOdo = say("Must be ≥ 0", "Enter 0 or more");
+    if (!formData.fuelLitres) errors.fuelLitres = say("Fuel is required", "Enter the litres");
     else if (parseFloat(formData.fuelLitres) <= 0)
-      errors.fuelLitres = "Must be > 0";
+      errors.fuelLitres = say("Must be > 0", "Enter more than 0");
     if (formData.pricePerL && parseFloat(formData.pricePerL) < 0)
-      errors.pricePerL = "Must be ≥ 0";
+      errors.pricePerL = say("Must be ≥ 0", "Enter 0 or more");
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setSubmitError("Please fix the validation errors above.");
+      setSubmitError(isMobile ? "Please fix the validation errors above." : null);
       return;
     }
 
@@ -146,7 +164,7 @@ const CreateDieselForm: React.FC<{
 
     const payload = {
       vehicle_id: parseInt(formData.vehicleId),
-      driver_name: formData.driverName,
+      driver_name: driverName,
       fill_date: fillDate,
       fill_type: formData.fillType,
       fuel_litres: parseFloat(formData.fuelLitres),
@@ -174,6 +192,10 @@ const CreateDieselForm: React.FC<{
     }
   };
 
+  const lastFill = useLastFill(isMobile ? "" : formData.vehicleId);
+  const odometer = odometerNotice(formData.currentOdo, lastFill);
+  const problems = Object.values(fieldErrors).filter(Boolean).length;
+
   const computedAmount =
     formData.fuelLitres && formData.pricePerL
       ? (
@@ -184,10 +206,8 @@ const CreateDieselForm: React.FC<{
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{isMobile ? "Add diesel fill" : "New Diesel Entry"}</ModalTitle>
-        <StyledModalDescription>
-          Record fuel consumption for a vehicle.
-        </StyledModalDescription>
+        <ModalTitle>{isMobile ? "Add diesel fill" : "Add diesel"}</ModalTitle>
+        {isMobile && <StyledModalDescription>Record fuel consumption for a vehicle.</StyledModalDescription>}
       </ModalHeader>
       <ModalBody>
         <Box2>
@@ -205,13 +225,17 @@ const CreateDieselForm: React.FC<{
           </Box3>
         )}
 
+        {notLinked && (
+          <Alert tone="warning">Your login isn’t linked to you yet, so a fill can’t be saved. Ask the office to link it.</Alert>
+        )}
+
         {/* Form Fields */}
         <Box4>
           {/* Phones draw the form as cards; on desktop FormCard adds nothing. */}
           <FormCard title="When" phoneOrder={2}>
           {/* Date & Time */}
           <Grid>
-            <FormField label="Date" required htmlFor="date" error={fieldErrors.date}>
+            <FormField wideAt={3} wideSpan={3} label="Date" required htmlFor="date" error={fieldErrors.date}>
               {(control) => (
                 <DatePicker {...control} disabled={loading}
                   data-testid="components-createDieselModal-createDieselModal-input-1"
@@ -227,7 +251,7 @@ const CreateDieselForm: React.FC<{
                 />
               )}
             </FormField>
-            <FormField label="Time" required htmlFor="time" error={fieldErrors.time}>
+            <FormField wideAt={4} wideSpan={3} label="Time" required htmlFor="time" error={fieldErrors.time}>
               {(control) => (
                 <Input {...control} disabled={loading}
                   data-testid="components-createDieselModal-createDieselModal-input-2"
@@ -242,7 +266,7 @@ const CreateDieselForm: React.FC<{
 
           <FormCard title="Vehicle and driver" phoneOrder={1}>
           {/* Vehicle */}
-          <FormField label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId} hint={selectedVehicle ? <>Tank: {selectedVehicle.tank_capacity ?? "—"}L · Exp Km/L:{" "}{selectedVehicle.expected_kml ?? "—"}</> : undefined}>
+          <FormField wideAt={1} wideSpan={3} label="Vehicle" required htmlFor="vehicleId" error={fieldErrors.vehicleId} hint={selectedVehicle && !isMobile ? [selectedVehicle.tank_capacity && `Tank holds ${selectedVehicle.tank_capacity} L`, selectedVehicle.expected_kml && `usually ${selectedVehicle.expected_kml} km/L`].filter(Boolean).join(" · ") || undefined : selectedVehicle ? <>Tank: {selectedVehicle.tank_capacity ?? "—"}L · Exp Km/L:{" "}{selectedVehicle.expected_kml ?? "—"}</> : undefined}>
             <Combobox disabled={loading}
               id="vehicleId"
               data-testid="components-createDieselModal-createDieselModal-select-1"
@@ -254,18 +278,21 @@ const CreateDieselForm: React.FC<{
                 setFieldErrors((prev) => ({ ...prev, vehicleId: "" }));
               }}
               getOptionValue={(vehicle) => vehicle.id.toString()}
-              getOptionLabel={(vehicle) =>
-                vehicleLabel(vehicle)
-              }
+              getOptionLabel={labelVehicle}
               getOptionKeywords={vehicleKeywords}
-              placeholder="Search vehicle..."
+              placeholder={isMobile ? "Search vehicle..." : "Choose a vehicle"}
               emptyMessage={vehicleEmptyMessage}
               invalid={Boolean(fieldErrors.vehicleId)}
             />
           </FormField>
 
           {/* Driver */}
-          <FormField label="Driver Name" required htmlFor="driverName" error={fieldErrors.driverName}>
+          {isDriver ? (
+            <FormField wideAt={2} wideSpan={3} label="Driver" htmlFor="driverName" error={fieldErrors.driverName}>
+              {(control) => <Input {...control} readOnly disabled value={driverName} loading={driverList.loading} data-testid="diesel-own-name" />}
+            </FormField>
+          ) : (
+          <FormField wideAt={2} wideSpan={3} wideLabel="Driver" label="Driver Name" required htmlFor="driverName" error={fieldErrors.driverName}>
             <Combobox disabled={loading}
               id="driverName"
               data-testid="components-createDieselModal-createDieselModal-driver-typeahead"
@@ -290,12 +317,12 @@ const CreateDieselForm: React.FC<{
                 [d.phone, d.place].filter(Boolean).join(" · ") || undefined
               }
               getOptionKeywords={(d) => [d.name, d.phone || "", d.place || ""]}
-              placeholder="Search drivers..."
+              placeholder={isMobile ? "Search drivers..." : "Choose a driver"}
               loading={driverList.loading}
               loadingMessage="Loading drivers…"
               emptyMessage={listEmptyMessage(driverList.error, "No drivers found.")}
               invalid={Boolean(fieldErrors.driverName)}
-              footer={
+              footer={canAddDriver ? (
                 <Row2
                   variant="ghost"
                   type="button"
@@ -305,23 +332,24 @@ const CreateDieselForm: React.FC<{
                   onClick={() => setShowAddDriver(true)}
                 >
                   <UserPlusIcon size={14} />
-                  Add New Driver
+                  {isMobile ? "Add New Driver" : "Add a driver"}
                 </Row2>
-              }
+              ) : undefined}
             />
           </FormField>
+          )}
 
           </FormCard>
 
           <FormCard title="Fill" phoneOrder={3}>
           {/* Fill Type & Odometer */}
           <Grid>
-            <Box5>
-              <Label>
-                Fill Type <Text2>*</Text2>
-              </Label>
-              {isMobile ? (
-                // A choice in a phone form is a picker, not a pair of buttons.
+            {isMobile ? (
+              <Box5>
+                <Label>
+                  Fill Type <Text2>*</Text2>
+                </Label>
+                {/* A choice in a phone form is a picker, not a pair of buttons. */}
                 <Select
                   value={formData.fillType}
                   onValueChange={(v) => setFormData((prev) => ({ ...prev, fillType: v as FillType }))}
@@ -335,36 +363,24 @@ const CreateDieselForm: React.FC<{
                     <SelectItem value="partial">Part fill</SelectItem>
                   </SelectContent>
                 </Select>
-              ) : (
-                <Row3>
-                  <ComponentsCreateDieselModalCreateDieselModalButton1
-                    data-testid="components-createDieselModal-createDieselModal-button-1"
-                    type="button"
-                    disabled={loading}
-                    variant={formData.fillType === "full" ? "default" : "outline"}
-                    onClick={() =>
-                      setFormData((prev) => ({ ...prev, fillType: "full" }))
-                    }
-                  >
-                    Full Fill
-                  </ComponentsCreateDieselModalCreateDieselModalButton1>
-                  <ComponentsCreateDieselModalCreateDieselModalButton1
-                    data-testid="components-createDieselModal-createDieselModal-button-2"
-                    type="button"
-                    disabled={loading}
-                    variant={
-                      formData.fillType === "partial" ? "default" : "outline"
-                    }
-                    onClick={() =>
-                      setFormData((prev) => ({ ...prev, fillType: "partial" }))
-                    }
-                  >
-                    Partial Fill
-                  </ComponentsCreateDieselModalCreateDieselModalButton1>
-                </Row3>
-              )}
-            </Box5>
-            <FormField label="Current Odometer (km)" required htmlFor="currentOdo" error={fieldErrors.currentOdo}>
+              </Box5>
+            ) : (
+              <FormField label="How was it filled?" required wideAt={5} wideSpan={6}>
+                <SegmentedControl
+                  fullWidth
+                  aria-label="How was it filled?"
+                  idPrefix="diesel-fill"
+                  disabled={loading}
+                  items={[
+                    { key: "full", label: "Full tank" },
+                    { key: "partial", label: "Part tank" },
+                  ]}
+                  value={formData.fillType}
+                  onValueChange={(v) => setFormData((prev) => ({ ...prev, fillType: v as FillType }))}
+                />
+              </FormField>
+            )}
+            <FormField wideAt={6} wideSpan={2} wideLabel="Odometer now" label="Current Odometer (km)" required htmlFor="currentOdo" error={fieldErrors.currentOdo} hint={isMobile ? undefined : lastFillHint(lastFill)}>
               {(control) => (
                 <Input {...control} disabled={loading}
                   data-testid="components-createDieselModal-createDieselModal-input-4"
@@ -381,7 +397,7 @@ const CreateDieselForm: React.FC<{
 
           {/* Fuel & Price */}
           <Grid>
-            <FormField label="Fuel Added (Litres)" required htmlFor="fuelLitres" error={fieldErrors.fuelLitres}>
+            <FormField wideAt={7} wideSpan={2} wideLabel="Litres" label="Fuel Added (Litres)" required htmlFor="fuelLitres" error={fieldErrors.fuelLitres}>
               {(control) => (
                 <Input {...control} disabled={loading}
                   data-testid="components-createDieselModal-createDieselModal-input-5"
@@ -395,7 +411,7 @@ const CreateDieselForm: React.FC<{
                 />
               )}
             </FormField>
-            <FormField label="Price per L (₹)" htmlFor="pricePerL" error={fieldErrors.pricePerL}>
+            <FormField wideAt={8} wideSpan={2} wideLabel="Price per litre" label="Price per L (₹)" htmlFor="pricePerL" error={fieldErrors.pricePerL}>
               {(control) => (
                 <Input {...control} disabled={loading}
                   data-testid="components-createDieselModal-createDieselModal-input-6"
@@ -412,7 +428,19 @@ const CreateDieselForm: React.FC<{
           </Grid>
 
           {/* Computed Amount */}
-          {computedAmount && (
+          {!isMobile && odometer && (
+            <WideSlot at={9}>
+              <Alert tone={odometer.tone} verticalAlign="middle">
+                {odometer.text}
+              </Alert>
+            </WideSlot>
+          )}
+          {!isMobile && (
+            <WideSlot at={10}>
+              <FigureBar items={[{ label: "Total paid", value: formatAmount(computedAmount ?? 0) }]} data-testid="diesel-total" />
+            </WideSlot>
+          )}
+          {isMobile && computedAmount && (
             <Box6>
               Amount: <Text3>{formatAmount(computedAmount)}</Text3>
             </Box6>
@@ -422,11 +450,11 @@ const CreateDieselForm: React.FC<{
 
           <FormCard title="More details" description="Optional" phoneOrder={4}>
           {/* Station */}
-          <FormField label="Fuel Station" htmlFor="station">
+          <FormField wideAt={11} wideSpan={2} wideLabel="Fuel station" optional label="Fuel Station" htmlFor="station">
             {(control) => (
               <Input {...control} disabled={loading}
                 data-testid="components-createDieselModal-createDieselModal-input-7"
-                placeholder="Station Name / Location"
+                placeholder={isMobile ? "Station Name / Location" : "Name or place"}
                 value={formData.station}
                 onChange={handleChange}
               />
@@ -435,7 +463,7 @@ const CreateDieselForm: React.FC<{
 
           {/* Payment & Receipt */}
           <Grid>
-            <FormField label="Payment Method">
+            <FormField wideAt={12} wideSpan={2} wideLabel="Paid by" optional label="Payment Method">
               {(control) => (
                 <Select disabled={loading}
                   data-testid="components-createDieselModal-createDieselModal-select-2"
@@ -448,22 +476,22 @@ const CreateDieselForm: React.FC<{
                   }
                 >
                   <SelectTrigger {...control}>
-                    <SelectValue placeholder="Select Payment" />
+                    <SelectValue placeholder={isMobile ? "Select Payment" : "Choose"} />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Cash">Cash</SelectItem>
                     <SelectItem value="Card">Card</SelectItem>
                     <SelectItem value="UPI">UPI</SelectItem>
-                    <SelectItem value="Fleet">Fleet Card</SelectItem>
+                    <SelectItem value="Fleet">{isMobile ? "Fleet Card" : "Fleet card"}</SelectItem>
                   </SelectContent>
                 </Select>
               )}
             </FormField>
-            <FormField label="Receipt Number" htmlFor="receiptNumber">
+            <FormField wideAt={13} wideSpan={2} wideLabel="Receipt number" optional label="Receipt Number" htmlFor="receiptNumber">
               {(control) => (
                 <Input {...control} disabled={loading}
                   data-testid="components-createDieselModal-createDieselModal-input-8"
-                  placeholder="Receipt / Bill No."
+                  placeholder={isMobile ? "Receipt / Bill No." : undefined}
                   value={formData.receiptNumber}
                   onChange={handleChange}
                 />
@@ -472,10 +500,10 @@ const CreateDieselForm: React.FC<{
           </Grid>
 
           {/* Notes */}
-          <FormField label="Notes" htmlFor="notes">
+          <FormField wideAt={14} wideSpan={6} optional label="Notes" htmlFor="notes">
             {(control) => (
               <Textarea {...control} disabled={loading}
-                placeholder="Any additional notes..."
+                placeholder={isMobile ? "Any additional notes..." : undefined}
                 value={formData.notes}
                 onChange={handleChange}
                 rows={2}
@@ -486,7 +514,8 @@ const CreateDieselForm: React.FC<{
         </Box4>
 
         {/* Footer */}
-        {submitError && (
+        {!isMobile && <FormNotice problems={problems} error={submitError} onRetry={handleSubmit} retrying={loading} />}
+        {isMobile && submitError && (
           <Alert tone="danger" scrollIntoView>
             {submitError}
           </Alert>
@@ -497,21 +526,24 @@ const CreateDieselForm: React.FC<{
       <ModalFooter
         secondaryAction={{ label: "Cancel", "data-testid": "components-createDieselModal-createDieselModal-button-3" }}
         primaryAction={{
-          label: loading ? "Saving..." : isMobile ? "Save fill" : "Save Record",
+          label: loading ? (isMobile ? "Saving..." : "Saving…") : isMobile ? "Save fill" : "Save diesel",
           onClick: handleSubmit,
           icon: <SaveIcon size={16} />,
           loading,
+          disabled: notLinked,
           "data-testid": "components-createDieselModal-createDieselModal-button-4",
         }}
       />
 
       {/* ── Stacked Add Driver Modal ── */}
-      <AddDriverModal
-        isOpen={showAddDriver}
-        onClose={() => setShowAddDriver(false)}
-        onSuccess={handleDriverAdded}
-        mode="nested"
-      />
+      {canAddDriver && (
+        <AddDriverModal
+          isOpen={showAddDriver}
+          onClose={() => setShowAddDriver(false)}
+          onSuccess={handleDriverAdded}
+          mode="nested"
+        />
+      )}
     </>
   );
 };

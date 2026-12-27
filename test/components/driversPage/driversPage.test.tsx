@@ -8,6 +8,8 @@ vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ userRole: "admin", loading: false }),
 }));
 
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+
 const driver = { id: 7, name: "Ravi Kumar", phone: "9999999999", is_active: true };
 
 const fetchMock = vi.fn(async (url: string, init?: RequestInit) =>
@@ -58,10 +60,11 @@ describe("DriversPage data loading", () => {
     renderWithStore(<DriversPage />);
     await screen.findByText("Ravi Kumar");
 
-    fireEvent.click(screen.getByTestId("drivers-delete-btn-7"));
+    fireEvent.click(screen.getByTestId("drivers-more-7"));
+    fireEvent.click(await screen.findByTestId("drivers-delete-btn-7"));
     // The dialog's code is loaded on demand, so wait for the confirm button itself.
     await waitFor(() =>
-      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" })),
+      fireEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: /^Delete/ })),
     );
 
     expect(await screen.findByText("Driver has records")).toBeInTheDocument();

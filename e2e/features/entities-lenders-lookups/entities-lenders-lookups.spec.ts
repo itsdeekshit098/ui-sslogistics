@@ -15,7 +15,7 @@ test.describe("Entities (Firms & Owners)", () => {
     await entities.createPerson(name);
 
     await entities.searchFor(name);
-    await expect(page.getByRole("gridcell", { name, exact: true })).toBeVisible();
+    await expect(page.getByRole("row", { name: new RegExp(name) })).toBeVisible();
 
     // Reference it from a loan (via API — loan creation itself is loans.spec.ts's job).
     const entityRes = await apiFetch(page, `/api/entities?search=${encodeURIComponent(name)}`);
@@ -43,15 +43,24 @@ test.describe("Entities (Firms & Owners)", () => {
 
     await page.reload();
     await entities.searchFor(name);
-    await page.getByRole("row", { name: new RegExp(name) }).getByRole("button", { name: "Delete" }).click();
-    await expect(page.getByRole("heading", { name: "Delete Entity" })).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(page.getByRole("dialog").getByRole("alert")).toContainText("loan(s)");
+    const askToDelete = async () => {
+      await page.getByRole("button", { name: `More actions for ${name}` }).click();
+      await page.getByRole("menuitem", { name: "Delete" }).click();
+    };
+    await askToDelete();
+    const dialog = page.getByRole("dialog");
+    await expect(dialog.getByRole("heading", { name: `${name} cannot be deleted yet` })).toBeVisible();
+    await expect(dialog.getByText("It has a loan. Move those to another firm first.")).toBeVisible();
+    await expect(dialog.getByTestId("entity-delete-confirm")).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Close" }).last().click();
 
     // Unblock and delete for real.
     await apiFetch(page, `/api/loans?id=${loanId}`, { method: "DELETE" });
-    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
-    await expect(page.getByRole("heading", { name: "Delete Entity" })).toBeHidden();
+    await askToDelete();
+    await expect(dialog.getByRole("heading", { name: `Delete ${name}?` })).toBeVisible();
+    await dialog.getByTestId("entity-delete-confirm").click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByRole("row", { name: new RegExp(name) })).toHaveCount(0);
 
     await apiFetch(page, `/api/lenders?id=${lenderId}`, { method: "DELETE" });
   });
@@ -108,20 +117,23 @@ test.describe("Dropdown lists (Settings)", () => {
     const label = "Mock Loan Type";
 
     await page.goto("/admin/settings");
-    await expect(page.getByText("Dropdown Lists")).toBeVisible();
-    await page.getByRole("tab", { name: "Loan Types" }).click();
+    await expect(page.getByText("Lists used in forms")).toBeVisible();
+    await page.getByTestId("lists-loan_type").click();
 
-    await humanFill(page.getByPlaceholder("Add an option…"), label);
-    await page.getByRole("button", { name: "Add" }).click();
+    await humanFill(page.getByLabel("Add a new one"), label);
+    await page.locator("main").getByRole("button", { name: "Add", exact: true }).click();
     await expect(page.getByText(label, { exact: true })).toBeVisible();
 
-    const row = page.locator("li", { hasText: label });
-    await row.getByRole("button", { name: "Turn off" }).click();
-    await expect(row.getByRole("button", { name: "Turn on" })).toBeVisible();
+    const more = page.getByRole("button", { name: `More actions for ${label}` });
+    await more.click();
+    await page.getByRole("menuitem", { name: "Turn off" }).click();
+    await expect(page.getByText("Turned off", { exact: true })).toBeVisible();
 
-    await row.getByRole("button", { name: `Delete ${label}` }).click();
-    await expect(page.getByRole("heading", { name: "Delete Option" })).toBeVisible();
-    await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+    await more.click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: /^Delete/ }).click();
+    // The dialog names the option too, until it has closed.
+    await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.getByText(label, { exact: true })).toBeHidden();
   });
 });

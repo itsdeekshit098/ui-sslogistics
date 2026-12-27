@@ -1,3 +1,8 @@
+import { spacedPlate } from "@ui/utils/spacedPlate";
+import { statusLabel } from "@/lib/statusLabels";
+import type { ConfirmPhoneWords } from "@ui/patterns/confirmModal";
+import { CANT_UNDO } from "@/lib/confirmWords";
+import { formatCurrency } from "@/lib/format";
 import type { TripBookingWithDetails } from "./tripBookingsPage.types";
 
 /** Where a booking stands on a given day (YYYY-MM-DD, India). */
@@ -60,11 +65,11 @@ export function tripPhase(b: Pick<TripBookingWithDetails, "status" | "start_date
 }
 
 export const PHASE_LABEL: Record<TripPhase, string> = {
-  booked: "Confirmed",
-  on_road: "On the road",
-  ended: "Ended",
-  completed: "Completed",
-  cancelled: "Cancelled",
+  booked: statusLabel("trip", "upcoming", { phone: true }).label,
+  on_road: statusLabel("trip", "on_road", { phone: true }).label,
+  ended: statusLabel("trip", "to_close", { phone: true }).label,
+  completed: statusLabel("trip", "completed", { phone: true }).label,
+  cancelled: statusLabel("trip", "cancelled", { phone: true }).label,
 };
 
 /** Bookings grouped under their start day, in the order the server sent them. */
@@ -85,14 +90,6 @@ export function balanceDue(b: Pick<TripBookingWithDetails, "quoted_amount" | "ad
 }
 
 export { telHref } from "@/lib/format";
-
-/** "TS10UF2209" → "TS 10 UF 2209": letters and digits apart, as on the plate. */
-export function spacedPlate(number: string): string {
-  return number
-    .replace(/\s+/g, "")
-    .replace(/([A-Za-z])(\d)|(\d)([A-Za-z])/g, (_, a, b, c, d) => (a ? `${a} ${b}` : `${c} ${d}`))
-    .toUpperCase();
-}
 
 /** How many days a trip runs (one when it has no end or ends the day it starts). */
 export function tripDays(start: string, end: string | null): number {
@@ -126,7 +123,7 @@ export function statusLine(
     return { text: `On the road · day ${daysBetween(b.start_date, today)} of ${total}`, tone: "success" };
   }
   const away = daysBetween(today, b.start_date) - 1;
-  return { text: away === 1 ? "Starts tomorrow" : `Starts in ${away} days`, tone: "primary" };
+  return { text: away === 1 ? "Starts tomorrow" : `Starts in ${away} days`, tone: "neutral" };
 }
 
 /** Monday of the week a day falls in (weeks run Monday to Sunday). */
@@ -166,4 +163,31 @@ export function groupTrips<T extends { start_date: string }>(rows: T[], today: s
     else groups.push({ heading, rows: [row] });
   }
   return groups;
+}
+
+/**
+ * What a phone asks before a booking is cancelled. An advance already taken is
+ * money the app does nothing about, so it is said.
+ */
+export function cancelBookingWords(
+  b: Pick<TripBookingWithDetails, "customer_name" | "from_location" | "to_location" | "start_date" | "end_date" | "advance_amount" | "vehicles" | "drivers">,
+): ConfirmPhoneWords {
+  const days = b.end_date && b.end_date > b.start_date ? `${shortDay(b.start_date)} to ${shortDay(b.end_date)}` : shortDay(b.start_date);
+  const plate = b.vehicles?.vehicle_number;
+  return {
+    title: "Cancel this booking?",
+    name: `${b.from_location} → ${b.to_location}`,
+    lines: [
+      [days, b.customer_name].filter(Boolean).join(" · "),
+      [plate ? spacedPlate(plate) : null, b.drivers?.name].filter(Boolean).join(" · ") || null,
+    ],
+    warning:
+      b.advance_amount > 0
+        ? `You received ${formatCurrency(b.advance_amount)} as advance. Cancelling does not return it. Settle that with the customer.`
+        : null,
+    text: `It moves to Cancelled in the trip filters. ${CANT_UNDO}`,
+    wideText: `The trip moves to Cancelled. ${CANT_UNDO}`,
+    confirmText: "Cancel booking",
+    keepText: "Keep booking",
+  };
 }

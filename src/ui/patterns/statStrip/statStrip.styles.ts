@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
 import { space } from "../../tokens/tokens";
-import { onPhone } from "../../styles/mixins";
+import { onDesktop, onPhone } from "../../styles/mixins";
 
 /** A row of `StatCard`s: an even grid on desktop, two tiles to a row on phones. */
 export const Root = styled.div`
@@ -13,5 +13,9 @@ export const Root = styled.div`
   ${onPhone(css`
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: ${space[2]};
+  `)}
+
+  ${onDesktop(css`
+    gap: ${space[4]};
   `)}
 `;

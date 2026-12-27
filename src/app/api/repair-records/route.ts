@@ -1,9 +1,10 @@
 import { parseId } from "@/app/api/loans/loans.utils";
+import { openRepairs, type OpenRepairs, type OpenRow } from "./repair.open";
 import { partLimitsProblem, repairLimitsProblem } from "./repair.utils";
 import { logger } from "@/lib/logger";
 import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
-import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
+import { requireAdminAuth, requireStrictAdminAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { computeWarrantyExpiry } from "@/utils/warrantyExpiry";
@@ -264,7 +265,8 @@ async function syncPartsForRepair(
 
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    // Not drivers: repair costs and vendor details, and no driver screen reads it.
+    await requireAdminAuth();
 
     const { searchParams } = new URL(req.url);
     const vehicleId = searchParams.get("vehicle_id");
@@ -334,7 +336,7 @@ export async function GET(req: Request) {
     let query = supabaseAdmin
       .from("repair_records")
       .select(
-        "*, vehicles(vehicle_number, company, model), technicians(id, name, phone, specializations)",
+        "*, vehicles(vehicle_number, company, model, status), technicians(id, name, phone, specializations)",
         { count: "exact" },
       )
       .order("repair_date", { ascending: false })
@@ -391,10 +393,26 @@ export async function GET(req: Request) {
       }
     }
 
+    // What is still open, whatever the filters say; one vehicle's when one is chosen.
+    let open: OpenRepairs | undefined;
+    if (searchParams.get("include_open") === "true") {
+      let openQuery = supabaseAdmin
+        .from("repair_records")
+        .select("vehicle_id, repair_date, issues, category, vehicles(vehicle_number, status)")
+        .eq("status", "Open")
+        .order("repair_date", { ascending: true })
+        .limit(1000);
+      if (vehicleId) openQuery = openQuery.eq("vehicle_id", Number(vehicleId));
+      const { data: openRows, error: openError } = await openQuery;
+      if (openError) return serverError(openError);
+      open = openRepairs((openRows ?? []) as unknown as OpenRow[]);
+    }
+
     return apiSuccess({
       data: recordsWithParts,
       total: count ?? 0,
       summary,
+      ...(open ? { open } : {}),
     });
   } catch (err: unknown) {
     return handleApiError(err);
@@ -456,6 +474,11 @@ export async function POST(req: Request) {
     }
     const cost = round2(parsedCost);
 
+    // Left out (as the phone does), a new repair is open. A bill for finished work can be logged as fixed.
+    if (body.status !== undefined && !["Open", "Closed"].includes(body.status)) {
+      return apiError("Status must be 'Open' or 'Closed'", 400);
+    }
+
     // Verify vehicle exists
     const { data: vehicle, error: vErr } = await supabaseAdmin
       .from("vehicles")
@@ -507,7 +530,7 @@ export async function POST(req: Request) {
       issues: body.issues,
       description: body.description?.trim() || null,
       cost,
-      status: "Open",
+      status: body.status ?? "Open",
       technician_id: technicianId,
       created_by: authUser.id,
       updated_by: authUser.id,

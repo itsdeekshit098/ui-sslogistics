@@ -1,5 +1,5 @@
 import styled, { css } from "styled-components";
-import { color, control, radius, space } from "../../tokens/tokens";
+import { color, control, desktop, fontWeight, radius, space } from "../../tokens/tokens";
 import { colorTransition, focusRing, onDesktop, onHover, text } from "../../styles/mixins";
 import type { FieldSize } from "../input";
 
@@ -41,6 +41,8 @@ export const Trigger = styled.button<{ $fieldSize: FieldSize; $invalid: boolean 
   ${onDesktop(css`
     height: ${control.height};
     ${text("sm")}
+    font-weight: ${fontWeight.medium};
+    background-color: ${desktop.field};
   `)}
 
   ${(p) =>
@@ -171,6 +173,12 @@ export const Mark = styled.span<{ $on: boolean }>`
     background-color: ${(p) => (p.$on ? color.primary : color.background)};
     color: ${color.primaryForeground};
   }
+
+  ${(p) =>
+    !p.$on &&
+    onDesktop(css`
+      background-color: ${desktop.field};
+    `)}
 `;
 
 export const OptionText = styled.span`

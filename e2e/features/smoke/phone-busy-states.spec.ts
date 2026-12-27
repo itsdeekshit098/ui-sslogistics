@@ -72,15 +72,15 @@ test("Home starts with the search, with no greeting, date or role", async ({ pag
   await expect(page.getByText(/· (Super admin|Admin|Staff|Driver)$/)).toHaveCount(0);
 });
 
-test("Today counts trips to close and vehicles with insurance or FC due, and each opens its list", async ({ page }) => {
+test("Today counts trips to close and vehicles with a paper due, and each opens its list", async ({ page }) => {
   await installSmokeMocks(page);
   await page.goto("/admin");
   const today = page.getByTestId("home-today");
   await expect(today.getByRole("link", { name: /Trips\s*1\s*to close/ })).toBeVisible();
-  await expect(today.getByRole("link", { name: /Insurance \/ FC\s*1\s*vehicle due/ })).toBeVisible();
+  await expect(today.getByRole("link", { name: /Papers\s*1\s*vehicle due/ })).toBeVisible();
   await expect(today).not.toContainText("Diesel");
 
-  await today.getByRole("link", { name: /Insurance \/ FC/ }).click();
+  await today.getByRole("link", { name: /Papers/ }).click();
   await expect(page).toHaveURL(/\/admin\/vehicles\?papers=due/);
   await expect(page.getByTestId("vehicles-papers-notice")).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => page.evaluate(() => performance.getEntriesByType("resource").some((e) => e.name.includes("/api/vehicles?") && e.name.includes("papers=due")))).toBe(true);

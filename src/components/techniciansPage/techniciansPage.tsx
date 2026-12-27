@@ -1,5 +1,6 @@
 "use client";
 
+import { deleteWords } from "@/lib/confirmWords";
 import { PhoneSearch } from "@ui/mobile/phoneSearch";
 import { specializationsList, techniciansList } from "@/store/lists";
 import { useStoredList } from "@/hooks/useStoredList";
@@ -10,6 +11,7 @@ import { css } from "styled-components";
 import React, { useState, useEffect } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { SearchIcon, PencilIcon, Trash2Icon } from "@ui/icons";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 
@@ -18,6 +20,7 @@ import { telHref } from "@/lib/format";
 import { specialtiesLine } from "./techniciansPage.utils";
 import { useAuth } from "@/context/AuthContext";
 import { canEdit as canEditRole, isAdmin as isAdminRole } from "@/lib/routePermissions";
+import { TechniciansDesktop } from "./techniciansDesktop";
 import { lazyModal } from "@/lib/lazyModal";
 import type { Technician } from "./techniciansPage.types";
 import { PageHeader } from "@ui/patterns/pageHeader";
@@ -40,6 +43,7 @@ const DEFAULT_PAGE_SIZE = 10;
 
 export function TechniciansPage() {
   const { toast } = useOptionalToast();
+  const saved = useSavedToast();
   const { userRole, loading: authLoading } = useAuth();
   const dispatch = useAppDispatch();
   const canEdit = canEditRole(userRole);
@@ -115,12 +119,16 @@ export function TechniciansPage() {
   };
 
   const toggleStatus = async (tech: Technician) => {
-    // A failed toggle is silent: the switch simply stays where it was.
+    // On a phone a failed toggle is silent: the row simply stays as it was.
     const result = await toggle.send("/api/technicians", {
       method: "PUT",
       body: { id: tech.id, is_active: !tech.is_active },
     });
-    if (!result.ok) return;
+    if (!result.ok) {
+      if (!isMobile) toast({ title: "Not saved", description: result.error, tone: "danger" });
+      return;
+    }
+    saved(tech.is_active ? "Marked not active" : "Marked active");
     // Technician pickers elsewhere load the list again.
     dispatch(techniciansList.clear());
     reload();
@@ -232,13 +240,79 @@ export function TechniciansPage() {
   if (authLoading) return <PageSkeleton variant="admin" />;
 
   // Fatal error with no data
-  if (error && technicians.length === 0) {
+  if (isMobile && error && technicians.length === 0) {
     return (
       <ErrorState
         title="Error"
         description={error}
         onRetry={reload}
       />
+    );
+  }
+
+  const overlays = (
+    <>
+      <AddTechnicianModal
+        isOpen={showModal}
+        onClose={() => setShowModal(false)}
+        onSuccess={handleSuccess}
+        specializations={specializations}
+        technicianToEdit={technicianToEdit}
+        mode="standalone"
+      />
+
+      <ConfirmModal
+        isOpen={!!deleteTarget}
+        onClose={() => {
+          setDeleteTarget(null);
+          remove.clearError();
+        }}
+        onConfirm={handleDelete}
+        title="Delete Technician"
+        description={`Are you sure you want to delete ${deleteTarget?.name}? This action cannot be undone.`}
+        confirmText="Delete"
+        isLoading={remove.loading}
+        error={remove.error}
+        phone={
+          deleteTarget && {
+            ...deleteWords("mechanic", {
+              name: deleteTarget.name,
+              lines: [deleteTarget.location?.trim(), specialtiesLine(deleteTarget.specializations)],
+              text: "Only possible while no repair names them. Otherwise mark them not active.",
+            }),
+            initials: deleteTarget.name,
+            tone: deleteTarget.is_active ? "success" : "neutral",
+          }
+        }
+      />
+    </>
+  );
+
+  if (!isMobile) {
+    return (
+      <>
+        <TechniciansDesktop
+          technicians={technicians}
+          total={total}
+          loading={fetching}
+          error={error}
+          onRetry={reload}
+          search={searchQuery}
+          onSearch={setSearchQuery}
+          onClearSearch={clearSearch}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+          canAdd={canEdit}
+          canManage={canManage}
+          onAdd={handleAddNew}
+          onEdit={handleEdit}
+          onToggle={toggleStatus}
+          onDelete={setDeleteTarget}
+        />
+        {overlays}
+      </>
     );
   }
 
@@ -330,7 +404,7 @@ export function TechniciansPage() {
                     title={t.name}
                     lines={[
                       [t.location?.trim(), t.is_active ? null : "not active"].filter(Boolean).join(" · "),
-                      specialtiesLine(t.specializations) ? { content: specialtiesLine(t.specializations), tone: "primary" } : null,
+                      specialtiesLine(t.specializations),
                     ]}
                     callHref={telHref(t.phone)}
                     callLabel={t.name}
@@ -355,28 +429,7 @@ export function TechniciansPage() {
         </Box6>
       </Box3>
 
-      <AddTechnicianModal
-        isOpen={showModal}
-        onClose={() => setShowModal(false)}
-        onSuccess={handleSuccess}
-        specializations={specializations}
-        technicianToEdit={technicianToEdit}
-        mode="standalone"
-      />
-
-      <ConfirmModal
-        isOpen={!!deleteTarget}
-        onClose={() => {
-          setDeleteTarget(null);
-          remove.clearError();
-        }}
-        onConfirm={handleDelete}
-        title="Delete Technician"
-        description={`Are you sure you want to delete ${deleteTarget?.name}? This action cannot be undone.`}
-        confirmText="Delete"
-        isLoading={remove.loading}
-        error={remove.error}
-      />
+      {overlays}
     </Box2>
   );
 }

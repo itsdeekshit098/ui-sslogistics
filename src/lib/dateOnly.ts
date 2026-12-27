@@ -29,3 +29,8 @@ export function addMonths(month: string, months: number): string {
   const [year, m] = month.split("-").map(Number);
   return toDateString(new Date(Date.UTC(year, m - 1 + months, 1))).slice(0, 7);
 }
+
+/** The day in India that a timestamp fell on, as YYYY-MM-DD. */
+export function dayInIndia(timestamp: string): string {
+  return new Date(timestamp).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+}

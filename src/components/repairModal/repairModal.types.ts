@@ -1,4 +1,4 @@
-import type { RepairRecord } from "@/components/repairRecordsPage";
+import type { RepairRecord, RepairRecordWithVehicle } from "@/components/repairRecordsPage";
 import type { VehicleSummary } from "@/store/vehiclesSlice";
 import type { Technician, SpecializationOption } from "@/components/techniciansPage";
 
@@ -11,6 +11,8 @@ export type RepairModalProps = {
   specializations: SpecializationOption[];
   repairOptions: Record<string, string[]>;
   onIssueAdded: (category: string, issueName: string) => void;
+  /** From 768px: the repair was just saved as fixed for the first time. */
+  onFixed?: (repair: RepairRecordWithVehicle) => void;
   /** Optional: AddTechnicianModal already puts the new technician in the stored list. */
   onTechnicianAdded?: (newTech: Technician) => void;
   /** Optional: the new specialisation is already in the stored list. */

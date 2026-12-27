@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
-import { color } from "../../tokens/tokens";
+import { color, space } from "../../tokens/tokens";
 import { onDesktop, onPhone, text } from "../../styles/mixins";
-import { fieldStyles } from "../input/input.styles";
+import { desktopField, fieldStyles } from "../input/input.styles";
 
 export const StyledTextarea = styled.textarea`
   @layer ui {
@@ -18,5 +18,7 @@ export const StyledTextarea = styled.textarea`
 
   ${onDesktop(css`
     ${text("sm")}
+    ${desktopField}
+    padding-block: ${space[2.5]};
   `)}
 `;

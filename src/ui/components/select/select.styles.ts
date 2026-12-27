@@ -4,6 +4,7 @@ import { enterFrom, exitTo } from "../../tokens/keyframes";
 import {
   color,
   control,
+  desktop,
   fontWeight,
   motion,
   radius,
@@ -107,6 +108,13 @@ export const Trigger = styled(SelectPrimitive.Trigger)<{ $fieldSize?: FieldSize 
   ${onDesktop(css`
     height: ${control.height};
     ${text("sm")}
+    font-weight: ${fontWeight.medium};
+    &:not(:disabled) {
+      background-color: ${desktop.field};
+    }
+    &[data-placeholder] {
+      font-weight: ${fontWeight.normal};
+    }
   `)}
 
   ${(p) => p.$fieldSize === "sm" && `height: ${control.heightSm};`}
@@ -216,6 +224,11 @@ export const Content = styled(SelectPrimitive.Content)<{
         min-width: var(--radix-select-trigger-width);
       `}
   }
+
+  ${onDesktop(css`
+    background-color: ${color.popover};
+    box-shadow: ${desktop.menuShadow};
+  `)}
 `;
 
 export const Viewport = styled(SelectPrimitive.Viewport)<{

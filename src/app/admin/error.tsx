@@ -3,6 +3,8 @@
 import { useEffect } from "react";
 import * as Sentry from "@sentry/nextjs";
 import { Box } from "@ui/components/box";
+import { ErrorState } from "@ui/patterns/errorState";
+import { DesktopOnly, PhoneOnly } from "@/components/fullPageNotice";
 import { Row, Stack, StyledButton, StyledHeading, StyledParagraph } from "./error.styled";
 
 export default function AdminError({
@@ -19,6 +21,11 @@ export default function AdminError({
   }, [error]);
 
   return (
+    <>
+    <DesktopOnly>
+      <ErrorState title="This page did not load" description="Your data is safe. Try again, or open another page from the menu." onRetry={reset} />
+    </DesktopOnly>
+    <PhoneOnly>
     <Stack
     >
       <Row
@@ -41,5 +48,7 @@ export default function AdminError({
         Try Again
       </StyledButton>
     </Stack>
+    </PhoneOnly>
+    </>
   );
 }

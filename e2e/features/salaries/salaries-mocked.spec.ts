@@ -16,9 +16,9 @@ import {
 test.describe("Salaries page with fully mocked API responses", () => {
   test("renders totals and rows; filters by driver/place; clears search", async ({ page }) => {
     const mocks = await openSalaryPage(page);
-    await expect(page.getByText("Monthly Salaries")).toBeVisible();
-    await expect(page.getByText("Attendance Cuts")).toBeVisible();
-    await expect(page.getByText("Net Payable")).toBeVisible();
+    await expect(page.getByTestId("salaries-summary")).toContainText("₹53,000");
+    await expect(page.getByText(/days cut − ₹4,000/)).toBeVisible();
+    await expect(page.getByText(/1 driver is not in the total yet: Meena has no salary set/)).toBeVisible();
     await expect(visibleDriverName(page, "Meena Iyer")).toBeVisible();
 
     const search = page.getByTestId("salaries-search-input");
@@ -29,22 +29,22 @@ test.describe("Salaries page with fully mocked API responses", () => {
     await expect(visibleDriverName(page, "Ravi Kumar")).toBeVisible();
 
     await search.fill("no matching driver");
-    await expect(page.getByText("No drivers found")).toBeVisible();
+    await expect(page.getByText("No driver matches “no matching driver”")).toBeVisible();
     assertApiCallsAreMocked(mocks);
   });
 
   test("changes month using previous/next controls and the month picker", async ({ page }) => {
     const mocks = await openSalaryPage(page);
-    await expect(page.getByText("June 2026", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("salaries-month-input")).toContainText("Jun 2026");
 
     await page.getByRole("button", { name: "Previous month" }).click();
-    await expect(page.getByText("May 2026", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("salaries-month-input")).toContainText("May 2026");
     await page.getByRole("button", { name: "Next month" }).click();
-    await expect(page.getByText("June 2026", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("salaries-month-input")).toContainText("Jun 2026");
 
     // Only months up to the current one can be chosen, so go back rather than forward.
     await pickMonth(page, page.getByTestId("salaries-month-input"), "2026-03");
-    await expect(page.getByText("March 2026", { exact: true })).toBeVisible();
+    await expect(page.getByTestId("salaries-month-input")).toContainText("Mar 2026");
 
     expect(mocks.payloads.map(({ url }) => url)).toContain(
       "/api/driver-salaries?month=2026-05",
@@ -74,10 +74,13 @@ test.describe("Salaries page with fully mocked API responses", () => {
       return route.fulfill({ contentType: "application/json", body: '{"success":true,"data":{}}' });
     });
 
-    await page.getByRole("button", { name: "Set salaries" }).filter({ visible: true }).click();
+    await page.getByRole("button", { name: "Set salaries" }).click();
     const dialog = page.getByRole("dialog");
-    await dialog.getByLabel("Same salary for everyone below (₹)").fill("15000");
-    await dialog.getByRole("button", { name: /^Save 1$/ }).click();
+    await expect(dialog.getByRole("button", { name: "Nothing changed" })).toBeDisabled();
+    await dialog.getByLabel("Same salary for everyone").fill("15000");
+    // A driver's own figure wins, so this one keeps what they have.
+    await dialog.getByLabel("Salary of Ravi Kumar").fill("30000");
+    await dialog.getByRole("button", { name: "Save 1 salary" }).click();
 
     await expect(dialog).toBeHidden();
     expect(posted).toHaveLength(1);
@@ -114,202 +117,117 @@ test.describe("Salaries page with fully mocked API responses", () => {
     assertApiCallsAreMocked(mocks);
   });
 
-  test("opens driver details and shows pay calculation, attendance, and salary history", async ({
-    page,
-  }) => {
+  test("opens a driver beside the sheet with how the pay is worked out", async ({ page }) => {
     const mocks = await openSalaryPage(page);
     await openDriver(page);
-    await expect(page.getByText("Net pay", { exact: true })).toBeVisible();
-    await expect(page.getByText("How this was calculated")).toBeVisible();
-    await expect(
-      page.getByRole("dialog").getByText("Monthly salary", { exact: true }).first(),
-    ).toBeVisible();
-    await expect(page.getByText(/2 unpaid days of 30/)).toBeVisible();
-    await expect(page.getByText("From January 2026")).toBeVisible();
-    expect(mocks.payloads.some(({ url }) => url ===
-      `/api/driver-salaries/${DRIVER_ID}?month=${INITIAL_MONTH}`)).toBe(true);
+    const panel = page.getByRole("dialog");
+    await expect(panel.getByText("Net pay", { exact: true })).toBeVisible();
+    await expect(panel.getByText("₹28,000")).toBeVisible();
+    await expect(panel.getByText("2 absent, of 30 days")).toBeVisible();
+    await expect(panel.getByText("₹30,000 from January 2026")).toBeVisible();
     assertApiCallsAreMocked(mocks);
   });
 
-  test("sets the first salary for an unsalaried driver and refreshes the page", async ({ page }) => {
+  test("sets the first salary from the driver's line and refreshes the page", async ({ page }) => {
     const mocks = await openSalaryPage(page);
-    await openDriver(page, "Meena Iyer");
-    await expect(page.getByText("Salary not set")).toBeVisible();
-    await expect(page.getByRole("button", { name: /mark paid/i })).toBeDisabled();
-    await page.getByLabel("Salary (₹ per month)").fill("25000");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByText("Net pay", { exact: true })).toBeVisible();
-
-    const rateWrite = mocks.payloads.find(
-      ({ url, method }) => url === `/api/driver-salaries/${UNSALARIED_DRIVER_ID}/rates` && method === "POST",
-    );
-    expect(rateWrite?.body).toMatchObject({
-      monthly_salary: 25000,
-      effective_month: INITIAL_MONTH,
-    });
+    await page.getByTestId(`salary-set-${UNSALARIED_DRIVER_ID}`).click();
+    const dialog = page.getByRole("dialog", { name: "Set pay for Meena Iyer" });
+    await dialog.getByTestId("salary-set-save").click();
+    await expect(dialog.getByText("Enter the monthly salary")).toBeVisible();
+    await dialog.getByLabel("Salary for a month").fill("25000");
+    await dialog.getByTestId("salary-set-save").click();
+    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId(`salary-pay-${UNSALARIED_DRIVER_ID}`)).toBeVisible();
+    const write = mocks.payloads.find(({ url, method }) => url === `/api/driver-salaries/${UNSALARIED_DRIVER_ID}/rates` && method === "POST");
+    expect(write?.body).toMatchObject({ monthly_salary: 25000, effective_month: INITIAL_MONTH });
     assertApiCallsAreMocked(mocks);
   });
 
-  test("changes the salary from an effective month and retains a visible rate history", async ({
-    page,
-  }) => {
+  test("changes the salary from a month and keeps the history", async ({ page }) => {
     const mocks = await openSalaryPage(page);
     await openDriver(page);
     await page.getByRole("button", { name: "Change" }).click();
-    await page.getByLabel("Salary (₹ per month)").fill("32000");
-    await pickMonth(page, page.getByLabel("From month"), "2026-05");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
+    const form = page.getByRole("dialog", { name: "Set pay for Ravi Kumar" });
+    await form.getByLabel("Salary for a month").fill("32000");
+    await pickMonth(page, form.getByLabel("From month"), "2026-05");
+    await form.getByTestId("salary-set-save").click();
 
-    await expect(page.getByText("From May 2026")).toBeVisible();
-    const write = mocks.payloads.find(
-      ({ url, method }) => url === `/api/driver-salaries/${DRIVER_ID}/rates` && method === "POST",
-    );
+    await expect(page.getByText("₹32,000 from May 2026")).toBeVisible();
+    await page.getByText("All pay changes (2)").click();
+    await expect(page.getByText("₹30,000 a month")).toBeVisible();
+    const write = mocks.payloads.find(({ url, method }) => url === `/api/driver-salaries/${DRIVER_ID}/rates` && method === "POST");
     expect(write?.body).toMatchObject({ monthly_salary: 32000, effective_month: "2026-05" });
     assertApiCallsAreMocked(mocks);
   });
 
-  test("rejects blank salary and zero advance or deduction amounts without API writes", async ({
-    page,
-  }) => {
+  test("records an advance and a deduction, then undoes one", async ({ page }) => {
     const mocks = await openSalaryPage(page);
     await openDriver(page);
+    const panel = page.getByTestId("salary-panel");
 
-    await page.getByRole("button", { name: "Change" }).click();
-    await page.getByLabel("Salary (₹ per month)").fill("");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    await expect(page.getByRole("alert").getByText("Enter the monthly salary")).toBeVisible();
-    await page.getByRole("button", { name: "Cancel" }).click();
+    await panel.getByRole("button", { name: "Give advance" }).click();
+    const advance = page.getByRole("dialog", { name: "Give an advance" });
+    await advance.getByTestId("salary-entry-save").click();
+    await expect(advance.getByText("Enter an amount greater than zero")).toBeVisible();
+    await advance.getByLabel("Amount").fill("1500");
+    await expect(advance.getByTestId("salary-entry-after")).toContainText("₹26,500");
+    await advance.getByLabel("Note").fill("Mock family advance");
+    await advance.getByTestId("salary-entry-save").click();
+    await expect(panel.getByText(/Mock family advance/)).toBeVisible();
 
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Add advance", exact: true })
-      .click();
-    await page.getByLabel("Amount (₹)").fill("0");
-    await page.getByRole("button", { name: "Record advance" }).click();
-    await expect(page.getByRole("alert").getByText("Enter an amount greater than zero")).toBeVisible();
-    await page.getByRole("button", { name: "Cancel" }).click();
+    await panel.getByRole("button", { name: "Add a deduction" }).click();
+    const deduction = page.getByRole("dialog", { name: "Add a deduction" });
+    await deduction.getByLabel("Amount").fill("500");
+    await deduction.getByLabel("Reason").fill("Mock repair deduction");
+    await deduction.getByTestId("salary-entry-save").click();
+    await expect(panel.getByText(/Mock repair deduction/)).toBeVisible();
 
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Add deduction", exact: true })
-      .click();
-    await page.getByLabel("Amount (₹)").fill("0");
-    await page.getByRole("button", { name: "Record deduction" }).click();
-    await expect(page.getByRole("alert").getByText("Enter an amount greater than zero")).toBeVisible();
-    expect(mocks.payloads.some(({ method, url }) =>
-      method === "POST" && (/\/rates$/.test(url) || /\/entries$/.test(url)),
-    )).toBe(false);
-    assertApiCallsAreMocked(mocks);
-  });
-
-  test("records an advance and a deduction, then reverses a ledger entry", async ({ page }) => {
-    const mocks = await openSalaryPage(page);
-    await openDriver(page);
-
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Add advance", exact: true })
-      .click();
-    await page.getByLabel("Amount (₹)").fill("1500");
-    await page.getByLabel("Note (optional)").fill("Mock family advance");
-    await page.getByRole("button", { name: "Record advance" }).click();
-    await expect(page.getByText(/Advance · ₹1,500/)).toBeVisible();
-
-    await page.getByRole("button", { name: "Add deduction" }).click();
-    await page.getByLabel("Amount (₹)").fill("500");
-    await page.getByLabel("Note (optional)").fill("Mock repair deduction");
-    await page.getByRole("button", { name: "Record deduction" }).click();
-    await expect(page.getByText(/Deduction · ₹500/)).toBeVisible();
-
-    const reverseButton = page.getByRole("button", { name: "Reverse" }).first();
-    await reverseButton.click();
-    await page.getByRole("button", { name: "Reverse", exact: true }).first().click();
-    await expect(page.getByText("Reversed")).toBeVisible();
-    await expect(page.getByText("Reversal")).toBeVisible();
+    await panel.getByRole("button", { name: "Undo advance of ₹1,500" }).click();
+    await page.getByRole("dialog", { name: "Undo this advance?" }).getByRole("button", { name: "Undo advance" }).click();
+    await expect(panel.getByText("Undone")).toBeVisible();
+    await expect(panel.getByText("Correction")).toBeVisible();
 
     expect(mocks.payloads.filter(({ method, url }) => method === "POST" && /\/entries$/.test(url))).toHaveLength(2);
     expect(mocks.payloads.some(({ method, url }) => method === "POST" && /\/entries\/\d+\/reverse$/.test(url))).toBe(true);
     assertApiCallsAreMocked(mocks);
   });
 
-  test("quick-adds an advance from the driver row and refreshes totals", async ({ page }) => {
+  test("pays short from the driver's line, locks the month, and undoes it", async ({ page }) => {
     const mocks = await openSalaryPage(page);
-    await page
-      .getByRole("button", { name: /Ravi Kumar/ })
-      .getByRole("button", { name: "Add advance" })
-      .click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-    await page.getByLabel("Amount (₹)").fill("750");
-    await page.getByLabel("Note (optional)").fill("Quick mocked advance");
-    await page.getByRole("button", { name: "Record advance" }).click();
-    await expect(page.getByRole("dialog")).toBeHidden();
-    await expect(page.getByText("₹3,750").first()).toBeVisible();
-
-    const write = mocks.payloads.find(
-      ({ url, method }) => url === `/api/driver-salaries/${DRIVER_ID}/entries` && method === "POST",
-    );
-    expect(write?.body).toMatchObject({
-      entry_type: "ADVANCE",
-      amount: 750,
-      period_month: INITIAL_MONTH,
-      description: "Quick mocked advance",
-    });
-    assertApiCallsAreMocked(mocks);
-  });
-
-  test("validates empty settle amount; settles short-paid, shows carry-forward, and undoes it", async ({
-    page,
-  }) => {
-    const mocks = await openSalaryPage(page);
-    await openDriver(page);
-    await page.getByRole("button", { name: "Mark paid" }).click();
-    await page.getByLabel(/Amount actually paid/).fill("");
-    await page.getByRole("button", { name: "Confirm paid" }).click();
-    await expect(page.getByRole("alert").getByText("Enter the amount actually paid")).toBeVisible();
+    await page.getByTestId(`salary-pay-${DRIVER_ID}`).click();
+    const pay = page.getByRole("dialog", { name: "Pay Ravi Kumar" });
+    await pay.getByLabel("Amount paid").fill("");
+    await pay.getByTestId("salary-pay-save").click();
+    await expect(pay.getByText("Enter the amount actually paid")).toBeVisible();
     expect(mocks.payloads.some(({ url }) => url === `/api/driver-salaries/${DRIVER_ID}/settle`)).toBe(false);
 
-    await page.getByLabel(/Amount actually paid/).fill("27000");
-    await expect(page.getByText(/paying ₹1,000 less than owed/i)).toBeVisible();
-    await page.getByLabel("Note (optional)").fill("Mock short payment");
-    await page.getByRole("button", { name: "Confirm paid" }).click();
-    await expect(page.getByText("✓ Paid")).toBeVisible();
-    await expect(page.getByText(/Paid ₹1,000 short/)).toBeVisible();
-    await expect(page.getByText(/Mock short payment/)).toBeVisible();
+    await pay.getByLabel("Amount paid").fill("29000");
+    await expect(pay.getByTestId("settle-gap")).toContainText("₹1,000 more than the net pay");
+    await pay.getByLabel("Amount paid").fill("27000");
+    await expect(pay.getByTestId("settle-gap")).toContainText("₹1,000 less than the net pay");
+    await pay.getByLabel("Note").fill("Mock short payment");
+    await pay.getByTestId("salary-pay-save").click();
+    await expect(pay).toBeHidden();
+    await expect(page.getByTestId(`salary-pay-${DRIVER_ID}`)).toHaveCount(0);
 
-    await page.getByRole("button", { name: "Undo settlement" }).click();
-    await page.getByRole("button", { name: "Undo", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Mark paid" })).toBeVisible();
-    const settleWrite = mocks.payloads.find(
-      ({ url, method }) => url === `/api/driver-salaries/${DRIVER_ID}/settle` && method === "POST",
-    );
-    expect(settleWrite?.body).toMatchObject({
-      period_month: INITIAL_MONTH,
-      amount_paid: 27000,
-      note: "Mock short payment",
-    });
-    expect(mocks.payloads.some(({ method, url }) =>
-      method === "DELETE" && /^\/api\/driver-salaries\/101\/settle\/\d+$/.test(url),
-    )).toBe(true);
+    await openDriver(page);
+    await expect(page.getByText(/₹1,000 less than was owed/)).toBeVisible();
+    await expect(page.getByText("Mock short payment")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Give advance" })).toHaveCount(0);
+    await page.getByTestId("salary-undo-payment").click();
+    await page.getByRole("dialog", { name: "Undo this payment?" }).getByRole("button", { name: "Undo payment" }).click();
+    await expect(page.getByTestId("salary-pay")).toBeVisible();
+
+    const settle = mocks.payloads.find(({ url, method }) => url === `/api/driver-salaries/${DRIVER_ID}/settle` && method === "POST");
+    expect(settle?.body).toMatchObject({ period_month: INITIAL_MONTH, amount_paid: 27000, note: "Mock short payment" });
+    expect(mocks.payloads.some(({ method, url }) => method === "DELETE" && /^\/api\/driver-salaries\/101\/settle\/\d+$/.test(url))).toBe(true);
     assertApiCallsAreMocked(mocks);
   });
 
-  test("previews overpayment carry-forward and disables list quick-add after settlement", async ({
-    page,
-  }) => {
-    const mocks = await openSalaryPage(page);
-    await openDriver(page);
-    await page.getByRole("button", { name: "Mark paid" }).click();
-    await page.getByLabel(/Amount actually paid/).fill("29000");
-    await expect(page.getByText(/paying ₹1,000 more than owed/i)).toBeVisible();
-    await page.getByRole("button", { name: "Confirm paid" }).click();
-    await expect(page.getByText(/Overpaid by ₹1,000/)).toBeVisible();
-    await page.getByRole("button", { name: "Close" }).click();
-    await expect(
-      page
-        .getByRole("button", { name: /Ravi Kumar/ })
-        .getByRole("button", { name: "Add advance" }),
-    ).toBeDisabled();
-    assertApiCallsAreMocked(mocks);
+  test("a link from Drivers opens that driver's salary", async ({ page }) => {
+    await installSalaryMocks(page);
+    await page.goto(`/admin/salaries?driver=${DRIVER_ID}`);
+    await expect(page.getByRole("dialog").getByRole("heading", { name: "Ravi Kumar" })).toBeVisible();
   });
 
   test("exports the selected month as a mocked CSV download", async ({ page }) => {
@@ -327,7 +245,7 @@ test.describe("Salaries page with fully mocked API responses", () => {
   test("shows and retries a salary-sheet load error", async ({ page }) => {
     const mocks = await installSalaryMocks(page, { failListOnce: true });
     await page.goto("/admin/salaries");
-    await expect(page.getByText("Couldn't load salaries")).toBeVisible();
+    await expect(page.getByText("Salaries did not load")).toBeVisible();
     await expect(page.getByText("Mock salary sheet error")).toBeVisible();
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("heading", { name: "Salaries", exact: true })).toBeVisible();
@@ -335,9 +253,11 @@ test.describe("Salaries page with fully mocked API responses", () => {
   });
 
   test("shows and retries a driver-detail load error", async ({ page }) => {
-    const mocks = await openSalaryPage(page, { failDetailOnce: true });
+    const server = { failDetail: true };
+    const mocks = await openSalaryPage(page, server);
     await visibleDriverName(page, "Ravi Kumar").click();
     await expect(page.getByText("Mock driver detail error")).toBeVisible();
+    server.failDetail = false;
     await page.getByRole("button", { name: "Try again" }).click();
     await expect(page.getByRole("heading", { name: "Ravi Kumar" })).toBeVisible();
     assertApiCallsAreMocked(mocks);
@@ -351,13 +271,14 @@ test.describe("Salaries page with fully mocked API responses", () => {
     await openDriver(page);
     await page
       .getByRole("dialog")
-      .getByRole("button", { name: "Add advance", exact: true })
+      .getByRole("button", { name: "Give advance" })
       .click();
-    await page.getByLabel("Amount (₹)").fill("400");
-    await page.getByRole("button", { name: "Record advance" }).click();
+    const advance = page.getByRole("dialog", { name: "Give an advance" });
+    await advance.getByLabel("Amount").fill("400");
+    await advance.getByTestId("salary-entry-save").click();
     await expect(page.getByRole("alert").getByText("Mock save rejected")).toBeVisible();
     await page.getByRole("button", { name: "Cancel" }).click();
-    await page.getByRole("button", { name: "Close" }).click();
+    await page.getByRole("button", { name: "Close", exact: true }).click();
 
     await page.getByTestId("salaries-export-btn").click();
     await expect(page.getByText("Couldn't download the export. Try again.")).toBeVisible();

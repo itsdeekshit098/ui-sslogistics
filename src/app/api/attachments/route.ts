@@ -28,6 +28,7 @@ function isOwnerType(value: string | null): value is OwnerType {
 
 /** Max upload size: 10 MB — mirrors the vehicle-documents route. */
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
+const MAX_CAPTION = 60;
 
 const IMAGE_MIME_TYPES = [
   "image/jpeg",
@@ -80,6 +81,9 @@ async function parentExists(ownerType: OwnerType, ownerId: number): Promise<bool
 
 export async function GET(req: Request) {
   try {
+    // Every owner type needs at least this; the stricter check follows below.
+    await requireAdminAuth();
+
     const { searchParams } = new URL(req.url);
     const ownerType = searchParams.get("owner_type");
     const ownerIdParam = searchParams.get("owner_id");
@@ -112,6 +116,8 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    await requireAdminAuth();
+
     // A body that is not a form upload is the caller's mistake, not a server error.
     const formData = await req.formData().catch(() => null);
     if (!formData) return apiError("Invalid upload", 400);
@@ -119,8 +125,15 @@ export async function POST(req: Request) {
     const ownerType = formData.get("owner_type") as string | null;
     const ownerIdRaw = formData.get("owner_id") as string | null;
 
+    // Optional: what the picture shows ("Front").
+    const captionRaw = formData.get("caption");
+    const caption = typeof captionRaw === "string" ? captionRaw.trim() : "";
+
     if (!isOwnerType(ownerType)) {
       return apiError(`owner_type must be one of: ${OWNER_TYPES.join(", ")}`, 400);
+    }
+    if (caption.length > MAX_CAPTION) {
+      return apiError(`caption must be at most ${MAX_CAPTION} characters`, 400);
     }
     const ownerId = Number(ownerIdRaw);
     if (!ownerIdRaw || !Number.isFinite(ownerId)) {
@@ -177,6 +190,7 @@ export async function POST(req: Request) {
           file_name: file.name,
           mime_type: mimeType,
           size_bytes: file.size,
+          ...(caption ? { caption } : {}),
           uploaded_by: authUser.id,
         },
       ])
@@ -211,6 +225,8 @@ export async function POST(req: Request) {
 
 export async function DELETE(req: Request) {
   try {
+    await requireAdminAuth();
+
     const { searchParams } = new URL(req.url);
     const idParam = searchParams.get("id");
     const id = parseId(idParam) ?? Number.NaN;

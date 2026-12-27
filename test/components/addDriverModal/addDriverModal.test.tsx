@@ -33,7 +33,7 @@ describe("AddDriverModal", () => {
     fireEvent.click(screen.getByRole("button", { name: /save driver/i }));
 
     expect(
-      await screen.findByText(/a driver with a similar name already exists/i),
+      await screen.findByRole("heading", { name: "Is this the same person?" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Ravi Kumar")).toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith(
@@ -42,7 +42,7 @@ describe("AddDriverModal", () => {
     );
 
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: /add anyway/i })).toBeInTheDocument(),
+      expect(screen.getByRole("button", { name: "No, add a new driver" })).toBeInTheDocument(),
     );
   });
 });

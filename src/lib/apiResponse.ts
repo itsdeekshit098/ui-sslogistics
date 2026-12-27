@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import * as Sentry from "@sentry/nextjs";
 import { logger } from "@/lib/logger";
+import { AUTH_UNAVAILABLE, AUTH_UNAVAILABLE_MESSAGE } from "@/lib/authOutage";
 
 /**
  * Standardized API response helpers.
@@ -83,6 +84,10 @@ export function handleApiError(err: unknown): NextResponse {
     }
     if (err.message.startsWith("MAINTENANCE")) {
       return apiError("Under maintenance", 503, "MAINTENANCE_MODE");
+    }
+    // Never SESSION_INVALID: that code makes both clients sign the person out.
+    if (err.message.startsWith(AUTH_UNAVAILABLE)) {
+      return apiError(AUTH_UNAVAILABLE_MESSAGE, 503, AUTH_UNAVAILABLE);
     }
   }
 

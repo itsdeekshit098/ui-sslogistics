@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, control, fontWeight, mix, phone, phoneType, radius, space } from "../../tokens/tokens";
-import { colorTransition, focusRing, onHover, onPhone, text } from "../../styles/mixins";
+import { color, control, desktop, desktopType, fontWeight, mix, phone, phoneType, radius, space } from "../../tokens/tokens";
+import { colorTransition, desktopText, focusRing, onDesktop, onHover, onPhone, tapArea, text } from "../../styles/mixins";
 import { Slot } from "../slot";
 import { toneColors } from "../../styles/tone";
 import type { ButtonJustify, ButtonSize, ButtonVariant } from "./button.types";
@@ -210,6 +210,7 @@ const phoneSizes: Record<ButtonSize, ReturnType<typeof css>> = {
 };
 
 const phoneButton = css<StyleProps>`
+  ${(p) => p.$variant !== "link" && tapArea}
   ${(p) =>
     p.$variant !== "link" &&
     onPhone(css`
@@ -225,15 +226,44 @@ const phoneButton = css<StyleProps>`
     `)}
 `;
 
+/* Desktop (768px and up): 14px semibold on 6px corners, 14px side padding (12px
+   on the small size). An outline button is white with a firm edge; a button
+   that is saving turns grey, so it reads as "wait" and not as "press me". */
+const desktopButton = css<StyleProps>`
+  ${(p) =>
+    p.$variant !== "link" &&
+    onDesktop(css`
+      ${desktopText(desktopType.strong)}
+      ${!p.$iconOnly && p.$size === "default" && `padding-inline: ${space[3.5]};`}
+      ${!p.$iconOnly && p.$size === "lg" && `padding-inline: ${space[5]};`}
+      ${p.$variant === "outline" &&
+      css`
+        border-color: ${desktop.lineStrong};
+        background-color: ${desktop.raised};
+      `}
+      ${p.$variant === "ghost" && (p.$iconOnly || p.$size === "icon") && `color: ${color.mutedForeground};`}
+      ${(p.$variant === "default" || p.$variant === "destructive" || p.$variant === "outline") &&
+      css`
+        &[aria-busy="true"]:disabled {
+          border-color: transparent;
+          background-color: ${desktop.locked};
+          color: ${color.mutedForeground};
+        }
+      `}
+    `)}
+`;
+
 export const StyledButton = styled.button<StyleProps>`
   ${buttonStyles}
   ${phoneButton}
+  ${desktopButton}
 `;
 
 /** The same look on a real link (`href`). */
 export const StyledLinkButton = styled.a<StyleProps>`
   ${buttonStyles}
   ${phoneButton}
+  ${desktopButton}
 
   @layer ui {
     ${(p) => p.$variant !== "link" && "text-decoration-line: none;"}
@@ -254,6 +284,7 @@ export const StyledLinkButton = styled.a<StyleProps>`
 export const StyledSlot = styled(Slot)<StyleProps>`
   ${buttonStyles}
   ${phoneButton}
+  ${desktopButton}
 `;
 
 /** Holds `icon` / `trailingIcon` so an icon of any size lines up with the label. */

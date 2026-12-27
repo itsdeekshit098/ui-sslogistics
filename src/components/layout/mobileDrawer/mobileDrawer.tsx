@@ -13,21 +13,17 @@ import { TileGrid } from "@ui/mobile/tileGrid";
 import { IconTile } from "@ui/mobile/iconTile";
 import { SignOutButton } from "@/components/signOutButton";
 import { InstallAppCard } from "@/components/installApp";
+import { PushNotificationsCard } from "@/components/pushNotifications";
 import { AppVersion } from "@/components/appVersion";
 import { useAuth } from "@/context/AuthContext";
 import { useHomeSummary } from "@/hooks/useHomeSummary";
 import { homeCounts } from "@/components/mobileDashboard/mobileDashboard.utils";
+import { roleLabel } from "@/lib/roleLabels";
 import type { UserRole } from "@/lib/routePermissions";
-import { filterNavSections, matchNavItem, phoneName } from "../navConfig";
+import { matchNavItem, phoneNavSections } from "../navConfig";
+import { bottomNavItems } from "../mobileBottomNav/mobileBottomNav.constants";
 import type { MobileDrawerProps } from "./mobileDrawer.types";
 import { MenuBar, MenuBody, MenuTitle, Panel, SettingLabel, SettingRow } from "./mobileDrawer.styled";
-
-const ROLE_LABEL: Record<string, string> = {
-  superadmin: "Super admin",
-  admin: "Admin",
-  staff: "Staff",
-  driver: "Driver",
-};
 
 const THEME_OPTIONS = [
   { key: "system", label: "Auto" },
@@ -35,14 +31,11 @@ const THEME_OPTIONS = [
   { key: "dark", label: "Dark" },
 ];
 
-/** The phone's short names for the desktop sections. */
-const SECTION_LABEL: Record<string, string> = { Administration: "Admin" };
-
 /**
  * The phone More screen, opened from the bottom bar's More tab. It covers the
  * page (the bottom bar stays over its foot): the signed-in person, every
- * module as tiles grouped as on the desktop sidebar (same source, same role
- * filter), install, the theme (Auto follows the phone), sign out and the
+ * module as tiles in the phone's own groups (Vehicles, People, Money, Admin;
+ * same pages and role filter as the desktop sidebar), install, the theme (Auto follows the phone), sign out and the
  * version line.
  */
 export function MobileDrawer({ open, onClose, counts: givenCounts }: MobileDrawerProps) {
@@ -75,12 +68,11 @@ export function MobileDrawer({ open, onClose, counts: givenCounts }: MobileDrawe
 
   if (!open || !mounted) return null;
 
-  const sections = filterNavSections(userRole as UserRole | null)
-    .map((s) => ({ ...s, items: s.items.filter((i) => i.enabled && i.href !== "/admin") }))
-    .filter((s) => s.items.length > 0);
+  const role = userRole as UserRole | null;
+  const sections = phoneNavSections(role, bottomNavItems(role).map((tab) => tab.href));
   const activeHref = matchNavItem(pathname)?.item.href;
   const name = user?.displayName || user?.email || "User";
-  const roleLine = userRole ? (ROLE_LABEL[userRole] ?? userRole) : undefined;
+  const roleLine = roleLabel(userRole);
 
   return createPortal(
     <Panel
@@ -107,13 +99,13 @@ export function MobileDrawer({ open, onClose, counts: givenCounts }: MobileDrawe
         </SectionCard>
 
         {sections.map((section) => (
-          <SectionCard key={section.label} title={SECTION_LABEL[section.label] ?? section.label} titleSize="group" variant="inset">
+          <SectionCard key={section.label} title={section.label} titleSize="group" variant="inset">
             <TileGrid
               linkAs={Link}
               currentId={activeHref}
-              items={section.items.map((item) => ({
+              items={section.tiles.map(({ item, label }) => ({
                 id: item.href,
-                label: item.phoneTitle ?? phoneName(item),
+                label,
                 icon: <item.icon />,
                 tone: item.tone ?? "primary",
                 href: item.href,
@@ -126,6 +118,7 @@ export function MobileDrawer({ open, onClose, counts: givenCounts }: MobileDrawe
         ))}
 
         <InstallAppCard />
+        <PushNotificationsCard />
 
         <SectionCard variant="inset">
           <SettingRow>

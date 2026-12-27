@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
 import { animation, spin } from "../../tokens/keyframes";
-import { color, fontWeight, mix, radius, space } from "../../tokens/tokens";
-import { text } from "../../styles/mixins";
+import { color, control, fontWeight, mix, radius, space, desktopType } from "../../tokens/tokens";
+import { desktopText, onDesktop, text } from "../../styles/mixins";
 import { Button } from "../../components/button";
 import { RefreshCwIcon } from "../../icons";
 
@@ -15,6 +15,11 @@ export const Root = styled.div`
     padding-block: ${space[12]};
     padding-inline: ${space[4]};
   }
+
+  ${onDesktop(css`
+    gap: ${space[3]};
+    padding: ${space[14]} ${space[5]};
+  `)}
 `;
 
 export const IconBox = styled.div`
@@ -28,6 +33,11 @@ export const IconBox = styled.div`
       color: ${color.destructive};
     }
   }
+
+  ${onDesktop(css`
+    /* The words say it; the design has no picture here. */
+    display: none;
+  `)}
 `;
 
 export const Title = styled.h3`
@@ -36,6 +46,11 @@ export const Title = styled.h3`
     font-weight: ${fontWeight.semibold};
     margin-bottom: ${space[1]};
   }
+
+  ${onDesktop(css`
+    margin-bottom: 0;
+    ${desktopText(desktopType.section)}
+  `)}
 `;
 
 export const Description = styled.p`
@@ -44,12 +59,23 @@ export const Description = styled.p`
     color: ${color.mutedForeground};
     max-width: 24rem;
   }
+
+  ${onDesktop(css`
+    max-width: 26.25rem;
+    ${desktopText(desktopType.body)}
+  `)}
 `;
 
 export const RetryButton = styled(Button)`
   @layer ui {
     margin-top: ${space[4]};
   }
+
+  ${onDesktop(css`
+    margin-top: 0;
+    height: ${control.height};
+    padding-inline: ${space[3.5]};
+  `)}
 `;
 
 export const RetryIcon = styled(RefreshCwIcon)<{ $spinning: boolean }>`

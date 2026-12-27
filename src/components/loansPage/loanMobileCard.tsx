@@ -4,7 +4,7 @@ import { LandmarkIcon } from "@ui/icons";
 import { Money } from "@ui/components/money";
 import { ListRow } from "@ui/mobile/listRow";
 import { formatCurrency, labelFromCode } from "@/lib/format";
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
+import { spacedPlate } from "@ui/utils/spacedPlate";
 import type { Loan } from "./loansPage.types";
 import { loanDue, loanKindLine, type LoanTone } from "./loanPhoneRow.utils";
 

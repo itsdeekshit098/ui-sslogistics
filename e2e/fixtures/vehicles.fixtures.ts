@@ -69,10 +69,16 @@ type Attachment = {
 const DOC_DATES: Record<string, [string, string]> = {
   fc_url: ["fc_start_date", "fc_end_date"],
   insurance_url: ["insurance_start_date", "insurance_end_date"],
+  permit_url: ["permit_start_date", "permit_end_date"],
+  pollution_url: ["pollution_start_date", "pollution_end_date"],
+  tax_url: ["tax_start_date", "tax_end_date"],
 };
 const DATE_PAIRS: Array<[string, string, string, string]> = [
   ["fc_start_date", "fc_end_date", "fc_url", "FC"],
   ["insurance_start_date", "insurance_end_date", "insurance_url", "Insurance"],
+  ["permit_start_date", "permit_end_date", "permit_url", "Permit"],
+  ["pollution_start_date", "pollution_end_date", "pollution_url", "Pollution"],
+  ["tax_start_date", "tax_end_date", "tax_url", "Road tax"],
 ];
 
 function vehicleRow(
@@ -102,6 +108,12 @@ function vehicleRow(
     permit_url: null,
     pollution_url: null,
     tax_url: null,
+    permit_start_date: null,
+    permit_end_date: null,
+    pollution_start_date: null,
+    pollution_end_date: null,
+    tax_start_date: null,
+    tax_end_date: null,
     ...extra,
   };
 }
@@ -172,6 +184,9 @@ export async function installVehiclesMocks(page: Page): Promise<MockApi> {
       ...v,
       fc_status: expiryStatus(v.fc_end_date),
       insurance_status: expiryStatus(v.insurance_end_date),
+      permit_status: expiryStatus(v.permit_end_date),
+      pollution_status: expiryStatus(v.pollution_end_date),
+      tax_status: expiryStatus(v.tax_end_date),
     };
   }
 

@@ -3,8 +3,11 @@ import {
   DEFAULT_SHIFT_COUNT,
   SHIFTS,
   shiftsFor,
+  type AttendanceDayDriver,
   type AttendanceFilter,
   type AttendanceMark,
+  type AttendanceMonth,
+  type OffStatus,
   type Shift,
   type ShiftCount,
 } from "./attendancePage.types";
@@ -145,4 +148,68 @@ export function daysAgoLabel(date: string, today: string): string {
   if (days <= 0) return "Today";
   if (days === 1) return "Yesterday";
   return `${days} days ago`;
+}
+
+// ─── What each button does to a mark ───
+
+export const OFF_STATUSES = ["ABSENT", "LEAVE", "HOLIDAY"] as const;
+export const OFF_LABEL: Record<Exclude<OffStatus, "PRESENT">, string> = { ABSENT: "Absent", LEAVE: "Leave", HOLIDAY: "Holiday" };
+
+/** Absent, leave and holiday toggle off when pressed again, and always clear any shifts. */
+export function withOff(mark: AttendanceMark, status: (typeof OFF_STATUSES)[number]): AttendanceMark {
+  return mark.status === status ? EMPTY_MARK : { shifts: [], status };
+}
+
+/** A full day is this driver's own shifts, so a 2-shift driver gets A + B. */
+export function withFullDay(mark: AttendanceMark, count: ShiftCount): AttendanceMark {
+  return isFullDay(mark, count) ? EMPTY_MARK : fullDayFor(count);
+}
+
+/** Present (no shifts) toggles off when pressed again, for a PER_TRIP driver. */
+export function withShiftlessPresent(mark: AttendanceMark): AttendanceMark {
+  return isShiftlessPresent(mark) ? EMPTY_MARK : { shifts: [], status: "PRESENT" };
+}
+
+/** Green for worked, red for absent, amber for leave or a holiday; null when nothing is marked. */
+export function markTone(mark: AttendanceMark): "good" | "bad" | "warn" | null {
+  if (mark.status === "ABSENT") return "bad";
+  if (mark.status === "LEAVE" || mark.status === "HOLIDAY") return "warn";
+  return isMarked(mark) ? "good" : null;
+}
+
+/** One day in the desktop register: "✓" a full day, "AB" some shifts, or a letter. */
+export function markLetters(mark: AttendanceMark, count: ShiftCount): string {
+  if (mark.status) return { ABSENT: "A", LEAVE: "L", HOLIDAY: "H", PRESENT: "P" }[mark.status];
+  if (mark.shifts.length === 0) return "·";
+  return isFullDay(mark, count) ? "✓" : mark.shifts.join("");
+}
+
+/**
+ * The figures over the desktop's day. Only monthly drivers count as marked or
+ * not marked, since nothing is lost by leaving a per-trip driver blank.
+ */
+export function dayTally(drivers: Pick<AttendanceDayDriver, "driver_id" | "pay_type">[], markOf: (id: number) => AttendanceMark) {
+  const all = drivers.map((d) => ({ mark: markOf(d.driver_id), monthly: d.pay_type !== "PER_TRIP" }));
+  const count = (test: (mark: AttendanceMark) => boolean, monthlyOnly = false) => all.filter((d) => (d.monthly || !monthlyOnly) && test(d.mark)).length;
+  const present = (m: AttendanceMark) => markTone(m) === "good";
+  const absent = (m: AttendanceMark) => m.status === "ABSENT";
+  return {
+    monthly: all.filter((d) => d.monthly).length,
+    marked: count(isMarked, true),
+    monthlyPresent: count(present, true),
+    monthlyAbsent: count(absent, true),
+    monthlyOff: count((m) => markTone(m) === "warn", true),
+    present: count(present),
+    absent: count(absent),
+    leave: count((m) => m.status === "LEAVE"),
+    holiday: count((m) => m.status === "HOLIDAY"),
+  };
+}
+
+/** True when more than half the days so far, across active monthly drivers, have no mark. */
+export function mostlyUnmarked(data: AttendanceMonth): boolean {
+  const days = datesInMonth(data.month).filter((date) => date <= data.today);
+  const drivers = data.drivers.filter((d) => d.is_active && d.pay_type !== "PER_TRIP");
+  const blank = drivers.reduce((sum, d) => sum + days.filter((date) => !isMarked(d.days[date] ?? EMPTY_MARK)).length, 0);
+  return blank * 2 > days.length * drivers.length;
 }

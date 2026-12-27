@@ -1,5 +1,6 @@
 import { todayInIndia } from "@/lib/dateOnly";
 import { apiError } from "@/lib/apiResponse";
+import { DATED_PAPERS } from "@/lib/datedPapers";
 import { isValidDateString } from "@/app/api/loans/loans.utils";
 import { VEHICLE_TYPES } from "@/components/vehiclesPage/vehiclesPage.types";
 
@@ -123,3 +124,12 @@ export function isFutureServiceDate(value: unknown): boolean {
 }
 
 export const FUTURE_SERVICE_DATE_MESSAGE = "Last Service Date cannot be in the future";
+
+/** The dates of the papers that have them. */
+export const PAPER_DATE_FIELDS = DATED_PAPERS.flatMap((p) => [p.start, p.end]);
+
+/** Whether an update names the vehicle and nothing but paper dates: all that staff may change. */
+export function changesOnlyPaperDates(body: Record<string, unknown>): boolean {
+  const fields = Object.keys(body).filter((key) => key !== "id");
+  return fields.length > 0 && fields.every((key) => (PAPER_DATE_FIELDS as readonly string[]).includes(key));
+}

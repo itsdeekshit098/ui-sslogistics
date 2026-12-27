@@ -28,6 +28,14 @@ export async function reverseLedgerEntry<
   ownerMismatchMessage: string;
   alreadyReversedMessage: string;
   buildInsertRow: (original: TOriginal) => Record<string, unknown>;
+  /**
+   * Writes the reversal itself, for an entry whose reversal must change
+   * something else in the same transaction. Return null for a plain insert.
+   */
+  insertReversal?: (
+    original: TOriginal,
+    row: Record<string, unknown>,
+  ) => PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }> | null;
 }): Promise<{ reversal: TReversal; response?: undefined } | { reversal?: undefined; response: NextResponse }> {
   const {
     table,
@@ -40,6 +48,7 @@ export async function reverseLedgerEntry<
     ownerMismatchMessage,
     alreadyReversedMessage,
     buildInsertRow,
+    insertReversal,
   } = options;
 
   const { data: original, error: fetchErr } = await supabaseAdmin
@@ -69,11 +78,9 @@ export async function reverseLedgerEntry<
     return { response: apiError(alreadyReversedMessage, 409) };
   }
 
-  const { data: reversal, error } = await supabaseAdmin
-    .from(table)
-    .insert([buildInsertRow(row)])
-    .select("*")
-    .single();
+  const reversalRow = buildInsertRow(row);
+  const { data: reversal, error } = await (insertReversal?.(row, reversalRow) ??
+    supabaseAdmin.from(table).insert([reversalRow]).select("*").single());
 
   if (error) {
     if (error.code === "23505") {

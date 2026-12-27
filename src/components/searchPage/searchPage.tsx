@@ -8,6 +8,7 @@ import { Input } from "@ui/components/input";
 import { SearchIcon } from "@ui/icons";
 import { ListRow } from "@ui/mobile/listRow";
 import { SectionCard } from "@ui/mobile/sectionCard";
+import { EmptyState } from "@ui/patterns/emptyState";
 import { useAuth } from "@/context/AuthContext";
 import type { UserRole } from "@/lib/routePermissions";
 import { SEARCH_SCOPES, type SearchScopeId } from "./searchPage.constants";
@@ -35,6 +36,19 @@ export function SearchPage() {
     const target = searchHref(href, query);
     router.push(target ?? href);
   };
+
+  // Home shows no search box to such a role; this is for the address typed in.
+  if (userRole && scopes.length === 0) {
+    return (
+      <Page data-testid="search-page">
+        <EmptyState
+          icon={SearchIcon}
+          title="Nothing to search"
+          description="Your account has no lists to search."
+        />
+      </Page>
+    );
+  }
 
   return (
     <Page data-testid="search-page">

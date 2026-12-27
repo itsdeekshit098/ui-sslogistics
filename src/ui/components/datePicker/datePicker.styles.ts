@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
 import { color, control, space } from "../../tokens/tokens";
 import { onDesktop, onPhone, text } from "../../styles/mixins";
-import { fieldStyles } from "../input/input.styles";
+import { desktopField, fieldStyles } from "../input/input.styles";
 import { CalendarIcon } from "../../icons";
 
 export const Wrapper = styled.div`
@@ -50,7 +50,18 @@ export const Trigger = styled.button<{ $empty: boolean; $invalid: boolean }>`
   ${onDesktop(css`
     height: ${control.height};
     ${text("sm")}
+    ${desktopField}
+
+    /* A FormField's error reaches the field as aria-invalid. */
+    &[aria-invalid="true"] {
+      border-color: ${color.destructive};
+    }
   `)}
+  ${(p) =>
+    p.$empty &&
+    onDesktop(css`
+      font-weight: 400;
+    `)}
 `;
 
 export const Value = styled.span`

@@ -13,7 +13,7 @@ src/ui/
   patterns/<name>/        compositions of components: DataTable, PageHeader, StatCard, EmptyState,
                           ErrorState, FilterDrawer, ConfirmModal, PageSkeleton, EnterpriseTable,
                           CardListSkeleton, FeedSkeleton (each its own folder)
-  icons/                  89 icons from one factory (createIcon)
+  icons/                  93 icons from one factory (createIcon)
   hooks/                  useControllableState, useOutsideClick, useEscapeKey, usePopoverPosition,
                           useIsMobile, useScrollFade
   styles/                 mixins.ts (text, onPhone, onSm, onDesktop, locked…), tone.ts, segment.ts,
@@ -47,16 +47,23 @@ import { ListRow } from "@ui/mobile/listRow";
 | A date / a month | `DatePicker`, `MonthPicker` (`YYYY-MM-DD` / `YYYY-MM` strings, no time zones; pass `today`) |
 | One of a list | `Select` (Radix), `Combobox` (searchable; server search, groups, disabled options, highlighted matches), `SegmentedControl` (filters a list; on a phone the selected card slides), `Tabs` (switches panels; spread `tabPanelProps` on the panel; counts, tones, link tabs, scroll buttons) |
 | Yes/no, or one of a few | `Checkbox`, `Switch`, `RadioGroup` |
-| A menu of actions ("⋯") | `Menu` (a bottom sheet on phones) · anchored panels: `Popover` |
-| Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/… and give `ModalFooter` its `primaryAction` and `secondaryAction`), `ConfirmModal`, `BottomSheet`, `FilterDrawer`, `Tooltip`. On a phone the first four are sheets that share one motion (`styles/sheetMotion.ts`): they rise, slide away on close and can be pulled down by the top edge |
-| Pick several from a list | `MultiSelect`; for a few visible choices, `CheckboxGroup` |
+| A menu of actions ("⋯") | `Menu` (a bottom sheet on phones) · anchored panels: `Popover` (`alignTo` lines it up with another element) |
+| Overlays | `Modal` (give it `title`, `primaryAction`, `secondaryAction`, `size`, `tone`, `busy` and it builds its own layout; or compose `ModalContent`/`ModalHeader`/… and give `ModalFooter` its `primaryAction` and `secondaryAction`), `ConfirmModal` (give it `phone` for the record card and plain words a phone shows), `BottomSheet`, `FilterDrawer`, `Tooltip`. On a phone the first four are sheets that share one motion (`styles/sheetMotion.ts`): they rise, slide away on close and can be pulled down by the top edge |
+| Pick several from a list | `MultiSelect`; for a few visible choices, `CheckboxGroup` (`variant="boxes"`: equal boxes in a grid, each with a tick box) |
 | Sections that open and close | `Accordion` / `AccordionItem` |
 | Messages | `Alert` (inline; `scrollIntoView` for an error under a tall form), `ToastProvider` (mounted in the admin layout; a `Modal` with something typed or picked in it asks before a stray click or Escape discards it, and brings the first wrong field into view after a refused save) + `useOptionalToast()` / `useToast()` (transient) |
 | Status | `Chip` (filter/tag, removable), `Badge`, `Avatar`, `StatusDot` (a dot and a word), `Highlight` (marks the part of a text a search matched), `TruncatedText` (one line ending in "…", the whole text in a tooltip when cut off) |
 | Lists and tables | `DataTable` (cards on phones; the everyday list), `EnterpriseTable` (the list and data grid: selection, expansion, pinned columns, resizing, editing, reordering, server paging, row actions, phone cards), `ListTable` (`DataTable`'s props on the grid; what most list screens use), `Table…`, `Pagination` |
 | Loading / empty / error | `Spinner`, `Skeleton` (the one loading block; every placeholder is built from it), `PageSkeleton`, `LoadingOverlay`, `EmptyState`, `ErrorState` |
+| A form that could not be saved | `FormNotice` ("2 things need fixing…", or a failed save with Try again) |
+| A desktop list in one card: chips or tabs, search, table, foot, pages | `ListCard` with `ListBar`, `ListSearch`, `ListFoot`, `ListPager` |
+| Two lines in a cell; the underlined name that opens a record | `TwoLine`, `NameLink` |
+| The ⋯ at the end of a desktop row | `RowMenu` (in a `RowEnd` when a button sits beside it) |
+| Facts, sums or one record in a panel or a form | `FactList`, `FigureBox`, `FigureBar`, `RecordBox` (from `recordParts`) |
+| Copy a phone or account number | `CopyButton` |
+| A coloured icon at the start of a line | `IconBox` on desktop, `IconTile` on a phone |
 | Page chrome | `PageHeader`, `PageContainer`, `Panel`, `StatCard` + `StatStrip` (`loading` keeps the card and puts a placeholder where the value goes; use it for any summary being fetched), `FloatingActionButton` |
-| Phone screens (below 768px only; decision 0033) | `BottomBar` (tabs, red counts, a raised centre action), `ListRow` (one record in a card of rows: icon, up to three lines, amount, badge, call button, side actions; `variant` `default` / `menu` / `bare`), `SectionCard` (a titled block: `list`, `inset` or `raised`), `TileGrid` (module tiles with counts), `StatTiles` (Home's Today figures), `HeroHeader` + `HeroBrand` + `HeroOverlap` (Home's navy header), `SearchLauncher` (a search-looking button that opens Search), `SummaryCard` (one big figure and a few small ones), `IconTile` (the tinted square), `ActionBar` (unsaved work, above the bottom bar) |
+| Phone screens (below 768px only; decision 0033) | `BottomBar` (tabs, red counts, a raised centre action), `ListRow` (one record in a card of rows: icon, up to three lines, amount, badge, call button, side actions; `variant` `default` / `menu` / `bare`; `selected` makes it one choice of a list), `SectionCard` (a titled block: `list`, `inset` or `raised`), `TileGrid` (module tiles with counts), `StatTiles` (Home's Today figures), `HeroHeader` + `HeroBrand` + `HeroOverlap` (Home's navy header), `SearchLauncher` (a search-looking button that opens Search), `SummaryCard` (one big figure and a few small ones), `IconTile` (the tinted square), `ActionBar` (unsaved work, above the bottom bar), `DateRangeField` (a first and last day in one field, chosen in one `RangeCalendar`) |
 | A plain element, no look of its own (structure around the things above) | `Box` (`div`; `as` for `section`, `header`, `footer`, `nav`, `main`, `aside`, `article`, `fieldset`, `figure`, `label`) · `Text` (`span`; `as` for `strong`, `em`, `mark`, `small`, `code`) · `Paragraph` · `Heading level={1–6}` · `LineBreak` · `Preformatted` · `List` / `ListItem` · `DescriptionList` / `DescriptionTerm` / `DescriptionDetails` · `Anchor` · `Image` · `Form` · `ButtonBase` · `FileInput` · `NativeDateInput` · `PlainTable…` · `Frame` · `Disclosure` / `DisclosureSummary` · `Svg…` · `MotionBox`, `MotionText`, `MotionButton`, `MotionAnchor`, `MotionSvgPath` |
 
 ### No bare HTML in app code
@@ -67,10 +74,20 @@ Nothing outside `src/ui` writes `<div>`, `<span>`, `<button>`, `<p>`, `<h2>`, `<
 
 A page in the app (admin and superadmin) that shows each component live: the list on the left, the component with dummy data in the middle and its options on the right. Change an option and the component and its code change. It is built from `src/components/uiGallery/`, and a story there is one component: its options, a live preview, and the code. Phone parts (the Phone group) and the components with a phone look (Button, Badge, Segmented control, Bottom sheet) are also drawn in a frame of `/admin/ui-library/frame` at 320, 360, 393 or 430px, light or dark, so the real phone media queries apply. **A new component needs a story** (a test fails otherwise, unless it is listed as exempt, with a reason, in `test/components/uiGallery/uiGallery.test.tsx`).
 
+## Shared lists beside the library
+
+These belong to the app, so they live in `src/lib`, and both the phone and the desktop read them:
+
+- `statusLabels.ts`: every status word and its colour. `statusLabel(kind, state, { phone })` gives the phone's own word where it differs.
+- `moduleIcons.ts`: one icon for each module, used by the menu, the bottom bar, Search and Add.
+
+For a number plate use `plateText` (`@ui/utils/spacedPlate`) on desktop: it adds the spaces and never breaks across lines.
+
 ## How a component is styled
 
 - Styles live **only** in `name.styles.ts`, as styled-components wrapped in `@layer ui { … }`. Colours, radii and spacing come from `tokens.ts` (`color.primary` is `var(--primary)`), so light/dark and the phone overrides work with no JavaScript theme. Raw hex values and magic pixel numbers are a review comment.
-- **Phone rules** use `onPhone(css\`…\`)` (below 768px), `onSm`, `onDesktop`. Desktop pixels never change for a phone-only edit. Phone sizes come from the `--m-*` tokens (`phone` and `phoneType` in `tokens.ts`; `phoneText(step)` sets a type step's size, line height and weight together). Phones draw at the browser's own size, so a design px is px ÷ 16 rem (decision 0030, which replaced the 80% root of 0027). `media.smallPhone` (<360px) and `media.tinyPhone` (<340px) are for the narrowest phones.
+- **Phone rules** use `onPhone(css\`…\`)` (below 768px), `onSm`, `onDesktop`. A phone-only edit must not change the desktop, and a desktop-only edit must not change the phone; check both with `npm run visual:compare`. Phone sizes come from the `--m-*` tokens (`phone` and `phoneType` in `tokens.ts`; `phoneText(step)` sets a type step's size, line height and weight together). Phones draw at the browser's own size, so a design px is px ÷ 16 rem (decision 0030, which replaced the 80% root of 0027). `media.smallPhone` (<360px) and `media.tinyPhone` (<340px) are for the narrowest phones.
+- **Desktop rules** use `onDesktop(css\`…\`)` (768px and up) with the `--d-*` tokens, `desktop` and `desktopType` in `tokens.ts`; `desktopText(step)` sets a type step. Corners: 4px tick boxes, 6px buttons, fields, chips and labels, 8px small boxes, 10px cards and pop-ups. See [decision 0043](../decisions/0043-one-desktop-look.md).
 - **No inline styles.** A value that changes continuously (a tooltip's position, a progress width) is set as CSS custom properties with `.attrs` in the styles file; nothing else.
 - **`locked(css…)`** is for a rule a caller's class must not change (the old inline styles). Use it sparingly; it is for keeping an existing behaviour, not for new components.
 - **`data-ui="name"`** on a component's root is its stable hook for global rules and tests. Existing `data-testid`s never change.

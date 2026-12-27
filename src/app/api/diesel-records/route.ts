@@ -1,3 +1,4 @@
+import { vehicleDieselTotals, type VehicleDieselTotals } from "./diesel.totals";
 import { parseId } from "@/app/api/loans/loans.utils";
 import { dieselInputProblem } from "./diesel.utils";
 import { after } from "next/server";
@@ -5,6 +6,8 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
 import { notifyRoles } from "@/lib/notifications";
+import { ownDriver } from "@/lib/driverLogin";
+import { normalizeName } from "@/lib/normalizeName";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import type { CreateDieselPayload } from "@/app/admin/diesel-records/dieselRecords.types";
 
@@ -23,7 +26,7 @@ const parseFiniteNumber = (value: unknown): number | null => {
 // ─── GET — Fetch diesel records for a vehicle (paginated) ───
 export async function GET(req: Request) {
   try {
-    await requireUserAuth();
+    const authUser = await requireUserAuth();
 
     const { searchParams } = new URL(req.url);
     const vehicleId = searchParams.get("vehicle_id");
@@ -61,7 +64,36 @@ export async function GET(req: Request) {
       return serverError(error);
     }
 
-    return apiSuccess({ data: data ?? [], total: count ?? 0 });
+    // A driver sees every vehicle's fills but no other driver's name, and who
+    // entered or checked a fill (a user id and an email address) only on their
+    // own. The name stays text, not null: the app reads it as text.
+    const own = authUser.role === "driver" ? await ownDriver(authUser.id) : null;
+    const isOwn = (row: { driver_name: string | null; created_by: string | null }) =>
+      row.created_by === authUser.id || (own !== null && normalizeName(row.driver_name ?? "") === normalizeName(own.name));
+    const rows =
+      authUser.role === "driver"
+        ? (data ?? []).map((row) => ({
+            ...row,
+            driver_name: isOwn(row) ? row.driver_name : "Another driver",
+            created_by: row.created_by === authUser.id ? row.created_by : null,
+            verified_by: row.verified_by === authUser.email ? row.verified_by : null,
+          }))
+        : (data ?? []);
+
+    // One vehicle's own figures, for the heading of its diesel page.
+    let totals: VehicleDieselTotals | undefined;
+    if (vehicleId && searchParams.get("include_totals") === "true") {
+      const { data: all, error: totalsError } = await supabaseAdmin
+        .from("diesel_records")
+        .select("fill_date, fuel_litres, amount, kml, cycle_distance, cycle_fuel")
+        .eq("vehicle_id", Number(vehicleId))
+        .order("fill_date", { ascending: true })
+        .limit(10_000);
+      if (totalsError) return serverError(totalsError);
+      totals = vehicleDieselTotals(all ?? []);
+    }
+
+    return apiSuccess({ data: rows, total: count ?? 0, ...(totals ? { totals } : {}) });
   } catch (err: unknown) {
     return handleApiError(err);
   }
@@ -73,6 +105,12 @@ export async function POST(req: Request) {
     const authUser = await requireUserAuth();
     const body: CreateDieselPayload = (await readJsonObject(req)) as Awaited<ReturnType<Request["json"]>>;
     if (!body) return apiError("Invalid request body", 400);
+    // A driver's fill is always their own, whatever name was sent.
+    if (authUser.role === "driver") {
+      const own = await ownDriver(authUser.id);
+      if (!own) return apiError("Your login isn't linked to a driver yet. Ask the office to link it.", 403, "DRIVER_NOT_LINKED");
+      body.driver_name = own.name;
+    }
     const inputError = dieselInputProblem(body);
     if (inputError) return inputError;
 
@@ -337,7 +375,7 @@ export async function POST(req: Request) {
     // ── 10. Notify admin/staff so they can review the record ──
     after(() =>
       notifyRoles({
-        roles: ["admin", "staff"],
+        roles: ["superadmin", "admin", "staff"],
         type: "diesel_record_created",
         title: "New diesel record",
         body: `${authUser.displayName} logged a diesel fill for vehicle ${vehicle.vehicle_number}`,
@@ -652,6 +690,21 @@ export async function DELETE(req: Request) {
 
     if (error) {
       return serverError(error);
+    }
+
+    // The next fill was measured from this one; measure it from the fill before instead.
+    const beside = (after: boolean) => {
+      const query = supabaseAdmin.from("diesel_records").select("id, current_odo").eq("vehicle_id", record.vehicle_id);
+      return (after ? query.gt("id", record.id) : query.lt("id", record.id)).order("id", { ascending: after }).limit(1).maybeSingle();
+    };
+    const [{ data: before, error: beforeErr }, { data: next, error: nextErr }] = await Promise.all([beside(false), beside(true)]);
+    if (beforeErr || nextErr) return serverError(beforeErr ?? nextErr);
+    if (next) {
+      const { error: linkErr } = await supabaseAdmin
+        .from("diesel_records")
+        .update({ prev_odo: before?.current_odo ?? null, distance: before ? round1(next.current_odo - before.current_odo) : null })
+        .eq("id", next.id);
+      if (linkErr) return serverError(linkErr);
     }
 
     // The next cycle-closing fill after the removed one counted it, so work it out again.

@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import styled, { css } from "styled-components";
-import { color, mix, space } from "../../tokens/tokens";
-import { text } from "../../styles/mixins";
+import { color, desktopType, fontWeight, mix, radius, space } from "../../tokens/tokens";
+import { desktopText, onDesktop, text } from "../../styles/mixins";
 import { fullWidthTrack, segment, segmentSize, segmentThumb, segmentTrack, type SegmentSize } from "../../styles/segment";
 
 export const Track = styled.div<{ $fullWidth?: boolean }>`
@@ -36,13 +36,34 @@ export const Segment = styled.button<{ $active: boolean; $size?: SegmentSize; $f
   ${segmentSize}
 `;
 
-export const Count = styled.span<{ $active: boolean }>`
+export const Count = styled.span<{ $active: boolean; $warning?: boolean }>`
   @layer ui {
     ${text("xs")}
     font-variant-numeric: tabular-nums;
     color: ${(p) => (p.$active ? color.mutedForeground : mix(color.mutedForeground, 70))};
+    ${(p) =>
+      p.$warning &&
+      css`
+        min-width: ${space[5]};
+        padding-inline: ${space[1.5]};
+        padding-block: ${space[0.5]};
+        border-radius: ${radius.full};
+        background-color: ${color.warningSubtle};
+        color: ${color.warningSubtleForeground};
+        font-weight: ${fontWeight.semibold};
+        text-align: center;
+      `}
   }
 
+  /* Desktop: the count is a lighter echo of the name. */
+  ${(p) =>
+    !p.$warning &&
+    onDesktop(css`
+      ${desktopText(desktopType.body)}
+      font-weight: ${fontWeight.medium};
+      color: inherit;
+      opacity: 0.78;
+    `)}
 `;
 
 /** The sliding card behind the selected segment (phones only). */

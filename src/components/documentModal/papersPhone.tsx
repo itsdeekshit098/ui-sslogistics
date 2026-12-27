@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge } from "@ui/components/badge";
+import { Badge, type BadgeProps } from "@ui/components/badge";
 import { Box } from "@ui/components/box";
 import { Text } from "@ui/components/text";
 import { Button } from "@ui/components/button";
@@ -9,6 +9,7 @@ import { vehicleDocumentUrl } from "@/components/documentPreviewModal";
 import { PhoneDownloadLink } from "@/components/phoneViewerHead";
 import { ListRow } from "@ui/mobile/listRow";
 import { AlertTriangleIcon, CheckIcon, ClockIcon, EyeIcon, FileTextIcon, MoreHorizontalIcon, RefreshCwIcon, UploadCloudIcon } from "@ui/icons";
+import { statusLabel } from "@/lib/statusLabels";
 import { formatDate } from "@/lib/format";
 import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import { datedPapers, otherPapers, papersSummary, type DatedState } from "./papersPhone.utils";
@@ -40,12 +41,12 @@ import {
   TermFill,
 } from "./papersPhone.styled";
 
-const BADGE: Record<DatedState, "success-subtle" | "warning-subtle" | "destructive-subtle" | "secondary"> = {
-  ok: "success-subtle",
-  due: "warning-subtle",
-  expired: "destructive-subtle",
-  missing: "secondary",
-  undated: "secondary",
+const BADGE: Record<DatedState, BadgeProps["variant"]> = {
+  ok: statusLabel("paper", "fine", { phone: true }).variant,
+  due: statusLabel("paper", "ending", { phone: true }).variant,
+  expired: statusLabel("paper", "ended", { phone: true }).variant,
+  missing: statusLabel("paper", "missing", { phone: true }).variant,
+  undated: statusLabel("paper", "undated", { phone: true }).variant,
 };
 
 export interface PapersPhoneProps {
@@ -61,8 +62,8 @@ export interface PapersPhoneProps {
 
 /**
  * A vehicle's papers on a phone (the v2 Papers board): how many need doing
- * as one bar of six, then FC and insurance as cards with their term and time
- * left, then the four papers with no end date. Adding, renewing and replacing
+ * as one bar of six, then each dated paper as a card with its term and time
+ * left, then the RC, which has no end date. Adding, renewing and replacing
  * open the one-paper sheet; dates are set there.
  */
 export function PapersPhone({ vehicle: v, today, busy, onView, onOpen, onDelete }: PapersPhoneProps) {
@@ -200,7 +201,7 @@ export function PapersPhone({ vehicle: v, today, busy, onView, onOpen, onDelete 
         );
       })}
 
-      <Section>Other papers</Section>
+      <Section>No end date</Section>
       <OtherCard data-ui="phone-card">
         {others.map((p) => {
           const filePath = v[p.key as keyof Vehicle] as string | undefined;
@@ -235,7 +236,7 @@ export function PapersPhone({ vehicle: v, today, busy, onView, onOpen, onDelete 
           );
         })}
       </OtherCard>
-      <Foot>Photos or PDFs, up to 10 MB each. FC and insurance keep their dates, so they show as due 30 days before they end.</Foot>
+      <Foot>Photos or PDFs, up to 10 MB each. A paper with an end date shows as due 30 days before it.</Foot>
     </>
   );
 }

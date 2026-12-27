@@ -1,12 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@ui/components/button";
 import { Alert } from "@ui/components/alert";
 import {
   BusIcon,
   CalendarIcon,
-  FuelIcon,
   ShieldCheckIcon,
   LandmarkIcon,
   ReceiptIcon,
@@ -22,9 +22,12 @@ import { TileGrid } from "@ui/mobile/tileGrid";
 import { formatCurrency } from "@ui/utils/formatCurrency";
 import { NotificationBell } from "@/components/notificationBell";
 import { CREATE_ITEMS, createItemsFor } from "@/components/layout/createSheet";
+import { lazyModal } from "@/lib/lazyModal";
 import { useHomeSummary } from "@/hooks/useHomeSummary";
-import { canEdit, isAdmin, type UserRole } from "@/lib/routePermissions";
+import { isAdmin, type UserRole } from "@/lib/routePermissions";
+import type { HomeUpcomingTrip } from "@/app/api/home/summary/home-summary.types";
 import { todayInIndia } from "@/lib/dateOnly";
+import { DriverHome } from "./driverHome";
 import type { MobileDashboardProps } from "./mobileDashboard.types";
 import {
   needsYouRows,
@@ -32,6 +35,8 @@ import {
   tripDates,
 } from "./mobileDashboard.utils";
 import { Body, BrandMark, Root } from "./mobileDashboard.styled";
+
+const AssignDriverSheet = lazyModal(() => import("@/components/assignDriverSheet").then((m) => m.AssignDriverSheet));
 
 /** Home's quick actions: the four everyday forms from the "+" sheet, short-named. */
 const QUICK = [
@@ -46,7 +51,6 @@ const TILE_ICON = {
   attendance: CalendarIcon,
   vehicles: BusIcon,
   papers: ShieldCheckIcon,
-  diesel: FuelIcon,
 };
 
 const NEEDS_ICON = {
@@ -60,9 +64,14 @@ const NEEDS_ICON = {
 /**
  * The phone Home: a navy hero (brand, notifications, search), the Today figures on a card over its foot, quick actions, what
  * needs you today, money (admins) and the next trips. Every figure is the
- * server's (`/api/home/summary`); modules are on More.
+ * server's (`/api/home/summary`); modules are on More. A driver, who may see
+ * almost none of that, has a Home of their own (`DriverHome`).
  */
-export function MobileDashboard({ role }: MobileDashboardProps) {
+export function MobileDashboard({ name, role }: MobileDashboardProps) {
+  return role === "driver" ? <DriverHome name={name} /> : <OfficeHome role={role} />;
+}
+
+function OfficeHome({ role }: Pick<MobileDashboardProps, "role">) {
   const { summary, error, reload } = useHomeSummary();
   const quick = createItemsFor(CREATE_ITEMS, role as UserRole | null);
   const quickItems = QUICK.flatMap(({ id, label }) => {
@@ -86,7 +95,6 @@ export function MobileDashboard({ role }: MobileDashboardProps) {
   const waiting = !summary && !error;
   const stats: StatTile[] = todayTiles(
     role,
-    summary?.today ?? todayInIndia(),
     summary ?? null,
   ).map((tile) => {
     const Icon = TILE_ICON[tile.id];
@@ -100,8 +108,11 @@ export function MobileDashboard({ role }: MobileDashboardProps) {
       href: tile.href,
     };
   });
-  const needs = summary ? needsYouRows(summary.needs_you) : [];
+  const needs = summary ? needsYouRows(summary.needs_you, summary.next_without_driver) : [];
   const money = summary?.money;
+  const nextTrip = summary?.next_without_driver ?? null;
+  // Kept from the tap, so a refresh of the figures cannot swap the trip under the list.
+  const [assigning, setAssigning] = useState<HomeUpcomingTrip | null>(null);
 
   return (
     <Root data-testid="mobile-dashboard">
@@ -179,12 +190,10 @@ export function MobileDashboard({ role }: MobileDashboardProps) {
                 <ListRowSkeleton />
               </SectionCard>
             )}
-            {canEdit(role) && (
-              <SectionCard title="Coming up" variant="list" aria-busy="true" testId="home-coming-up-loading">
-                <ListRowSkeleton />
-                <ListRowSkeleton />
-              </SectionCard>
-            )}
+            <SectionCard title="Coming up" variant="list" aria-busy="true" testId="home-coming-up-loading">
+              <ListRowSkeleton />
+              <ListRowSkeleton />
+            </SectionCard>
           </>
         )}
 
@@ -205,6 +214,9 @@ export function MobileDashboard({ role }: MobileDashboardProps) {
             ) : (
               needs.map((row) => {
                 const Icon = NEEDS_ICON[row.id];
+                // Only admins may change a booking: staff open the trip instead.
+                const viewOnly = row.id === "driver" && !isAdmin(role);
+                const opensList = row.id === "driver" && nextTrip !== null;
                 return (
                   <ListRow
                     key={row.id}
@@ -213,10 +225,18 @@ export function MobileDashboard({ role }: MobileDashboardProps) {
                     title={row.title}
                     lines={[row.line]}
                     testId={`home-needs-${row.id}`}
+                    href={viewOnly ? row.href : undefined}
+                    linkAs={Link}
                     actions={
-                      <Button size="sm" variant="tonal" asChild>
-                        <Link href={row.href}>{row.action}</Link>
-                      </Button>
+                      viewOnly ? undefined : opensList ? (
+                        <Button size="sm" variant="tonal" onClick={() => setAssigning(nextTrip)} data-testid="home-assign-driver">
+                          {row.action}
+                        </Button>
+                      ) : (
+                        <Button size="sm" variant="tonal" asChild>
+                          <Link href={row.href}>{row.action}</Link>
+                        </Button>
+                      )
                     }
                   />
                 );
@@ -304,6 +324,9 @@ export function MobileDashboard({ role }: MobileDashboardProps) {
           </SectionCard>
         )}
       </Body>
+      {assigning && (
+        <AssignDriverSheet trip={assigning} today={summary?.today ?? todayInIndia()} onClose={() => setAssigning(null)} onSaved={() => {}} />
+      )}
     </Root>
   );
 }

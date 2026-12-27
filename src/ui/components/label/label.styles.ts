@@ -1,6 +1,6 @@
-import styled from "styled-components";
-import { fontWeight } from "../../tokens/tokens";
-import { text } from "../../styles/mixins";
+import styled, { css } from "styled-components";
+import { desktopType, fontWeight } from "../../tokens/tokens";
+import { desktopText, onDesktop, text } from "../../styles/mixins";
 
 export const StyledLabel = styled.label`
   @layer ui {
@@ -14,4 +14,8 @@ export const StyledLabel = styled.label`
       opacity: 70%;
     }
   }
+
+  ${onDesktop(css`
+    ${desktopText(desktopType.strong)}
+  `)}
 `;

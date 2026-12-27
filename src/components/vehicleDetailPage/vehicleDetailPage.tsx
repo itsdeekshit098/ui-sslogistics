@@ -1,90 +1,31 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { MarkFixedModal } from "@/components/markFixedModal";
+import { useState } from "react";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { lazyModal } from "@/lib/lazyModal";
+import { VehicleDetailDesktop } from "./vehicleDetailDesktop";
 import { VehicleDetailPhone } from "./vehicleDetailPhone";
 import { useAuth } from "@/context/AuthContext";
 import { useLoadData } from "@/hooks/useLoadData";
 import { canEdit as canEditRole, isAdmin } from "@/lib/routePermissions";
 import { useRouter } from "next/navigation";
-import { formatAmount, formatDate, labelFromCode } from "@/lib/format";
-import { PageHeader } from "@ui/patterns/pageHeader";
-import { StatCard } from "@ui/patterns/statCard";
 import { ErrorState } from "@ui/patterns/errorState";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
-import { Badge } from "@ui/components/badge";
-import Link from "next/link";
-import { AlertTriangleIcon, CheckCircleIcon, FuelIcon, WrenchIcon } from "@ui/icons";
-import { RowsSkeleton } from "@/components/rowsSkeleton";
-import { formatDocDate, getVehicleSubDetail, getVehicleTypeLabel } from "@/components/vehiclesPage/vehiclesPage.utils";
-import type { DocExpiryStatus, Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
+import type { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
 import type { DieselRecord } from "@/app/admin/diesel-records/dieselRecords.types";
 import type { RepairRecordWithVehicle } from "@/components/repairRecordsPage/repairRecordsPage.types";
 import type { Loan } from "@/components/loansPage/loansPage.types";
 import type { TripBookingWithDetails } from "@/components/tripBookingsPage/tripBookingsPage.types";
-import { Cards, Empty, Item, Main, Page, Section, SectionHead, SectionTitle, Side, Sections, Sub } from "./vehicleDetailPage.styled";
 
 const RECENT = 5;
 
 const DocumentModal = lazyModal(() => import("@/components/documentModal").then((m) => m.DocumentModal));
+const VehicleImagesModal = lazyModal(() => import("@/components/vehicleImagesModal").then((m) => m.VehicleImagesModal));
+const DeleteVehicleModal = lazyModal(() => import("@/components/vehiclesPage/deleteVehicleModal").then((m) => m.DeleteVehicleModal));
 const EditVehicleModal = lazyModal(() => import("@/components/editVehicleModal").then((m) => m.EditVehicleModal));
 
 type Listed<T> = { data: T[]; total: number };
-
-/** One block of the page: the latest few records of one kind, and a way to the rest. */
-function History<T extends { id: number }>({
-  title,
-  href,
-  list,
-  empty,
-  row,
-}: {
-  title: string;
-  href: string;
-  list: { data?: Listed<T>; loading: boolean; error: string | null };
-  empty: string;
-  row: (item: T) => { main: ReactNode; sub: ReactNode; side: ReactNode };
-}) {
-  const items = list.data?.data ?? [];
-  return (
-    <Section className="ss-panel" data-testid={`vehicle-history-${title.toLowerCase()}`}>
-      <SectionHead>
-        <SectionTitle level={2}>
-          {title}
-          {list.data && ` (${list.data.total})`}
-        </SectionTitle>
-        <Link href={href}>All {title.toLowerCase()}</Link>
-      </SectionHead>
-      {list.loading ? (
-        <RowsSkeleton rows={3} />
-      ) : list.error ? (
-        <Empty>{list.error}</Empty>
-      ) : items.length === 0 ? (
-        <Empty>{empty}</Empty>
-      ) : (
-        items.slice(0, RECENT).map((item) => {
-          const { main, sub, side } = row(item);
-          return (
-            <Item key={item.id}>
-              <Main>
-                {main}
-                <Sub>{sub}</Sub>
-              </Main>
-              <Side>{side}</Side>
-            </Item>
-          );
-        })
-      )}
-    </Section>
-  );
-}
-
-const expiry = (status: DocExpiryStatus | null | undefined, end: string | null | undefined) => ({
-  value: end ? formatDocDate(end) : "Not set",
-  subtext: status === "expired" ? "Expired" : status === "expiring_soon" ? "Expiring soon" : end ? "Valid" : undefined,
-  tone: status === "expired" ? ("critical" as const) : status === "expiring_soon" ? ("warning" as const) : ("neutral" as const),
-});
 
 const LOADING_LIST = { loading: true, error: null } as const;
 
@@ -131,9 +72,12 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
   const vehicle = found.data?.data?.[0];
   const loadingVehicle = authLoading || found.loading;
   const isMobile = useIsMobile();
+  const [fixing, setFixing] = useState<RepairRecordWithVehicle | null>(null);
   const [editing, setEditing] = useState(false);
-  // The one paper whose sheet is open on a phone (its `*_url` key).
-  const [paper, setPaper] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [photos, setPhotos] = useState(false);
+  // The one paper whose sheet is open on a phone (its `*_url` key), and whether it opens on its upload.
+  const [paper, setPaper] = useState<{ key: string; upload: boolean } | null>(null);
   /** "See all" on a phone: every paper in one sheet. */
   const [allPapers, setAllPapers] = useState(false);
   const router = useRouter();
@@ -160,8 +104,14 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
           loans={loans}
           seesMoney={seesMoney}
           onEdit={seesMoney ? () => setEditing(true) : undefined}
-          onOpenPaper={canEditRole(userRole) ? setPaper : undefined}
+          onOpenPaper={canEditRole(userRole) ? (key) => setPaper({ key, upload: false }) : undefined}
+          onUploadPaper={canEditRole(userRole) ? (key) => setPaper({ key, upload: true }) : undefined}
           onOpenPapers={canEditRole(userRole) ? () => setAllPapers(true) : undefined}
+          onLogRepair={
+            vehicle && canEditRole(userRole)
+              ? () => router.push(`/admin/repair-records?vehicle_id=${vehicle.id}&new=repair`)
+              : undefined
+          }
           onAddDiesel={
             vehicle && canEditRole(userRole)
               ? () => router.push(`/admin/diesel-records?vehicle_id=${vehicle.id}&new=fill`)
@@ -170,7 +120,8 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
         />
         <DocumentModal
           isOpen={paper !== null || allPapers}
-          only={paper ?? undefined}
+          only={paper?.key}
+          upload={paper?.upload}
           vehicle={paper || allPapers ? (vehicle ?? null) : null}
           onClose={() => {
             setPaper(null);
@@ -188,97 +139,57 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
     );
   }
 
-  const fc = expiry(vehicle?.fc_status, vehicle?.fc_end_date);
-  const insurance = expiry(vehicle?.insurance_status, vehicle?.insurance_end_date);
-
+  const closePapers = () => {
+    setPaper(null);
+    setAllPapers(false);
+  };
   return (
-    <Page aria-busy={loadingVehicle}>
-      <PageHeader
-        backHref="/admin/vehicles"
-        backLabel="Back to vehicles"
-        title={vehicle?.vehicle_number ?? "Vehicle"}
-        badge={vehicle ? <Badge variant="secondary">{vehicle.status}</Badge> : undefined}
-        description={
-          vehicle
-            ? [
-                getVehicleTypeLabel(vehicle.vehicle_type),
-                getVehicleSubDetail(vehicle),
-                [vehicle.company, vehicle.model].filter(Boolean).join(" "),
-                vehicle.owner_name,
-              ]
-                .filter(Boolean)
-                .join(" · ")
-            : undefined
-        }
+    <>
+      <VehicleDetailDesktop
+        vehicle={vehicle}
+        loading={loadingVehicle}
+        diesel={{ ...diesel, loading: authLoading || diesel.loading }}
+        repairs={{ ...repairs, loading: authLoading || repairs.loading }}
+        trips={{ ...trips, loading: authLoading || trips.loading }}
+        loans={{ ...loans, loading: authLoading || loans.loading }}
+        seesMoney={seesMoney}
+        canEdit={canEditRole(userRole)}
+        onPaper={(key) => setPaper({ key, upload: true })}
+        onAllPapers={() => setAllPapers(true)}
+        onPhotos={() => setPhotos(true)}
+        onMarkFixed={seesMoney ? setFixing : undefined}
+        onEdit={seesMoney ? () => setEditing(true) : undefined}
+        onDelete={seesMoney ? () => setDeleting(true) : undefined}
       />
-
-      <Cards>
-        <StatCard title="FC valid until" loading={loadingVehicle} {...fc} icon={<CheckCircleIcon size={18} />} />
-        <StatCard title="Insurance valid until" loading={loadingVehicle} {...insurance} icon={<AlertTriangleIcon size={18} />} />
-        <StatCard
-          title="Last mileage"
-          loading={authLoading || diesel.loading}
-          value={diesel.data?.data?.find((r) => r.kml != null)?.kml ?? "—"}
-          subtext={vehicle?.expected_kml ? `Expected ${vehicle.expected_kml} km/L` : "km per litre"}
-          icon={<FuelIcon size={18} />}
+      <DocumentModal
+        isOpen={paper !== null || allPapers}
+        only={paper?.key}
+        upload={paper?.upload}
+        vehicle={paper || allPapers ? (vehicle ?? null) : null}
+        onClose={closePapers}
+        onUpdate={() => found.reload()}
+      />
+      <EditVehicleModal isOpen={editing} vehicle={editing ? (vehicle ?? null) : null} onClose={() => setEditing(false)} onSuccess={() => found.reload()} />
+      <MarkFixedModal
+        repair={fixing}
+        onClose={() => setFixing(null)}
+        onChanged={() => {
+          repairs.reload();
+          found.reload();
+        }}
+      />
+      {vehicle && photos && <VehicleImagesModal isOpen onClose={() => setPhotos(false)} vehicleId={vehicle.id} vehicleNumber={vehicle.vehicle_number} canManage={canEditRole(userRole)} />}
+      {vehicle && deleting && (
+        <DeleteVehicleModal
+          vehicle={vehicle}
+          onClose={() => setDeleting(false)}
+          onDone={(what) => {
+            setDeleting(false);
+            if (what === "deleted") router.push("/admin/vehicles");
+            else found.reload();
+          }}
         />
-        <StatCard
-          title="Repair spend"
-          loading={authLoading || repairs.loading}
-          value={formatAmount(repairs.data?.summary?.totalCost ?? 0)}
-          subtext={repairs.data?.summary ? `${repairs.data.summary.openCount} open` : undefined}
-          icon={<WrenchIcon size={18} />}
-        />
-      </Cards>
-
-      <Sections>
-        <History
-          title="Diesel"
-          href={`/admin/diesel-records?vehicle_id=${id}`}
-          list={diesel}
-          empty="No fills recorded."
-          row={(r) => ({
-            main: `${r.fuel_litres} L · ${formatAmount(r.amount)}`,
-            sub: `${formatDate(r.fill_date)} · ${r.current_odo} km`,
-            side: r.kml != null ? `${r.kml} km/L` : "—",
-          })}
-        />
-        <History
-          title="Repairs"
-          href="/admin/repair-records"
-          list={repairs}
-          empty="No repairs recorded."
-          row={(r) => ({
-            main: r.issues.join(", ") || labelFromCode(r.category),
-            sub: `${formatDate(r.repair_date)} · ${r.status}`,
-            side: formatAmount(r.cost),
-          })}
-        />
-        <History
-          title="Trips"
-          href="/admin/trip-bookings"
-          list={trips}
-          empty="No trips with this vehicle."
-          row={(t) => ({
-            main: t.customer_name,
-            sub: `${formatDate(t.start_date)} · ${[t.from_location, t.to_location].filter(Boolean).join(" → ")}`,
-            side: labelFromCode(t.status.toUpperCase()),
-          })}
-        />
-        {seesMoney && (
-          <History
-            title="Loans"
-            href="/admin/loans"
-            list={loans}
-            empty="No loan against this vehicle."
-            row={(l) => ({
-              main: <Link href={`/admin/loans/${l.id}`}>{l.lenders?.name ?? labelFromCode(l.loan_type)}</Link>,
-              sub: `EMI ${formatAmount(l.emi_amount)}${l.balance.overdue_count > 0 ? ` · ${l.balance.overdue_count} overdue` : ""}`,
-              side: formatAmount(l.balance.outstanding),
-            })}
-          />
-        )}
-      </Sections>
-    </Page>
+      )}
+    </>
   );
 }

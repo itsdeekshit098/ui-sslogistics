@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { interestMonthBadge, interestMonthLine, rateWords } from "@/components/fundingDetailPage/fundingDetailPhone.utils";
+import { interestMonthBadge, interestMonthLine, rateWords, undoEntryWords } from "@/components/fundingDetailPage/fundingDetailPhone.utils";
 import type { FundingRate, MonthlyBreakdownRow } from "@/components/loansPage/loansPage.types";
 
 const TODAY = "2026-12-04";
@@ -42,5 +42,35 @@ describe("interestMonthBadge", () => {
 
   it("shows nothing for a month that charged nothing", () => {
     expect(interestMonthBadge(month("2026-11", { interest_accrued: 0, interest_balance: 0 }), TODAY)).toBeNull();
+  });
+});
+
+describe("undoEntryWords", () => {
+  const entry = { entry_type: "INTEREST_PAID" as const, amount: 6000, entry_date: "2026-11-10", reference: null, payment_method: "UPI" };
+  const borrowed = { direction: "BORROWED" as const, lenders: { name: "Venkata Subbaiah" }, counterparty: null };
+  const lent = { direction: "LENT" as const, lenders: null, counterparty: { name: "Ramesh" } };
+
+  it("shows the entry and puts the interest back to be paid", () => {
+    expect(undoEntryWords(entry, borrowed)).toEqual({
+      title: "Undo this entry?",
+      name: "₹6,000 · Paid interest",
+      lines: ["Venkata Subbaiah · 10 Nov · UPI"],
+      text: "The ₹6,000 goes back to interest left to pay. The entry stays in the list, crossed out.",
+      confirmText: "Undo entry",
+    });
+  });
+
+  it("uses the words for money lent", () => {
+    const words = undoEntryWords(entry, lent);
+    expect(words.name).toBe("₹6,000 · Interest received");
+    expect(words.lines).toEqual(["Ramesh · 10 Nov · UPI"]);
+    expect(words.text).toMatch(/^The ₹6,000 goes back to interest left to receive\./);
+    expect(undoEntryWords({ ...entry, entry_type: "PRINCIPAL_TAKEN" }, lent).text).toMatch(/^The ₹6,000 comes off what they owe you,/);
+  });
+
+  it("moves principal the right way", () => {
+    expect(undoEntryWords({ ...entry, entry_type: "PRINCIPAL_REPAID" }, borrowed).text).toMatch(/^The ₹6,000 goes back to what you owe,/);
+    expect(undoEntryWords({ ...entry, entry_type: "ADJUSTMENT" }, borrowed).text).toMatch(/^The ₹6,000 goes back to what you owe,/);
+    expect(undoEntryWords({ ...entry, entry_type: "PRINCIPAL_TAKEN" }, borrowed).text).toMatch(/^The ₹6,000 comes off what you owe,/);
   });
 });

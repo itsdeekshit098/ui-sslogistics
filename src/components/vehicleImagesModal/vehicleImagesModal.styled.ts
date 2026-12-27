@@ -1,6 +1,7 @@
 "use client";
 
 import styled from "styled-components";
+import { Paragraph } from "@ui/components/text";
 import { ModalHeader, ModalBody, ModalContent } from "@ui/components/modal";
 
 export const StyledModalHeader = styled(ModalHeader)`
@@ -23,4 +24,8 @@ export const StyledModalBody = styled(ModalBody)`
 
 export const StyledModalContent = styled(ModalContent)`
   max-width: 44rem;
+`;
+
+export const Note = styled(Paragraph)`
+  color: var(--muted-foreground);
 `;

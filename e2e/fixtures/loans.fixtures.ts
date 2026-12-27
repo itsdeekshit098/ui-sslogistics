@@ -39,6 +39,7 @@ export type LoanFixture = {
   total_installments: number;
   outstanding_override: number | null;
   status: string;
+  closed_on: string | null;
   notes: string | null;
   created_at: string;
 };
@@ -59,6 +60,7 @@ export function loanFixture(overrides: Partial<LoanFixture> = {}): LoanFixture {
     total_installments: 4,
     outstanding_override: null,
     status: "ACTIVE",
+    closed_on: null,
     notes: null,
     created_at: "2026-01-01T00:00:00.000Z",
     ...overrides,
@@ -122,15 +124,17 @@ function computeBalance(loan: LoanFixture, installments: InstallmentState[], pay
   const totalPaid = installments.reduce((s, i) => s + i.amount_paid, 0);
   const installmentsPaid = installments.filter((i) => i.status === "PAID").length;
   const unpaid = installments.filter((i) => i.status !== "PAID");
-  const nextDue = unpaid[0];
+  // As in sql/55: a foreclosed loan owes nothing, whatever its schedule says.
+  const foreclosed = loan.status === "FORECLOSED";
+  const nextDue = foreclosed ? undefined : unpaid[0];
   return {
     loan_id: loan.id,
     total_payable: totalPayable,
     total_paid: totalPaid,
     total_charges: 0,
-    outstanding: totalPayable - totalPaid,
+    outstanding: foreclosed ? 0 : totalPayable - totalPaid,
     installments_paid: installmentsPaid,
-    installments_left: installments.length - installmentsPaid,
+    installments_left: foreclosed ? 0 : installments.length - installmentsPaid,
     next_due_date: nextDue ? nextDue.due_date : null,
     next_due_amount: nextDue ? nextDue.amount_remaining : null,
     overdue_count: 0,
@@ -239,16 +243,18 @@ export async function installLoansMocks(page: Page): Promise<MockApi> {
 
     // ── Loans list ──
     if (path === "/api/loans" && method === "GET") {
-      const rows = [...loans.values()].map(loanRow);
+      const status = url.searchParams.get("status");
+      const rows = [...loans.values()].filter((l) => !status || status.split(",").includes(l.status)).map(loanRow);
       const includeSummary = url.searchParams.get("include_summary") === "true";
       const summary = includeSummary
         ? {
             totalOutstanding: rows.reduce((s, r) => s + (r.balance?.outstanding ?? 0), 0),
-            totalMonthlyEmi: rows.reduce((s, r) => s + (r.emi_amount ?? 0), 0),
+            totalMonthlyEmi: rows.filter((r) => r.status === "ACTIVE").reduce((s, r) => s + (r.emi_amount ?? 0), 0),
             dueThisMonth: 0,
             overdueCount: 0,
             overdueAmount: 0,
             activeLoans: rows.filter((r) => r.status === "ACTIVE").length,
+            closedLoans: [...loans.values()].filter((l) => l.status !== "ACTIVE").length,
             openFundings: 0,
             fundingPrincipalOutstanding: 0,
           }
@@ -373,6 +379,11 @@ export async function installLoansMocks(page: Page): Promise<MockApi> {
       if (!loan) return json(fail("Loan not found"), 404);
       const b = body as Record<string, unknown>;
       const amount = Number(b.amount);
+      if (b.payment_type === "FORECLOSURE") {
+        if (loan.status !== "ACTIVE") return json(fail("This loan is not active, so it can't be foreclosed"), 409);
+        loan.status = "FORECLOSED";
+        loan.closed_on = String(b.paid_on);
+      }
       const installmentId = b.installment_id != null ? Number(b.installment_id) : null;
 
       if (installmentId != null) {
@@ -408,6 +419,11 @@ export async function installLoansMocks(page: Page): Promise<MockApi> {
       const list = payments.get(loanId) ?? [];
       const original = list.find((p) => p.id === paymentId);
       if (!original) return json(fail("Payment not found"), 404);
+      const loan = loans.get(loanId);
+      if (loan && original.payment_type === "FORECLOSURE") {
+        loan.status = "ACTIVE";
+        loan.closed_on = null;
+      }
 
       if (original.installment_id != null) {
         const inst = (installments.get(loanId) ?? []).find((i) => i.id === original.installment_id);

@@ -32,6 +32,15 @@ function Harness({ initiallyOpen = true, onOpenChange = vi.fn(), ...props }: Par
 }
 
 describe("Popover", () => {
+  it("lined up with the anchor's right edge, opens to the left of it, not off the screen", () => {
+    const width = vi.spyOn(HTMLElement.prototype, "offsetWidth", "get").mockReturnValue(200);
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue({ left: 960, right: 1000, top: 10, bottom: 50, width: 40, height: 40, x: 960, y: 10, toJSON: () => ({}) });
+    render(<Harness placement="bottom-end" />);
+    expect(screen.getByRole("dialog").style.getPropertyValue("--pop-left")).toBe("800px");
+    width.mockRestore();
+    rect.mockRestore();
+  });
+
   it("renders its content in a portal when open, and nothing when closed", () => {
     const { rerender } = render(<Harness />);
     expect(screen.getByText("inside")).toBeInTheDocument();
@@ -40,6 +49,17 @@ describe("Popover", () => {
     render(<Harness initiallyOpen={false} />);
     expect(screen.queryByText("inside")).toBeNull();
     void rerender;
+  });
+
+  it("lines up with `alignTo` when given, while the anchor still gets focus back", () => {
+    const line = document.createElement("div");
+    line.getBoundingClientRect = () => ({ left: 300, right: 700, top: 0, bottom: 64, width: 400, height: 64, x: 300, y: 0, toJSON: () => ({}) });
+    document.body.appendChild(line);
+    render(<Harness alignTo={line} width={200} />);
+    expect(screen.getByRole("dialog").style.cssText + screen.getByRole("dialog").getAttribute("style")).toContain("300px");
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.activeElement).toBe(screen.getByTestId("anchor"));
+    line.remove();
   });
 
   it("closes on Escape and returns focus to the anchor", () => {

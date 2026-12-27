@@ -25,43 +25,6 @@ export const Tools = styled(Box)`
   }
 `;
 
-export const AttentionCard = styled(Box)`
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem 0.875rem 0.75rem 1rem;
-  border-radius: var(--m-radius-card);
-  background-color: var(--warning-subtle);
-  color: var(--warning-subtle-foreground);
-`;
-
-export const AttentionText = styled(Box)`
-  min-width: 0;
-  flex: 1;
-`;
-
-export const AttentionTitle = styled(Paragraph)`
-  font-size: var(--m-text-body);
-  line-height: var(--m-leading-body);
-  font-weight: 600;
-`;
-
-export const AttentionSub = styled(Paragraph)`
-  font-size: var(--m-text-secondary);
-  line-height: var(--m-leading-secondary);
-`;
-
-export const ShowButton = styled(ButtonBase)`
-  flex-shrink: 0;
-  height: var(--m-btn-sm);
-  padding: 0 1rem;
-  border-radius: var(--m-radius-pill);
-  background-color: var(--card);
-  color: var(--foreground);
-  font-size: var(--m-text-secondary);
-  font-weight: 600;
-`;
-
 export const RecordCard = styled(ButtonBase)`
   display: flex;
   align-items: center;
@@ -178,7 +141,6 @@ export const Route = styled(Paragraph)`
 `;
 
 export const Arrow = styled(Text)`
-  margin: 0 0.25rem;
   font-weight: 500;
   color: var(--muted-foreground);
 `;

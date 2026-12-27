@@ -1,8 +1,10 @@
-import { prepareUpload } from "@/lib/prepareUpload";
+import { SHRINK_OVER_BYTES, prepareUpload } from "@/lib/prepareUpload";
 import { useState } from "react";
 import { DatePicker } from "@ui/components/datePicker";
 import { todayInIndia } from "@/lib/dateOnly";
 import { callApi } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
+import { DATED_PAPERS, type PaperKey } from "@/lib/datedPapers";
 import { Modal, ModalBody, ModalContent, ModalDescription, ModalFooter, ModalHeader, ModalTitle } from "@ui/components/modal";
 import { Alert } from "@ui/components/alert";
 import { Button } from "@ui/components/button";
@@ -11,21 +13,21 @@ import { FormField } from "@ui/components/formField";
 import { ListRow } from "@ui/mobile/listRow";
 import { CameraIcon, EyeIcon, FileTextIcon, UploadCloudIcon } from "@ui/icons";
 import { formatDate } from "@/lib/format";
-import { spacedPlate } from "@/components/tripBookingsPage/tripBookingsPhone.utils";
-import { Trash2Icon } from "@ui/icons";
+import { plateText, spacedPlate } from "@ui/utils/spacedPlate";
 import { DocumentModalProps } from "./documentModal.types";
 import { Vehicle } from "@/components/vehiclesPage/vehiclesPage.types";
-import { Skeleton } from "@ui/components/skeleton";
 import { ConfirmModal } from "@ui/patterns/confirmModal";
 import { DocumentPreviewModal, vehicleDocumentUrl } from "@/components/documentPreviewModal";
 import { PhoneDownloadLink } from "@/components/phoneViewerHead";
-import { Box } from "@ui/components/box";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { getVehicleTypeLabel } from "@/components/vehiclesPage/vehiclesPage.utils";
-import { daysUntil } from "@/components/vehicleDetailPage/vehicleDetailPhone.utils";
+import { paperWhen } from "@/components/vehicleDetailPage/vehicleDetailPhone.utils";
+import { OnePaperDesktop } from "./onePaperDesktop";
+import { PapersDesktop } from "./papersDesktop";
 import { PapersPhone } from "./papersPhone";
+import { deletePaperWords } from "./papersPhone.utils";
 import { Text } from "@ui/components/text";
-import { Box2, Box3, Box4, ComponentsDocumentModalDocumentModalButton1, ComponentsDocumentModalDocumentModalButton2, Grid, Paragraph2, Row2, Row3, Row4, Row5, Stack, Stack2, Stack3, StyledButton, StyledFileInput, StyledModalContent, StyledUploadCloudIcon, Text2, StyledEyeIcon, UploadChoices, UploadChoice, DateGrid, DeleteButton, DeleteNote, FileHead, FileTile, FileKind, FileText, FileTitle, FileLine, FileButtons, CardHeading } from "./documentModal.styled";
+import { Paragraph2, StyledFileInput, UploadChoices, UploadChoice, DateGrid, DeleteButton, FileHead, FileTile, FileKind, FileText, FileTitle, FileLine, FileButtons, CardHeading } from "./documentModal.styled";
 
 interface DocumentApiResponse {
   error?: string;
@@ -37,13 +39,24 @@ const MIN_DATE = "1900-01-01";
 const MAX_DATE = "2100-12-31";
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
+/** What each paper is called here: over its card, and in "Renew …" and "Take a photo of the …". */
+const DOC_WORDS: Record<PaperKey, { label: string; short: string }> = {
+  fc: { label: "Fitness Certificate (FC)", short: "FC" },
+  insurance: { label: "Insurance", short: "insurance" },
+  permit: { label: "Permit", short: "permit" },
+  pollution: { label: "Pollution (PUC)", short: "pollution certificate" },
+  tax: { label: "Road Tax", short: "road tax" },
+};
+
 export function DocumentModal({
   isOpen,
   onClose,
   vehicle,
   onUpdate,
   only,
+  upload = false,
 }: DocumentModalProps) {
+  const saved = useSavedToast();
   const [loadingFields, setLoadingFields] = useState<string[]>([]);
   const [localVehicle, setLocalVehicle] = useState<Vehicle | null>(vehicle);
   const [deleteDocTarget, setDeleteDocTarget] = useState<{
@@ -56,12 +69,12 @@ export function DocumentModal({
   const [picked, setPicked] = useState<string | null>(null);
   if (!isOpen && picked) setPicked(null);
   /** On one paper's sheet, the upload view of a paper already on file (Renew, Replace file). */
-  const [renewing, setRenewing] = useState(false);
+  const [renewing, setRenewing] = useState(upload);
   const shownKey = only ?? picked;
   const [renewingFor, setRenewingFor] = useState(shownKey);
   if (renewingFor !== shownKey) {
     setRenewingFor(shownKey);
-    setRenewing(false);
+    setRenewing(upload);
   }
 
   /** State for the in-app document preview modal. */
@@ -77,31 +90,10 @@ export function DocumentModal({
     setLocalVehicle(vehicle);
   }
 
-  // FC and Insurance are the two document types with validity dates, which
-  // makes their cards taller (two date inputs, plus a helper line when
-  // empty) than the plain upload/view cards below. Ordered so those two
-  // share the first grid row instead of each being paired with a shorter
-  // card and leaving a gap underneath it.
+  // The dated papers come first and RC last: its card is shorter, with no dates under it.
   const docTypes = [
-    {
-      key: "fc_url",
-      label: "Fitness Certificate (FC)",
-      short: "FC",
-      dateFields: { start: "fc_start_date", end: "fc_end_date" } as const,
-    },
-    {
-      key: "insurance_url",
-      label: "Insurance",
-      short: "insurance",
-      dateFields: {
-        start: "insurance_start_date",
-        end: "insurance_end_date",
-      } as const,
-    },
-    { key: "rc_url", label: "Registration (RC)", short: "RC", dateFields: undefined },
-    { key: "permit_url", label: "Permit", short: "permit", dateFields: undefined },
-    { key: "pollution_url", label: "Pollution (PUC)", short: "pollution certificate", dateFields: undefined },
-    { key: "tax_url", label: "Road Tax", short: "road tax", dateFields: undefined },
+    ...DATED_PAPERS.map((p) => ({ key: p.url as string, name: p.name as string, ...DOC_WORDS[p.key], dateFields: { start: p.start, end: p.end }, status: p.status })),
+    { key: "rc_url", name: "RC", label: "Registration (RC)", short: "RC", dateFields: undefined, status: undefined },
   ];
 
   const handleDateChange = async (field: string, value: string) => {
@@ -120,10 +112,11 @@ export function DocumentModal({
     });
 
     if (result.ok) {
-      // fc_status/insurance_status are computed server-side from these
+      // The papers' statuses are computed server-side from these
       // dates, so a plain local patch of the raw date can't refresh them —
       // tell the parent to refetch.
       onUpdate(field, value || null);
+      saved(value ? "Date saved" : "Date removed");
       return;
     }
 
@@ -159,8 +152,14 @@ export function DocumentModal({
     );
     const file = await prepareUpload(e.target.files[0]);
 
-    if (file.size > MAX_UPLOAD_BYTES) {
-      setErrorMsg(`Upload failed: "${file.name}" exceeds the 10 MB limit`);
+    // The host refuses a bigger request, so say so before sending. A photo was made smaller just above.
+    const limit = isMobile ? MAX_UPLOAD_BYTES : SHRINK_OVER_BYTES;
+    if (file.size > limit) {
+      setErrorMsg(
+        isMobile
+          ? `Upload failed: "${file.name}" exceeds the 10 MB limit`
+          : `“${file.name}” is ${(file.size / 1024 / 1024).toFixed(1)} MB. A PDF can be up to 4 MB. Save it smaller, or add a photo of the paper.`,
+      );
       input.value = "";
       setLoadingFields((prev) => prev.filter((key) => key !== documentType));
       return;
@@ -188,6 +187,7 @@ export function DocumentModal({
       setErrorMsg(`Upload failed: ${result.error}`);
       return;
     }
+    saved("Paper saved");
     const resData: DocumentApiResponse = result.data ?? {};
 
     // Immediately update the local state with the file path
@@ -222,9 +222,9 @@ export function DocumentModal({
       setErrorMsg(`Delete failed: ${result.error}`);
       return;
     }
+    saved("Paper deleted");
 
-    // The API also clears the paired start/end validity dates for
-    // fc_url/insurance_url (a deleted document shouldn't leave a stale
+    // The API also clears the paired start/end validity dates (a deleted document shouldn't leave a stale
     // expiry date behind) — mirror that locally and tell the parent.
     const dateFields = docTypes.find((d) => d.key === documentType)
       ?.dateFields;
@@ -249,6 +249,7 @@ export function DocumentModal({
 
   if (!localVehicle) return null;
 
+  const deletingPaper = docTypes.find((d) => d.key === deleteDocTarget?.key);
   const deleteConfirm = (
       <ConfirmModal
         isOpen={!!deleteDocTarget}
@@ -263,12 +264,29 @@ export function DocumentModal({
         isLoading={
           !!deleteDocTarget && loadingFields.includes(deleteDocTarget.key)
         }
+        phone={
+          deleteDocTarget &&
+          deletingPaper && {
+            ...deletePaperWords(
+              {
+                key: deletingPaper.key,
+                label: deletingPaper.label,
+                end: deletingPaper.dateFields ? ((localVehicle[deletingPaper.dateFields.end as keyof Vehicle] as string | null) ?? null) : null,
+                dated: !!deletingPaper.dateFields,
+              },
+              deleteDocTarget.filePath,
+              localVehicle.vehicle_number,
+            ),
+            icon: <FileTextIcon size={20} />,
+            tone: "danger",
+          }
+        }
       />
   );
 
-  const singleKey = only ?? (isMobile ? picked : null);
+  const singleKey = only ?? picked;
   const single = singleKey ? docTypes.find((d) => d.key === singleKey) : undefined;
-  // Opened from the Papers sheet, Done goes back to it rather than closing both.
+  // Opened from the Papers sheet, × goes back to it rather than closing both.
   const closeSingle = only ? onClose : () => setPicked(null);
   if (single) {
     const filePath = localVehicle[single.key as keyof Vehicle] as string | undefined;
@@ -277,9 +295,8 @@ export function DocumentModal({
     const end = single.dateFields ? dateValue(single.dateFields.end) : null;
     const fileName = filePath?.split("/").pop() ?? "";
     const isPdf = /\.pdf$/i.test(fileName);
-    const status = single.key === "fc_url" ? localVehicle.fc_status : single.key === "insurance_url" ? localVehicle.insurance_status : null;
-    const left = end ? daysUntil(end, todayInIndia()) : null;
-    const due = Boolean(filePath && end && left !== null && (status === "expired" || status === "expiring_soon"));
+    const status = single.status ? localVehicle[single.status] : null;
+    const due = Boolean(filePath && end && (status === "expired" || status === "expiring_soon"));
     // A paper on file shows itself first; Renew or Replace file opens the upload.
     const uploading = !filePath || renewing;
 
@@ -304,6 +321,37 @@ export function DocumentModal({
       </DateGrid>
     );
 
+    const preview = previewFile && (
+      <DocumentPreviewModal isOpen onClose={() => setPreviewFile(null)} filePath={previewFile.path} label={previewFile.label} />
+    );
+    if (!isMobile)
+      return (
+        <>
+          <OnePaperDesktop
+            open={isOpen}
+            title={single.label}
+            name={single.name}
+            short={single.short}
+            plate={plateText(localVehicle.vehicle_number)}
+            filePath={filePath}
+            start={single.dateFields ? dateValue(single.dateFields.start) : null}
+            end={end}
+            dated={Boolean(single.dateFields)}
+            status={status ?? null}
+            renew={renewing}
+            busy={isLoading}
+            error={errorMsg}
+            onDate={(which, value) => single.dateFields && void handleDateChange(single.dateFields[which], value ?? "")}
+            onFile={(e) => void handleUpload(e, single.key)}
+            onView={() => filePath && handleView(filePath, single.label)}
+            onDelete={() => filePath && setDeleteDocTarget({ key: single.key, filePath })}
+            onClose={closeSingle}
+          />
+          {deleteConfirm}
+          {preview}
+        </>
+      );
+
     return (
       <Modal open={isOpen} onOpenChange={closeSingle}>
         <ModalContent data-testid="document-sheet">
@@ -317,10 +365,10 @@ export function DocumentModal({
                 {errorMsg}
               </Alert>
             )}
-            {due && !renewing && end && left !== null && (
-              <Alert tone={status === "expired" || left <= 7 ? "danger" : "warning"} size="sm">
+            {due && !renewing && end && (
+              <Alert tone={status === "expired" ? "danger" : "warning"} size="sm">
                 <Text as="strong">
-                  {left < 0 ? `Ended ${-left === 1 ? "yesterday" : `${-left} days ago`}` : left === 0 ? "Ends today" : `Ends in ${left} ${left === 1 ? "day" : "days"}`}
+                  {paperWhen(end, todayInIndia())}
                 </Text>
                 , on {formatDate(end)}. Renew it to add the new one and its dates.
               </Alert>
@@ -329,7 +377,7 @@ export function DocumentModal({
             {filePath && !renewing && (
               <FormCard>
                 <FileHead>
-                  <FileTile $pdf={isPdf}>
+                  <FileTile $tone={status === "expired" ? "danger" : status === "expiring_soon" ? "warning" : "primary"}>
                     <FileTextIcon size={22} />
                     <FileKind>{isPdf ? "PDF" : "IMG"}</FileKind>
                   </FileTile>
@@ -369,7 +417,7 @@ export function DocumentModal({
                 <ListRow
                   variant="bare"
                   icon={<FileTextIcon size={20} />}
-                  tone="danger"
+                  tone={status === "expired" ? "danger" : status === "expiring_soon" ? "warning" : "neutral"}
                   title={fileName}
                   lines={[end ? `Current · ends ${formatDate(end)}` : "Current"]}
                   actions={
@@ -417,38 +465,30 @@ export function DocumentModal({
             )}
 
             {filePath && !renewing && (
-              <>
-                <DeleteButton
-                  variant="outline"
-                  onClick={() => setDeleteDocTarget({ key: single.key, filePath })}
-                  disabled={isLoading}
-                  data-testid="document-sheet-delete"
-                >
-                  <Trash2Icon size={16} />
-                  Delete this paper
-                </DeleteButton>
-                <DeleteNote>
-                  {single.dateFields ? "Its dates are cleared too. " : ""}We ask before deleting.
-                </DeleteNote>
-              </>
+              <DeleteButton
+                variant="ghost"
+                onClick={() => setDeleteDocTarget({ key: single.key, filePath })}
+                disabled={isLoading}
+                data-testid="document-sheet-delete"
+              >
+                Delete this paper
+              </DeleteButton>
             )}
           </ModalBody>
-          <ModalFooter>
-            {renewing && filePath ? (
-              <Button variant="secondary" onClick={() => setRenewing(false)} disabled={isLoading}>
-                Cancel
-              </Button>
-            ) : (
-              <Button variant={filePath && single.dateFields ? "secondary" : "default"} onClick={closeSingle} disabled={isLoading}>
-                Done
-              </Button>
-            )}
-            {filePath && !renewing && single.dateFields && (
-              <Button onClick={() => setRenewing(true)} data-testid="document-sheet-renew">
-                Renew
-              </Button>
-            )}
-          </ModalFooter>
+          {/* Everything saves as it is set, so × is the way out; the foot is for the next thing to do. */}
+          {filePath && (renewing || single.dateFields) && (
+            <ModalFooter>
+              {renewing ? (
+                <Button variant="secondary" onClick={() => setRenewing(false)} disabled={isLoading}>
+                  Keep the current one
+                </Button>
+              ) : (
+                <Button onClick={() => setRenewing(true)} data-testid="document-sheet-renew">
+                  Renew {single.short}
+                </Button>
+              )}
+            </ModalFooter>
+          )}
         </ModalContent>
         {deleteConfirm}
         {previewFile && (
@@ -503,153 +543,17 @@ export function DocumentModal({
   }
 
   return (
-    <Modal open={isOpen} onOpenChange={onClose}>
-      <StyledModalContent>
-        <Box2 className="scrollbar-custom">
-          <ModalHeader>
-            <ModalTitle>Document Management</ModalTitle>
-            <ModalDescription>
-              Documents for {localVehicle.vehicle_number} |{" "}
-              {localVehicle.company} {localVehicle.model}
-            </ModalDescription>
-          </ModalHeader>
-
-          {errorMsg && (
-            <Row2>
-              <Text>{errorMsg}</Text>
-              <StyledButton
-                variant="ghost"
-                size="icon"
-                onClick={() => setErrorMsg(null)}
-              >
-                &times;
-              </StyledButton>
-            </Row2>
-          )}
-
-          <Grid>
-            {docTypes.map((doc) => {
-              const filePath = localVehicle[doc.key as keyof Vehicle] as
-                | string
-                | undefined;
-              const isLoading = loadingFields.includes(doc.key);
-
-              return (
-                <Stack key={doc.key}>
-                  <Box>
-                    <Row3 level={4}>{doc.label}</Row3>
-                  </Box>
-
-                  {isLoading ? (
-                    <Box3>
-                      <Skeleton width="100%" height="100%" borderRadius="8px" />
-                    </Box3>
-                  ) : filePath ? (
-                    <Row4>
-                      <ComponentsDocumentModalDocumentModalButton1
-                        data-testid="components-documentModal-documentModal-button-1"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleView(filePath, doc.label)}
-                      >
-                        <StyledEyeIcon size={16} />
-                        View
-                      </ComponentsDocumentModalDocumentModalButton1>
-                      <ComponentsDocumentModalDocumentModalButton2
-                        data-testid="components-documentModal-documentModal-button-2"
-                        variant="outline"
-                        size="icon"
-                        aria-label={`Delete ${doc.label}`}
-                        title={`Delete ${doc.label}`}
-                        onClick={() =>
-                          setDeleteDocTarget({ key: doc.key, filePath })
-                        }
-                        disabled={isLoading}
-                      >
-                        <Trash2Icon size={16} />
-                      </ComponentsDocumentModalDocumentModalButton2>
-                    </Row4>
-                  ) : (
-                    <Box>
-                      <Stack2>
-                        <StyledFileInput
-                          accept=".pdf,.png,.jpg,.jpeg,.webp,.heic,.heif"
-                          onChange={(e) => handleUpload(e, doc.key)}
-                          disabled={isLoading}
-                        />
-                        <StyledUploadCloudIcon size={20} />
-                        <Text2>
-                          Upload Document
-                        </Text2>
-                      </Stack2>
-                    </Box>
-                  )}
-
-                  {doc.dateFields && (
-                    <Stack3>
-                      <Row5>
-                        <Box4 forwardedAs="label">Start</Box4>
-                        <DatePicker
-                          aria-label={`${doc.label} start date`}
-                          value={
-                            (localVehicle[
-                              doc.dateFields.start as keyof Vehicle
-                            ] as string | undefined) ?? null
-                          }
-                          disabled={!filePath}
-                          today={todayInIndia()}
-                          min={MIN_DATE}
-                          max={MAX_DATE}
-                          clearable
-                          onValueChange={(value) =>
-                            handleDateChange(doc.dateFields!.start, value ?? "")
-                          }
-                        />
-                      </Row5>
-                      <Row5>
-                        <Box4 forwardedAs="label">End</Box4>
-                        <DatePicker
-                          aria-label={`${doc.label} end date`}
-                          value={
-                            (localVehicle[
-                              doc.dateFields.end as keyof Vehicle
-                            ] as string | undefined) ?? null
-                          }
-                          disabled={!filePath}
-                          today={todayInIndia()}
-                          min={MIN_DATE}
-                          max={MAX_DATE}
-                          clearable
-                          onValueChange={(value) =>
-                            handleDateChange(doc.dateFields!.end, value ?? "")
-                          }
-                        />
-                      </Row5>
-                      {!filePath && (
-                        <Paragraph2>
-                          Upload the document to set validity dates.
-                        </Paragraph2>
-                      )}
-                    </Stack3>
-                  )}
-                </Stack>
-              );
-            })}
-          </Grid>
-        </Box2>
-      </StyledModalContent>
-
-{deleteConfirm}
-
-      {/* In-app document preview — renders via server-side proxy, never exposes Supabase URLs */}
-      {previewFile && (
-        <DocumentPreviewModal
-          isOpen={!!previewFile}
-          onClose={() => setPreviewFile(null)}
-          filePath={previewFile.path}
-          label={previewFile.label}
-        />
-      )}
-    </Modal>
+    <>
+      <PapersDesktop
+        open={isOpen}
+        vehicle={localVehicle}
+        today={todayInIndia()}
+        error={errorMsg}
+        onOpen={setPicked}
+        onClose={onClose}
+      />
+      {deleteConfirm}
+      {previewFile && <DocumentPreviewModal isOpen onClose={() => setPreviewFile(null)} filePath={previewFile.path} label={previewFile.label} />}
+    </>
   );
 }

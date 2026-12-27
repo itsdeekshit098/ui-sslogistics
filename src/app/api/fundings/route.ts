@@ -624,12 +624,15 @@ export async function DELETE(req: Request) {
     // Entries cascade via the FK (sql/32_add_fundings.sql) — deleting a
     // funding with recorded entries would erase that ledger, which the
     // append-only invariant exists to prevent. Mark it SETTLED instead.
-    const { count: entryCount } = await supabaseAdmin
+    // A failed count is not zero: refuse, or the delete could take the ledger with it.
+    const { count: entryCount, error: entryErr } = await supabaseAdmin
       .from("funding_entries")
       .select("id", { count: "exact", head: true })
       .eq("funding_id", id);
 
-    if ((entryCount ?? 0) > 0) {
+    if (entryErr) return serverError(entryErr);
+    if (entryCount == null) return serverError(new Error("Funding entry count missing"));
+    if (entryCount > 0) {
       return apiError(
         `Cannot delete this funding because it has ${entryCount} recorded entr${entryCount === 1 ? "y" : "ies"}. Mark it SETTLED instead to keep the ledger.`,
         400,

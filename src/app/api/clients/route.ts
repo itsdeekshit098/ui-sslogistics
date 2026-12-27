@@ -12,6 +12,7 @@ import {
 import { logActivity } from "@/lib/activityLog";
 import { parsePageParams } from "@/lib/pagination";
 import { escapeLike, likeOrPattern } from "@/lib/escapeLike";
+import { fetchCollections, latePayers, owedFirst } from "./clientFigures.utils";
 import {
   isValidDateString,
   moneyMessage,
@@ -65,7 +66,7 @@ function duplicateMessage(error: { message?: string; details?: string }): string
     : DUPLICATE_NAME_MESSAGE;
 }
 
-interface ClientBalance {
+export interface ClientBalance {
   client_id: number;
   total_billed: number;
   total_paid: number;
@@ -141,33 +142,41 @@ export async function GET(req: Request) {
     const isActive = searchParams.get("is_active");
     const hasDues = searchParams.get("has_dues") === "true";
     const includeSummary = searchParams.get("include_summary") === "true";
+    // Optional, for the desktop list: who owes the most first, and only the settled ones.
+    const owedOrder = searchParams.get("sort") === "owed";
+    const settledOnly = searchParams.get("settled") === "true";
 
     const { from, to } = parsePageParams(searchParams, {
       defaultPageSize: 10,
       maxPageSize: 200,
     });
 
-    let query = supabaseAdmin
-      .from("clients")
-      .select(CLIENT_SELECT, { count: "exact" })
-      .order("name", { ascending: true });
+    const filtered = (columns: string, onlyIds: number[] | null) => {
+      let query = supabaseAdmin
+        .from("clients")
+        .select(columns, { count: "exact" })
+        .order("name", { ascending: true });
 
-    if (clientType) query = query.eq("client_type", clientType);
-    if (partyKind) query = query.eq("party_kind", partyKind);
-    if (isActive === "true" || isActive === "false") {
-      query = query.eq("is_active", isActive === "true");
-    }
-    if (search) {
-      const pattern = likeOrPattern(search);
-      query = query.or(
-        `name.ilike.${pattern},location.ilike.${pattern},gst_number.ilike.${pattern}`,
-      );
-    }
+      if (clientType) query = query.eq("client_type", clientType);
+      if (partyKind) query = query.eq("party_kind", partyKind);
+      if (isActive === "true" || isActive === "false") {
+        query = query.eq("is_active", isActive === "true");
+      }
+      if (search) {
+        const pattern = likeOrPattern(search);
+        query = query.or(
+          `name.ilike.${pattern},location.ilike.${pattern},gst_number.ilike.${pattern}`,
+        );
+      }
+      if (onlyIds) query = query.in("id", onlyIds);
+      return query;
+    };
 
     // "Owes money" depends on a balance that lives in a view. The ids of the
     // clients that owe are read first and the list is limited to them, so the
     // count and the page come from the database and no row cap can cut the
     // list before the filter runs.
+    let owingIds: number[] | null = null;
     if (hasDues) {
       const { data: owing, error: owingError } = await supabaseAdmin
         .from("client_balances")
@@ -176,14 +185,36 @@ export async function GET(req: Request) {
       if (owingError) return serverError(owingError);
       // No client has id 0, so "nobody owes" gives an empty page and still
       // lets the summary below be built.
-      const owingIds = (owing ?? []).map((row) => row.client_id as number);
-      query = query.in("id", owingIds.length > 0 ? owingIds : [0]);
+      owingIds = (owing ?? []).map((row) => row.client_id as number);
+      if (owingIds.length === 0) owingIds = [0];
     }
 
-    const { data, error, count } = await query.range(from, to);
-    if (error) return serverError(error);
+    let rows: Record<string, unknown>[];
+    let count: number | null;
+    if (owedOrder || settledOnly) {
+      // What a client owes lives in a view, so the order is worked out on the
+      // ids and balances first and only this page's clients are then read.
+      const { data: found, error: idError } = await filtered("id", owingIds);
+      if (idError) return serverError(idError);
+      const all = ((found ?? []) as unknown as { id: number }[]).map((row) => row.id);
+      const owed = await fetchClientBalances(all);
+      const ordered = owedFirst(all, owed, { settledOnly, byAmount: owedOrder });
+      const pageIds = ordered.slice(from, to + 1);
+      count = ordered.length;
+      if (pageIds.length === 0) rows = [];
+      else {
+        const { data, error } = await supabaseAdmin.from("clients").select(CLIENT_SELECT).in("id", pageIds);
+        if (error) return serverError(error);
+        const byId = new Map((data ?? []).map((row) => [row.id as number, row as Record<string, unknown>]));
+        rows = pageIds.map((id) => byId.get(id)).filter((row) => row !== undefined);
+      }
+    } else {
+      const page = await filtered(CLIENT_SELECT, owingIds).range(from, to);
+      if (page.error) return serverError(page.error);
+      rows = (page.data ?? []) as unknown as Record<string, unknown>[];
+      count = page.count;
+    }
 
-    const rows = data ?? [];
     const ids = rows.map((row) => row.id as number);
     const [balances, deploymentMix] = await Promise.all([
       fetchClientBalances(ids),
@@ -204,9 +235,15 @@ export async function GET(req: Request) {
     let summary;
     if (includeSummary) {
       const [{ data: allClients }, { data: allBalances }] = await Promise.all([
-        supabaseAdmin.from("clients").select("id, is_active"),
-        supabaseAdmin.from("client_balances").select("outstanding, advance_amount"),
+        supabaseAdmin.from("clients").select("id, name, is_active"),
+        supabaseAdmin
+          .from("client_balances")
+          .select("client_id, outstanding, advance_amount, last_payment_date, oldest_unpaid_date"),
       ]);
+      const names = new Map((allClients ?? []).map((c) => [c.id as number, c.name as string]));
+      const today = todayInIndia();
+      const late = latePayers((allBalances ?? []) as ClientBalance[], names, today);
+      const received = await fetchCollections(today, names);
 
       const totalOutstanding = (allBalances ?? []).reduce(
         (sum, row) => sum + (Number(row.outstanding) > 0 ? Number(row.outstanding) : 0),
@@ -225,6 +262,10 @@ export async function GET(req: Request) {
         clientsWithDues: (allBalances ?? []).filter(
           (row) => Number(row.outstanding) > 0,
         ).length,
+        lateAmount: late.amount,
+        lateClients: late.clients,
+        receivedThisMonth: received.amount,
+        receivedFrom: received.clients,
       };
     }
 
@@ -581,10 +622,14 @@ export async function DELETE(req: Request) {
 
     // Contacts and vehicle assignments would be removed with the client by the
     // FK cascade; say what is attached instead of deleting it silently.
-    const [{ count: contactCount }, { count: deploymentCount }] = await Promise.all([
+    const [contacts, deployments] = await Promise.all([
       supabaseAdmin.from("client_contacts").select("id", { count: "exact", head: true }).eq("client_id", id),
       supabaseAdmin.from("client_deployments").select("id", { count: "exact", head: true }).eq("client_id", id),
     ]);
+    const countErr = contacts.error ?? deployments.error;
+    if (countErr) return serverError(countErr);
+    const contactCount = contacts.count;
+    const deploymentCount = deployments.count;
     const attached = [
       contactCount ? `${contactCount} contact${contactCount === 1 ? "" : "s"}` : null,
       deploymentCount ? `${deploymentCount} vehicle assignment${deploymentCount === 1 ? "" : "s"}` : null,

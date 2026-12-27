@@ -21,6 +21,12 @@ describe("vehicle phone row", () => {
     expect(vehicleStateLine(v)).toBe("Insurance ended 20 Dec · serviced 18 Nov");
   });
 
+  it("names a permit, pollution certificate or road tax that ends first", () => {
+    const v = { ...base, pollution_end_date: "2026-12-20", pollution_status: "expired" as const, tax_end_date: "2026-12-30", tax_status: "expiring_soon" as const };
+    expect(vehiclePapersLine(v)).toEqual({ content: "Pollution expired 20 Dec", tone: "danger" });
+    expect(vehiclePapersLine({ ...v, pollution_status: "active" })).toEqual({ content: "Road tax ends 30 Dec", tone: "warning" });
+  });
+
   it("shows a vehicle that isn't running by its status, not its papers", () => {
     expect(vehicleBadge({ ...base, status: "Maintenance" })?.label).toBe("In repair");
   });
@@ -36,14 +42,14 @@ describe("vehicle phone row", () => {
   });
 
   it("says nothing about papers that are in order, and names the one that needs doing", () => {
-    expect(vehiclePapersLine(base, "2026-12-09")).toBeNull();
-    expect(vehiclePapersLine({ ...base, insurance_status: "expired", insurance_end_date: "2026-10-31" }, "2026-12-09")).toEqual({
+    expect(vehiclePapersLine(base)).toBeNull();
+    expect(vehiclePapersLine({ ...base, insurance_status: "expired", insurance_end_date: "2026-10-31" })).toEqual({
       content: "Insurance expired 31 Oct",
       tone: "danger",
     });
-    expect(vehiclePapersLine({ ...base, fc_status: "expiring_soon", fc_end_date: "2027-01-05" }, "2026-12-09")?.tone).toBe("warning");
-    expect(vehiclePapersLine({ ...base, fc_status: "expiring_soon", fc_end_date: "2026-12-12" }, "2026-12-09")?.tone).toBe("danger");
-    expect(vehiclePapersLine({ ...base, fc_status: null, fc_end_date: null, insurance_status: null, insurance_end_date: null }, "2026-12-09")?.content).toBe(
+    expect(vehiclePapersLine({ ...base, fc_status: "expiring_soon", fc_end_date: "2027-01-05" })?.tone).toBe("warning");
+    expect(vehiclePapersLine({ ...base, fc_status: "expiring_soon", fc_end_date: "2026-12-12" })?.tone).toBe("warning");
+    expect(vehiclePapersLine({ ...base, fc_status: null, fc_end_date: null, insurance_status: null, insurance_end_date: null })?.content).toBe(
       "No paper dates yet",
     );
   });

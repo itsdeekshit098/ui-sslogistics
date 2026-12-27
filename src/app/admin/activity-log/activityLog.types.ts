@@ -28,3 +28,16 @@ export interface ActivityLogPurgeResponse {
   deleted?: number;
   dryRun?: boolean;
 }
+
+/** What the log can be narrowed by; an empty string is "not chosen". */
+export interface ActivityFilters {
+  /** Wide screens: who did it, or the vehicle, driver or client. */
+  search: string;
+  /** Phones and the filter pop-up: who did it. */
+  person: string;
+  kind: string;
+  area: string;
+  /** YYYY-MM-DD, India days. */
+  from: string;
+  to: string;
+}

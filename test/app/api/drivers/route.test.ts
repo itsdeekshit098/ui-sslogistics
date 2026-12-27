@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { NextRequest } from "next/server";
 import { mockSupabaseAdmin } from "@test/supabaseMock";
 import {
@@ -7,7 +7,7 @@ import {
   requireStrictAdminAuth,
 } from "@test/authMock";
 import { logActivity } from "@test/activityLogMock";
-import { ADMIN_USER, DRIVER_USER, forbiddenError } from "@test/fixtures";
+import { ADMIN_USER, forbiddenError } from "@test/fixtures";
 
 async function importRoute() {
   return await import("@/app/api/drivers/route");
@@ -45,7 +45,8 @@ describe("GET /api/drivers", () => {
   it("lists active drivers by default", async () => {
     requireUserAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
-      drivers: [{ data: [{ id: 1, name: "Ravi" }], error: null, count: 1 }],
+      drivers: [{ data: [{ id: 1, name: "Ravi" }, { id: 2, name: "Suresh" }], error: null, count: 2 }],
+      driver_logins: [{ data: [{ driver_id: 2 }], error: null }],
     });
     const { GET } = await importRoute();
 
@@ -53,7 +54,44 @@ describe("GET /api/drivers", () => {
     const body = await res.json();
 
     expect(res.status).toBe(200);
+    expect(body.data.total).toBe(2);
+    expect(body.data.data.map((d: { has_login: boolean }) => d.has_login)).toEqual([false, true]);
+  });
+
+  it("lists one state at a time and counts both", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      drivers: [
+        { data: [{ id: 3, name: "Kiran" }], error: null, count: 1 },
+        { data: null, error: null, count: 6 },
+        { data: null, error: null, count: 1 },
+      ],
+      driver_logins: [{ data: [], error: null }],
+    });
+    const { GET } = await importRoute();
+    const body = await (await GET(new NextRequest("http://localhost/api/drivers?state=inactive&include_counts=true"))).json();
+    expect(body.data.counts).toEqual({ active: 6, inactive: 1 });
     expect(body.data.total).toBe(1);
+  });
+
+  it("400s on a state it doesn't know, and sends no counts unless asked", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({ drivers: [{ data: [], error: null, count: 0 }], driver_logins: [{ data: [], error: null }] });
+    const { GET } = await importRoute();
+    expect((await GET(new NextRequest("http://localhost/api/drivers?state=gone"))).status).toBe(400);
+    const body = await (await GET(new NextRequest("http://localhost/api/drivers"))).json();
+    expect(body.data).not.toHaveProperty("counts");
+  });
+
+  it("still lists drivers before sql/57 is applied", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({
+      drivers: [{ data: [{ id: 1, name: "Ravi" }], error: null, count: 1 }],
+      driver_logins: [{ data: null, error: { code: "PGRST205" } }],
+    });
+    const { GET } = await importRoute();
+    const body = await (await GET(new NextRequest("http://localhost/api/drivers"))).json();
+    expect(body.data.data).toEqual([{ id: 1, name: "Ravi" }]);
   });
 
   it("surfaces a 500 when the list query errors", async () => {
@@ -68,26 +106,6 @@ describe("GET /api/drivers", () => {
     expect(res.status).toBe(500);
   });
 
-  it("withholds dl_number from the driver role but keeps phone (used by the diesel picker)", async () => {
-    requireUserAuth.mockResolvedValue(DRIVER_USER);
-    mockSupabaseAdmin({
-      drivers: [
-        {
-          data: [{ id: 1, name: "Ravi", phone: "9876543210", dl_number: "KA0120230001234" }],
-          error: null,
-          count: 1,
-        },
-      ],
-    });
-    const { GET } = await importRoute();
-
-    const res = await GET(new NextRequest("http://localhost/api/drivers"));
-    const body = await res.json();
-
-    expect(body.data.data[0].phone).toBe("9876543210");
-    expect(body.data.data[0].dl_number).toBeNull();
-  });
-
   it("keeps dl_number for admin, staff and superadmin", async () => {
     requireUserAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
@@ -98,6 +116,7 @@ describe("GET /api/drivers", () => {
           count: 1,
         },
       ],
+      driver_logins: [{ data: [], error: null }],
     });
     const { GET } = await importRoute();
 
@@ -421,6 +440,7 @@ describe("PUT /api/drivers", () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({
       drivers: [{ data: { id: 1, name: "Ravi", is_active: false }, error: null }],
+      driver_logins: [{ data: null, error: null }],
     });
     const { PUT } = await importRoute();
 
@@ -429,6 +449,55 @@ describe("PUT /api/drivers", () => {
     );
 
     expect(res.status).toBe(200);
+  });
+
+  describe("a driver with an app login", () => {
+    const getUserById = vi.fn();
+    const updateUserById = vi.fn();
+    const put = async (is_active: boolean) => {
+      requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+      const supa = mockSupabaseAdmin(
+        { drivers: [{ data: { id: 1, name: "Ravi", is_active }, error: null }], driver_logins: [{ data: { user_id: "u7" }, error: null }] },
+        { revoke_user_sessions: { data: null, error: null } },
+      );
+      Object.assign(supa, { auth: { admin: { getUserById, updateUserById } } });
+      const { PUT } = await importRoute();
+      const res = await PUT(jsonRequest("http://localhost/api/drivers", "PUT", { id: 1, is_active }));
+      return { supa, status: res.status, body: await res.json() };
+    };
+    const user = (over = {}) => getUserById.mockResolvedValue({ data: { user: { id: "u7", app_metadata: { role: "driver" }, ...over } }, error: null });
+
+    beforeEach(() => {
+      getUserById.mockReset();
+      updateUserById.mockReset().mockResolvedValue({ error: null });
+    });
+
+    it("loses it, and is signed out, when marked not active", async () => {
+      user();
+      const { supa, status } = await put(false);
+      expect(status).toBe(200);
+      expect(updateUserById).toHaveBeenCalledWith("u7", { ban_duration: "876600h", app_metadata: { turned_off: true } });
+      expect(supa.rpcCallCount("revoke_user_sessions")).toBe(1);
+    });
+
+    it("stays active when the login can't be turned off", async () => {
+      user();
+      updateUserById.mockResolvedValue({ error: new Error("down") });
+      const { supa, status } = await put(false);
+      expect(status).toBe(502);
+      expect(supa.callCount("drivers")).toBe(0);
+    });
+
+    it("gets it back when active again, unless a super admin blocked it", async () => {
+      user({ banned_until: "2999-01-01T00:00:00Z", app_metadata: { role: "driver", turned_off: true } });
+      expect((await put(true)).body.message).toBe("Driver updated");
+      expect(updateUserById).toHaveBeenCalledWith("u7", { ban_duration: "none", app_metadata: { turned_off: false } });
+
+      updateUserById.mockClear();
+      user({ banned_until: "2999-01-01T00:00:00Z" });
+      expect((await put(true)).body.message).toMatch(/still off/);
+      expect(updateUserById).not.toHaveBeenCalled();
+    });
   });
 
   it("400s when photo_url isn't http(s) on update", async () => {
@@ -525,6 +594,7 @@ describe("DELETE /api/drivers", () => {
     "driver_shift_counts",
     "driver_pay_types",
     "driver_trip_counts",
+    "driver_logins",
   ];
   const zeroCountFor = (except?: string): Record<string, { count: number | null; error: unknown }[]> =>
     Object.fromEntries(
@@ -602,14 +672,14 @@ describe("DELETE /api/drivers", () => {
 
   it("deletes the driver and logs the audit entry when nothing blocks it", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
-    mockSupabaseAdmin({ ...zeroCountFor(), drivers: [{ error: null }] });
+    mockSupabaseAdmin({ ...zeroCountFor(), drivers: [{ data: [{ name: "Ravi" }], error: null }] });
     const { DELETE } = await importRoute();
 
     const res = await DELETE(new NextRequest("http://localhost/api/drivers?id=1"));
 
     expect(res.status).toBe(200);
     expect(logActivity).toHaveBeenCalledWith(
-      expect.objectContaining({ action: "DELETE_DRIVER", recordId: 1 }),
+      expect.objectContaining({ action: "DELETE_DRIVER", recordId: 1, details: { deleted: true, name: "Ravi" } }),
     );
   });
 

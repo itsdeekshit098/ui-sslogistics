@@ -31,6 +31,8 @@ import {
 } from "@/components/loansPage/loansPage.types";
 import { formatCurrency } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { FundingFormDesktop } from "./fundingFormDesktop";
 import type { FundingDirection, FundingModalProps } from "./fundingModal.types";
 import { StyledAlert, StyledAlert2, StyledFormField, StyledFormGrid, Text2, StyledModalContent } from "./fundingModal.styled";
 
@@ -441,20 +443,15 @@ const FundingForm: React.FC<{
   );
 };
 
-const FundingModal: React.FC<FundingModalProps> = ({
-  isOpen,
-  direction = "BORROWED",
-  onClose,
-  onSuccess,
-}) => (
-  <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
-    <StyledModalContent>
-      {isOpen && (
-        <FundingForm direction={direction} onClose={onClose} onSuccess={onSuccess} />
-      )}
-    </StyledModalContent>
-  </Modal>
-);
+function FundingModal({ isOpen, direction = "BORROWED", onClose, onSuccess }: FundingModalProps) {
+  const isMobile = useIsMobile();
+  if (!isMobile) return isOpen ? <FundingFormDesktop direction={direction} onClose={onClose} onSuccess={onSuccess} /> : null;
+  return (
+    <Modal open={isOpen} onOpenChange={(open) => !open && onClose()}>
+      <StyledModalContent>{isOpen && <FundingForm direction={direction} onClose={onClose} onSuccess={onSuccess} />}</StyledModalContent>
+    </Modal>
+  );
+}
 
 export { FundingModal };
 export default FundingModal;

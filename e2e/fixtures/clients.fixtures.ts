@@ -6,6 +6,7 @@ import type {
   ClientDeployment,
   LedgerEntry,
 } from "@/components/clientsPage/clientsPage.types";
+import { deleteBlock } from "@/app/api/clients/clientDelete.utils";
 import { successfulJson } from "./mockEnvelope";
 
 export const CLIENT_ID = 501;
@@ -359,6 +360,17 @@ export async function installClientsMocks(page: Page): Promise<MockApi> {
       });
     }
 
+    if (path === "/api/clients" && method === "PUT") {
+      const values = body as Partial<Client> & { id: number };
+      const client = store.clients.get(values.id);
+      if (client) Object.assign(client, values);
+      return route.fulfill({
+        status: client ? 200 : 404,
+        contentType: "application/json",
+        body: JSON.stringify(client ? successfulJson({ client }) : { success: false, error: "Client not found" }),
+      });
+    }
+
     if (path === "/api/clients" && method === "DELETE") {
       const id = Number(url.searchParams.get("id"));
       const result = store.deleteClient(id);
@@ -405,6 +417,7 @@ export async function installClientsMocks(page: Page): Promise<MockApi> {
             contacts,
             deployments,
             fleet_mix: fleetMix,
+            delete_block: deleteBlock({ entries: (store.entries.get(client.id) ?? []).length, contacts: contacts.length, vehicles: deployments.length }),
           }),
         ),
       });

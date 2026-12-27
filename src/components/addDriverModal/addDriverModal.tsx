@@ -4,7 +4,16 @@ import { driversList } from "@/store/lists";
 import { phoneDigits } from "@/lib/phone";
 import { useAppDispatch } from "@/store/hooks";
 import { useOptionalToast } from "@ui/components/toast";
-import { FormField } from "@ui/components/formField";
+import { FormField, WideSlot } from "@ui/components/formField";
+import { Alert } from "@ui/components/alert";
+import { Avatar } from "@ui/components/avatar";
+import { Button } from "@ui/components/button";
+import { Paragraph } from "@ui/components/text";
+import { useIsMobile } from "@ui/hooks/useIsMobile";
+import { FormNotice } from "@ui/patterns/formNotice";
+import { RecordBox } from "@ui/patterns/recordParts";
+import { FieldStack } from "@/components/desktopParts";
+import { spacedPhone } from "@/components/driversPage/driverPhoneRow.utils";
 import { SaveIcon } from "@ui/icons";
 import React, { useState } from "react";
 import { callApi } from "@/lib/callApi";
@@ -21,6 +30,7 @@ interface SimilarDriver {
   name: string;
   place: string | null;
   phone: string | null;
+  dl_number?: string | null;
   is_active: boolean;
 }
 
@@ -28,7 +38,9 @@ const AddDriverForm: React.FC<{
   onClose: () => void;
   onSuccess: AddDriverModalProps["onSuccess"];
   driverToEdit?: AddDriverModalProps["driverToEdit"];
-}> = ({ onClose, onSuccess, driverToEdit }) => {
+  onOpenExisting?: AddDriverModalProps["onOpenExisting"];
+}> = ({ onClose, onSuccess, driverToEdit, onOpenExisting }) => {
+  const isMobile = useIsMobile();
   const { toast } = useOptionalToast();
   const dispatch = useAppDispatch();
   const isEdit = !!driverToEdit;
@@ -63,11 +75,11 @@ const AddDriverForm: React.FC<{
     const errors: Record<string, string> = {};
 
     if (!formData.name.trim()) {
-      errors.name = "Name is required";
+      errors.name = isMobile ? "Name is required" : "Enter the name";
     }
 
     if (formData.phone.trim() && !PHONE_REGEX.test(formData.phone.trim())) {
-      errors.phone = "Invalid Indian mobile number (10 digits)";
+      errors.phone = isMobile ? "Invalid Indian mobile number (10 digits)" : "Enter a 10-digit mobile number";
     }
 
     if (Object.keys(errors).length > 0) {
@@ -112,22 +124,69 @@ const AddDriverForm: React.FC<{
     }
   };
 
+  // From 768px the question takes the form's place; Go back brings the form back as it was typed.
+  if (!isMobile && similar && similar.length > 0) {
+    const one = similar.length === 1 ? similar[0] : null;
+    return (
+      <>
+        <ModalHeader>
+          <ModalTitle>{one ? "Is this the same person?" : "Is it one of these people?"}</ModalTitle>
+          <ModalDescription>You typed a name close to {one ? "one" : "ones"} you already have</ModalDescription>
+        </ModalHeader>
+        <ModalBody>
+          <FieldStack>
+            {similar.map((row) => (
+              <RecordBox
+                key={row.id}
+                icon={<Avatar name={row.name} />}
+                title={row.name}
+                sub={[row.place, spacedPhone(row.phone), row.dl_number && `licence ${row.dl_number}`, row.is_active ? null : "not active"].filter(Boolean).join(" · ")}
+                action={
+                  onOpenExisting && (
+                    <Button
+                      variant={one ? "default" : "outline"}
+                      disabled={loading}
+                      onClick={() => {
+                        onClose();
+                        onOpenExisting(row);
+                      }}
+                    >
+                      Yes, open them
+                    </Button>
+                  )
+                }
+              />
+            ))}
+            <Paragraph>If it is the same person, {onOpenExisting ? "open them" : "go back and choose them from the list"} instead. Two entries would split their attendance and pay.</Paragraph>
+            {submitError && <Alert tone="danger">{submitError}</Alert>}
+          </FieldStack>
+        </ModalBody>
+        <ModalFooter
+          secondaryAction={{ label: "Go back", closes: false, onClick: () => setSimilar(null) }}
+          primaryAction={{ label: loading ? "Saving…" : "No, add a new driver", variant: "outline", onClick: () => handleSubmit(true), loading }}
+        />
+      </>
+    );
+  }
+
   return (
     <>
       <ModalHeader>
-        <ModalTitle>{isEdit ? "Edit Driver" : "Add New Driver"}</ModalTitle>
-        <ModalDescription>
-          {isEdit ? "Update driver details." : "Create a new driver profile."}
-        </ModalDescription>
+        <ModalTitle>{isMobile ? (isEdit ? "Edit Driver" : "Add New Driver") : isEdit ? `Edit ${driverToEdit?.name}` : "Add a driver"}</ModalTitle>
+        {isMobile ? (
+          <ModalDescription>{isEdit ? "Update driver details." : "Create a new driver profile."}</ModalDescription>
+        ) : (
+          !isEdit && <ModalDescription>Only the name is needed. The rest can wait.</ModalDescription>
+        )}
       </ModalHeader>
 
       <ModalBody>
         <Stack2>
         {/* Name */}
-        <FormField label="Name" required htmlFor="name" error={fieldErrors.name}>
+        <FormField wideAt={1} wideSpan={6} label="Name" required htmlFor="name" error={fieldErrors.name}>
           {(control) => (
             <Input {...control} disabled={loading}
-              placeholder="Driver name"
+              placeholder={isMobile ? "Driver name" : "Full name"}
               value={formData.name}
               onChange={handleChange}
             />
@@ -135,14 +194,14 @@ const AddDriverForm: React.FC<{
         </FormField>
 
         {/* Phone */}
-        <FormField label="Phone Number" htmlFor="phone" error={fieldErrors.phone}>
+        <FormField wideAt={2} wideSpan={3} wideLabel="Phone" label="Phone Number" htmlFor="phone" error={fieldErrors.phone}>
           {(control) => (
             <Input {...control} disabled={loading}
               type="tel"
               inputMode="numeric"
               maxLength={10}
               autoComplete="tel"
-              placeholder="10-digit mobile number"
+              placeholder={isMobile ? "10-digit mobile number" : "10-digit mobile"}
               value={formData.phone}
               onChange={handleChange}
             />
@@ -150,7 +209,7 @@ const AddDriverForm: React.FC<{
         </FormField>
 
         {/* Place */}
-        <FormField label="Place / Address" htmlFor="place">
+        <FormField wideAt={3} wideSpan={3} wideLabel="Place" label="Place / Address" htmlFor="place">
           {(control) => (
             <Input {...control} disabled={loading}
               placeholder="City or area"
@@ -161,10 +220,10 @@ const AddDriverForm: React.FC<{
         </FormField>
 
         {/* DL Number */}
-        <FormField label="DL Number" htmlFor="dl_number">
+        <FormField wideAt={4} wideSpan={6} wideLabel="Licence number" label="DL Number" htmlFor="dl_number">
           {(control) => (
             <Input {...control} disabled={loading}
-              placeholder="Driving licence number"
+              placeholder={isMobile ? "Driving licence number" : "TS0920110045678"}
               value={formData.dl_number}
               onChange={handleChange}
             />
@@ -172,23 +231,33 @@ const AddDriverForm: React.FC<{
         </FormField>
 
         {/* Photo URL */}
-        <FormField label="Photo URL" htmlFor="photo_url">
+        <FormField wideAt={5} wideSpan={6} wideLabel="Photo link" optional label="Photo URL" htmlFor="photo_url">
           {(control) => (
             <Input {...control} disabled={loading}
-              placeholder="Paste a photo link"
+              placeholder={isMobile ? "Paste a photo link" : "https://"}
               value={formData.photo_url}
               onChange={handleChange}
             />
           )}
         </FormField>
 
-        {submitError && (
+        {!isMobile && (
+          <WideSlot at={6}>
+            {!isEdit && <Alert tone="info">After saving, set their salary, so their pay is worked out from the first day.</Alert>}
+          </WideSlot>
+        )}
+        {!isMobile && (
+          <WideSlot at={7}>
+            <FormNotice problems={Object.values(fieldErrors).filter(Boolean).length} error={submitError} onRetry={() => void handleSubmit()} retrying={loading} />
+          </WideSlot>
+        )}
+        {isMobile && submitError && (
           <StyledError tone="danger" scrollIntoView>
             {submitError}
           </StyledError>
         )}
 
-        {similar && similar.length > 0 && (
+        {isMobile && similar && similar.length > 0 && (
           <Box2
             role="alert"
           >
@@ -223,7 +292,7 @@ const AddDriverForm: React.FC<{
 
       <ModalFooter
         secondaryAction={{ label: "Cancel" }}
-        primaryAction={{ label: similar !== null ? "Add anyway" : isEdit ? "Update Driver" : "Save Driver", onClick: () => handleSubmit(similar !== null), icon: <SaveIcon size={16} />, loading: loading }}
+        primaryAction={{ label: isMobile ? (similar !== null ? "Add anyway" : isEdit ? "Update Driver" : "Save Driver") : loading ? "Saving…" : isEdit ? "Save changes" : "Save driver", onClick: () => handleSubmit(similar !== null), icon: <SaveIcon size={16} />, loading: loading }}
       />
     </>
   );
@@ -246,6 +315,7 @@ const AddDriverModal: React.FC<AddDriverModalProps> = (props) => {
             onClose={onClose}
             onSuccess={onSuccess}
             driverToEdit={driverToEdit}
+            onOpenExisting={props.onOpenExisting}
           />
         )}
       </StyledModalContent>

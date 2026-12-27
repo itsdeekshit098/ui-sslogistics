@@ -1,6 +1,5 @@
 "use client";
 
-import { ButtonBase } from "@ui/components/buttonBase";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { Button } from "@ui/components/button";
@@ -187,23 +186,6 @@ export const StyledBadge = styled(Badge)<{ $recordExpectedKml?: boolean; $record
   `}
 `;
 
-export const StyledBadge2 = styled(Badge)`
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  color: var(--muted-foreground);
-  @media (width < 48rem) {
-    font-size: 0.6875rem;
-  }
-`;
-
-export const StyledBadge3 = styled(Badge)`
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  @media (width < 48rem) {
-    font-size: 0.6875rem;
-  }
-`;
-
 export const Box5 = styled(Box)`
   font-size: 0.75rem;
   line-height: var(--tw-leading, calc(1 / 0.75));
@@ -253,12 +235,6 @@ export const Box7 = styled(Box)`
   color: var(--muted-foreground);
 `;
 
-export const Text4 = styled(Text)`
-  --tw-font-weight: 500;
-  font-weight: 500;
-  color: var(--foreground);
-`;
-
 export const Box8 = styled(Box)`
   :where(& > :not(:last-child)) {
     --tw-space-y-reverse: 0;
@@ -280,39 +256,9 @@ export const Box8 = styled(Box)`
   padding-block: 0.5rem;
 `;
 
-export const Row4 = styled(Box)`
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  --tw-font-weight: 600;
-  font-weight: 600;
-  color: var(--warning);
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
-`;
-
 export const StyledAlertTriangleIcon = styled(AlertTriangleIcon)`
   flex-shrink: 0;
   color: var(--warning);
-`;
-
-export const Row5 = styled(Box)`
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.5rem;
-  padding-top: 0.25rem;
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
 `;
 
 export const StyledButton2 = styled(Button)`
@@ -320,13 +266,6 @@ export const StyledButton2 = styled(Button)`
   padding-inline: 0.5rem;
   font-size: 0.75rem;
   line-height: var(--tw-leading, calc(1 / 0.75));
-`;
-
-export const Box9 = styled(Box)`
-  display: none;
-  @media (width >= 64rem) {
-    display: block;
-  }
 `;
 
 export const Stack2 = styled(Box)`
@@ -338,10 +277,6 @@ export const Stack2 = styled(Box)`
   [data-ui="card-cell"] &:has(> svg) > :not(svg) {
     min-width: 0;
   }
-`;
-
-export const Text5 = styled(Text)`
-  white-space: nowrap;
 `;
 
 export const Text6 = styled(Text)`
@@ -361,133 +296,7 @@ export const Text7 = styled(Text)<{ $rowKml?: boolean; $rowExpectedKml?: boolean
   `}
 `;
 
-export const Text8 = styled(Text)<{ $rowDevPct?: boolean; $rowDevPct2?: boolean }>`
-  ${(p) => (p.$rowDevPct) && css`
-    --tw-font-weight: 500;
-    font-weight: 500;
-  `}
-  ${(p) => (p.$rowDevPct && p.$rowDevPct2) && css`
-    color: var(--destructive);
-  `}
-  ${(p) => (p.$rowDevPct && !p.$rowDevPct2) && css`
-    color: var(--success);
-  `}
-`;
-
-export const StyledBadge4 = styled(Badge)`
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  white-space: nowrap;
-  @media (width < 48rem) {
-    font-size: 0.6875rem;
-  }
-`;
-
-export const Box10 = styled(Box)`
-  max-width: 20rem;
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(0.25rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));
-  }
-  padding-block: 0.25rem;
-  [data-ui="card-cell"] & {
-    max-width: none !important;
-    overflow: visible !important;
-    text-overflow: clip !important;
-  }
-`;
-
-export const Row6 = styled(Box)`
-  display: flex;
-  align-items: flex-start;
-  gap: 0.5rem;
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  color: var(--background);
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
-`;
-
-export const StyledAlertTriangleIcon2 = styled(AlertTriangleIcon)`
-  margin-top: 0.125rem;
-  flex-shrink: 0;
-`;
-
-export const Row7 = styled(Box)`
-  display: flex;
-  cursor: pointer;
-  align-items: center;
-  gap: 0.25rem;
-  [data-ui="card-cell"] &:not(:has(> svg)) {
-    flex-wrap: wrap;
-  }
-  [data-ui="card-cell"] &:has(> svg) > :not(svg) {
-    min-width: 0;
-  }
-`;
-
-export const StyledAlertTriangleIcon3 = styled(AlertTriangleIcon)`
-  color: var(--warning-subtle-foreground);
-`;
-
-export const Text9 = styled(Text)`
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  --tw-font-weight: 500;
-  font-weight: 500;
-  white-space: nowrap;
-  color: var(--warning-subtle-foreground);
-`;
-
-export const Box11 = styled(Box)`
-  border-top-style: var(--tw-border-style);
-  border-top-width: 1px;
-  border-color: var(--border);
-  padding-top: 0.5rem;
-`;
-
-export const Box12 = styled(Box)`
-  width: 100%;
-  :where(& > :not(:last-child)) {
-    --tw-space-y-reverse: 0;
-    margin-block-start: calc(0.25rem * var(--tw-space-y-reverse));
-    margin-block-end: calc(0.25rem * calc(1 - var(--tw-space-y-reverse)));
-  }
-  border-radius: var(--radius);
-  background-color: var(--muted);
-  @supports (color: color-mix(in lab, red, red)) {
-    background-color: color-mix(in oklab, var(--muted) 50%, transparent);
-  }
-  padding: 0.75rem;
-  text-align: left;
-  font-size: 0.875rem;
-  line-height: var(--tw-leading, calc(1.25 / 0.875));
-`;
-
 /** A vehicle number that narrows the list to that vehicle. */
-export const VehicleLink = styled(ButtonBase)`
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--primary);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  &:hover {
-    @media (hover: hover) {
-      text-decoration: underline;
-    }
-  }
-  &:focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
-    border-radius: 0.25rem;
-  }
-`;
-
 /** Phone: the day groups of fills, straight on the page (no panel around them). */
 export const PhoneList = styled(Box)`
   display: flex;

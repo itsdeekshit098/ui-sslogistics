@@ -20,7 +20,7 @@ describe("SalaryPhoneSummary", () => {
         monthly_salary: 30000,
         attendance_cut: 2000,
         advances: 1000,
-        deductions: 500,
+        deductions: 500, owed_from_last_month: 0,
         net_pay: 32500,
         drivers_without_salary: 0,
       },

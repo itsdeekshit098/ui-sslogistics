@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
+import { AuthUnavailableError, isAuthOutage } from "@/lib/authOutage";
 import { apiSuccess, apiError, handleApiError } from "@/lib/apiResponse";
 
 /**
@@ -16,6 +17,9 @@ export async function GET() {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser();
+
+    // Couldn't check is not signed out: the client keeps the person signed in on a 503.
+    if (isAuthOutage(userError)) throw new AuthUnavailableError();
 
     if (userError || !user) {
       return apiError("Not authenticated", 401, "SESSION_INVALID");

@@ -8,10 +8,23 @@ export interface FormControlProps {
   "aria-required"?: true;
 }
 
+/** A third, half, two thirds or all of a form's width. */
+export type WideSpan = 2 | 3 | 4 | 6;
+
 export interface FormFieldProps extends Omit<HTMLAttributes<HTMLDivElement>, "children"> {
   label: ReactNode;
+  /** The label from 768px, where the desktop design words it differently. */
+  wideLabel?: ReactNode;
+  /** The message from 768px when the error only says the field is empty ("… is required"). */
+  wideRequired?: string;
+  /** From 768px, its place in a `wideForm` grid… */
+  wideAt?: number;
+  /** …and how many of the grid's six columns it takes. Default 2. */
+  wideSpan?: WideSpan;
   /** Marks the field required: an asterisk on the label and `aria-required` on the control. */
   required?: boolean;
+  /** From 768px, says "(optional)" after the label. A phone marks only what is required. */
+  optional?: boolean;
   /** Helper text under the control. */
   hint?: ReactNode;
   /** Error text under the control; also marks the control invalid. */

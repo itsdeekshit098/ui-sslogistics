@@ -1,7 +1,7 @@
 import styled, { css } from "styled-components";
-import { color, phone, phoneType } from "../../tokens/tokens";
+import { color, desktopType, phone, phoneType } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
-import { phoneText } from "../../styles/mixins";
+import { desktopText, phoneText } from "../../styles/mixins";
 
 /*
  * Desktop: nothing of its own (`display: contents`), so a form keeps its
@@ -63,5 +63,16 @@ export const Description = styled.p`
     margin: 0;
     ${phoneText(phoneType.secondary)}
     color: ${color.mutedForeground};
+  }
+`;
+
+export const WideTitle = styled.h3`
+  @layer ui {
+    margin: 0;
+    ${desktopText(desktopType.strong)}
+    color: ${color.mutedForeground};
+    ${media.phone} {
+      display: none;
+    }
   }
 `;

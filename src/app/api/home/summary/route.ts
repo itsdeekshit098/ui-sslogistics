@@ -6,7 +6,9 @@ import { getStatusDates } from "@/utils/expiryStatus";
 import { buildLoanSummary } from "@/services/loanSummary";
 import { loadDay } from "../../driver-attendance/driver-attendance.data";
 import type { HomeSummary, HomeUpcomingTrip } from "./home-summary.types";
-import { attendanceCounts, monthBounds, sumLitres, vehicleCounts } from "./home-summary.utils";
+import { attendanceCounts, monthBounds, sumLitres, vehicleCounts, type VehicleDocs } from "./home-summary.utils";
+import { DATED_PAPERS, type PaperInfo } from "@/lib/datedPapers";
+import { FIRST_DATED_PAPERS, isMissingPaperDates } from "../../vehicles/paper-dates.utils";
 
 // Home's figures in one call, for the web phone Home and the Flutter app.
 // Every number is worked out here from the same tables and views the module
@@ -27,6 +29,31 @@ interface UpcomingRow {
   drivers: { name: string | null } | null;
 }
 
+const TRIP_COLUMNS = "id, customer_name, from_location, to_location, start_date, end_date, vehicles (vehicle_number), drivers (name)";
+
+function toTrip(row: UpcomingRow): HomeUpcomingTrip {
+  return {
+    id: row.id,
+    customer_name: row.customer_name,
+    from_location: row.from_location,
+    to_location: row.to_location,
+    start_date: row.start_date,
+    end_date: row.end_date,
+    vehicle_number: row.vehicles?.vehicle_number ?? null,
+    driver_name: row.drivers?.name ?? null,
+  };
+}
+
+/** Every vehicle's status and paper end dates; before sql/56 is applied, the two older papers only. */
+async function loadVehiclePapers() {
+  const read = async (papers: readonly PaperInfo[]) => {
+    const { data, error } = await supabaseAdmin.from("vehicles").select(["status", ...papers.map((p) => p.end)].join(", "));
+    return { data: data as unknown as VehicleDocs[] | null, error };
+  };
+  const all = await read(DATED_PAPERS);
+  return isMissingPaperDates(all.error) ? read(FIRST_DATED_PAPERS) : all;
+}
+
 export async function GET() {
   try {
     const user = await requireUserAuth();
@@ -36,7 +63,7 @@ export async function GET() {
     const month = monthBounds(today);
 
     const [diesel, onRoad, toClose, noDriver, vehicles, upcoming] = await Promise.all([
-      supabaseAdmin.from("diesel_records").select("fuel_litres").gte("fill_date", month.from).lte("fill_date", month.to),
+      supabaseAdmin.from("diesel_records").select("fuel_litres").gte("fill_date", month.from).lt("fill_date", month.before),
       operations
         ? supabaseAdmin
               .from("trip_bookings")
@@ -56,16 +83,19 @@ export async function GET() {
       operations
         ? supabaseAdmin
               .from("trip_bookings")
-              .select("id", { count: "exact", head: true })
+              .select(TRIP_COLUMNS, { count: "exact" })
               .eq("status", "confirmed")
               .gte("start_date", today)
               .is("driver_id", null)
+              .order("start_date", { ascending: true })
+              .order("id", { ascending: true })
+              .limit(1)
         : null,
-      operations ? supabaseAdmin.from("vehicles").select("status, insurance_end_date, fc_end_date") : null,
+      operations ? loadVehiclePapers() : null,
       operations
         ? supabaseAdmin
             .from("trip_bookings")
-            .select("id, customer_name, from_location, to_location, start_date, end_date, vehicles (vehicle_number), drivers (name)")
+            .select(TRIP_COLUMNS)
             .eq("status", "confirmed")
             .gte("start_date", today)
             .order("start_date", { ascending: true })
@@ -117,20 +147,8 @@ export async function GET() {
             emis_due_this_month: loans.dueThisMonth,
           }
         : null,
-      coming_up: upcoming
-        ? ((upcoming.data ?? []) as unknown as UpcomingRow[]).map(
-            (row): HomeUpcomingTrip => ({
-              id: row.id,
-              customer_name: row.customer_name,
-              from_location: row.from_location,
-              to_location: row.to_location,
-              start_date: row.start_date,
-              end_date: row.end_date,
-              vehicle_number: row.vehicles?.vehicle_number ?? null,
-              driver_name: row.drivers?.name ?? null,
-            }),
-          )
-        : null,
+      coming_up: upcoming ? ((upcoming.data ?? []) as unknown as UpcomingRow[]).map(toTrip) : null,
+      next_without_driver: ((noDriver?.data ?? []) as unknown as UpcomingRow[]).map(toTrip)[0] ?? null,
     };
 
     return apiSuccess(summary);

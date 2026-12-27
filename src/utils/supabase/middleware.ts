@@ -1,8 +1,11 @@
 import { createServerClient } from "@supabase/ssr";
+import type { User } from "@supabase/supabase-js";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { canRoleAccessPage, isAdmin, isValidRole } from "@/lib/routePermissions";
+import { AUTH_UNAVAILABLE, AUTH_UNAVAILABLE_MESSAGE, AuthUnavailableError } from "@/lib/authOutage";
 import { getMaintenanceStatus } from "@/lib/systemSettings";
+import { safeReturnPath } from "@/lib/returnPath";
 import { getCachedUser } from "@/utils/supabase/userCache";
 
 // Routes that must stay reachable even while maintenance mode is on, so
@@ -27,6 +30,9 @@ const MAINTENANCE_EXEMPT_PATHS = new Set([
   // The home-screen app's manifest (app/manifest.ts); the phone fetches it
   // in the background and a redirect to /maintenance would break the icon.
   "/manifest.webmanifest",
+  // The background file that shows push notifications (public/sw.js); the
+  // browser re-checks it by itself, and a redirect would break the update.
+  "/sw.js",
 ]);
 
 // API routes reachable without a session at all (no auth gate below).
@@ -40,6 +46,16 @@ const PUBLIC_API_PATHS = new Set([
   "/api/system/maintenance-stream",
   // Which build is deployed: version, commit, branch, build time. Nothing secret.
   "/api/system/build",
+]);
+
+/** Where someone still on the first password an admin gave them chooses their own. */
+const CHANGE_PASSWORD_PATH = "/change-password";
+
+/** All that a first password opens, besides that page. */
+const FIRST_PASSWORD_API_PATHS = new Set([
+  "/api/auth/change-password",
+  "/api/auth/session",
+  "/api/auth/signout",
 ]);
 
 export async function updateSession(request: NextRequest) {
@@ -76,12 +92,28 @@ export async function updateSession(request: NextRequest) {
   });
 
   // Automatically refresh the session
-  const user = await getCachedUser(request, supabase);
+  let user: User | null = null;
+  let authUnavailable = false;
+  try {
+    user = await getCachedUser(request, supabase);
+  } catch (err) {
+    if (!(err instanceof AuthUnavailableError)) throw err;
+    authUnavailable = true;
+  }
 
   // If hitting a protected route
   const isApiRoute = request.nextUrl.pathname.startsWith("/api");
   const isAdminRoute = request.nextUrl.pathname.startsWith("/admin");
   const isPublicAuthRoute = PUBLIC_API_PATHS.has(request.nextUrl.pathname);
+
+  // Supabase couldn't say who this is. Refuse the call, but not as
+  // SESSION_INVALID, which would sign a signed-in person out of both clients.
+  if (authUnavailable && isApiRoute && !isPublicAuthRoute) {
+    return NextResponse.json(
+      { success: false, error: AUTH_UNAVAILABLE_MESSAGE, code: AUTH_UNAVAILABLE },
+      { status: 503 },
+    );
+  }
 
   // ── Maintenance mode ──────────────────────────────────────
   // Blocks everyone except admins the moment it's turned on. This runs
@@ -125,9 +157,12 @@ export async function updateSession(request: NextRequest) {
       const url = request.nextUrl.clone();
       url.pathname = "/login";
       url.search = "";
-      if (request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"))) {
+      if (!authUnavailable && request.cookies.getAll().some((c) => c.name.startsWith("sb-") && c.name.includes("auth-token"))) {
         url.searchParams.set("reason", "session_expired");
       }
+      // Signing in then comes back to this page (Home needs no reminder).
+      const next = safeReturnPath(request.nextUrl.pathname + request.nextUrl.search);
+      if (next) url.searchParams.set("next", next);
       return NextResponse.redirect(url);
     }
 
@@ -148,15 +183,48 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
+    // ── First password ──
+    // Someone else knows it (the admin who read it out), so it opens nothing
+    // until the person has chosen their own.
+    if (user.app_metadata?.must_change_password === true && !FIRST_PASSWORD_API_PATHS.has(request.nextUrl.pathname)) {
+      if (isApiRoute) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: "Choose your own password on the website first.",
+            code: "PASSWORD_CHANGE_REQUIRED",
+          },
+          { status: 403 },
+        );
+      }
+      const url = request.nextUrl.clone();
+      url.pathname = CHANGE_PASSWORD_PATH;
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+
     // ── Page-level RBAC for /admin/* routes ──────────────────
     // Even though the user has a valid role, they may not be
-    // allowed to view this specific page. Redirect to dashboard.
+    // allowed to view this specific page. Redirect to Home, naming the
+    // page so desktop can say why (AccessGate).
     if (
       isAdminRoute &&
       !canRoleAccessPage(request.nextUrl.pathname, role)
     ) {
       const url = request.nextUrl.clone();
       url.pathname = "/admin";
+      url.search = "";
+      url.searchParams.set("denied", request.nextUrl.pathname);
+      return NextResponse.redirect(url);
+    }
+  }
+
+  // Choosing a first password is for people who are signed in and still on one.
+  if (request.nextUrl.pathname === CHANGE_PASSWORD_PATH && !authUnavailable) {
+    if (user?.app_metadata?.must_change_password !== true) {
+      const url = request.nextUrl.clone();
+      url.pathname = user ? "/admin" : "/login";
+      url.search = "";
       return NextResponse.redirect(url);
     }
   }

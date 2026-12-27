@@ -1,6 +1,8 @@
 import styled, { css } from "styled-components";
 import {
   color,
+  desktop,
+  desktopType,
   fontSize,
   fontWeight,
   leading,
@@ -11,7 +13,7 @@ import {
   space,
   tracking,
 } from "../../tokens/tokens";
-import { onPhone, onSm, setLeading, text } from "../../styles/mixins";
+import { desktopText, onDesktop, onPhone, onSm, setLeading, text } from "../../styles/mixins";
 import { media } from "../../tokens/media";
 import type { StatCardTone } from "./statCard.types";
 
@@ -127,6 +129,15 @@ export const Root = styled.div<RootProps>`
     border-radius: ${radius.phoneCard};
     padding: ${space[3]};
   `)}
+
+  /* Desktop: a plain box: name, figure, one quiet line. Only a red figure shouts. */
+  ${onDesktop(css`
+    gap: ${space[0.5]};
+    border-color: ${color.border};
+    border-radius: ${desktop.radiusCard};
+    border-left: 1px solid ${color.border};
+    padding: ${space[4]} ${space[5]};
+  `)}
 `;
 
 export const Heading = styled.div`
@@ -181,6 +192,10 @@ export const Chip = styled.span<{ $tone: Tone; $background?: string; $color?: st
       width: 1rem;
     }
   `)}
+
+  ${onDesktop(css`
+    display: none;
+  `)}
 `;
 
 const clamp2 = css`
@@ -212,6 +227,13 @@ export const Title = styled.span`
     text-transform: none;
     letter-spacing: ${tracking.normal};
   `)}
+
+  ${onDesktop(css`
+    overflow: visible;
+    display: block;
+    --tw-leading: initial;
+    ${desktopText(desktopType.body)}
+  `)}
 `;
 
 export const Value = styled.span<{ $tone: Tone }>`
@@ -237,6 +259,10 @@ export const Value = styled.span<{ $tone: Tone }>`
     font-weight: ${fontWeight.semibold};
     letter-spacing: -0.0125rem;
   `)}
+
+  ${onDesktop(css`
+    ${desktopText(desktopType.stat)}
+  `)}
 `;
 
 export const Subtext = styled.span`
@@ -249,6 +275,10 @@ export const Subtext = styled.span`
     margin-top: calc(${space[1]} * -1);
     font-size: ${fontSize.xs};
     ${setLeading(leading.tight)}
+  `)}
+
+  ${onDesktop(css`
+    ${desktopText(desktopType.small)}
   `)}
 `;
 

@@ -1,13 +1,12 @@
 import styled, { css } from "styled-components";
 import { enterFrom } from "../../tokens/keyframes";
-import { color, fontSize, fontWeight, layer, phoneType, radius, shadow, space } from "../../tokens/tokens";
+import { color, desktop, desktopType, fontSize, fontWeight, layer, phoneType, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
-import { colorTransition, customScrollbar, onDesktop, playOnce } from "../../styles/mixins";
+import { colorTransition, customScrollbar, desktopText, onDesktop, playOnce } from "../../styles/mixins";
 import { sheetBackdropMotion, sheetPanelMotion } from "../../styles/sheetMotion";
 import { Button } from "../../components/button";
 
 const fadeIn = enterFrom({ opacity: 0 });
-const fromRight = enterFrom({ x: "100%" });
 
 /** Holds the backdrop and the drawer; marks them while they slide away on a phone. No box of its own. */
 export const Layer = styled.div`
@@ -28,31 +27,36 @@ export const Backdrop = styled.div`
       ${sheetBackdropMotion()}
     }
   }
+
+  /* Over the menu and its round button, like a Modal. */
+  ${onDesktop(css`
+    z-index: ${zIndex.modalOverlay};
+  `)}
 `;
 
 /**
- * A right-hand drawer on desktop, a bottom sheet on phones. Declared `locked`
+ * A pop-up in the middle of the page on desktop, a bottom sheet on phones. Declared `locked`
  * because these were inline styles, which a class could never override.
  */
 export const Panel = styled.div`
   @layer utilities {
     && {
       position: fixed;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      z-index: ${layer.sheet};
-      width: 100%;
-      max-width: 22rem;
+      inset: 0;
+      z-index: ${zIndex.modalOverlay};
+      width: calc(100% - 4rem);
+      max-width: 45rem;
+      height: fit-content;
+      max-height: calc(100dvh - 4rem);
+      margin: auto;
       display: flex;
       flex-direction: column;
       background-color: ${color.card};
-      border-left: 1px solid ${color.border};
-      border-top-left-radius: 1rem;
-      border-bottom-left-radius: 1rem;
+      border-radius: ${desktop.radiusCard};
       box-shadow: ${shadow.xl};
       overflow: hidden;
-      ${playOnce(fromRight)}
+      outline: none;
+      ${playOnce(fadeIn)}
 
       ${media.phone} {
         ${sheetPanelMotion(true)}
@@ -60,12 +64,14 @@ export const Panel = styled.div`
 
       /* Phones: a bottom sheet instead of a side drawer. */
       ${media.phone} {
+        z-index: ${layer.sheet};
         top: auto !important;
         left: 0 !important;
+        width: 100%;
+        height: auto;
+        margin: 0;
         max-width: 100% !important;
         max-height: 85dvh;
-        border-left: 0 !important;
-        border-top: 1px solid ${color.border};
         border-radius: ${radius.phoneSheet} ${radius.phoneSheet} 0 0 !important;
         padding-bottom: env(safe-area-inset-bottom);
         /* Like every other phone sheet: the page's grey, a drag handle, the
@@ -93,13 +99,11 @@ export const Header = styled.div`
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 1.25rem 1.5rem;
-      border-bottom: 1px solid ${color.border};
+      padding: ${space[4]} ${space[5]} ${space[3]} ${space[6]};
       /* On a phone the title strip is where the sheet is pulled down. */
       ${media.phone} {
         touch-action: none;
         padding: 0.75rem 1rem;
-        border-bottom: 0;
       }
     }
   }
@@ -115,6 +119,10 @@ export const Title = styled.span`
         font-size: ${phoneType.sheetTitle.size};
         line-height: ${phoneType.sheetTitle.leading};
         font-weight: ${phoneType.sheetTitle.weight};
+      }
+      ${media.desktop} {
+        ${desktopText(desktopType.dialog)}
+        letter-spacing: 0;
       }
     }
   }
@@ -140,15 +148,26 @@ export const CloseButton = styled.button`
   }
 
   ${onDesktop(css`
-    height: ${space[8]};
-    width: ${space[8]};
+    height: ${space[9]};
+    width: ${space[9]};
+    border-radius: ${desktop.radiusControl};
+    &:focus-visible {
+      outline: 2px solid ${color.ring};
+    }
   `)}
 
   /* The same 40px round white × as the other phone sheets. */
   ${media.phone} {
+    position: relative;
     border-radius: 50%;
     background-color: ${color.card};
     color: ${color.foreground};
+    /* 40px to look at, 44px to touch. */
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.125rem;
+    }
   }
 `;
 
@@ -162,6 +181,18 @@ export const Body = styled.div`
       flex-direction: column;
       gap: 1.25rem;
       ${customScrollbar}
+
+      /* Three fields to a row; a heading, or anything marked "wide", takes a row of its own. */
+      ${media.desktop} {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(12.5rem, 1fr));
+        align-items: start;
+        gap: ${space[4]};
+        padding: ${space[1]} ${space[6]} ${space[6]};
+        & > :is(h3, [data-wide]) {
+          grid-column: 1 / -1;
+        }
+      }
       ${media.phone} {
         flex: 0 1 auto;
         margin: 0 1rem;
@@ -184,18 +215,27 @@ export const Footer = styled.div`
         padding: 1rem;
         border-top: 0;
       }
+      ${media.desktop} {
+        justify-content: flex-end;
+        gap: ${space[2]};
+        padding: ${space[4]} ${space[6]};
+        background-color: ${desktop.foot};
+      }
     }
   }
 `;
 
 export const FooterButton = styled(Button)`
   @layer ui {
-    flex: 1;
-
-    &[data-ui="filter-drawer-clear"] {
-      display: none;
+    ${media.desktop} {
+      &[data-ui="filter-drawer-clear"] {
+        margin-right: auto;
+        color: ${color.mutedForeground};
+      }
     }
     ${media.phone} {
+      flex: 1;
+
       &[data-ui="filter-drawer-close"] {
         display: none;
       }

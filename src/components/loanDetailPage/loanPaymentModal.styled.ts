@@ -44,6 +44,10 @@ export const StyledAlert = styled(Alert)`
   margin-top: 1rem;
 `;
 
+export const NoticeAlert = styled(Alert)`
+  margin-bottom: 1rem;
+`;
+
 export const StyledModalContent = styled(ModalContent)`
   max-width: 28rem;
   padding: 0;

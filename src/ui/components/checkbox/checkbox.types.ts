@@ -40,6 +40,14 @@ export interface CheckboxGroupProps {
   hint?: ReactNode;
   error?: ReactNode;
   orientation?: "vertical" | "horizontal";
+  /**
+   * `boxes` draws each choice as an equal box in a two-column grid, the whole
+   * box clickable, with "Choose all that apply" beside the heading. Ticking
+   * one moves nothing.
+   */
+  variant?: "list" | "boxes";
+  /** The words beside a `boxes` heading. Pass null to leave them out. */
+  instruction?: ReactNode;
   size?: "sm" | "md" | "lg";
   disabled?: boolean;
   className?: string;

@@ -61,7 +61,7 @@ export const DatePicker = forwardRef<HTMLButtonElement, DatePickerProps>(functio
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-invalid={invalid || undefined}
+        aria-invalid={invalid || props["aria-invalid"] || undefined}
         $empty={!valid}
         $invalid={invalid}
         onClick={(event) => {

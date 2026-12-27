@@ -39,14 +39,16 @@ export function canEditDate(user: AuthUser, date: string, today: string): boolea
 }
 
 /** PostgREST caps a response at 1000 rows; a month of marks passes that at ~33 drivers. */
-async function fetchRows(from: string, to: string): Promise<AttendanceRow[]> {
+async function fetchRows(from: string, to: string, onlyDriver?: number): Promise<AttendanceRow[]> {
   const rows: AttendanceRow[] = [];
   for (let offset = 0; ; offset += PAGE) {
-    const { data, error } = await supabaseAdmin
+    let query = supabaseAdmin
       .from("driver_attendance")
       .select(ROW_COLUMNS)
       .gte("attendance_date", from)
-      .lte("attendance_date", to)
+      .lte("attendance_date", to);
+    if (onlyDriver !== undefined) query = query.eq("driver_id", onlyDriver);
+    const { data, error } = await query
       .order("id", { ascending: true })
       .range(offset, offset + PAGE - 1);
     if (error) throw error;
@@ -55,10 +57,10 @@ async function fetchRows(from: string, to: string): Promise<AttendanceRow[]> {
   }
 }
 
-async function fetchDrivers(): Promise<DriverRow[]> {
-  const { data, error } = await supabaseAdmin
-    .from("drivers")
-    .select("id, name, place, is_active")
+async function fetchDrivers(onlyDriver?: number): Promise<DriverRow[]> {
+  let query = supabaseAdmin.from("drivers").select("id, name, place, is_active");
+  if (onlyDriver !== undefined) query = query.eq("id", onlyDriver);
+  const { data, error } = await query
     .order("is_active", { ascending: false })
     .order("name", { ascending: true });
   if (error) throw error;
@@ -142,12 +144,13 @@ export async function fetchPayTypes(upto: string): Promise<Map<number, "MONTHLY"
   return byDriver;
 }
 
-export async function loadDay(user: AuthUser, date: string): Promise<AttendanceDay> {
+/** One day, for every driver, or for one (a driver reading their own). */
+export async function loadDay(user: AuthUser, date: string, onlyDriver?: number): Promise<AttendanceDay> {
   const today = todayInIndia();
   const previousDate = addDays(date, -1);
   const [drivers, rows, shiftCounts, payTypes] = await Promise.all([
-    fetchDrivers(),
-    fetchRows(previousDate, date),
+    fetchDrivers(onlyDriver),
+    fetchRows(previousDate, date, onlyDriver),
     fetchShiftCounts(date),
     fetchPayTypes(date),
   ]);
@@ -179,11 +182,12 @@ export async function loadDay(user: AuthUser, date: string): Promise<AttendanceD
   };
 }
 
-export async function loadMonth(month: string): Promise<AttendanceMonth> {
+/** One month, for every driver or for one. */
+export async function loadMonth(month: string, onlyDriver?: number): Promise<AttendanceMonth> {
   const { from, to } = monthRange(month);
   const [drivers, rows, shiftCounts, payTypes] = await Promise.all([
-    fetchDrivers(),
-    fetchRows(from, to),
+    fetchDrivers(onlyDriver),
+    fetchRows(from, to, onlyDriver),
     fetchShiftCounts(from),
     fetchPayTypes(from),
   ]);

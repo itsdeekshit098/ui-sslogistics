@@ -809,6 +809,20 @@ describe("DELETE /api/fundings", () => {
     expect(res.status).toBe(404);
   });
 
+  it("deletes nothing when the entry count fails", async () => {
+    requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({
+      fundings: [{ data: { id: 10, funder_id: 7 }, error: null }, { error: null }],
+      funding_entries: [{ count: null, error: { message: "timeout" } }],
+    });
+    const { DELETE } = await importRoute();
+
+    const res = await DELETE(new NextRequest("http://localhost/api/fundings?id=10"));
+
+    expect(res.status).toBe(500);
+    expect(supa.callCount("fundings")).toBe(1); // the lookup only, never the delete
+  });
+
   it("surfaces a 500 when the delete itself errors", async () => {
     requireStrictAdminAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin({

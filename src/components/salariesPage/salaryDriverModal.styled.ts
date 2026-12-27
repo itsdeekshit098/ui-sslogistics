@@ -353,26 +353,6 @@ export const Paragraph9 = styled(Paragraph)`
   color: var(--foreground);
 `;
 
-export const Paragraph10 = styled(Paragraph)<{ $gap?: boolean }>`
-  border-radius: var(--radius);
-  ${(p) => (!p.$gap) && css`
-    background-color: var(--muted);
-  `}
-  ${(p) => (p.$gap) && css`
-    background-color: var(--warning-subtle);
-  `}
-  padding-inline: 0.625rem;
-  padding-block: 0.5rem;
-  font-size: 0.75rem;
-  line-height: var(--tw-leading, calc(1 / 0.75));
-  ${(p) => (!p.$gap) && css`
-    color: var(--muted-foreground);
-  `}
-  ${(p) => (p.$gap) && css`
-    color: var(--warning-subtle-foreground);
-  `}
-`;
-
 export const Row8 = styled(Box)`
   display: flex;
   justify-content: flex-end;
@@ -425,6 +405,9 @@ export const Pressable = styled(ButtonBase)<{ $active?: boolean }>`
   `}
   padding-inline: 0.75rem;
   padding-block: 0.5rem;
+  @media (width < 48rem) {
+    min-height: var(--m-tap);
+  }
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));
   --tw-font-weight: 600;
@@ -602,12 +585,6 @@ export const Box9 = styled(Box)`
   font-size: 0.75rem;
   line-height: var(--tw-leading, calc(1 / 0.75));
   color: var(--muted-foreground);
-`;
-
-export const Row15 = styled(Box)`
-  display: flex;
-  flex-shrink: 0;
-  gap: 0.375rem;
 `;
 
 export const StyledButton4 = styled(Button)`

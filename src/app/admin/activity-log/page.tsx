@@ -2,16 +2,15 @@
 
 import { PhoneSearch as CollapsibleSearch } from "@ui/mobile/phoneSearch";
 import { FilterChips } from "@ui/mobile/filterChips";
-import { Button } from "@ui/components/button";
-import { FilterButton } from "@ui/patterns/filterButton";
 import { FilterDrawer } from "@ui/patterns/filterDrawer";
 import { FormField } from "@ui/components/formField";
 import { DatePicker } from "@ui/components/datePicker";
 import { Fragment, useState, useEffect } from "react";
 import { Accordion } from "@ui/components/accordion";
-import { actionArea, actionLabel, actionTone, dayHeading, detailRows, entrySubject, groupByDay, timeOfDay, type ActionArea } from "./activityLog.utils";
+import { actionArea, actionLabel, actionTone, dayHeading, detailRows, entrySubject, groupByDay, timeOfDay } from "./activityLog.utils";
 import { todayInIndia } from "@/lib/dateOnly";
 import { callApi } from "@/lib/callApi";
+import { useSavedToast } from "@/hooks/useSavedToast";
 import { useLoadData } from "@/hooks/useLoadData";
 import { lazyModal } from "@/lib/lazyModal";
 import { Input } from "@ui/components/input";
@@ -19,14 +18,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Menu } from "@ui/components/menu";
 import { PhoneBarButton } from "@ui/components/floatingActionButton";
 import { MoreHorizontalIcon, RefreshCwIcon, SearchIcon, SlidersHorizontalIcon } from "@ui/icons";
-import { ActivityIcon, Building2Icon, CalendarIcon, FileTextIcon, FuelIcon, HandCoinsIcon, LandmarkIcon, PackageIcon, RouteIcon, SettingsIcon, ShieldIcon, SlidersIcon, Trash2Icon, TruckIcon, UserCogIcon, UserIcon, UsersIcon, WalletIcon, WrenchIcon } from "@ui/icons";
+import { ActivityIcon, Trash2Icon } from "@ui/icons";
 import { Skeleton } from "@ui/components/skeleton";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { Pagination } from "@ui/components/pagination";
 import {
+  ActivityFilters,
   ActivityLogPurgeResponse,
   ActivityLogResponse,
 } from "./activityLog.types";
+import { ActivityFilterFields, ActivityLogDesktop, ClearOldModal } from "./activityLogDesktop";
+import { AREA_ICONS } from "./activityLog.icons";
 import { ErrorState } from "@ui/patterns/errorState";
 import { EmptyState } from "@ui/patterns/emptyState";
 import { PageSkeleton } from "@ui/patterns/pageSkeleton";
@@ -40,34 +42,11 @@ import {
 } from "./activityLog.constants";
 import { Text } from "@ui/components/text";
 import { PhoneSearch } from "./page.styled";
-import { AppAdminActivityLogButton2, AppAdminActivityLogButton3, AppAdminActivityLogCard1, Box2, Box3, Box8, Heading2, Paragraph2, Row, Stack, Stack4, Stack5, StyledActivityIcon, StyledBadge, StyledRefreshCwIcon, StyledSelectTrigger, StyledTrash2Icon, Text2, Text6, Text7, ActionTile, ToneIcon, ActionLabel, StyledAlertTriangleIcon, EntryItem, EntryTitle, Subject, EntryTime, NoDetails, DetailList, DetailTerm, DetailValue, SkeletonHeading, SkeletonRow, SkeletonLines, DayGroup, DayHeading, PagingBar, LogFrame } from "./page.styled";
+import { AppAdminActivityLogCard1, Box2, Box3, Box8, Heading2, Paragraph2, Row, Stack, Stack4, Stack5, StyledSelectTrigger, Text6, Text7, ActionTile, ToneIcon, ActionLabel, StyledAlertTriangleIcon, EntryItem, EntryTitle, Subject, EntryTime, NoDetails, DetailList, DetailTerm, DetailValue, SkeletonHeading, SkeletonRow, SkeletonLines, DayGroup, DayHeading, PagingBar, LogFrame } from "./page.styled";
 
 // Lazy-loaded: superadmin-only, and opened rarely even by them — it has no
 // business in the chunk that has to land before the feed can paint.
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
-
-const AREA_ICONS: Record<ActionArea, React.ElementType> = {
-  vehicle: TruckIcon,
-  document: FileTextIcon,
-  diesel: FuelIcon,
-  repair: WrenchIcon,
-  technician: UserCogIcon,
-  driver: UserIcon,
-  attendance: CalendarIcon,
-  salary: WalletIcon,
-  loan: LandmarkIcon,
-  funding: HandCoinsIcon,
-  client: Building2Icon,
-  people: UsersIcon,
-  bank: LandmarkIcon,
-  trip: RouteIcon,
-  vendor: PackageIcon,
-  lookup: SlidersIcon,
-  account: ShieldIcon,
-  settings: SettingsIcon,
-  log: Trash2Icon,
-  other: ActivityIcon,
-};
 
 /** Stands in for a page of entries while it loads: the same frame, a day heading and rows. */
 function LogSkeleton({ rows }: { rows: number }) {
@@ -90,7 +69,7 @@ function LogSkeleton({ rows }: { rows: number }) {
   );
 }
 
-const NO_FILTERS = { person: "", kind: "", from: "", to: "" };
+const NO_FILTERS: ActivityFilters = { search: "", person: "", kind: "", area: "", from: "", to: "" };
 
 export default function ActivityLogPage() {
   const today = todayInIndia();
@@ -103,7 +82,8 @@ export default function ActivityLogPage() {
   const filterQuery = new URLSearchParams(
     Object.entries(filters).filter(([, value]) => value) as [string, string][],
   ).toString();
-  const activeFilters = Object.values(filters).filter(Boolean).length;
+  const { search: searched, ...chosen } = filters;
+  const activeFilters = Object.values(chosen).filter(Boolean).length;
   const log = useLoadData<ActivityLogResponse>(
     `/api/activity-log?page=${page}&limit=${pageSize}${filterQuery ? `&${filterQuery}` : ""}`,
   );
@@ -129,6 +109,7 @@ export default function ActivityLogPage() {
   const [purgeMonths, setPurgeMonths] = useState(DEFAULT_RETENTION_MONTHS);
   // The dry-run count, remembered with the window it was counted for.
   const [preview, setPreview] = useState<{ months: number; count: number | null } | null>(null);
+  const saved = useSavedToast();
   const [purgeLoading, setPurgeLoading] = useState(false);
   const [purgeError, setPurgeError] = useState<string | null>(null);
   const [confirmPhrase, setConfirmPhrase] = useState("");
@@ -145,6 +126,17 @@ export default function ActivityLogPage() {
     }, 400);
     return () => clearTimeout(timer);
   }, [personSearch, filters.person]);
+
+  // Wide screens: one search box for the person and for what was changed.
+  const [search, setSearch] = useState("");
+  useEffect(() => {
+    if (search.trim() === searched) return;
+    const timer = setTimeout(() => {
+      setFilters((f) => ({ ...f, search: search.trim() }));
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [search, searched]);
 
   const openPurge = () => {
     setConfirmPhrase("");
@@ -198,6 +190,7 @@ export default function ActivityLogPage() {
       );
       return;
     }
+    saved("Old entries cleared");
     setPurgeOpen(false);
     setConfirmPhrase("");
     setPreview(null);
@@ -208,6 +201,74 @@ export default function ActivityLogPage() {
 
   if (authLoading) return <PageSkeleton variant="admin" />;
 
+  const applyFilters = (next: ActivityFilters) => {
+    setFilters(next);
+    setPage(1);
+    setFiltersOpen(false);
+  };
+
+  if (!isMobile) {
+    return (
+      <>
+        <ActivityLogDesktop
+          entries={entries}
+          total={total}
+          today={today}
+          loading={(loading && !log.data) || changingPage}
+          refreshing={refreshing}
+          error={log.error}
+          onRefresh={handleRefresh}
+          search={search}
+          onSearch={setSearch}
+          filterCount={activeFilters}
+          onFilters={() => {
+            setDraft(filters);
+            setFiltersOpen(true);
+          }}
+          onClearFilters={() => {
+            if (activeFilters === 0) setSearch("");
+            applyFilters({ ...NO_FILTERS, search: activeFilters === 0 ? "" : searched });
+          }}
+          onClearOld={isSuperAdmin ? openPurge : undefined}
+          page={page}
+          pageSize={pageSize}
+          onPageChange={(next) => {
+            setPage(next);
+            // The new page starts at the top of the list, not where the pager was.
+            document.querySelector('[data-testid="app-admin-activity-log-card-1"]')?.scrollIntoView({ block: "start", behavior: "smooth" });
+          }}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
+        <FilterDrawer
+          open={filtersOpen}
+          title="Filter the activity log"
+          onClose={() => setFiltersOpen(false)}
+          onApply={() => applyFilters({ ...draft, search: searched })}
+          onClear={() => applyFilters({ ...NO_FILTERS, search: searched })}
+        >
+          <ActivityFilterFields value={draft} onChange={setDraft} today={today} />
+        </FilterDrawer>
+        {isSuperAdmin && purgeOpen && (
+          <ClearOldModal
+            months={purgeMonths}
+            onMonths={setPurgeMonths}
+            counting={previewLoading}
+            count={purgePreview}
+            phrase={confirmPhrase}
+            onPhrase={setConfirmPhrase}
+            clearing={purgeLoading}
+            error={purgeError}
+            onClear={handlePurge}
+            onClose={closePurge}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <Box2>
       <Stack>
@@ -217,7 +278,6 @@ export default function ActivityLogPage() {
             Track all actions performed across the system.
           </Paragraph2>
         </Box3>
-        {isMobile ? (
           <Row>
             <CollapsibleSearch label="Search people" active={personSearch !== ""} onCancel={() => setPersonSearch("")}>
             <PhoneSearch
@@ -253,8 +313,6 @@ export default function ActivityLogPage() {
               trigger={(props) => <PhoneBarButton {...props} label="More actions" icon={<MoreHorizontalIcon size={22} />} />}
             />
           </Row>
-        ) : null}
-        {isMobile && (
           <FilterChips
             label="What happened"
             testIdPrefix="activity-kind"
@@ -270,48 +328,6 @@ export default function ActivityLogPage() {
               { key: "delete", label: "Deleted or reversed" },
             ]}
           />
-        )}
-        {isMobile ? null : <Row>
-          <StyledBadge variant="secondary">
-            <StyledActivityIcon size={14} />
-            {loading ? "..." : `${total} entries`}
-          </StyledBadge>
-          <FilterButton
-            data-testid="activity-log-filters-btn"
-            count={activeFilters}
-            showLabel="desktop"
-            onClick={() => {
-              setDraft(filters);
-              setFiltersOpen(true);
-            }}
-          />
-          <AppAdminActivityLogButton2
-            data-testid="app-admin-activity-log-button-2"
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={refreshing}
-            aria-label="Refresh"
-          >
-            <StyledRefreshCwIcon
-              size={16}
-              $refreshing={Boolean(refreshing)}
-            />
-            <Text2>{refreshing ? "Refreshing…" : "Refresh"}</Text2>
-          </AppAdminActivityLogButton2>
-          {isSuperAdmin && (
-            <AppAdminActivityLogButton3
-              data-testid="app-admin-activity-log-button-3"
-              variant="outline"
-              size="sm"
-              onClick={openPurge}
-              aria-label="Clear Old Logs"
-            >
-              <StyledTrash2Icon size={16} />
-              <Text2>Clear Old Logs</Text2>
-            </AppAdminActivityLogButton3>
-          )}
-        </Row>}
       </Stack>
 
       <FilterDrawer
@@ -330,19 +346,6 @@ export default function ActivityLogPage() {
           setFiltersOpen(false);
         }}
       >
-        {/* On a phone "Clear all" is at the sheet's foot. */}
-        {!isMobile && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setDraft(NO_FILTERS);
-              setPersonSearch("");
-            }}
-          >
-            Clear all
-          </Button>
-        )}
         <FormField label="Person" htmlFor="log-person">
           <Input
             id="log-person"
@@ -492,12 +495,6 @@ export default function ActivityLogPage() {
               pageSizeOptions={[10, 20, 50, 100]}
               onPageChange={(p) => {
                 setPage(p);
-                // The new page starts at the top of the list, not where the pager was.
-                if (!isMobile) {
-                  document
-                    .querySelector('[data-testid="app-admin-activity-log-card-1"]')
-                    ?.scrollIntoView({ block: "start", behavior: "smooth" });
-                }
               }}
               onPageSizeChange={(newSize) => {
                 setPageSize(newSize);

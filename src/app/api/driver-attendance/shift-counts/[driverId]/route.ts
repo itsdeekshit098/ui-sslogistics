@@ -5,6 +5,7 @@ import { apiError, apiSuccess, handleApiError, readJsonObject, serverError } fro
 import { todayInIndia } from "@/lib/dateOnly";
 import { logActivity } from "@/lib/activityLog";
 import { logger } from "@/lib/logger";
+import { ownDriver } from "@/lib/driverLogin";
 import type {
   DriverShiftCount,
   ShiftCountConflicts,
@@ -74,19 +75,20 @@ async function conflictingMarks(
   }
 }
 
-/** Every role may read a driver's history; the marking screen needs the count. */
+/** The office may read any driver's history; a driver only their own. */
 export async function GET(
   _req: Request,
   { params }: { params: Promise<{ driverId: string }> },
 ) {
   try {
-    await requireUserAuth();
+    const user = await requireUserAuth();
 
     const { driverId: driverIdParam } = await params;
     const driverId = Number(driverIdParam);
     if (!Number.isInteger(driverId) || driverId <= 0) {
       return apiError("Invalid driver ID", 400);
     }
+    if (user.role === "driver" && (await ownDriver(user.id))?.id !== driverId) return apiError("Forbidden", 403);
 
     const { data, error } = await supabaseAdmin
       .from("driver_shift_counts")

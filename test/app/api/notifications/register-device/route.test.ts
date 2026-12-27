@@ -88,6 +88,35 @@ describe("POST /api/notifications/register-device", () => {
   });
 });
 
+describe("POST from the website", () => {
+  const token = JSON.stringify({ endpoint: "https://web.push.apple.com/x", keys: { p256dh: "B".repeat(87), auth: "a".repeat(22) } });
+
+  it("saves a browser's push subscription", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({ device_push_tokens: [{ error: null }, { error: null }] });
+    const { POST } = await importRoute();
+    expect((await POST(jsonRequest({ token, platform: "web" }))).status).toBe(200);
+  });
+
+  it("400s on an address that is not a browser's push service", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin({});
+    const { POST } = await importRoute();
+    const res = await POST(jsonRequest({ token: token.replace("web.push.apple.com", "example.com"), platform: "web" }));
+    expect(res.status).toBe(400);
+    expect(supa.from).not.toHaveBeenCalled();
+  });
+
+  it("503s with plain words until sql/58 is applied", async () => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    mockSupabaseAdmin({ device_push_tokens: [{ error: null }, { error: { code: "23514", message: "check" } }] });
+    const { POST } = await importRoute();
+    const res = await POST(jsonRequest({ token, platform: "web" }));
+    expect(res.status).toBe(503);
+    expect((await res.json()).error).toBe("Notifications are not set up on the server yet");
+  });
+});
+
 describe("DELETE /api/notifications/register-device", () => {
   it("rejects when requireUserAuth fails", async () => {
     requireUserAuth.mockRejectedValue(forbiddenError());

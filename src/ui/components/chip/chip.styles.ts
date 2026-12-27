@@ -1,6 +1,6 @@
 import styled, { css } from "styled-components";
-import { color, fontWeight, space } from "../../tokens/tokens";
-import { colorTransition, text } from "../../styles/mixins";
+import { color, desktop, fontWeight, space } from "../../tokens/tokens";
+import { colorTransition, onDesktop, text } from "../../styles/mixins";
 import { toneColors, type Tone } from "../../styles/tone";
 
 interface RootProps {
@@ -82,6 +82,11 @@ export const Root = styled.span<RootProps>`
         }
       `}
   }
+
+  /* Round on a phone; on desktop only avatars and counts are round. */
+  ${onDesktop(css`
+    border-radius: ${desktop.radiusControl};
+  `)}
 `;
 
 export const IconSlot = styled.span`
@@ -115,5 +120,9 @@ export const RemoveButton = styled.button`
       box-shadow: 0 0 0 2px ${color.ring};
     }
   }
+
+  ${onDesktop(css`
+    border-radius: ${desktop.radiusTick};
+  `)}
 `;
 

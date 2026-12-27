@@ -1,3 +1,4 @@
+import { statusLabel } from "@/lib/statusLabels";
 import type { BadgeProps } from "@ui/components/badge";
 import type { CalendarDay, CalendarInstallment } from "./loansPage.types";
 
@@ -42,11 +43,11 @@ export function emiBadge(
   day: Pick<CalendarDay, "date" | "is_overdue">,
   today: string,
 ): { label: string; variant: NonNullable<BadgeProps["variant"]> } | null {
-  if (installment.status === "PAID") return { label: "Paid", variant: "success-subtle" };
-  if (installment.status === "WAIVED") return { label: "Waived", variant: "secondary" };
-  if (installment.status === "BOUNCED") return { label: "Bounced", variant: "destructive-subtle" };
-  if (day.is_overdue || installment.status === "OVERDUE") return { label: "Overdue", variant: "destructive-subtle" };
-  if (installment.status === "PARTIAL") return { label: "Part paid", variant: "warning-subtle" };
+  if (installment.status === "PAID") return statusLabel("emi", "paid", { phone: true });
+  if (installment.status === "WAIVED") return statusLabel("emi", "waived", { phone: true });
+  if (installment.status === "BOUNCED") return statusLabel("emi", "bounced", { phone: true });
+  if (day.is_overdue || installment.status === "OVERDUE") return statusLabel("emi", "overdue", { phone: true });
+  if (installment.status === "PARTIAL") return statusLabel("emi", "part_paid", { phone: true });
   const n = daysBetween(today, day.date);
   if (n === 0) return { label: "Today", variant: "warning-subtle" };
   if (n === 1) return { label: "Tomorrow", variant: "warning-subtle" };

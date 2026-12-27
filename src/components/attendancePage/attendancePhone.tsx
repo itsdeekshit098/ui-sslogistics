@@ -5,6 +5,7 @@ import { Badge, type BadgeVariant } from "@ui/components/badge";
 import { Menu } from "@ui/components/menu";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, SettingsIcon } from "@ui/icons";
 import { SegmentedControl } from "@ui/components/segmentedControl";
+import { SpokenOnly } from "@/components/phoneList";
 import { addDays } from "@/lib/dateOnly";
 import { Skeleton } from "@ui/components/skeleton";
 import type { Tone } from "@ui/styles/tone";
@@ -31,6 +32,7 @@ import {
   Controls,
   DayCard,
   DayHead,
+  DriverBadges,
   DriverHead,
   DriverName,
   DriverNote,
@@ -101,6 +103,7 @@ export function PhoneDayCard({
   disabled,
   counts,
   loading,
+  own = false,
 }: {
   /** The date and the line under it; it opens the calendar. */
   dateControl: ReactNode;
@@ -113,6 +116,8 @@ export function PhoneDayCard({
   disabled: boolean;
   counts: PhoneDayCounts;
   loading: boolean;
+  /** A driver looking at their own days: "1 of 1 marked" would say nothing. */
+  own?: boolean;
 }) {
   const marked = counts.total - counts.unmarked;
   const segments = [
@@ -149,7 +154,7 @@ export function PhoneDayCard({
           </WeekDay>
         ))}
       </Week>
-      <Progress>
+      {!own && <Progress>
         <ProgressHead>
           <Marked>
             {loading ? <Skeleton width="6rem" height="1rem" /> : `${marked} of ${counts.total} marked`}
@@ -167,7 +172,7 @@ export function PhoneDayCard({
             segments.map((s) => <Segment key={s.kind} $kind={s.kind} $share={s.count} />)
           )}
         </Bar>
-      </Progress>
+      </Progress>}
     </DayCard>
   );
 }
@@ -251,7 +256,7 @@ export function rowLook(
   if (tripBased || isFullDay(mark, count)) return { label: markLabel(mark, count), badge: "success-subtle", tone: "success" };
   return {
     label: mark.shifts.length > 1 ? `Shift ${mark.shifts.join(" + ")}` : `Shift ${mark.shifts[0]}`,
-    badge: "info-subtle",
+    badge: "secondary",
     tone: "primary",
   };
 }
@@ -260,12 +265,15 @@ export function PhoneDayList({
   drivers,
   marks,
   editable,
+  readOnly = false,
   onChange,
   onEditShiftCount,
 }: {
   drivers: AttendanceDayDriver[];
   marks: Record<number, AttendanceMark>;
   editable: boolean;
+  /** This role only looks: the badge says the mark, so no buttons are drawn. */
+  readOnly?: boolean;
   onChange: (driverId: number, mark: AttendanceMark) => void;
   onEditShiftCount?: (driver: AttendanceDayDriver) => void;
 }) {
@@ -285,9 +293,12 @@ export function PhoneDayList({
               ? "1 shift a day"
               : `${driver.shift_count} shifts a day`
             : null,
-          tripBased ? "Paid per trip" : null,
           !driver.is_active ? "Inactive" : null,
         ].filter(Boolean);
+        // The buttons below already show the mark, so only a gap and a different
+        // way of being paid get a badge; the mark is still read out. A role that
+        // sees no buttons keeps the badge, the only place its mark shows.
+        const showsMark = readOnly || !isMarked(mark);
         const offLabel = OFF_STATUSES.find((o) => o.status === off)?.label;
 
         return (
@@ -300,9 +311,12 @@ export function PhoneDayList({
                 <DriverName>{driver.name}</DriverName>
                 {notes.length > 0 && <DriverNote>{notes.join(" · ")}</DriverNote>}
               </DriverText>
-              <Badge variant={look.badge}>{look.label}</Badge>
+              <DriverBadges>
+                {tripBased && <Badge variant="secondary">Paid per trip</Badge>}
+                {showsMark ? <Badge variant={look.badge}>{look.label}</Badge> : <SpokenOnly>{look.label}</SpokenOnly>}
+              </DriverBadges>
             </DriverHead>
-            <Controls role="group" aria-label={driver.name}>
+            {!readOnly && <Controls role="group" aria-label={driver.name}>
               {off ? (
                 <WideButton
                   type="button"
@@ -373,7 +387,7 @@ export function PhoneDayList({
                     : []),
                 ]}
               />
-            </Controls>
+            </Controls>}
           </DriverRow>
         );
       })}
@@ -513,10 +527,12 @@ const WEEKDAYS = ["M", "T", "W", "T", "F", "S", "S"];
 
 export function PhoneMonthList({
   data,
+  canMark,
   onOpenDay,
   onEditShiftCount,
 }: {
   data: AttendanceMonth;
+  canMark: boolean;
   onOpenDay: (date: string) => void;
   onEditShiftCount?: (driver: AttendanceMonthDriver) => void;
 }) {
@@ -557,11 +573,13 @@ export function PhoneMonthList({
                 {open ? <ChevronUpIcon size={18} /> : <ChevronDownIcon size={18} />}
               </StepButton>
             </DriverMonthHead>
-            <Strip aria-hidden="true">
-              {kinds.map((kind, i) => (
-                <StripDay key={dates[i]} $kind={kind} />
-              ))}
-            </Strip>
+            {!open && (
+              <Strip aria-hidden="true">
+                {kinds.map((kind, i) => (
+                  <StripDay key={dates[i]} $kind={kind} />
+                ))}
+              </Strip>
+            )}
             {open && (
               <>
                 <Calendar>
@@ -585,7 +603,7 @@ export function PhoneMonthList({
                     </CalendarDay>
                   ))}
                 </Calendar>
-                <DriverNote>Tap a day to change it</DriverNote>
+                <DriverNote>{canMark ? "Tap a day to change it" : "Tap a day to open it"}</DriverNote>
               </>
             )}
           </DriverMonth>

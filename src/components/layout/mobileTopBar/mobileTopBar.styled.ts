@@ -1,5 +1,6 @@
 "use client";
 
+import { media } from "@ui/tokens/media";
 import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { ButtonBase } from "@ui/components/buttonBase";
@@ -24,6 +25,9 @@ export const Bar = styled(Box)<{ $shape: Shape }>`
   gap: ${phone.gapSm};
   padding: calc(env(safe-area-inset-top, 0px) + 0.375rem) ${phone.gutter} 0.375rem;
   background-color: var(--background);
+  ${media.smallPhone} {
+    gap: 0.25rem;
+  }
 
   ${(p) =>
     p.$shape !== "tab" &&
@@ -39,6 +43,10 @@ export const Title = styled(Heading)`
   ${phoneText(phoneType.title)}
   letter-spacing: -0.025rem;
   color: var(--foreground);
+  /* "Attendance" shares the narrowest phones' bar with a switch and a button. */
+  ${media.smallPhone} {
+    font-size: 1.375rem;
+  }
 `;
 
 export const BarTitles = styled(Box)`
@@ -52,6 +60,9 @@ export const BarTitles = styled(Box)`
 export const BarHeading = styled(Heading)`
   ${phoneText(phoneType.barTitle)}
   color: var(--foreground);
+  ${media.smallPhone} {
+    font-size: 1rem;
+  }
 `;
 
 export const BarSub = styled(Text)`

@@ -135,6 +135,9 @@ export const StyledSelectTrigger = styled(SelectTrigger)``;
 
 export const StyledDatePicker = styled(DatePicker)`
   background-color: var(--background);
+  @media (width >= 48rem) {
+    background-color: var(--d-field);
+  }
 `;
 
 export const Stack2 = styled(Box)`
