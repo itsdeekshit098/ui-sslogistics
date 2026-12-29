@@ -175,5 +175,12 @@ export const Grid2 = styled(Box)<{ $isCompactFooter?: boolean }>`
     display: grid;
     grid-template-columns: minmax(min(100%, 24rem), 1.2fr) repeat(3, minmax(10rem, 0.8fr));
     gap: clamp(1.8rem, 4vw, 3rem);
+    /* Four columns need about 1000px: below that the first takes a row of its own. */
+    @media (width < 64rem) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      & > :first-child {
+        grid-column: 1 / -1;
+      }
+    }
   `}
 `;

@@ -55,6 +55,8 @@ export const MonthPicker = forwardRef<HTMLButtonElement, MonthPickerProps>(funct
         disabled={disabled}
         aria-haspopup="dialog"
         aria-expanded={open}
+        // A button can't be "required" to a screen reader; the label's star and the error say it.
+        aria-required={undefined}
         aria-invalid={invalid || props["aria-invalid"] || undefined}
         $empty={!selected}
         $invalid={invalid}

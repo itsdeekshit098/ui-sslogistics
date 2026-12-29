@@ -1,10 +1,10 @@
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 
-export interface LoadingOverlayProps {
+/** Anything else (an `id`, `tabPanelProps`) goes on the outer box. */
+export interface LoadingOverlayProps extends HTMLAttributes<HTMLElement> {
   /** True while the content underneath is being refetched. */
   busy: boolean;
   /** Text shown beside the spinner. */
   label?: string;
   children: ReactNode;
-  className?: string;
 }

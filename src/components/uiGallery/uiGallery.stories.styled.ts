@@ -355,7 +355,8 @@ export const Text6 = styled(Text)`
 
 export const Row9 = styled(Box)`
   display: flex;
-  gap: 2rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 2rem;
   padding-top: 0.5rem;
   font-size: 0.875rem;
   line-height: var(--tw-leading, calc(1.25 / 0.875));
@@ -450,6 +451,7 @@ export const Box6 = styled(Box)`
 /** One line of the type-scale demo: `$scale` is the size rule as CSS text. */
 export const TypeSample = styled(Text)<{ $scale: string }>`
   ${(p) => css`${p.$scale}`}
+  min-width: 0;
   color: var(--foreground);
 `;
 

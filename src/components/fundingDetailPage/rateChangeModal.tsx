@@ -21,6 +21,10 @@ import { ROI_BASES, type InterestMode } from "@/components/loansPage/loansPage.t
 import { todayInIndia } from "@/lib/dateOnly";
 import { Grid, Stack, StyledAlert, StyledModalContent } from "./rateChangeModal.styled";
 
+/** Shown under the field itself; anything the server refuses is shown at the foot. */
+const RATE_NEEDED = "Enter the new rate";
+const AMOUNT_NEEDED = "Enter the new monthly amount";
+
 export interface RateChangeModalProps {
   isOpen: boolean;
   fundingId: number;
@@ -50,11 +54,11 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
 
   const handleSubmit = async () => {
     if (isPercent && (roi == null || roi < 0)) {
-      setError("Enter the new rate");
+      setError(RATE_NEEDED);
       return;
     }
     if (!isPercent && (fixedAmount == null || fixedAmount < 0)) {
-      setError("Enter the new monthly amount");
+      setError(AMOUNT_NEEDED);
       return;
     }
 
@@ -97,7 +101,7 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
         <Stack>
           {isPercent ? (
             <Grid>
-              <FormField label="New Rate (%)" required>
+              <FormField label="New Rate (%)" required error={error === RATE_NEEDED ? error : undefined}>
                 {(control) => (
                   <NumberInput
                     {...control}
@@ -130,7 +134,7 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
               </FormField>
             </Grid>
           ) : (
-            <FormField label="New Monthly Interest (₹)" required>
+            <FormField label="New Monthly Interest (₹)" required error={error === AMOUNT_NEEDED ? error : undefined}>
               {(control) => (
                 <MoneyInput
                   {...control}
@@ -172,7 +176,7 @@ const RateChangeForm: React.FC<Omit<RateChangeModalProps, "isOpen">> = ({
           </FormField>
         </Stack>
 
-        {error && (
+        {error && error !== RATE_NEEDED && error !== AMOUNT_NEEDED && (
           <StyledAlert tone="danger" scrollIntoView>
             {error}
           </StyledAlert>

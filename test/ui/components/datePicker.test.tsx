@@ -39,7 +39,7 @@ describe("Calendar", () => {
 
   it("marks the selected day and today", () => {
     render(<Calendar value="2026-06-20" today={TODAY} onSelect={() => {}} />);
-    expect(day("Saturday, 20 June 2026")).toHaveAttribute("aria-selected", "true");
+    expect(day("Saturday, 20 June 2026").closest("[role=gridcell]")).toHaveAttribute("aria-selected", "true");
     expect(day("Monday, 15 June 2026")).toHaveAttribute("aria-current", "date");
   });
 

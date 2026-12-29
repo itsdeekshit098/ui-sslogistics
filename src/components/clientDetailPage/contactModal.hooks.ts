@@ -35,6 +35,10 @@ export function useContactForm({
     if (altPhone.trim() && !/^[6-9]\d{9}$/.test(altPhone.trim())) {
       errors.altPhone = "Enter a valid 10-digit mobile number";
     }
+    // The same rule as the server's.
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errors.email = "Enter a valid email address";
+    }
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);

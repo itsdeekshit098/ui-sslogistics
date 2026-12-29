@@ -4,6 +4,15 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/phone-redesign`, not yet pushed)
 
+- **Forms on a phone and desktop:** an empty amount, an empty new rate and a badly written contact email are marked at the field itself.
+- **A loan, private loan, client or vehicle that does not load:** has a button back to its list.
+- **Attendance, month:** says when the day's marks are not saved yet, since the month shows only saved ones.
+- **A link to one trip (web, phones):** opens that trip.
+- **Number plates:** keep their spaces while the vehicle list is searched.
+- **Messages on a phone:** move to the top while a sheet of choices is open.
+- **Activity log details:** read "Tempo traveller", not "TEMPO_TRAVELLER".
+- **Easier to read, and for screen readers:** slightly darker blue and green on phones, days outside the month and mechanics who are not active are no longer faded, and filters, calendars and progress bars have names.
+- **Public website:** the footer no longer runs off a tablet's right edge, and the top logo fits a 320px phone.
 - **Opening the home-screen website (web, phones):** shows the logo on navy straight away instead of a blank screen, and the first page comes a little sooner. On an iPhone, remove the icon and add it again to get this.
 - **Blocking someone (Sessions):** signs them out at once; before, they stayed in until their session ran out.
 - **Setting a new password for someone (Sessions):** now really signs them out everywhere, and needs 8 characters, as elsewhere.

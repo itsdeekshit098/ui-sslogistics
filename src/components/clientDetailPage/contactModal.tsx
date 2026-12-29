@@ -133,13 +133,16 @@ const ContactForm: React.FC<Omit<ContactModalProps, "isOpen">> = ({
             )}
           </FormField>
 
-          <Stack label="Email" htmlFor="contact-email">
+          <Stack label="Email" htmlFor="contact-email" error={fieldErrors.email}>
             {(control) => (
               <Input {...control}
                 type="email"
                 disabled={loading}
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setFieldErrors((p) => ({ ...p, email: "" }));
+                }}
               />
             )}
           </Stack>

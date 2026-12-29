@@ -87,6 +87,9 @@ export interface TripBookingsPhoneProps {
   onPageSizeChange: (size: number) => void;
   canEdit: boolean;
   canManage: boolean;
+  /** A trip opened by its own link (?booking_id=), which may not be in the list below. */
+  linkedTrip?: TripBookingWithDetails | null;
+  onLinkedTripClose?: () => void;
   onAddNew: () => void;
   /** Records a trip that was never booked (straight to costs and profit). */
   onRecordUnbooked: () => void;
@@ -121,7 +124,11 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
     canManage,
   } = props;
   const [openId, setOpenId] = useState<number | null>(null);
-  const open = bookings.find((b) => b.id === openId) ?? null;
+  const open = bookings.find((b) => b.id === openId) ?? props.linkedTrip ?? null;
+  const closeTrip = () => {
+    setOpenId(null);
+    props.onLinkedTripClose?.();
+  };
   const firstLoad = fetching && (bookings.length === 0 || switchingTab);
 
   const count = (n: number) => (summaryLoaded && n > 0 ? n : undefined);
@@ -267,23 +274,23 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
       <TripDetailSheet
         booking={open}
         today={today}
-        onClose={() => setOpenId(null)}
+        onClose={closeTrip}
         canEdit={canEdit}
         canManage={canManage}
         onCloseTrip={(b) => {
-          setOpenId(null);
+          closeTrip();
           props.onCloseTrip(b);
         }}
         onEdit={(b) => {
-          setOpenId(null);
+          closeTrip();
           props.onEdit(b);
         }}
         onAssignDriver={(b) => {
-          setOpenId(null);
+          closeTrip();
           props.onAssignDriver(b);
         }}
         onCancelBooking={(b) => {
-          setOpenId(null);
+          closeTrip();
           props.onCancelBooking(b);
         }}
       />

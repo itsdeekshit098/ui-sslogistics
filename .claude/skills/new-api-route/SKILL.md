@@ -30,7 +30,7 @@ Model it on an existing route that does something similar (a money route for mon
 3. **Queries** — filter before paginating; build `.or()` only from validated integers or `escapeLike()` text; handle `PGRST205`/`42P01` if the table comes from a `sql/` file that may not be applied yet.
 4. **Response** — `apiSuccess(data, message, status)` / `apiError(message, status, code?)`; wrap in `try { … } catch (err) { return handleApiError(err); }`; `serverError(error)` for Supabase errors (never return `error.message` to the client).
 5. **Audit** — add an `AuditAction` literal in `src/lib/activityLog.ts` and call `logActivity` inside `after(async () => …)`. Only own-record self-service writes skip this.
-6. **Tests** — `test/app/api/<same path>/route.test.ts`: auth (401/403 per role), each validation branch, the happy path, and the database-error path. Follow the mocking style of the neighbouring tests.
+6. **Tests** — `test/app/api/<same path>/route.test.ts`: auth (401/403 per role), each validation branch, the happy path, and the database-error path. Follow the mocking style of the neighbouring tests. `test/app/api/everyRoute.test.ts` fails for a route with no guard, no log entry or no test.
 7. **Mobile** — if the Flutter app will call it, note the request/response shape for `../mobile_sslogistics` and run the **mobile-contract-checker** agent when changing an existing route.
 8. **Docs** — if the route carries a rule others must know (a lock, a derived figure, a delete gate), add it to the matching `.claude/rules/` file.
 

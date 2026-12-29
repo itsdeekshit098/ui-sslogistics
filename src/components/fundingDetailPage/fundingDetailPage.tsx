@@ -5,6 +5,7 @@ import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
 import { useSavedToast } from "@/hooks/useSavedToast";
 import { lazyModal } from "@/lib/lazyModal";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { isAdmin as isAdminRole } from "@/lib/routePermissions";
 import { ErrorState } from "@ui/patterns/errorState";
@@ -32,6 +33,7 @@ export function FundingDetailSkeleton() {
 }
 
 export function FundingDetailPage({ fundingId }: { fundingId: number }) {
+  const router = useRouter();
   const { userRole, loading: authLoading } = useAuth();
   const canManage = isAdminRole(userRole);
   const isMobile = useIsMobile();
@@ -75,7 +77,7 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
 
   if (error && !funding) {
     return (
-      <ErrorState title="Couldn't load funding" description={error} onRetry={fetchFunding} />
+      <ErrorState title="Couldn't load funding" description={error} onRetry={fetchFunding} onBack={() => router.push("/admin/loans?tab=fundings")} backLabel="Private loans" />
     );
   }
 

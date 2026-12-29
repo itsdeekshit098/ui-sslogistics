@@ -15,7 +15,7 @@ import {
   weekdayNames,
   type ISODate,
 } from "./datePicker.utils";
-import { Day, DayCell, Grid, Header, NavButton, NavGroup, Root, Title, Weekday } from "./calendar.styles";
+import { Day, DayCell, Grid, Header, NavButton, NavGroup, Root, Title, Week, Weekday } from "./calendar.styles";
 
 export interface CalendarProps {
   value: ISODate | null;
@@ -97,34 +97,39 @@ export function Calendar({ value, onSelect, today, min, max, weekStartsOn = 0, a
       </Header>
 
       <Grid ref={grid} role="grid" aria-label={title} onKeyDown={onKeyDown}>
-        {weekdayNames(weekStartsOn).map((name) => (
-          <Weekday key={name} role="columnheader" aria-label={name}>
-            {name.slice(0, 2)}
-          </Weekday>
+        <Week role="row">
+          {weekdayNames(weekStartsOn).map((name) => (
+            <Weekday key={name} role="columnheader" aria-label={name}>
+              {name.slice(0, 2)}
+            </Weekday>
+          ))}
+        </Week>
+        {weeks.map((week) => (
+          <Week key={week[0].iso} role="row">
+            {week.map(({ iso, inMonth }) => {
+              const { d } = parseISODate(iso)!;
+              const disabled = isOutOfRange(iso, min, max);
+              return (
+                <DayCell key={iso} role="gridcell" aria-selected={iso === value}>
+                  <Day
+                    type="button"
+                    tabIndex={iso === focused ? 0 : -1}
+                    disabled={disabled}
+                    aria-label={formatLong(iso)}
+                    aria-current={iso === today ? "date" : undefined}
+                    $selected={iso === value}
+                    $today={iso === today}
+                    $outside={!inMonth}
+                    onClick={() => onSelect(iso)}
+                    onFocus={() => setFocused(iso)}
+                  >
+                    {d}
+                  </Day>
+                </DayCell>
+              );
+            })}
+          </Week>
         ))}
-        {weeks.flat().map(({ iso, inMonth }) => {
-          const { d } = parseISODate(iso)!;
-          const disabled = isOutOfRange(iso, min, max);
-          return (
-            <DayCell key={iso} role="gridcell">
-              <Day
-                type="button"
-                tabIndex={iso === focused ? 0 : -1}
-                disabled={disabled}
-                aria-label={formatLong(iso)}
-                aria-selected={iso === value}
-                aria-current={iso === today ? "date" : undefined}
-                $selected={iso === value}
-                $today={iso === today}
-                $outside={!inMonth}
-                onClick={() => onSelect(iso)}
-                onFocus={() => setFocused(iso)}
-              >
-                {d}
-              </Day>
-            </DayCell>
-          );
-        })}
       </Grid>
     </Root>
   );

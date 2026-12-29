@@ -27,7 +27,7 @@ export function VehiclePhoneRow({ vehicle: v, query }: { vehicle: Vehicle; query
       tone={v.status === "Maintenance" ? "warning" : v.status === "Active" ? "primary" : "neutral"}
       title={
         <TitleLine>
-          <Plate>{query ? <Highlight text={v.vehicle_number} query={query} /> : spacedPlate(v.vehicle_number)}</Plate>
+          <Plate>{query ? <Highlight text={spacedPlate(v.vehicle_number)} query={query} /> : spacedPlate(v.vehicle_number)}</Plate>
           {status && (
             <Badge variant={status.variant}>
               {status.label}

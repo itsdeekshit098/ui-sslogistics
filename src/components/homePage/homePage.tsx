@@ -2,7 +2,7 @@
 
 import { AnimatePresence, useReducedMotion } from "framer-motion";
 import { ArrowRightIcon, ArrowUpRightIcon, CheckIcon, TruckIcon, XIcon } from "@ui/icons";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { PartnerLogo } from "@/components/homePage/partnerLogo";
 import { useIsDarkMode } from "@/hooks/useResolvedTheme";
@@ -44,9 +44,14 @@ function useCompactViewport() {
   return isCompactViewport;
 }
 
+/** For a value that never changes after the page has loaded. */
+const noChanges = () => () => {};
+
 export function HomePage() {
   const [showContactOptions, setShowContactOptions] = useState(false);
-  const shouldReduceMotion = Boolean(useReducedMotion());
+  // The server can't know the setting, so the first drawing matches its page.
+  const hydrated = useSyncExternalStore(noChanges, () => true, () => false);
+  const shouldReduceMotion = Boolean(useReducedMotion()) && hydrated;
   const isDarkMode = useIsDarkMode();
   const isCompactViewport = useCompactViewport();
   const partnerLoop = [...partnerNames, ...partnerNames, ...partnerNames];

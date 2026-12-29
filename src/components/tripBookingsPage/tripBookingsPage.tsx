@@ -73,6 +73,8 @@ export function TripBookingsPage() {
   const canManage = isAdminRole(userRole);
   const searchParams = useSearchParams();
 
+  // Phones: the trip a link opened (?booking_id=).
+  const [linkedTrip, setLinkedTrip] = useState<TripBookingWithDetails | null>(null);
   const [bookings, setBookings] = useState<TripBookingWithDetails[]>([]);
   // The Assigned Vehicle typeahead filters the whole fleet client-side.
   const { vehicles } = useVehicles();
@@ -209,6 +211,11 @@ export function TripBookingsPage() {
       const startTab: TripTab = tabParam === "to_close" || tabParam === "completed" ? tabParam : "upcoming";
       const initial = bookingId ? { ...getDefaultTripBookingFilters(), status: "all" as const } : filtersForTab(startTab, getDefaultTripBookingFilters());
       void loadBookings(search ? { ...initial, search } : initial);
+      if (bookingId && /^[1-9]\d*$/.test(bookingId)) {
+        void callApi<{ data: TripBookingWithDetails[] }>(`/api/trip-bookings?id=${bookingId}`).then((found) => {
+          if (found.ok) setLinkedTrip(found.data.data?.[0] ?? null);
+        });
+      }
       return;
     }
 
@@ -373,7 +380,7 @@ export function TripBookingsPage() {
               setDrawerFilters((p) => ({ ...p, status: v as TripBookingStatus | "all" }))
             }
           >
-            <StyledSelectTrigger>
+            <StyledSelectTrigger aria-label="Status">
               <SelectValue placeholder="All Statuses" />
             </StyledSelectTrigger>
             <SelectContent>
@@ -569,6 +576,8 @@ export function TripBookingsPage() {
           onPageSizeChange={handlePageSizeChange}
           canEdit={canEdit}
           canManage={canManage}
+          linkedTrip={linkedTrip}
+          onLinkedTripClose={() => setLinkedTrip(null)}
           onAddNew={handleAddNew}
           onRecordUnbooked={() => setShowDirectComplete(true)}
           onCloseTrip={(b) => setCompleteTarget(b)}

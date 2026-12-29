@@ -88,6 +88,8 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
         title={found.error ? "Couldn't load the vehicle" : "No such vehicle"}
         description={found.error ?? "It may have been deleted."}
         onRetry={found.reload}
+        onBack={() => router.push("/admin/vehicles")}
+        backLabel="All vehicles"
       />
     );
   }

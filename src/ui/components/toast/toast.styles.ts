@@ -30,6 +30,13 @@ export const Viewport = styled.div<{ $position: ToastPosition }>`
     body:has([data-ui="floating-action-button"]) & {
       padding-bottom: calc(var(--m-bottom-nav, 0px) + var(--m-action-bar, 0px) + 5.5rem + env(safe-area-inset-bottom));
     }
+    /* A sheet's choices are at the bottom, so while one is open the message is at the top. */
+    body:has([data-ui="bottom-sheet"]:not([inert])) & {
+      top: 0;
+      bottom: auto;
+      padding-top: calc(${space[3]} + env(safe-area-inset-top));
+      padding-bottom: ${space[3]};
+    }
   `)}
 
   /* On larger screens the stack sits in the bottom-right corner. */

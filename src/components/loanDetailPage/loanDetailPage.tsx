@@ -106,7 +106,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
   if (authLoading || (fetching && !loan)) return <LoanDetailSkeleton />;
 
   if (error && !loan) {
-    return <ErrorState title="Couldn't load loan" description={error} onRetry={fetchLoan} />;
+    return <ErrorState title="Couldn't load loan" description={error} onRetry={fetchLoan} onBack={() => router.push("/admin/loans")} backLabel="All loans" />;
   }
 
   if (!loan || !balance) return null;

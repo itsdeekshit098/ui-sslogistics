@@ -391,7 +391,7 @@ export function TechniciansPage() {
                         @supports (color: color-mix(in lab, red, red)) {
                           background-color: color-mix(in oklab, var(--muted) 10%, transparent);
                         }
-                        opacity: 60%;
+                        color: var(--muted-foreground);
                       `
                     : undefined
                 }
