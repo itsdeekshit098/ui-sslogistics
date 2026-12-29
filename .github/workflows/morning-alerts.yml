@@ -1,8 +1,9 @@
-name: Daily Vehicle Document Expiry Check
+name: Morning Alerts (8:30 am)
 
 on:
   schedule:
-    # Once daily, 3 AM UTC (~8:30 AM IST)
+    # Once daily, 3 AM UTC (8:30 AM in India). One job for EMIs, papers and
+    # trips, so each person gets one morning list and not three.
     - cron: '0 3 * * *'
   workflow_dispatch: # Enable manual triggering from GitHub UI
 
@@ -10,8 +11,12 @@ on:
 permissions:
   contents: read
 
+# Two runs at once could each send before the other had saved.
+concurrency:
+  group: morning-alerts
+
 jobs:
-  check-expiry:
+  morning-alerts:
     runs-on: ubuntu-latest
 
     steps:
@@ -27,7 +32,7 @@ jobs:
         # The exact versions in package-lock.json: this job holds the database key.
         run: npm ci --omit=dev --ignore-scripts
 
-      - name: Run Expiry Check & Retention Cleanup
+      - name: Mark due EMIs paid, then tell people
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -35,4 +40,4 @@ jobs:
           WEB_PUSH_PUBLIC_KEY: ${{ secrets.WEB_PUSH_PUBLIC_KEY }}
           WEB_PUSH_PRIVATE_KEY: ${{ secrets.WEB_PUSH_PRIVATE_KEY }}
           WEB_PUSH_SUBJECT: ${{ secrets.WEB_PUSH_SUBJECT }}
-        run: node scripts/check-document-expiry.js
+        run: node scripts/morning-alerts.js

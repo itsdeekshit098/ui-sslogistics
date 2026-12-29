@@ -7,6 +7,10 @@ export interface ErrorStateProps {
   onRetry?: () => void;
   /** Label for the retry button — defaults to "Try Again" */
   retryLabel?: string;
+  /** Leaves the page, for a record that may not exist. If omitted, no such button is shown. */
+  onBack?: () => void;
+  /** Where `onBack` goes: "All loans". Defaults to "Go back". */
+  backLabel?: string;
   /** Whether the retry action is currently in progress */
   retrying?: boolean;
   /** Additional CSS classes on the root wrapper */

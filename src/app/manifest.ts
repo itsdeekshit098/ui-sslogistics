@@ -15,7 +15,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/admin",
     scope: "/",
     display: "standalone",
-    background_color: "#161d2d",
+    // Android draws its opening screen from this and the icon: the icon's own navy.
+    background_color: "#0f172a",
     theme_color: "#ffffff",
     icons: [
       { src: "/icons/icon-192.png?v=2", sizes: "192x192", type: "image/png", purpose: "any" },

@@ -76,6 +76,12 @@ export interface BusyDriver {
   trip: Pick<TripClash, "id" | "from_location" | "to_location" | "start_date" | "end_date">;
 }
 
+/** A vehicle already on a trip on the days asked about (`GET /api/trip-bookings/busy-vehicles`), with the first such trip. */
+export interface BusyVehicle {
+  vehicle_id: number;
+  trip: BusyDriver["trip"];
+}
+
 export interface CreateTripBookingPayload {
   /** Book although the vehicle or driver has another trip on these days; the person has seen it. */
   allow_double_booking?: boolean;

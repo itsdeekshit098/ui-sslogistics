@@ -164,3 +164,12 @@ describe("the wide screen's words", () => {
     expect(periodStart("month", "2026-12-24")).toBe("2026-12-01");
   });
 });
+
+describe("stored codes in the details", () => {
+  it("are written as words, but only where the field holds a code", () => {
+    const shown = (details: Record<string, unknown>) => detailRows(details).map((row) => row.value);
+    expect(shown({ vehicle_type: "TEMPO_TRAVELLER", status: "ACTIVE", changes: { loan_type: "VEHICLE_LOAN" } })).toEqual(["Tempo traveller", "Active", "Vehicle loan"]);
+    expect(shown({ mandate_type: "NACH", truck_type: "LCV" })).toEqual(["NACH", "LCV"]);
+    expect(shown({ name: "RAVI", driver_name: "RAVI_K" })).toEqual(["RAVI", "RAVI_K"]);
+  });
+});

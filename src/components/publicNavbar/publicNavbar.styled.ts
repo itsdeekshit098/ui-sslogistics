@@ -30,14 +30,15 @@ export const Row2 = styled(Link)`
   gap: 0.65rem;
   color: var(--foreground);
   text-decoration: none;
-  flex-shrink: 0;
+  min-width: 0;
 `;
 
 export const StyledImage = styled(Image)`
+  /* Gives way on the narrowest phones, where the buttons need the room. */
   width: 200px;
+  min-width: 0;
   height: auto;
   object-fit: contain;
-  flex-shrink: 0;
 `;
 
 export const StyledMotionText = styled(MotionText)`

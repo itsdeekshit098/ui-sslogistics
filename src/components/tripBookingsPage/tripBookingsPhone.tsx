@@ -19,7 +19,7 @@ import { CheckIcon, ChevronRightIcon, ClockIcon, PhoneIcon, PlusIcon, SearchIcon
 import { TripDetailSheet } from "./tripDetailSheet";
 import type { TripBookingSummary, TripBookingWithDetails } from "./tripBookingsPage.types";
 import { spacedPlate } from "@ui/utils/spacedPlate";
-import { balanceDue, groupTrips, statusLine, telHref, tripDays, tripPhase, type TripTab } from "./tripBookingsPhone.utils";
+import { balanceDue, groupTrips, noDriverHint, statusLine, telHref, tripDays, tripPhase, type TripTab } from "./tripBookingsPhone.utils";
 import {
   ActionButton,
   Amount,
@@ -87,15 +87,20 @@ export interface TripBookingsPhoneProps {
   onPageSizeChange: (size: number) => void;
   canEdit: boolean;
   canManage: boolean;
+  /** A trip opened by its own link (?booking_id=), which may not be in the list below. */
+  linkedTrip?: TripBookingWithDetails | null;
+  onLinkedTripClose?: () => void;
   onAddNew: () => void;
   /** Records a trip that was never booked (straight to costs and profit). */
   onRecordUnbooked: () => void;
   /** Opens the close-trip form (costs, money received, profit). */
   onCloseTrip: (b: TripBookingWithDetails) => void;
-  /** Opens the booking form; also how a driver or vehicle is assigned. */
+  /** Opens the booking form. */
   onEdit: (b: TripBookingWithDetails) => void;
   /** Opens the driver list for a trip that has none. */
   onAssignDriver: (b: TripBookingWithDetails) => void;
+  /** Opens the vehicle list for a trip that has none. */
+  onAssignVehicle: (b: TripBookingWithDetails) => void;
   onCancelBooking: (b: TripBookingWithDetails) => void;
 }
 
@@ -121,7 +126,11 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
     canManage,
   } = props;
   const [openId, setOpenId] = useState<number | null>(null);
-  const open = bookings.find((b) => b.id === openId) ?? null;
+  const open = bookings.find((b) => b.id === openId) ?? props.linkedTrip ?? null;
+  const closeTrip = () => {
+    setOpenId(null);
+    props.onLinkedTripClose?.();
+  };
   const firstLoad = fetching && (bookings.length === 0 || switchingTab);
 
   const count = (n: number) => (summaryLoaded && n > 0 ? n : undefined);
@@ -246,7 +255,7 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
                   canManage={canManage}
                   onOpen={() => setOpenId(b.id)}
                   onCloseTrip={() => props.onCloseTrip(b)}
-                  onAssign={() => (b.driver_id ? props.onEdit(b) : props.onAssignDriver(b))}
+                  onAssign={() => (b.driver_id ? props.onAssignVehicle(b) : props.onAssignDriver(b))}
                 />
               ))}
             </List>
@@ -267,23 +276,27 @@ export function TripBookingsPhone(props: TripBookingsPhoneProps) {
       <TripDetailSheet
         booking={open}
         today={today}
-        onClose={() => setOpenId(null)}
+        onClose={closeTrip}
         canEdit={canEdit}
         canManage={canManage}
         onCloseTrip={(b) => {
-          setOpenId(null);
+          closeTrip();
           props.onCloseTrip(b);
         }}
         onEdit={(b) => {
-          setOpenId(null);
+          closeTrip();
           props.onEdit(b);
         }}
         onAssignDriver={(b) => {
-          setOpenId(null);
+          closeTrip();
           props.onAssignDriver(b);
         }}
+        onAssignVehicle={(b) => {
+          closeTrip();
+          props.onAssignVehicle(b);
+        }}
         onCancelBooking={(b) => {
-          setOpenId(null);
+          closeTrip();
           props.onCancelBooking(b);
         }}
       />
@@ -357,7 +370,7 @@ export function TripCard({ booking: b, today, canEdit, canManage, onOpen, onClos
           ) : (
             <>
               <FactValue $warn={needsDriver}>Not assigned</FactValue>
-              {needsDriver && <FactSub>Assign before the trip</FactSub>}
+              {needsDriver && <FactSub>{noDriverHint(phase)}</FactSub>}
             </>
           )}
         </Fact>

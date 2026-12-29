@@ -1,6 +1,7 @@
 import styled from "styled-components";
 import { color, layer, phoneType, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { colorTransition, customScrollbar } from "../../styles/mixins";
+import { aboveKeyboard, bodyAboveKeyboard } from "../../styles/keyboard";
 import { sheetBackdropMotion, sheetPanelMotion } from "../../styles/sheetMotion";
 
 /** Holds the backdrop and the sheet; marks them while they slide away. No box of its own. */
@@ -44,6 +45,7 @@ export const Panel = styled.div`
     color: ${color.cardForeground};
     box-shadow: ${shadow.xl};
     padding-bottom: env(safe-area-inset-bottom);
+    ${aboveKeyboard()}
     ${sheetPanelMotion()}
   }
 `;
@@ -73,7 +75,7 @@ export const Header = styled.div`
     align-items: center;
     justify-content: space-between;
     gap: ${space[3]};
-    padding: 0 ${space[4]} ${space[3]};
+    padding: 0 ${space[4]} ${space[2]};
   }
 `;
 
@@ -121,9 +123,10 @@ export const Body = styled.div`
     flex: 1;
     overflow-y: auto;
     overscroll-behavior: contain;
-    padding-inline: ${space[4]};
-    padding-bottom: ${space[4]};
+    /* The 4px above the first field keeps its focus ring from being cut. */
+    padding: ${space[1]} ${space[4]} ${space[4]};
     ${customScrollbar}
+    ${bodyAboveKeyboard}
   }
 `;
 

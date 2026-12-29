@@ -2,8 +2,32 @@
  * The website's background file (service worker). It does one job: show a push
  * notification, and open the right page when it is tapped. It caches nothing
  * and handles no page requests, so it can never serve an old version of the
- * site. Sent by src/lib/webPush.ts and scripts/lib/webPush.js. See decision 0046.
+ * site. Sent by src/lib/webPush.ts and scripts/lib/webPush.js. See decisions
+ * 0046 and 0049.
  */
+
+/** The only pictures an alert can show: a message names one and never sends an address. */
+const ICONS = {
+  late: "/icons/push/late.png",
+  due: "/icons/push/due.png",
+  trip: "/icons/push/trip.png",
+  paid: "/icons/push/paid.png",
+};
+const LOGO = "/icons/push/logo.png";
+/** The small white S at the top of an Android phone. */
+const BADGE = "/icons/push/badge.png";
+
+/** Android's buttons. "act" opens the job's own page; it never does the job. iPhones show none. */
+const BUTTONS = {
+  emi: [
+    { action: "act", title: "Mark paid" },
+    { action: "open", title: "See loan" },
+  ],
+  paper: [{ action: "act", title: "Add new paper" }],
+  list: [{ action: "open", title: "See all" }],
+};
+
+const pick = (list, name) => (Object.hasOwn(list, name) ? list[name] : undefined);
 
 /** A path on this site, or Home when it is missing or points anywhere else. */
 function safePath(path) {
@@ -20,19 +44,27 @@ self.addEventListener("push", (event) => {
   } catch {
     // Something must still be shown: iPhones stop push for a site that shows nothing.
   }
+  const tag = typeof message.tag === "string" && message.tag ? message.tag : undefined;
+  const silent = message.silent === true;
+  const path = safePath(message.linkPath);
   event.waitUntil(
     self.registration.showNotification(message.title || "SS Logistics", {
       body: message.body || "",
-      icon: "/icons/icon-192.png?v=2",
-      data: { path: safePath(message.linkPath), id: message.notificationId ?? null },
+      icon: pick(ICONS, message.kind) ?? LOGO,
+      badge: BADGE,
+      actions: pick(BUTTONS, message.buttons) ?? [],
+      // One alert for one thing. A new one still makes a sound, unless it is silent.
+      ...(tag ? { tag, renotify: !silent } : {}),
+      ...(silent ? { silent: true } : {}),
+      data: { path, actionPath: message.actionPath ? safePath(message.actionPath) : path, id: message.notificationId ?? null },
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const { path, id } = event.notification.data ?? {};
-  event.waitUntil(Promise.all([openPage(safePath(path)), markRead(id)]));
+  const { path, actionPath, id } = event.notification.data ?? {};
+  event.waitUntil(Promise.all([openPage(safePath(event.action === "act" ? actionPath : path)), markRead(id)]));
 });
 
 /** Uses the window that is already open, if there is one. */

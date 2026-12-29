@@ -276,7 +276,7 @@ test.describe("Loan detail — payments and reversal", () => {
     await page.getByRole("button", { name: "Foreclose" }).click();
     const dialog = page.getByRole("dialog");
     await expect(dialog.getByText("This closes the loan. The 4 unpaid EMIs stop. Ask the bank to stop the auto debit too.")).toBeVisible();
-    await expect(dialog.getByLabel("Final amount paid")).toHaveValue("80000");
+    await expect(dialog.getByLabel("Final amount paid")).toHaveValue("80,000");
     await dialog.getByLabel("Final amount paid").fill("75500.50");
     // Two quick presses still make one payment.
     await dialog.getByRole("button", { name: "Pay and close loan" }).dblclick();

@@ -111,6 +111,7 @@ If a primitive is almost right, extend it with a prop. Don't fork it inside a fe
 
 ## 8. Tests
 
+- A new page is added to `PAGES` in `e2e/features/smoke/every-page.spec.ts` and `WHO` in `test/utils/supabase/middlewareRoles.test.ts`, and a new read to `READS` in `e2e/fixtures/fullApp.fixtures.ts`; the suite fails until they are.
 - Pure logic in `<name>.utils.ts` gets a test in `test/components/<name>/<name>.utils.test.ts`.
 - A changed primitive gets its test in `test/ui/components/<name>.test.tsx` (or `test/ui/patterns/`) updated.
 - A new flow gets a mocked Playwright spec in `e2e/features/<module>/`, with fixtures and `installXMocks(page)` in `e2e/fixtures/` (see `e2e/README.md`). Cover the role variants that change what is on screen.

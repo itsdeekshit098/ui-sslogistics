@@ -2,7 +2,7 @@
 
 import { useIsMobile } from "../../hooks/useIsMobile";
 import { AlertCircleIcon } from "../../icons";
-import { Description, IconBox, RetryButton, RetryIcon, Root, Title } from "./errorState.styles";
+import { BackButton, Description, IconBox, RetryButton, RetryIcon, Root, Title } from "./errorState.styles";
 import type { ErrorStateProps } from "./errorState.types";
 
 const PHONE_WORDS = {
@@ -23,6 +23,8 @@ export function ErrorState({
   onRetry,
   retryLabel,
   retrying = false,
+  onBack,
+  backLabel,
   className,
 }: ErrorStateProps) {
   const phone = useIsMobile();
@@ -45,6 +47,11 @@ export function ErrorState({
           {(phone || retrying) && <RetryIcon size={16} $spinning={retrying} />}
           {retrying ? "Retrying..." : (retryLabel ?? words.retry)}
         </RetryButton>
+      )}
+      {onBack && (
+        <BackButton data-testid="error-state-back-btn" variant="ghost" size="sm" onClick={onBack}>
+          {backLabel ?? "Go back"}
+        </BackButton>
       )}
     </Root>
   );

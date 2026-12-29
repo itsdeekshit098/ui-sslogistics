@@ -57,18 +57,22 @@ body:has([data-testid="mobile-dashboard"]) {
 .dark body:has([data-testid="mobile-dashboard"]) {
   --m-status-tint: #0b1428;
 }
+/* While the app opens: the navy of its loading screen (LaunchBoot). */
+body:has([data-testid="admin-boot"]),
+.dark body:has([data-testid="admin-boot"]) {
+  --m-status-tint: #0f172a;
+}
 
-/* iPhone Safari zooms the whole page into any field whose text is under 16px
-   and leaves it zoomed. Phone fields are 16px already; this keeps the smaller
-   desktop field sizes (14px) from triggering it on iOS (the only browser with
-   -webkit-touch-callout). */
+/* iPhones and iPads zoom the whole page into any field whose text is under 16px
+   and leave it zoomed, often with the field off the screen. Phone fields are
+   16px already; a phone held sideways and an iPad get the desktop's 14px ones,
+   so the size is set at every width. -webkit-touch-callout exists on iOS only:
+   a computer keeps its own sizes. */
 @supports (-webkit-touch-callout: none) {
-  @media (max-width: 767px) {
-    input:not([type="checkbox"]):not([type="radio"]),
-    select,
-    textarea {
-      font-size: 16px !important;
-    }
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    font-size: 16px !important;
   }
 }
 
@@ -235,6 +239,12 @@ body:has([data-testid="admin-bottom-nav"]) {
   }
 }
 
+/* While the keyboard is up (useKeyboardRoom) the bars at the bottom are
+   hidden, and the page can be scrolled until its last line is above it. */
+:root[data-keyboard] body [data-testid="admin-main"][data-testid] {
+  padding-bottom: calc(var(--keyboard) + 1.5rem);
+  scroll-padding-bottom: calc(var(--keyboard) + 0.5rem);
+}
 
 /* Filter drawer: side panel on desktop, bottom sheet on phones/tablets. */
 

@@ -42,6 +42,7 @@ import { cancelBookingWords, previousDay, type TripTab } from "./tripBookingsPho
 const TripBookingModal = lazyModal(() => import("../tripBookingModal").then((m) => m.TripBookingModal));
 const CompletedTripModal = lazyModal(() => import("../completedTripModal").then((m) => m.CompletedTripModal));
 const AssignDriverSheet = lazyModal(() => import("../assignDriverSheet").then((m) => m.AssignDriverSheet));
+const AssignVehicleSheet = lazyModal(() => import("../assignDriverSheet").then((m) => m.AssignVehicleSheet));
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 function todayStr(): string {
@@ -73,6 +74,8 @@ export function TripBookingsPage() {
   const canManage = isAdminRole(userRole);
   const searchParams = useSearchParams();
 
+  // Phones: the trip a link opened (?booking_id=).
+  const [linkedTrip, setLinkedTrip] = useState<TripBookingWithDetails | null>(null);
   const [bookings, setBookings] = useState<TripBookingWithDetails[]>([]);
   // The Assigned Vehicle typeahead filters the whole fleet client-side.
   const { vehicles } = useVehicles();
@@ -116,6 +119,7 @@ export function TripBookingsPage() {
   const [showDirectComplete, setShowDirectComplete] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<TripBookingWithDetails | null>(null);
   const [assignTarget, setAssignTarget] = useState<TripBookingWithDetails | null>(null);
+  const [vehicleTarget, setVehicleTarget] = useState<TripBookingWithDetails | null>(null);
   // Desktop: the tab on screen, the trip open beside the list, what the list adds up to.
   const [deskTab, setDeskTab] = useState<DesktopTripTab>("to_close");
   const [panelTrip, setPanelTrip] = useState<TripBookingWithDetails | null>(null);
@@ -209,6 +213,11 @@ export function TripBookingsPage() {
       const startTab: TripTab = tabParam === "to_close" || tabParam === "completed" ? tabParam : "upcoming";
       const initial = bookingId ? { ...getDefaultTripBookingFilters(), status: "all" as const } : filtersForTab(startTab, getDefaultTripBookingFilters());
       void loadBookings(search ? { ...initial, search } : initial);
+      if (bookingId && /^[1-9]\d*$/.test(bookingId)) {
+        void callApi<{ data: TripBookingWithDetails[] }>(`/api/trip-bookings?id=${bookingId}`).then((found) => {
+          if (found.ok) setLinkedTrip(found.data.data?.[0] ?? null);
+        });
+      }
       return;
     }
 
@@ -373,7 +382,7 @@ export function TripBookingsPage() {
               setDrawerFilters((p) => ({ ...p, status: v as TripBookingStatus | "all" }))
             }
           >
-            <StyledSelectTrigger>
+            <StyledSelectTrigger aria-label="Status">
               <SelectValue placeholder="All Statuses" />
             </StyledSelectTrigger>
             <SelectContent>
@@ -569,16 +578,22 @@ export function TripBookingsPage() {
           onPageSizeChange={handlePageSizeChange}
           canEdit={canEdit}
           canManage={canManage}
+          linkedTrip={linkedTrip}
+          onLinkedTripClose={() => setLinkedTrip(null)}
           onAddNew={handleAddNew}
           onRecordUnbooked={() => setShowDirectComplete(true)}
           onCloseTrip={(b) => setCompleteTarget(b)}
           onEdit={handleEdit}
           onAssignDriver={setAssignTarget}
+          onAssignVehicle={setVehicleTarget}
           onCancelBooking={(b) => setCancelTarget(b)}
         />
         {renderOverlays()}
         {assignTarget && (
           <AssignDriverSheet trip={assignTarget} today={todayStr()} onClose={() => setAssignTarget(null)} onSaved={handleSuccess} />
+        )}
+        {vehicleTarget && (
+          <AssignVehicleSheet trip={vehicleTarget} today={todayStr()} onClose={() => setVehicleTarget(null)} onSaved={handleSuccess} />
         )}
       </Box7>
     );

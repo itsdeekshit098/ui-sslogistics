@@ -69,6 +69,13 @@ export const Grid = styled.div`
   }
 `;
 
+/** One week, for screen readers; its cells sit straight in the grid. */
+export const Week = styled.div`
+  @layer ui {
+    display: contents;
+  }
+`;
+
 export const Weekday = styled.div`
   @layer ui {
     padding-block: ${space[1]};
@@ -97,7 +104,6 @@ export const Day = styled.button<{ $selected: boolean; $today: boolean; $outside
     ${text("sm")}
     font-variant-numeric: tabular-nums;
     color: ${(p) => (p.$outside ? color.mutedForeground : color.foreground)};
-    opacity: ${(p) => (p.$outside ? "60%" : "100%")};
     ${colorTransition}
 
     @media (hover: hover) {

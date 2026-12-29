@@ -52,10 +52,11 @@ export function Chip({
     return (
       <Root
         {...common}
+        // In a radio group the caller's aria-checked says it instead.
+        aria-pressed={props.role === "radio" ? undefined : selected}
         {...props}
         as="button"
         type="button"
-        aria-pressed={selected}
         disabled={disabled}
         onClick={onClick}
       >

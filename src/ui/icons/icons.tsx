@@ -72,6 +72,13 @@ export const CheckIcon = createIcon(
     <path d="m5 14l3.5 3.5L19 6.5" />
   </>,
 );
+/** Two ticks: everything read. */
+export const CheckCheckIcon = createIcon(
+  "CheckCheckIcon",
+  <>
+    <path d="m2 13.5l4 4L16.5 6.5M11 16.5l1 1L22 6.5" />
+  </>,
+);
 
 // ─── UI / Interface ───────────────────────────────────────────────────────────
 export const SearchIcon = createIcon(

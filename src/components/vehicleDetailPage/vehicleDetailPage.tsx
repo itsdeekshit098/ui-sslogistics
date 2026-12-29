@@ -7,6 +7,8 @@ import { lazyModal } from "@/lib/lazyModal";
 import { VehicleDetailDesktop } from "./vehicleDetailDesktop";
 import { VehicleDetailPhone } from "./vehicleDetailPhone";
 import { useAuth } from "@/context/AuthContext";
+import { useLinkParam } from "@/hooks/useOpenFromLink";
+import { DATED_PAPERS } from "@/lib/datedPapers";
 import { useLoadData } from "@/hooks/useLoadData";
 import { canEdit as canEditRole, isAdmin } from "@/lib/routePermissions";
 import { useRouter } from "next/navigation";
@@ -81,6 +83,16 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
   /** "See all" on a phone: every paper in one sheet. */
   const [allPapers, setAllPapers] = useState(false);
   const router = useRouter();
+  // An alert about a paper opens that paper; "Renew" and "Add new paper" open its upload.
+  useLinkParam(
+    "paper",
+    (value, renew) => {
+      const known = DATED_PAPERS.find((p) => p.key === value);
+      if (known && canEditRole(userRole)) setPaper({ key: known.url, upload: renew === "1" || !isMobile });
+    },
+    !!vehicle,
+    "renew",
+  );
 
   if (!loadingVehicle && !vehicle) {
     return (
@@ -88,6 +100,8 @@ export function VehicleDetailPage({ vehicleId }: { vehicleId: string }) {
         title={found.error ? "Couldn't load the vehicle" : "No such vehicle"}
         description={found.error ?? "It may have been deleted."}
         onRetry={found.reload}
+        onBack={() => router.push("/admin/vehicles")}
+        backLabel="All vehicles"
       />
     );
   }

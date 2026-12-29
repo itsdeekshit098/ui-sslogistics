@@ -6,7 +6,11 @@
  */
 const TTL_SECONDS = 24 * 60 * 60;
 
-/** `phones`: rows of device_push_tokens with platform 'web'. Never throws. */
+/**
+ * `phones`: rows of device_push_tokens with platform 'web'. `message`: the
+ * fields of WebPushMessage in src/lib/webPush.ts, with `notificationId` when it
+ * is about one saved notification. Never throws.
+ */
 async function sendWebPush(supabase, phones, message) {
   if (phones.length === 0) return;
   const publicKey = process.env.WEB_PUSH_PUBLIC_KEY;

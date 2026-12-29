@@ -18,6 +18,9 @@ import { formatCurrency } from "@/lib/format";
 import { todayInIndia } from "@/lib/dateOnly";
 import { Pressable, Stack, StyledAlert, StyledModalContent } from "./ledgerEntryModal.styled";
 
+/** Shown under the amount itself; anything the server refuses is shown at the foot. */
+const AMOUNT_NEEDED = "Enter an amount greater than zero";
+
 export interface LedgerEntryModalProps {
   isOpen: boolean;
   clientId: number;
@@ -56,7 +59,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
 
   const handleSubmit = async () => {
     if (amount == null || amount <= 0) {
-      setError("Enter an amount greater than zero");
+      setError(AMOUNT_NEEDED);
       return;
     }
 
@@ -102,7 +105,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
 
       <ModalBody>
         <Stack>
-          <FormField label={isMobile ? (isBill ? "Bill amount" : "Amount received") : "Amount (₹)"} required>
+          <FormField label={isMobile ? (isBill ? "Bill amount" : "Amount received") : "Amount (₹)"} required error={error === AMOUNT_NEEDED ? error : undefined}>
             {(control) => (
               <>
                 <MoneyInput
@@ -210,7 +213,7 @@ const LedgerEntryForm: React.FC<Omit<LedgerEntryModalProps, "isOpen">> = ({
           </FormField>
         </Stack>
 
-        {error && (
+        {error && error !== AMOUNT_NEEDED && (
           <StyledAlert tone="danger" scrollIntoView>
             {error}
           </StyledAlert>

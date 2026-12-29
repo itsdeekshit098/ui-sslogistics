@@ -75,3 +75,5 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0045](0045-a-fixed-repair-asks-where-the-vehicle-is.md) | Marking a repair fixed asks where the vehicle is | Accepted | 2026-12-27 |
 | [0046](0046-push-on-the-home-screen-website.md) | Push notifications on the home-screen website, without Firebase in the browser; super admins get every alert | Accepted | 2026-12-27 |
 | [0047](0047-only-our-server-reaches-the-database.md) | Only our server reaches the database (`sql/59`), sign-in cookies hidden from scripts, long reads never stop at 1,000 rows | Accepted | 2026-12-27 |
+| [0048](0048-closing-a-trip-never-assumes-the-money.md) | Closing a trip never assumes the balance was paid | Accepted | 2026-12-29 |
+| [0049](0049-one-morning-list-and-live-late-rows.md) | One morning list, an alert of its own only for what can't wait, and a page that shows the work itself | Accepted | 2026-12-29 |

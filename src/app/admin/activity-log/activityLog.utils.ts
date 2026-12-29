@@ -11,10 +11,21 @@ function formatDetailKey(key: string): string {
   return key.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function formatDetailValue(value: unknown): string {
+/** Fields whose value is one of our stored codes ("TEMPO_TRAVELLER"). */
+const CODE_KEY = /(^|_)(type|status|kind|direction|mode|basis|relationship|category|role)$/;
+
+/** "TEMPO_TRAVELLER" → "Tempo traveller". Short names people write in capitals (UPI, NACH, LCV) stay. */
+function codeWords(value: string): string {
+  if (!/^[A-Z]+(_[A-Z]+)*$/.test(value) || /^(UPI|NACH|ECS|SI|PDC|OD|CC|LCV|MCV|HCV|EMI|CNG|LPG|LNG)$/.test(value)) return value;
+  const words = value.toLowerCase().replace(/_/g, " ");
+  return words[0].toUpperCase() + words.slice(1);
+}
+
+function formatDetailValue(value: unknown, key = ""): string {
   if (value === null || value === undefined || value === "") return "—";
   if (typeof value === "object") return JSON.stringify(value, null, 2);
   if (typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)) return formatDate(value);
+  if (typeof value === "string" && CODE_KEY.test(key)) return codeWords(value);
   return String(value);
 }
 
@@ -67,14 +78,14 @@ export function detailRows(details: Record<string, unknown>): DetailRow[] {
   const own = Object.entries(details)
     // `deleted: true` repeats the title ("Deleted driver").
     .filter(([key, value]) => !(key === "changes" && hasChanges) && !(key === "deleted" && value === true))
-    .map(([key, value]) => ({ key, label: formatDetailKey(key), value: formatDetailValue(value) }));
+    .map(([key, value]) => ({ key, label: formatDetailKey(key), value: formatDetailValue(value, key) }));
   const changed = Object.entries(changes)
     // The user's id; the row already names who did it.
     .filter(([key]) => key !== "updated_by")
     .map(([key, value]) => ({
       key: `changes.${key}`,
       label: formatDetailKey(key),
-      value: formatDetailValue(value),
+      value: formatDetailValue(value, key),
     }));
   return [...own, ...changed];
 }

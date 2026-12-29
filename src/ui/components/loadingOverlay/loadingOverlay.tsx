@@ -21,9 +21,9 @@ import type { LoadingOverlayProps } from "./loadingOverlay.types";
  * ones rendered through <DataTable>, which is why their `loading` prop is
  * left unset there) and card grids alike.
  */
-export function LoadingOverlay({ busy, label = "Updating…", children, className }: LoadingOverlayProps) {
+export function LoadingOverlay({ busy, label = "Updating…", children, className, ...rest }: LoadingOverlayProps) {
   return (
-    <Root data-ui="loading-overlay" className={className}>
+    <Root data-ui="loading-overlay" className={className} {...rest}>
       <Content aria-busy={busy} $busy={busy}>
         {children}
       </Content>

@@ -383,6 +383,13 @@ export function AttendancePage() {
     if (monthData?.month !== target) openMonth(target);
   };
 
+  // The register draws what is saved, so marks still waiting would seem to have vanished.
+  const notInRegister = view === "month" && dirty.length > 0 && day && (
+    <Alert tone="warning">
+      {`The marks for ${formatDayLabel(day.date)} are not saved yet, so this month does not show them.`}
+    </Alert>
+  );
+
   // First load: the page's own shape, with placeholders where the counts go.
   if (authLoading || (dayLoading && !day)) {
     if (isMobile) {
@@ -700,6 +707,7 @@ export function AttendancePage() {
           }
         />
         {exportError && view === "month" && <Alert tone="danger">{exportError}</Alert>}
+        {notInRegister}
 
         {view === "day" ? (
           <ListCard>
@@ -898,6 +906,7 @@ export function AttendancePage() {
                 }
               />
               {exportError && <Text7>{exportError}</Text7>}
+              {notInRegister}
               {monthBody}
             </PhoneRoot>
           )}

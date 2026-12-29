@@ -2,6 +2,7 @@ import styled, { css } from "styled-components";
 import { color, phone, phoneType, shadow } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
 import { phoneText, playOnce } from "../../styles/mixins";
+import { awayWhileTyping } from "../../styles/keyboard";
 import { enterFrom } from "../../tokens/keyframes";
 
 const rise = enterFrom({ y: "0.5rem", opacity: 0 });
@@ -28,6 +29,7 @@ export const Bar = styled.div`
     color: ${color.foreground};
     box-shadow: ${shadow.xl};
     ${playOnce(rise)}
+    ${awayWhileTyping}
   }
 `;
 

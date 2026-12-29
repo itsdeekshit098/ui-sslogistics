@@ -3,6 +3,7 @@ import { enterFrom } from "../../tokens/keyframes";
 import { color, desktop, desktopType, fontSize, fontWeight, layer, phoneType, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
 import { colorTransition, customScrollbar, desktopText, onDesktop, playOnce } from "../../styles/mixins";
+import { aboveKeyboard, bodyAboveKeyboard, KEYBOARD_UP } from "../../styles/keyboard";
 import { sheetBackdropMotion, sheetPanelMotion } from "../../styles/sheetMotion";
 import { Button } from "../../components/button";
 
@@ -58,6 +59,18 @@ export const Panel = styled.div`
       outline: none;
       ${playOnce(fadeIn)}
 
+      /* A tablet: in the middle of what the keyboard leaves. */
+      ${media.desktop} {
+        ${KEYBOARD_UP} & {
+          top: var(--visible-top);
+          bottom: var(--keyboard);
+          max-height: calc(var(--visible-height) - 1rem);
+        }
+        :root[data-keyboard="tight"] & {
+          overflow-y: auto;
+        }
+      }
+
       ${media.phone} {
         ${sheetPanelMotion(true)}
       }
@@ -74,6 +87,7 @@ export const Panel = styled.div`
         max-height: 85dvh;
         border-radius: ${radius.phoneSheet} ${radius.phoneSheet} 0 0 !important;
         padding-bottom: env(safe-area-inset-bottom);
+        ${aboveKeyboard()}
         /* Like every other phone sheet: the page's grey, a drag handle, the
            fields in a white card, no rules between the parts. */
         background-color: ${color.background};
@@ -200,6 +214,7 @@ export const Body = styled.div`
         border-radius: ${radius.phoneCard};
         background-color: ${color.card};
       }
+      ${bodyAboveKeyboard}
     }
   }
 `;

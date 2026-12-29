@@ -54,7 +54,7 @@ describe("SalaryPanel", () => {
     const onChanged = await open(detail());
     fireEvent.click(screen.getByTestId("salary-pay"));
     const amount = screen.getByLabelText(/amount paid/i);
-    expect(amount).toHaveValue("28000");
+    expect(amount).toHaveValue("28,000");
     fireEvent.change(amount, { target: { value: "" } });
     fireEvent.click(screen.getByTestId("salary-pay-save"));
     expect(writes).toHaveLength(0);

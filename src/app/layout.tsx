@@ -7,7 +7,9 @@ import { MaintenanceProvider } from "@/context/MaintenanceContext";
 import { MaintenanceGate } from "@/components/maintenanceGate";
 import { StyledComponentsRegistry } from "@ui/styles/registry";
 import { InstallAppListener } from "@/components/installApp";
+import { KeyboardRoom } from "@/components/keyboardRoom";
 import { StatusTint } from "./layout.styled";
+import launchScreens from "./launchScreens.json";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -36,7 +38,17 @@ export const metadata: Metadata = {
     capable: true,
     title: "SS Logistics",
     statusBarStyle: "default",
+    // What an iPhone shows from the tap on the icon until the page arrives;
+    // without one it is a blank screen. It must match the screen exactly, so
+    // there is one per size (scripts/make-launch-images.mjs draws them).
+    startupImage: launchScreens.map(({ width, height, ratio }) => ({
+      url: `/icons/launch/${width * ratio}x${height * ratio}.png`,
+      media: `(device-width: ${width}px) and (device-height: ${height}px) and (-webkit-device-pixel-ratio: ${ratio}) and (orientation: portrait)`,
+    })),
   },
+  // Next writes only the newer "mobile-web-app-capable"; iPhones look for this
+  // one before they use the pictures above.
+  other: { "apple-mobile-web-app-capable": "yes" },
   keywords: [
     "srisrinivasasecurelogistics",
     "sri srinivasa secure logistics",
@@ -94,6 +106,7 @@ export default function RootLayout({
               <MaintenanceProvider>
                 <MaintenanceGate>{children}</MaintenanceGate>
                 <InstallAppListener />
+                <KeyboardRoom />
               </MaintenanceProvider>
             </AuthProvider>
           </ThemeProvider>

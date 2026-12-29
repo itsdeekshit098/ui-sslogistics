@@ -18,6 +18,9 @@ import { todayInIndia } from "@/lib/dateOnly";
 import { entryFormWords, type FundingPosition } from "./fundingEntryPhone.utils";
 import { Pair, Stack, StyledAlert, StyledModalContent } from "./fundingEntryModal.styled";
 
+/** Shown under the amount itself; anything the server refuses is shown at the foot. */
+const AMOUNT_NEEDED = "Enter an amount greater than zero";
+
 export interface FundingEntryModalProps {
   isOpen: boolean;
   fundingId: number;
@@ -112,7 +115,7 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
 
   const handleSubmit = async () => {
     if (amount == null || amount <= 0) {
-      setError("Enter an amount greater than zero");
+      setError(AMOUNT_NEEDED);
       return;
     }
 
@@ -197,6 +200,7 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
           <FormField
             label={isMobile ? words.amountLabel : "Amount (₹)"}
             required
+            error={error === AMOUNT_NEEDED ? error : undefined}
             hint={
               isMobile
                 ? words.help
@@ -250,7 +254,7 @@ const FundingEntryForm: React.FC<Omit<FundingEntryModalProps, "isOpen">> = ({
           </FormField>
         </Stack>
 
-        {error && (
+        {error && error !== AMOUNT_NEEDED && (
           <StyledAlert tone="danger" scrollIntoView>
             {error}
           </StyledAlert>

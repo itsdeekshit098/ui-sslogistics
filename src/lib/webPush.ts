@@ -13,10 +13,20 @@ export interface WebPushSubscription {
   keys: { p256dh: string; auth: string };
 }
 
-interface WebPushMessage {
+export interface WebPushMessage {
   title: string;
   body: string;
   linkPath?: string;
+  /** Which icon the phone shows. The names are public/sw.js's own list; anything else is the logo. */
+  kind?: "late" | "due" | "trip" | "paid" | "news";
+  /** One per EMI, paper or trip: on Android a new alert with the same tag takes the old one's place. */
+  tag?: string;
+  /** Android's buttons, by name; their words are in public/sw.js. */
+  buttons?: "emi" | "paper" | "list";
+  /** What the first button opens, when that is not `linkPath`. */
+  actionPath?: string;
+  /** Takes the old alert's place without a sound. */
+  silent?: boolean;
 }
 
 const MAX_SUBSCRIPTION_LENGTH = 2000;
@@ -56,14 +66,20 @@ function vapidDetails() {
   return publicKey && privateKey && subject ? { publicKey, privateKey, subject } : null;
 }
 
+/** An iPhone, iPad or Mac: they show only the words, and can't replace an alert already on screen. */
+export function isApplePhone(token: string): boolean {
+  const endpoint = parseSubscription(token)?.endpoint;
+  return !!endpoint && new URL(endpoint).hostname.endsWith(".push.apple.com");
+}
+
 const statusOf = (err: unknown) => (err as { statusCode?: number } | null)?.statusCode;
 const isGone = (status?: number) => status === 404 || status === 410;
 const isWorthRetrying = (status?: number) => status === undefined || status === 429 || status >= 500;
 
-/** Sends one message to each website phone, and forgets the phones that no longer listen. Never throws. */
+/** Sends each website phone its owner's message, and forgets the phones that no longer listen. Never throws. */
 export async function sendWebPush(
   phones: { id: number; token: string; user_id: string }[],
-  message: WebPushMessage,
+  message: WebPushMessage | ((userId: string) => WebPushMessage),
   notificationIdsByUser: Record<string, string> = {},
 ): Promise<void> {
   if (phones.length === 0) return;
@@ -83,7 +99,7 @@ export async function sendWebPush(
         gone.push(phone.id);
         return;
       }
-      const payload = JSON.stringify({ ...message, notificationId: notificationIdsByUser[phone.user_id] });
+      const payload = JSON.stringify({ ...(typeof message === "function" ? message(phone.user_id) : message), notificationId: notificationIdsByUser[phone.user_id] });
       for (let attempt = 0; ; attempt++) {
         try {
           await sendNotification(subscription, payload, {

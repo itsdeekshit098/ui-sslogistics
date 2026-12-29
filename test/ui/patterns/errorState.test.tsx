@@ -85,4 +85,13 @@ describe("ErrorState styles", () => {
     rerender(<ErrorState onRetry={() => {}} retrying />);
     expect(styleOf(icon()).animation).toContain("1s linear infinite");
   });
+
+  it("offers a way off the page only when it is given one", () => {
+    const back = vi.fn();
+    const { rerender } = render(<ErrorState onRetry={() => {}} />);
+    expect(screen.queryByTestId("error-state-back-btn")).toBeNull();
+    rerender(<ErrorState onRetry={() => {}} onBack={back} backLabel="All loans" />);
+    fireEvent.click(screen.getByRole("button", { name: "All loans" }));
+    expect(back).toHaveBeenCalledOnce();
+  });
 });

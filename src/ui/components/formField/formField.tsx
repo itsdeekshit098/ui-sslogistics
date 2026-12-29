@@ -53,7 +53,8 @@ export function FormField({
     const next = [...own, ...(describedBy ? describedBy.split(" ") : [])].join(" ");
     if (next) element.setAttribute("aria-describedby", next);
     else element.removeAttribute("aria-describedby");
-    if (required) element.setAttribute("aria-required", "true");
+    // Not on a plain button (a date picker), where the attribute has no meaning.
+    if (required && (element.tagName !== "BUTTON" || element.hasAttribute("role"))) element.setAttribute("aria-required", "true");
   });
 
   return (

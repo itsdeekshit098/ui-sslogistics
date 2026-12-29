@@ -14,6 +14,7 @@ import { Actions, BackButton, Bar, BarHeading, BarSub, BarTitles, Title } from "
 const PHONE_ONLY_PAGES: Record<string, string> = {
   "/admin/search": "Search",
   "/admin/notifications": "Notifications",
+  "/admin/notifications/settings": "Alerts on this phone",
 };
 
 /**

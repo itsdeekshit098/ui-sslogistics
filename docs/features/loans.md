@@ -98,7 +98,7 @@ The server refuses: an amount over what is still due on that installment (400, "
 - **Components:** `src/components/loansPage/` (list, `loanMobileCard.tsx`, helpers), `src/components/loanDetailPage/` (detail, `loanPaymentModal.tsx`), `src/components/loanModal/` (create/edit form), `src/components/loanAttachmentsModal/`.
 - **API:** `src/app/api/loans/route.ts` (GET list + summary, POST, PUT, DELETE), `[id]/route.ts` (GET one loan with schedule and payments), `[id]/payments/route.ts` (POST payment, PUT bounce/waive flag), `[id]/payments/[paymentId]/reverse/route.ts`, `calendar/route.ts`, helpers in `loans.utils.ts`.
 - **Database:** `sql/31_add_loans.sql` (tables, `loan_balances`, `loan_installment_state`), `sql/41_fix_charge_installment_state.sql`, `sql/44_add_loan_attachments.sql`, `sql/55_foreclosure_closes_loan.sql` (`foreclose_loan`, `reverse_loan_foreclosure`, and what a foreclosed loan owes).
-- **Scheduled job:** `scripts/check-loan-emis.js`, run by `.github/workflows/check-loan-emis.yml`.
+- **Scheduled job:** `scripts/check-loan-emis.js`, run by `scripts/morning-alerts.js` (`.github/workflows/morning-alerts.yml`).
 - **Rules:** `.claude/rules/database-and-money.md`, `.claude/rules/platform-ops.md`, `.claude/rules/live-testing.md`.
 - **Tests:** `test/app/api/loans/` (list, utils, calendar, `[id]` with payments and reverse), `test/components/loansPage/loansPage.utils.test.ts`, `e2e/features/loans/loans.spec.ts`, `loading.spec.ts`.
 - **Flutter:** `../mobile_sslogistics/lib/features/loans/` (list, detail, due-soon screens; filter, form and payment sheets). Its detail menu offers Prepayment and Foreclosure and "Mark Bounced".

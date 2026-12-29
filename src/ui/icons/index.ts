@@ -21,6 +21,7 @@ export {
   CopyIcon,
   BanIcon,
   CheckIcon,
+  CheckCheckIcon,
   SaveIcon,
 
   // UI / Interface

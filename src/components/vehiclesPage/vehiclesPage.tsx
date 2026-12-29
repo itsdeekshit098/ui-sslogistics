@@ -678,7 +678,7 @@ export function VehiclesPage() {
               }))
             }
           >
-            <StyledSelectTrigger>
+            <StyledSelectTrigger aria-label={isMobile ? "Type of Vehicle" : "Vehicle type"}>
               <SelectValue placeholder="All Types" />
             </StyledSelectTrigger>
             <SelectContent>
@@ -703,7 +703,7 @@ export function VehiclesPage() {
               }))
             }
           >
-            <StyledSelectTrigger>
+            <StyledSelectTrigger aria-label="Status">
               <SelectValue placeholder="All Statuses" />
             </StyledSelectTrigger>
             <SelectContent>
@@ -726,7 +726,7 @@ export function VehiclesPage() {
               }))
             }
           >
-            <StyledSelectTrigger>
+            <StyledSelectTrigger aria-label="Fuel">
               <SelectValue placeholder="All Fuel Types" />
             </StyledSelectTrigger>
             <SelectContent>
@@ -752,7 +752,7 @@ export function VehiclesPage() {
                 }))
               }
             >
-              <StyledSelectTrigger>
+              <StyledSelectTrigger aria-label={isMobile ? `${paper.name} Status` : paper.name}>
                 <SelectValue placeholder="All" />
               </StyledSelectTrigger>
               <SelectContent>
@@ -785,7 +785,7 @@ export function VehiclesPage() {
               }))
             }
           >
-            <StyledSelectTrigger>
+            <StyledSelectTrigger aria-label={isMobile ? "Owner Type" : "Whose vehicle"}>
               <SelectValue placeholder="All Owner Types" />
             </StyledSelectTrigger>
             <SelectContent>
@@ -810,7 +810,7 @@ export function VehiclesPage() {
               }))
             }
           >
-            <StyledSelectTrigger>
+            <StyledSelectTrigger aria-label={isMobile ? "Owner Name" : "Owner"}>
               <SelectValue placeholder="All Owners" />
             </StyledSelectTrigger>
             <SelectContent>
@@ -981,7 +981,7 @@ export function VehiclesPage() {
                 cell: (row) => (
                   <Text6>
                     {debouncedQuery ? (
-                      <Highlight text={row.vehicle_number} query={debouncedQuery} />
+                      <Highlight text={spacedPlate(row.vehicle_number)} query={debouncedQuery} />
                     ) : (
                       spacedPlate(row.vehicle_number)
                     )}

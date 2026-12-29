@@ -118,7 +118,7 @@ describe("SalaryDriverModal", () => {
     );
 
     fireEvent.click(await screen.findByRole("button", { name: /^mark (june )?paid/i }));
-    expect(screen.getByLabelText(/amount you are paying/i)).toHaveValue("28000");
+    expect(screen.getByLabelText(/amount you are paying/i)).toHaveValue("28,000");
     // Exact amount: no carry-forward preview text.
     expect(screen.queryByText(/carry forward/i)).toBeNull();
 

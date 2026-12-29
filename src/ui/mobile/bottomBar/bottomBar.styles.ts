@@ -2,6 +2,7 @@ import styled, { css } from "styled-components";
 import { color, phone, phoneType } from "../../tokens/tokens";
 import { media } from "../../tokens/media";
 import { phoneText } from "../../styles/mixins";
+import { awayWhileTyping } from "../../styles/keyboard";
 
 /**
  * A floating navy pill on the page's edges, above the home indicator. Its
@@ -25,6 +26,7 @@ export const Bar = styled.nav<{ $columns: number }>`
     border-radius: ${phone.navRadius};
     background-color: ${phone.navBg};
     box-shadow: ${phone.navShadow};
+    ${awayWhileTyping}
     ${media.tinyPhone} {
       left: ${phone.navInsetNarrow};
       right: ${phone.navInsetNarrow};

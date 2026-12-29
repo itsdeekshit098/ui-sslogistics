@@ -1,9 +1,9 @@
 "use client";
 
-import { forwardRef, useEffect, useState, type KeyboardEvent } from "react";
+import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { Input } from "../input";
 import { useControllableState } from "../../hooks/useControllableState";
-import { clamp, formatNumber, isAcceptable, parseNumber, roundTo } from "./numberInput.utils";
+import { caretAfter, clamp, formatNumber, groupDigits, isAcceptable, parseNumber, roundTo } from "./numberInput.utils";
 import type { NumberInputProps } from "./numberInput.types";
 
 /**
@@ -14,6 +14,7 @@ import type { NumberInputProps } from "./numberInput.types";
  * - refuses anything that isn't a number under its rules (no exponent, no
  *   extra decimals, no minus sign unless allowed), leaving the field as it was;
  * - reports `null` for an empty field, never `NaN` or `0`;
+ * - with `grouped`, shows Indian commas as the number is typed;
  * - clamps to `min` / `max` when the field loses focus, and on the arrow keys.
  */
 export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(function NumberInput(
@@ -26,6 +27,7 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     step = 1,
     maxDecimals = 0,
     allowNegative,
+    grouped = false,
     onBlur,
     onKeyDown,
     ...props
@@ -41,6 +43,16 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
     onChange: onValueChange,
   });
   const [text, setText] = useState(() => formatNumber(number));
+
+  // Commas come and go as digits are typed, so the cursor is put back beside
+  // the digit it was at. A new object each time: the text may not have changed.
+  const [caret, setCaret] = useState<{ field: HTMLInputElement; at: number } | null>(null);
+  const placed = useRef(caret);
+  useLayoutEffect(() => {
+    if (!caret || placed.current === caret) return;
+    placed.current = caret;
+    if (caret.field.ownerDocument.activeElement === caret.field) caret.field.setSelectionRange(caret.at, caret.at);
+  }, [caret]);
 
   // The parent changed the value from outside (not by typing): show it.
   useEffect(() => {
@@ -75,10 +87,23 @@ export const NumberInput = forwardRef<HTMLInputElement, NumberInputProps>(functi
       type="text"
       inputMode={maxDecimals > 0 ? "decimal" : "numeric"}
       autoComplete="off"
-      value={text}
+      value={grouped ? groupDigits(text) : text}
       onChange={(event) => {
-        const next = event.target.value;
-        if (isAcceptable(next, rules)) commit(next);
+        const field = event.target;
+        const next = grouped ? field.value.replaceAll(",", "") : field.value;
+        const accepted = isAcceptable(next, rules);
+        if (grouped) {
+          const end = field.selectionStart ?? field.value.length;
+          const before = field.value.slice(0, end).replaceAll(",", "").length;
+          // A refused key leaves the old text, one character shorter before the cursor.
+          const kept = accepted ? before : Math.max(0, before - (next.length - text.length));
+          const shown = groupDigits(accepted ? next : text);
+          const at = caretAfter(shown, kept);
+          // The Delete key took only a comma, which comes back: step over it, or the key sticks there.
+          const overComma = next === text && shown[at] === "," && (event.nativeEvent as InputEvent).inputType === "deleteContentForward";
+          setCaret({ field, at: overComma ? at + 1 : at });
+        }
+        if (accepted) commit(next);
       }}
       onKeyDown={handleKeyDown}
       onBlur={(event) => {

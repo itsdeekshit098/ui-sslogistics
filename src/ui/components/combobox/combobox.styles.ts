@@ -179,7 +179,8 @@ export const Listbox = styled.div.attrs<{ $placement: Placement }>((p) => ({
 export const InlineListbox = styled.div`
   @layer ui {
     margin-top: ${space[1.5]};
-    max-height: min(15rem, 40dvh);
+    /* Shorter still while the keyboard is up, so the field and its list are both seen. */
+    max-height: min(15rem, 40dvh, max(8rem, calc(var(--visible-height, 100dvh) - 17rem)));
     overflow-y: auto;
     overscroll-behavior: contain;
     border-radius: ${radius.base};

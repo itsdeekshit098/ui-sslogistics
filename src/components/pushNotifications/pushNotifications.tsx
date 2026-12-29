@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect } from "react";
 import { Button } from "@ui/components/button";
 import { BellIcon } from "@ui/icons";
 import { useAuth } from "@/context/AuthContext";
-import { keepPush, pushState, subscribePushState, turnOffPush, turnOnPush, type PushState } from "@/lib/phonePush";
+import { keepPush, type PushState } from "@/lib/phonePush";
 import { Card, Help, Text, Title } from "@/components/installApp/installApp.styled";
+import { usePushSwitch } from "./usePushSwitch";
 import { Problem } from "./pushNotifications.styled";
 
 /** Mounted once for signed-in people: keeps this phone's push matched to who is signed in. Draws nothing. */
@@ -30,24 +31,9 @@ const HELP: Record<Exclude<PushState, "unavailable">, string> = {
  */
 export function PushNotificationsCard() {
   const { user } = useAuth();
-  const userId = user?.id ?? "";
-  const state = useSyncExternalStore<PushState>(
-    subscribePushState,
-    () => (userId ? pushState(userId) : "unavailable"),
-    () => "unavailable",
-  );
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const { state, busy, error, toggle } = usePushSwitch();
 
   if (state === "unavailable" || user?.role === "driver") return null;
-
-  const toggle = async () => {
-    setBusy(true);
-    setError("");
-    const result = state === "on" ? await turnOffPush() : await turnOnPush(userId);
-    if (!result.ok) setError(result.error);
-    setBusy(false);
-  };
 
   return (
     <Card data-testid="push-notifications">

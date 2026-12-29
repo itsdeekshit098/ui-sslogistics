@@ -4,6 +4,7 @@ import styled, { css } from "styled-components";
 import { Box } from "@ui/components/box";
 import { MobileTopBar } from "@/components/layout/mobileTopBar";
 
+/** One calm screen while the page finds out who is signed in, or signs them out. */
 export const AdminBoot = styled(Box)`
   display: flex;
   height: 100dvh;
@@ -11,6 +12,23 @@ export const AdminBoot = styled(Box)`
   align-items: center;
   justify-content: center;
   background-color: var(--background);
+`;
+
+/* The first thing the page draws. On a phone it carries on from the picture
+   the home-screen app opens with (scripts/make-launch-images.mjs): the same
+   navy and the same logo in the same place, so opening looks like one step. */
+export const LaunchBoot = styled(AdminBoot)`
+  @media (width < 48rem) {
+    --primary: #60a5fa;
+    --muted-foreground: #a9b6d6;
+    position: relative;
+    background: #0f172a url("/icons/launch/logo.webp") center / 200px no-repeat;
+
+    [data-ui="spinner"] {
+      position: absolute;
+      top: calc(50% + 72px);
+    }
+  }
 `;
 
 export const Stack = styled(Box)`

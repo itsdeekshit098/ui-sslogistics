@@ -193,7 +193,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
 
   if (error && !client) {
     return (
-      <ErrorState title="Couldn't load client" description={error} onRetry={fetchClient} />
+      <ErrorState title="Couldn't load client" description={error} onRetry={fetchClient} onBack={() => router.push("/admin/clients")} backLabel="All clients" />
     );
   }
 

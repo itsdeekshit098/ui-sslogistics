@@ -94,6 +94,18 @@ e2e/
     smoke/pages-smoke.spec.ts   # renders every admin page once, asserts no console errors
 ```
 
+## The sweep of every page
+
+`e2e/features/smoke/every-page.spec.ts` opens every page with ordinary, empty and failing data at six widths (320 to 1440px), as each role that may see it, and checks accessibility in light and dark. It fails on a console error, a sideways scroll, cut-off content, `undefined`/`NaN` on screen, an accessibility fault, a read the role may not make, or a page that saves something by being opened. It then presses the buttons and menu items (not sign out, downloads or calls) and submits the forms empty.
+
+`e2e/features/smoke/keyboard.spec.ts` opens the forms on the pages it lists and taps their fields, with a pretend phone keyboard (`e2e/support/keyboard.ts`) covering the bottom of the screen, on two phone sizes, a tablet and a phone held sideways. It fails when the field, the top of its sheet or the sheet's buttons are hidden. A desktop browser never opens a keyboard, so a new test of typing on a phone should call `installKeyboard(page)`. At 375px it moves the whole page as an iPhone does, at 820px only what is seen, as Chrome does. It is not a real keyboard: try a new kind of sheet in the iPhone simulator too. A new page with something to type in must be added to its `PAGES`.
+
+- **A new page** must be added to `PAGES` there, or the first test fails. Its roles also go in `WHO` in `test/utils/supabase/middlewareRoles.test.ts`.
+- **A new read** on a page must be answered in `READS` in `e2e/fixtures/fullApp.fixtures.ts`; the sweep names any it does not know.
+- **A new API route** must check who is asking, log what it changes and have a test, or `test/app/api/everyRoute.test.ts` fails.
+
+`form-messages.spec.ts` beside it holds the rule that a message about a field is shown at that field.
+
 ## Writing a new mocked spec
 
 1. Read the handler(s) it stands in for under `src/app/api/**/route.ts` so

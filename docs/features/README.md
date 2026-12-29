@@ -34,7 +34,7 @@ Every page uses the same headings so they can be scanned the same way:
 | Fundings | [fundings.md](fundings.md) | 2026-11-22 |
 | Clients | [clients.md](clients.md) | 2026-11-22 |
 | Activity log | [activity-log.md](activity-log.md) | 2026-11-29 |
-| Phone Home, bar, Add new, More, Search, Notifications | [phone-home.md](phone-home.md) | 2026-12-08 |
+| Phone Home, bar, Add new, More, Search, Notifications | [phone-home.md](phone-home.md) | 2026-12-29 |
 | Every other page from 768px wide | [desktop-pages.md](desktop-pages.md) | 2026-12-27 |
 | Desktop menu, top bar, Home, sign-in | [desktop-home.md](desktop-home.md) | 2026-12-25 |
 | Trips (bookings only) | [trips.md](trips.md) | 2026-12-23 |

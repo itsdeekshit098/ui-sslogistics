@@ -7,6 +7,7 @@ import { StatTiles } from "@ui/mobile/statTiles";
 import { HeroBrand, HeroHeader, HeroOverlap } from "@ui/mobile/heroHeader";
 import { SearchLauncher } from "@ui/mobile/searchLauncher";
 import { SummaryCard } from "@ui/mobile/summaryCard";
+import { DaysTile } from "@ui/mobile/daysTile";
 import { IconTile } from "@ui/mobile/iconTile";
 import { styleOf } from "@test/uiStyles";
 
@@ -33,6 +34,23 @@ describe("SectionCard", () => {
     const card = screen.getByText("row").parentElement as Element;
     expect(styleOf(card)["border-radius"]).toBe("var(--m-radius-card)");
     expect(styleOf(screen.getByTestId("s"))["background-color"]).toBeUndefined();
+  });
+});
+
+describe("DaysTile", () => {
+  it("says the days in words for a screen reader", () => {
+    render(
+      <>
+        <DaysTile days={1} tone="danger" meaning="late" />
+        <DaysTile days={6} meaning="to go" />
+        <DaysTile days={0} meaning="to go" />
+      </>,
+    );
+    expect(screen.getAllByRole("img").map((t) => [t.getAttribute("aria-label"), t.textContent])).toEqual([
+      ["1 day late", "1day"],
+      ["6 days to go", "6days"],
+      ["Today", "Today"],
+    ]);
   });
 });
 

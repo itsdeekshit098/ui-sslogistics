@@ -19,7 +19,11 @@ Opened in a phone browser, the portal sits under the browser's address bar and b
 
 `app/manifest.ts` declares the portal as a standalone app that starts on `/admin`, with icons made from the SS logo (`public/icons/`). They are the Flutter app's icon (`mobile_sslogistics/ios/Runner/Assets.xcassets/AppIcon.appiconset/Icon-App-1024x1024@1x.png`) resized: a solid navy square, because an iPhone puts white behind a see-through icon and the logo then looks small. The icon links carry `?v=N`; raise it when the picture changes, since an iPhone keeps an icon it has already fetched. `appleWebApp` in the root layout does the same for iPhone. The Menu screen shows "Install app" with an Install button when Chrome reports it can install, and on an iPhone shows "Open full screen" with the Share → Add to Home Screen steps. Neither shows once the portal runs from the home screen.
 
+**Opening (added 27 Dec 2026).** An iPhone shows a blank screen from the tap until the server's first reply, unless the page names a picture of exactly that screen's size. `src/app/launchScreens.json` lists the sizes and `scripts/make-launch-images.mjs` draws them into `public/icons/launch/`: the logo on the icon's navy, one set for light and dark, since Home opens navy in both. `LaunchBoot`, the page's own loading screen, repeats the same picture on a phone, so opening looks like one step. The pictures hide the wait; the middleware also shortens it by asking for the session and for maintenance mode at the same time. Keeping pages on the phone (a service worker cache) was not done: it could show an old version, or another person's page.
+
 ## Consequences
+
+- A new iPhone size opens blank until it is added to `launchScreens.json` and the script is run. The icon must be removed and added again on an iPhone for new pictures to show.
 
 - From the home-screen icon there is no address bar and no browser Back. Every phone page already has its own way back (a record page's back link, which falls back to its list when there is no history, and the bottom bar), so no screen depends on the browser's Back.
 - On an iPhone the home-screen app keeps its own sign-in, apart from Safari. Signing in there ends the Safari session, the same as signing in on another device.

@@ -1,12 +1,13 @@
 name: Keep Dev Supabase Awake
 
 # The dev/local Supabase project is on a plan that pauses after about a week
-# of no activity. This reads one row from it every 3 days so it never idles.
+# of too little activity: it looks for a few requests a day. This makes five
+# small reads twice a day, so one late or skipped run does no harm.
 # It uses its own secrets, separate from the production ones the other jobs use.
 
 on:
   schedule:
-    - cron: '30 3 */3 * *' # every 3 days, 3:30 AM UTC
+    - cron: '30 3,15 * * *' # every day, 9:00 AM and 9:00 PM in India
   workflow_dispatch: # run it by hand from the Actions tab
 
 # The jobs only read the code; the token can change nothing in the repository.
@@ -22,17 +23,33 @@ jobs:
           DEV_SUPABASE_URL: ${{ secrets.DEV_SUPABASE_URL }}
           DEV_SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.DEV_SUPABASE_SERVICE_ROLE_KEY }}
         run: |
+          # Shown in the log and on the run's summary page.
+          say() { echo "$1" | tee -a "$GITHUB_STEP_SUMMARY"; }
+
           if [ -z "$DEV_SUPABASE_URL" ] || [ -z "$DEV_SUPABASE_SERVICE_ROLE_KEY" ]; then
-            echo "Add DEV_SUPABASE_URL and DEV_SUPABASE_SERVICE_ROLE_KEY as repository secrets."
+            say "❌ NOT CHECKED: a key is missing. Add DEV_SUPABASE_URL and DEV_SUPABASE_SERVICE_ROLE_KEY as repository secrets."
             exit 1
           fi
-          status=$(curl -sS -o response.json -w '%{http_code}' \
-            --retry 3 --retry-delay 10 --max-time 30 \
-            -H "apikey: $DEV_SUPABASE_SERVICE_ROLE_KEY" \
-            -H "Authorization: Bearer $DEV_SUPABASE_SERVICE_ROLE_KEY" \
-            "$DEV_SUPABASE_URL/rest/v1/system_settings?select=*&limit=1")
-          echo "HTTP $status"
-          if [ "$status" != "200" ]; then
-            echo "Dev Supabase did not answer 200. It may already be paused: restore it in the Supabase dashboard."
+          good=0
+          total=0
+          for table in system_settings vehicles drivers clients trip_bookings; do
+            total=$((total + 1))
+            status=$(curl -sS -o /dev/null -w '%{http_code}' \
+              --retry 3 --retry-delay 10 --max-time 30 \
+              -H "apikey: $DEV_SUPABASE_SERVICE_ROLE_KEY" \
+              -H "Authorization: Bearer $DEV_SUPABASE_SERVICE_ROLE_KEY" \
+              "$DEV_SUPABASE_URL/rest/v1/$table?select=*&limit=1") || true
+            if [ "$status" = "200" ]; then
+              good=$((good + 1))
+              say "- ✅ $table: read (HTTP 200)"
+            else
+              say "- ❌ $table: not read (HTTP $status)"
+            fi
+          done
+          say ""
+          if [ "$good" = "$total" ]; then
+            say "✅ EVERYTHING IS RIGHT: the dev database is awake and answered all $total reads."
+          else
+            say "❌ PROBLEM: only $good of $total reads worked. The dev database may be paused: open it in the Supabase dashboard and press Restore, then run this again."
             exit 1
           fi

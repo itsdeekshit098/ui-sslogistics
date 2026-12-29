@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { serverError } from "@/lib/apiResponse";
+import { isValidDateString, parseId } from "@/app/api/loans/loans.utils";
+import { apiError, serverError } from "@/lib/apiResponse";
 import { formatDate } from "@/lib/format";
 import { supabaseAdmin } from "@/lib/supabase";
-import type { BusyDriver, TripClash } from "@/components/tripBookingsPage/tripBookingsPage.types";
+import type { BusyDriver, BusyVehicle, TripClash } from "@/components/tripBookingsPage/tripBookingsPage.types";
 
 const VEHICLE_ALREADY_BOOKED = "VEHICLE_ALREADY_BOOKED";
 const DRIVER_ALREADY_BOOKED = "DRIVER_ALREADY_BOOKED";
@@ -87,16 +88,44 @@ function tripsOnDays({ startDate, endDate, exceptId }: TripDays) {
 /** More trips than this on the same few days is not a real fleet. */
 const MAX_BUSY_TRIPS = 500;
 
-/** The drivers already on a trip those days, each with the first of their trips, by the same day rule as a vehicle's. */
-export async function findBusyDrivers(days: TripDays): Promise<{ busy: BusyDriver[]; error: unknown }> {
-  const { data, error } = await tripsOnDays(days).not("driver_id", "is", null).order("start_date", { ascending: true }).limit(MAX_BUSY_TRIPS);
-  const first = new Map<number, BusyDriver>();
-  for (const trip of (data ?? []) as unknown as (BusyDriver["trip"] & { driver_id: number })[]) {
-    if (first.has(trip.driver_id)) continue;
-    const { id, from_location, to_location, start_date, end_date } = trip;
-    first.set(trip.driver_id, { driver_id: trip.driver_id, trip: { id, from_location, to_location, start_date, end_date } });
+type BusyTrip = BusyDriver["trip"];
+
+/** Whoever or whatever is already on a trip those days, each with the first of their trips, by the clash day rule. */
+async function findBusy(column: "driver_id" | "vehicle_id", days: TripDays): Promise<{ busy: { id: number; trip: BusyTrip }[]; error: unknown }> {
+  const { data, error } = await tripsOnDays(days).not(column, "is", null).order("start_date", { ascending: true }).limit(MAX_BUSY_TRIPS);
+  const first = new Map<number, BusyTrip>();
+  for (const row of (data ?? []) as unknown as (BusyTrip & { driver_id: number; vehicle_id: number })[]) {
+    if (first.has(row[column])) continue;
+    const { id, from_location, to_location, start_date, end_date } = row;
+    first.set(row[column], { id, from_location, to_location, start_date, end_date });
   }
-  return { busy: [...first.values()], error };
+  return { busy: [...first].map(([id, trip]) => ({ id, trip })), error };
+}
+
+export async function findBusyDrivers(days: TripDays): Promise<{ busy: BusyDriver[]; error: unknown }> {
+  const { busy, error } = await findBusy("driver_id", days);
+  return { busy: busy.map(({ id, trip }) => ({ driver_id: id, trip })), error };
+}
+
+export async function findBusyVehicles(days: TripDays): Promise<{ busy: BusyVehicle[]; error: unknown }> {
+  const { busy, error } = await findBusy("vehicle_id", days);
+  return { busy: busy.map(({ id, trip }) => ({ vehicle_id: id, trip })), error };
+}
+
+/** The days in `?start_date&end_date&except_id=`, or the 400 to answer with. */
+export function daysAsked(req: Request): { days: TripDays; refusal: null } | { days: null; refusal: NextResponse } {
+  const { searchParams } = new URL(req.url);
+  const startDate = searchParams.get("start_date");
+  const endDate = searchParams.get("end_date") || null;
+  const except = searchParams.get("except_id");
+  const refuse = (message: string) => ({ days: null, refusal: apiError(message, 400) });
+
+  if (!startDate || !isValidDateString(startDate)) return refuse("start_date must be a date (YYYY-MM-DD)");
+  if (endDate && !isValidDateString(endDate)) return refuse("end_date must be a date (YYYY-MM-DD)");
+  if (endDate && endDate < startDate) return refuse("end_date cannot be before start_date");
+  const exceptId = except === null ? undefined : parseId(except);
+  if (exceptId === null) return refuse("Invalid booking ID");
+  return { days: { startDate, endDate, exceptId }, refusal: null };
 }
 
 /** "TS08UA7733 already has a trip on these days: A to B, 1 Jul 2026 to 3 Jul 2026 and 1 more". */

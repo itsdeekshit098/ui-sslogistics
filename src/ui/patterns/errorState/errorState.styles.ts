@@ -78,6 +78,18 @@ export const RetryButton = styled(Button)`
   `)}
 `;
 
+export const BackButton = styled(Button)`
+  @layer ui {
+    margin-top: ${space[2]};
+  }
+
+  ${onDesktop(css`
+    margin-top: 0;
+    height: ${control.height};
+    padding-inline: ${space[3.5]};
+  `)}
+`;
+
 export const RetryIcon = styled(RefreshCwIcon)<{ $spinning: boolean }>`
   @layer ui {
     margin-right: ${space[2]};

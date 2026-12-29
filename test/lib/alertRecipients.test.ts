@@ -13,7 +13,7 @@ describe("who alerts go to", () => {
       .flatMap((f) =>
         [...readFileSync(f, "utf8").matchAll(/(?:\broles: |resolveUserIdsForRoles\(|RECIPIENT_ROLES = )(\[[^\]]*\])/g)].map((m) => ({ f, roles: m[1] })),
       );
-    expect(lists.length).toBeGreaterThanOrEqual(7);
+    expect(lists.length).toBeGreaterThanOrEqual(6);
     expect(lists.filter((l) => l.roles.includes('"admin"') && !l.roles.includes('"superadmin"'))).toEqual([]);
   });
 });

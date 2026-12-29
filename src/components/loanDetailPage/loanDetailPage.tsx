@@ -4,6 +4,7 @@ import { labelFromCode } from "@/lib/format";
 import React, { useState } from "react";
 import { useLoadData } from "@/hooks/useLoadData";
 import { useChangeData } from "@/hooks/useChangeData";
+import { useLinkParam } from "@/hooks/useOpenFromLink";
 import { useSavedToast } from "@/hooks/useSavedToast";
 import { lazyModal } from "@/lib/lazyModal";
 import { plateText } from "@ui/utils/spacedPlate";
@@ -69,6 +70,17 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
     installment: LoanInstallment | null;
   } | null>(null);
 
+  // An alert's "Mark paid" opens the payment form for that EMI. It only opens
+  // it: nothing is recorded until the form is saved.
+  useLinkParam(
+    "pay",
+    (value) => {
+      const installment = installments.find((i) => String(i.id) === value);
+      if (canManage && loan?.status === "ACTIVE" && installment && isOpen(installment)) setPaymentModal({ type: "EMI", installment });
+    },
+    !!loan,
+  );
+
   const [reverseTarget, setReverseTarget] = useState<LoanPayment | null>(null);
   const reverse = useChangeData();
   const saved = useSavedToast();
@@ -106,7 +118,7 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
   if (authLoading || (fetching && !loan)) return <LoanDetailSkeleton />;
 
   if (error && !loan) {
-    return <ErrorState title="Couldn't load loan" description={error} onRetry={fetchLoan} />;
+    return <ErrorState title="Couldn't load loan" description={error} onRetry={fetchLoan} onBack={() => router.push("/admin/loans")} backLabel="All loans" />;
   }
 
   if (!loan || !balance) return null;

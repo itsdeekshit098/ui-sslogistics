@@ -2,6 +2,7 @@ import styled, { css } from "styled-components";
 import { enterFrom } from "../../tokens/keyframes";
 import { color, fontWeight, radius, shadow, space, zIndex } from "../../tokens/tokens";
 import { colorTransition, onDesktop, onPhone, playOnce, text } from "../../styles/mixins";
+import { KEYBOARD_UP } from "../../styles/keyboard";
 import { toneColors, type Tone } from "../../styles/tone";
 import type { ToastPosition } from "./toast.types";
 
@@ -29,6 +30,20 @@ export const Viewport = styled.div<{ $position: ToastPosition }>`
     padding-bottom: calc(var(--m-bottom-nav, 0px) + var(--m-action-bar, 0px) + ${space[3]} + env(safe-area-inset-bottom));
     body:has([data-ui="floating-action-button"]) & {
       padding-bottom: calc(var(--m-bottom-nav, 0px) + var(--m-action-bar, 0px) + 5.5rem + env(safe-area-inset-bottom));
+    }
+    /* A sheet's choices are at the bottom, so while one is open the message is at the top. */
+    body:has([data-ui="bottom-sheet"]:not([inert])) & {
+      top: 0;
+      bottom: auto;
+      padding-top: calc(${space[3]} + env(safe-area-inset-top));
+      padding-bottom: ${space[3]};
+    }
+    /* Nor may it be behind the keyboard. */
+    ${KEYBOARD_UP} & {
+      top: var(--visible-top);
+      bottom: auto;
+      padding-top: calc(${space[3]} + env(safe-area-inset-top));
+      padding-bottom: ${space[3]};
     }
   `)}
 

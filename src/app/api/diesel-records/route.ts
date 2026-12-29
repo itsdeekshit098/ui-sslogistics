@@ -7,6 +7,8 @@ import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
+import { formatCurrency } from "@ui/utils/formatCurrency";
+import { plateText } from "@ui/utils/spacedPlate";
 import { notifyRoles } from "@/lib/notifications";
 import { ownDriver } from "@/lib/driverLogin";
 import { normalizeName } from "@/lib/normalizeName";
@@ -378,10 +380,18 @@ export async function POST(req: Request) {
       notifyRoles({
         roles: ["superadmin", "admin", "staff"],
         type: "diesel_record_created",
-        title: "New diesel record",
-        body: `${authUser.displayName} logged a diesel fill for vehicle ${vehicle.vehicle_number}`,
+        title: `${authUser.displayName} added ${fuelLitres.toLocaleString("en-IN", { maximumFractionDigits: 2 })} L`,
+        body: amount ? `${plateText(vehicle.vehicle_number)} · ${formatCurrency(amount)}` : plateText(vehicle.vehicle_number),
+        bodyWithoutAmounts: plateText(vehicle.vehicle_number),
         linkPath: `/admin/diesel-records?vehicle_id=${vehicleId}`,
-        metadata: { record_id: newRecord?.id, vehicle_id: vehicleId },
+        metadata: {
+          record_id: newRecord?.id,
+          vehicle_id: vehicleId,
+          vehicle_number: vehicle.vehicle_number,
+          actor: authUser.displayName,
+          actor_id: authUser.id,
+          litres: fuelLitres,
+        },
         excludeUserId: authUser.id,
       }),
     );

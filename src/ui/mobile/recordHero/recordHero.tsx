@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef } from "react";
+import { forwardRef, useId } from "react";
 import { Card, Ends, Eyebrow, Fill, Heading, Note, Progress, Subtitle, Tile, TileLabel, Tiles, TileValue, Title, Top, Track, Value } from "./recordHero.styles";
 import type { RecordHeroProps } from "./recordHero.types";
 
@@ -13,6 +13,7 @@ export const RecordHero = forwardRef<HTMLElement, RecordHeroProps>(function Reco
   { eyebrow, badge, title, subtitle, value, tiles = [], note, progress, testId, ...props },
   ref,
 ) {
+  const endsId = useId();
   const hasHead = eyebrow != null || badge != null || title != null || subtitle != null || value != null;
   return (
     <Card ref={ref} data-ui="record-hero" data-testid={testId} {...props}>
@@ -45,11 +46,11 @@ export const RecordHero = forwardRef<HTMLElement, RecordHeroProps>(function Reco
       )}
       {progress && (
         <Progress>
-          <Track role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.percent)}>
+          <Track role="progressbar" aria-labelledby={endsId} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress.percent)}>
             <Fill $percent={progress.percent} />
           </Track>
           {(progress.start != null || progress.end != null) && (
-            <Ends>
+            <Ends id={endsId}>
               <span>{progress.start}</span>
               <span>{progress.end}</span>
             </Ends>

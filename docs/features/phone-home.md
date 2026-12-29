@@ -33,7 +33,11 @@ The server decides every figure; a figure a role may not see comes back as `null
 
 **Search.** Opened from Home's search box: a field with a × to empty it, chips for the lists the role can open, and a row per list. Pressing Search (or a row) opens that list already searched. A driver can open none of these lists, so their Home has no search box and the Search page itself says "Nothing to search". There is no search across every module yet ([0032](../decisions/0032-phone-search-opens-a-list.md)).
 
-**Notifications.** The bell opens a page: unread ones under New (with Read all), the rest under Earlier. A tap marks one read and opens what it is about. A paper that has ended is red, one that ends soon is yellow.
+**Notifications.** The bell opens a page in four parts. **Late** (red): each unpaid EMI past its day and each ended paper, with how many days in a box and a **Mark paid** or **Renew** button. **Coming up**: EMIs and trips in the next 7 days, papers in the next 30. Both show five, then "See all". They are read live, so a row goes only when the EMI is paid or the paper renewed, not when it is read. **Today** and **Earlier**: what people did and what the system did by itself; the same person doing the same thing on one day is one row ("Ramesh changed 3 vehicles"). A tap opens the loan, the paper, the trip or the vehicle. The two ticks at the top mark all as read; the sliders open the settings. With nothing late or coming: "All caught up" and the next thing due. Staff see no EMIs; drivers see only messages for them.
+
+**Alerts on this phone.** Alerts on or off for this phone, then for the person on every phone: Anything late (always on), Coming up (on), What others did (off), and Show amounts when the phone is locked (on; off reads "An EMI is 1 day late"). Turning one off stops the alert, not the row on the page. Everyone except drivers.
+
+**The alerts.** At 8:30 am, what is late, ends today or is due tomorrow comes as its own alert, and everything else as one list ("3 things coming up"). On Android each has its icon (Late, Due, Trip, Paid) and buttons (Mark paid and See loan, Add new paper, See all); Mark paid only opens the form. Paying a late EMI turns its alert into "paid". On a phone without alerts turned on, a banner drops from the top while the website is open.
 
 **Top bars.** Lists have a large title; record pages, Search and Notifications a back chevron and a smaller title.
 
@@ -56,9 +60,9 @@ The server decides every figure; a figure a role may not see comes back as `null
 - Bar: `src/components/layout/mobileBottomNav/`; Add new: `src/components/layout/createSheet/`; More: `src/components/layout/mobileDrawer/`; top bar: `src/components/layout/mobileTopBar/`.
 - Home: `src/components/mobileDashboard/`, `src/app/admin/page.tsx`; figures: `GET /api/home/summary` (`src/app/api/home/summary/`), `src/hooks/useHomeSummary.tsx`; loan figures shared with `/api/loans` in `src/services/loanSummary.ts`.
 - Opening a form from a link: `src/hooks/useOpenFromLink.ts`.
-- Search: `src/components/searchPage/`, `/admin/search`; Notifications: `src/components/notificationsPage/`, `/admin/notifications`.
+- Search: `src/components/searchPage/`, `/admin/search`; Notifications: `src/components/notificationsPage/`, `/admin/notifications`; its settings: `src/components/alertSettingsPage/`; the banner: `src/components/alertBanner/`.
 - Parts: `src/ui/mobile/`. Rule: `.claude/rules/phone-layout.md`.
-- Tests: `test/app/api/home/summary.test.ts`, `test/components/mobileDashboard/`, `test/components/layout/createSheet.utils.test.ts`, `test/components/searchPage/`, `test/components/notificationsPage/`, `test/ui/mobile/`, `e2e/features/smoke/mobile-layout.spec.ts`, `e2e/features/smoke/driver-role.spec.ts`.
+- Tests: `test/app/api/home/summary.test.ts`, `test/components/mobileDashboard/`, `test/components/layout/createSheet.utils.test.ts`, `test/components/searchPage/`, `test/components/notificationsPage/`, `test/scripts/morningAlerts.test.ts`, `test/public/sw.test.ts`, `e2e/features/notifications/`, `test/ui/mobile/`, `e2e/features/smoke/mobile-layout.spec.ts`, `e2e/features/smoke/driver-role.spec.ts`.
 - Flutter: `../mobile_sslogistics/lib/features/dashboard/data/home_summary_models.dart` (the model) and `widgets/driver_home.dart` (a driver's Home, where the diesel card opens the list because the app has no bottom bar yet); the office Home is not rebuilt yet.
 
 ## Why it works this way

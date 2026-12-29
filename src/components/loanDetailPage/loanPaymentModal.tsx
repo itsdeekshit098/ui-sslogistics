@@ -23,6 +23,9 @@ import { todayInIndia } from "@/lib/dateOnly";
 import { Text } from "@ui/components/text";
 import { Box2, NoticeAlert, Row, Stack, StyledAlert, Text2, Text3, StyledModalContent } from "./loanPaymentModal.styled";
 
+/** Shown under the amount itself; anything the server refuses is shown at the foot. */
+const AMOUNT_NEEDED = "Enter an amount greater than zero";
+
 export interface LoanPaymentModalProps {
   isOpen: boolean;
   loanId: number;
@@ -94,7 +97,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
 
   const handleSubmit = async () => {
     if (amount == null || amount <= 0) {
-      setError("Enter an amount greater than zero");
+      setError(AMOUNT_NEEDED);
       return;
     }
 
@@ -155,7 +158,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
         )}
 
         <Stack>
-          <FormField label="Amount (₹)" required>
+          <FormField label="Amount (₹)" required error={error === AMOUNT_NEEDED ? error : undefined}>
             {(control) => (
               <MoneyInput
                 {...control}
@@ -223,7 +226,7 @@ const LoanPaymentForm: React.FC<Omit<LoanPaymentModalProps, "isOpen">> = ({
           </FormField>
         </Stack>
 
-        {error && (
+        {error && error !== AMOUNT_NEEDED && (
           <StyledAlert tone="danger" scrollIntoView>
             {error}
           </StyledAlert>

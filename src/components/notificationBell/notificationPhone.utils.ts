@@ -40,13 +40,17 @@ export const KIND_TONE: Record<NotificationKind, Tone> = {
 
 /**
  * The colour beside a notification. A paper's is the one that depends on more
- * than its type: red once it has ended (the reminder sent on the day it ends
- * has no days left), yellow while it only ends soon.
+ * than its type: red once it has ended, yellow while it only ends soon. Read
+ * from what was saved beside the words, so the words can change; rows saved
+ * before `days_left` was kept have only the day they were sent for (0, the last
+ * day) or the old title.
  */
 export function notificationTone(n: { type: string; title: string; metadata?: Record<string, unknown> | null }): Tone {
   const kind = notificationKind(n.type);
-  if (kind === "document" && /expired$/i.test(n.title)) return "danger";
-  return KIND_TONE[kind];
+  if (kind !== "document") return KIND_TONE[kind];
+  const left = n.metadata?.days_left;
+  const ended = typeof left === "number" ? left < 0 : Number(n.metadata?.threshold_days ?? NaN) === 0 || /expired$/i.test(n.title);
+  return ended ? "danger" : KIND_TONE[kind];
 }
 
 const IST = "Asia/Kolkata";

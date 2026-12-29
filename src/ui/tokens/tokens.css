@@ -376,6 +376,7 @@
 
   --primary: hsl(217 91% 66%);
   --primary-foreground: hsl(218 45% 8%);
+  --primary-text: hsl(217 95% 76%);
 
   --secondary: hsl(218 22% 17%);
   --secondary-foreground: hsl(218 30% 94%);
@@ -480,7 +481,7 @@
     --card-foreground: #0b1220;
     --popover: #ffffff;
     --popover-foreground: #0b1220;
-    --primary: #2f6bff;
+    --primary: #2d69ff;
     --primary-foreground: #ffffff;
     --primary-text: #1f4fd8;
     --secondary: #eef1f5;
@@ -492,7 +493,7 @@
     --border: #e8ecf2;
     --input: #d3dae5;
     --success-subtle: #e6f6ec;
-    --success-subtle-foreground: #15803d;
+    --success-subtle-foreground: #147d3b;
     --warning-subtle: #fef1dc;
     --warning-subtle-foreground: #a04a08;
     --destructive-subtle: #fdecec;
@@ -513,6 +514,7 @@
 
     --primary: hsl(217 91% 66%);
     --primary-foreground: hsl(218 45% 8%);
+    --primary-text: hsl(217 95% 76%);
 
     --secondary: hsl(218 22% 17%);
     --secondary-foreground: hsl(218 30% 94%);

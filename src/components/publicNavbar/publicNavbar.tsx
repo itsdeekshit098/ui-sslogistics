@@ -212,6 +212,8 @@ export function PublicNavbar({ portalHref = "/admin" }: PublicNavbarProps) {
           <MotionBox whileHover={{ y: -2 }} whileTap={{ scale: 0.98 }}>
             <Row5
               href={portalHref}
+              // The words are hidden on a narrow phone, leaving only the icon.
+              aria-label="Operations Portal"
               $isCompactHeader={Boolean((isCompactHeader))}
               onClick={() => setIsNavigating(true)}
             >

@@ -5,6 +5,7 @@ import { apiError, apiSuccess, handleApiError, readJsonObject, serverError } fro
 import { todayInIndia } from "@/lib/dateOnly";
 import { logActivity } from "@/lib/activityLog";
 import { logger } from "@/lib/logger";
+import { replaceLateAlertWithPaid } from "@/lib/emiPaidAlert";
 import {
   FORECLOSURE_NOT_SET_UP,
   INSTALLMENT_MANUAL_STATUSES,
@@ -229,6 +230,7 @@ export async function POST(
           },
         });
       }
+      if (paymentType === "EMI" && installmentId !== null) await replaceLateAlertWithPaid(loanId, installmentId);
     });
 
     return apiSuccess(

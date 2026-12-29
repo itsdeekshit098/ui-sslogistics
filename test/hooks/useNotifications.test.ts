@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { renderHook, waitFor, act } from "@testing-library/react";
+import { cleanup, renderHook, waitFor, act } from "@testing-library/react";
 import { useNotifications } from "@/hooks/useNotifications";
 
 class FakeEventSource {
@@ -30,6 +30,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
   vi.unstubAllGlobals();
 });
 

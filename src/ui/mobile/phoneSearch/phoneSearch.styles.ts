@@ -74,7 +74,7 @@ export const Field = styled.div`
     [data-ui="combobox-listbox"] {
       margin-top: 0.5rem;
       margin-right: calc(-0.5rem - ${phone.tap} + 0.375rem);
-      max-height: min(20rem, 45dvh);
+      max-height: min(20rem, 45dvh, max(8rem, calc(var(--visible-height, 100dvh) - 9rem)));
       padding: 0.25rem 0;
       border-color: var(--border);
       border-radius: ${phone.radiusCard};

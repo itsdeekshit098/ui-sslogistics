@@ -432,7 +432,7 @@ export function RepairRecordsPage() {
                 }))
               }
             >
-              <StyledSelectTrigger>
+              <StyledSelectTrigger aria-label={isMobile ? "Category" : "Kind"}>
                 <SelectValue placeholder="All Categories" />
               </StyledSelectTrigger>
               <SelectContent>
@@ -465,7 +465,7 @@ export function RepairRecordsPage() {
                 }))
               }
             >
-              <StyledSelectTrigger>
+              <StyledSelectTrigger aria-label={isMobile ? "Status" : "Is it fixed?"}>
                 <SelectValue placeholder="All Statuses" />
               </StyledSelectTrigger>
               <SelectContent>

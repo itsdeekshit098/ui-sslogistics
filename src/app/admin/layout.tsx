@@ -15,12 +15,14 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessGate } from "@/components/noAccess";
 import { callApi } from "@/lib/callApi";
 import { PushKeeper } from "@/components/pushNotifications";
+import { AlertBanner } from "@/components/alertBanner";
+import { canEdit } from "@/lib/routePermissions";
 import { signInHref } from "@/lib/returnPath";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { StoreProvider } from "@/components/storeProvider";
 import { Spinner } from "@ui/components/spinner";
-import { AdminBoot, AdminLayout2, AdminMain, PendingPage, Stack, StyledMobileTopBar } from "./layout.styled";
+import { AdminBoot, AdminLayout2, AdminMain, LaunchBoot, PendingPage, Stack, StyledMobileTopBar } from "./layout.styled";
 
 /** 15 minutes idle → silent auto-logout */
 const IDLE_MS = 15 * 60 * 1000;
@@ -90,9 +92,9 @@ export default function AdminLayout({
   // of placeholder bars.
   if (loading) {
     return (
-      <AdminBoot role="status" aria-label="Loading" data-testid="admin-boot">
+      <LaunchBoot role="status" aria-label="Loading" data-testid="admin-boot">
         <Spinner size="lg" centered label="Loading…" />
-      </AdminBoot>
+      </LaunchBoot>
     );
   }
 
@@ -123,6 +125,7 @@ export default function AdminLayout({
     <ToastProvider>
     <HomeSummaryProvider enabled={!!user} path={pathname ?? ""}>
     <PushKeeper />
+    {isMobile && canEdit(userRole) && <AlertBanner path={shownPath ?? ""} />}
     <Stack>
         {!isMobile && <Sidebar collapsed={!isMenuOpen} onToggleCollapse={toggleMenu} />}
 

@@ -28,6 +28,6 @@ export const StyledCardFooter = styled(CardFooter)`
 
 /** Phone: the switch that blocks everyone reads red but stays an outline until it is on. */
 export const DangerOutline = styled(Button)`
-  color: var(--destructive);
+  color: var(--destructive-subtle-foreground);
   border-color: color-mix(in oklab, var(--destructive) 45%, var(--border));
 `;

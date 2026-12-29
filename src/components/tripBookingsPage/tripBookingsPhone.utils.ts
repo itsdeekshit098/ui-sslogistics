@@ -91,6 +91,12 @@ export function balanceDue(b: Pick<TripBookingWithDetails, "quoted_amount" | "ad
 
 export { telHref } from "@/lib/format";
 
+/** What a trip without a driver needs, by where it stands. */
+export function noDriverHint(phase: TripPhase): string {
+  if (phase === "booked") return "Assign before the trip";
+  return phase === "on_road" ? "Assign one now" : "None was recorded";
+}
+
 /** How many days a trip runs (one when it has no end or ends the day it starts). */
 export function tripDays(start: string, end: string | null): number {
   return end && end > start ? daysBetween(start, end) : 1;
