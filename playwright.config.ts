@@ -31,8 +31,9 @@ export default defineConfig({
   },
 
   webServer: {
+    // No Sentry: a test run would spend the real project's allowance, then fail on its 429s.
     command:
-      "E2E_MOCK_AUTH=true NEXT_DIST_DIR=.next-mock-e2e NEXT_TELEMETRY_DISABLED=1 npm run dev -- --port 3100",
+      "E2E_MOCK_AUTH=true SENTRY_DSN= NEXT_PUBLIC_SENTRY_DSN= NEXT_DIST_DIR=.next-mock-e2e NEXT_TELEMETRY_DISABLED=1 npm run dev -- --port 3100",
     url: baseURL,
     reuseExistingServer: !process.env.CI,
     timeout: 60_000,

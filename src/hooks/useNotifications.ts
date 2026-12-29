@@ -1,7 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { callApi } from "@/lib/callApi";
+import { listenForNotifications } from "@/lib/notificationStream";
+import { isReminder } from "@/app/api/notifications/notifications.types";
 
 export interface NotificationItem {
   id: number;
@@ -30,17 +32,19 @@ interface NotificationsResponse {
  * credentials (see ui-sslogistics/CLAUDE.md) — so live delivery goes
  * through our own authenticated API instead, mirroring the existing
  * maintenance-mode SSE stream.
+ *
+ * `newsOnly` leaves out the EMI, paper and trip reminders, for the page that
+ * shows those things live. `unreadCount` always counts everything unread.
  */
-export function useNotifications() {
+export function useNotifications({ newsOnly = false }: { newsOnly?: boolean } = {}) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
-  const eventSourceRef = useRef<EventSource | null>(null);
 
   // Best-effort: on failure the list stays as it is; the live stream keeps trying.
   const refresh = useCallback(
     () =>
-      callApi<NotificationsResponse["data"]>("/api/notifications?pageSize=20").then((result) => {
+      callApi<NotificationsResponse["data"]>(newsOnly ? "/api/notifications?pageSize=50&reminders=0" : "/api/notifications?pageSize=20").then((result) => {
         if (result.ok && result.data) {
           // A reply without its list must not take the whole page down with it.
           setNotifications(Array.isArray(result.data.data) ? result.data.data : []);
@@ -51,32 +55,22 @@ export function useNotifications() {
           setStatus((current) => (current === "ready" ? current : "failed"));
         }
       }),
-    [],
+    [newsOnly],
   );
 
   useEffect(() => {
     void refresh();
 
-    const es = new EventSource("/api/notifications/stream");
-    eventSourceRef.current = es;
-
-    es.addEventListener("notification", (event) => {
-      const row: NotificationItem = JSON.parse((event as MessageEvent).data);
-      setNotifications((prev) => [row, ...prev]);
-      setUnreadCount((prev) => prev + 1);
+    return listenForNotifications({
+      onRow: (data) => {
+        const row = data as NotificationItem;
+        if (!newsOnly || !isReminder(row.type)) setNotifications((prev) => [row, ...prev]);
+        setUnreadCount((prev) => prev + 1);
+      },
+      // Catches up on anything missed while the stream was down.
+      onOpen: () => void refresh(),
     });
-
-    // EventSource auto-reconnects on drop; re-fetch on each successful
-    // (re)connection to catch up on anything missed while disconnected.
-    es.onopen = () => {
-      refresh();
-    };
-
-    return () => {
-      es.close();
-      eventSourceRef.current = null;
-    };
-  }, [refresh]);
+  }, [refresh, newsOnly]);
 
   const markRead = useCallback(async (id: number) => {
     setNotifications((prev) =>
@@ -96,5 +90,11 @@ export function useNotifications() {
     await callApi("/api/notifications/mark-all-read", { method: "PUT" });
   }, []);
 
-  return { notifications, unreadCount, status, refresh, markRead, markAllRead };
+  /** The reminders are on screen as live rows: they have been seen, so the bell stops counting them. */
+  const markRemindersRead = useCallback(async () => {
+    const result = await callApi("/api/notifications/mark-all-read", { method: "PUT", body: { only: "reminders" } });
+    if (result.ok) await refresh();
+  }, [refresh]);
+
+  return { notifications, unreadCount, status, refresh, markRead, markAllRead, markRemindersRead };
 }

@@ -135,6 +135,8 @@ Not bugs. Do only if wanted.
 - [ ] Apply `sql/57_driver_logins.sql` to production before the web is deployed: without it every driver login counts as not linked (no attendance, no adding fills)
 - [ ] Push on the home-screen website ([0046](decisions/0046-push-on-the-home-screen-website.md)): apply `sql/58_web_push.sql`, make the keys, and add them to `.env.local`, the host and the GitHub secrets. Until then the Notifications card stays hidden
 - [ ] Apply `sql/59_lock_down_public_access.sql`, on dev first, then on production after 54 to 58, and run the three checks at its foot. It closes the database to everyone but our server ([0047](decisions/0047-only-our-server-reaches-the-database.md)). It has never been run: open the main pages on dev before touching production
+- [ ] Apply `sql/60_notification_settings.sql`, on dev first, then on production. Until then everyone has the default alert settings and changing one is refused with a message
+- [ ] After the deploy: send one test alert to an Android phone and one iPhone, and watch the first run of "Morning Alerts" on GitHub ([0049](decisions/0049-one-morning-list-and-live-late-rows.md))
 - [ ] Limit sign-in attempts on `/api/auth/login` in the host's firewall
 - [ ] Check who can open the Google Drive backup folder
 - [ ] After the deploy, on a real iPhone: remove the home-screen icon, add it again, and check it opens on the logo and not a blank screen (not tried on a phone)

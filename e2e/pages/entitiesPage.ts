@@ -20,7 +20,13 @@ export class EntitiesPage {
     await expect(this.page.getByRole("heading", { name: "Add a firm or person" })).toBeHidden();
   }
 
+  /** Types a search and waits for its answer: the list reloads then, which closes an open row menu. */
   async searchFor(name: string): Promise<void> {
+    const answered = this.page.waitForResponse((res) => {
+      const url = new URL(res.url());
+      return url.pathname === "/api/entities" && url.searchParams.get("search") === name;
+    });
     await humanFill(this.page.getByTestId("entities-search-input"), name);
+    await answered;
   }
 }

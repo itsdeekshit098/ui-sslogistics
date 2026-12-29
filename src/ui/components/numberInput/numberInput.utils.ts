@@ -42,6 +42,19 @@ export function formatNumber(value: number | null | undefined): string {
   return /e/i.test(text) ? value.toFixed(20).replace(/\.?0+$/, "") : text;
 }
 
+/** Indian digit groups for a field's text, half-typed or not: "1209567.5" → "12,09,567.5". */
+export function groupDigits(text: string): string {
+  const [whole, ...rest] = text.split(".");
+  return [whole.replace(/(\d)(?=(\d\d)+\d$)/g, "$1,"), ...rest].join(".");
+}
+
+/** Where the cursor goes in `shown` so that as many characters, commas aside, stay before it. */
+export function caretAfter(shown: string, typedBefore: number): number {
+  let at = 0;
+  for (let left = typedBefore; left > 0 && at < shown.length; at++) if (shown[at] !== ",") left--;
+  return at;
+}
+
 /** Keeps `value` within [min, max]. */
 export function clamp(value: number, min?: number, max?: number): number {
   let v = value;

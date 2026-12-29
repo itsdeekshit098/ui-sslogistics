@@ -9,11 +9,11 @@ import { Button } from "@ui/components/button";
 import { Anchor } from "@ui/components/anchor";
 import { Text } from "@ui/components/text";
 import { ListRow } from "@ui/mobile/listRow";
-import { BusIcon, CheckIcon } from "@ui/icons";
+import { BusIcon, CheckIcon, UserIcon } from "@ui/icons";
 import type { TripBookingWithDetails } from "./tripBookingsPage.types";
 import { statusLabel } from "@/lib/statusLabels";
 import { spacedPlate } from "@ui/utils/spacedPlate";
-import { PHASE_LABEL, balanceDue, shortDay, tripDays, tripPhase, type TripPhase } from "./tripBookingsPhone.utils";
+import { PHASE_LABEL, balanceDue, noDriverHint, shortDay, tripDays, tripPhase, type TripPhase } from "./tripBookingsPhone.utils";
 import { Bar, BarFill } from "./tripBookingsPhone.styled";
 import {
   Body,
@@ -55,6 +55,7 @@ export interface TripDetailSheetProps {
   onCloseTrip: (b: TripBookingWithDetails) => void;
   onEdit: (b: TripBookingWithDetails) => void;
   onAssignDriver: (b: TripBookingWithDetails) => void;
+  onAssignVehicle: (b: TripBookingWithDetails) => void;
   onCancelBooking: (b: TripBookingWithDetails) => void;
 }
 
@@ -63,7 +64,7 @@ export interface TripDetailSheetProps {
  * the customer, vehicle and driver as one card of rows with call buttons,
  * the money, the notes, and the next step at the bottom.
  */
-export function TripDetailSheet({ booking: b, today, onClose, canEdit, canManage, onCloseTrip, onEdit, onAssignDriver, onCancelBooking }: TripDetailSheetProps) {
+export function TripDetailSheet({ booking: b, today, onClose, canEdit, canManage, onCloseTrip, onEdit, onAssignDriver, onAssignVehicle, onCancelBooking }: TripDetailSheetProps) {
   if (!b) return null;
   const phase = tripPhase(b, today);
   const open = phase === "booked" || phase === "on_road" || phase === "ended";
@@ -172,7 +173,7 @@ export function TripDetailSheet({ booking: b, today, onClose, canEdit, canManage
           <ListRow
             icon={<BusIcon size={20} />}
             tone="primary"
-            title={b.vehicles?.vehicle_number ? spacedPlate(b.vehicles.vehicle_number) : open ? "No vehicle yet" : "No vehicle"}
+            title={b.vehicles?.vehicle_number ? spacedPlate(b.vehicles.vehicle_number) : phase === "booked" ? "No vehicle yet" : "No vehicle"}
             lines={[
               [b.vehicles ? [b.vehicles.company, b.vehicles.model].filter(Boolean).join(" ") : getVehicleTypeLabel(b.vehicle_type), b.seating_capacity ? `${b.seating_capacity} seats` : null]
                 .filter(Boolean)
@@ -180,18 +181,25 @@ export function TripDetailSheet({ booking: b, today, onClose, canEdit, canManage
             ]}
             href={b.vehicle_id ? `/admin/vehicles/${b.vehicle_id}` : undefined}
             linkAs={Link}
+            actions={
+              !b.vehicle_id && open && canManage ? (
+                <Button variant="tonal" size="sm" aria-label="Assign a vehicle" data-testid="trip-sheet-assign-vehicle" onClick={() => onAssignVehicle(b)}>
+                  Assign
+                </Button>
+              ) : undefined
+            }
           />
           <ListRow
             initials={b.drivers?.name ?? undefined}
-            icon={b.drivers?.name ? undefined : <BusIcon size={20} />}
+            icon={b.drivers?.name ? undefined : <UserIcon size={20} />}
             tone={b.drivers?.name ? "success" : "warning"}
-            title={b.drivers?.name ?? (open ? "No driver yet" : "No driver")}
-            lines={[b.drivers?.name ? "Driver" : open ? { content: "Assign before the trip", tone: "warning" } : null]}
+            title={b.drivers?.name ?? (phase === "booked" ? "No driver yet" : "No driver")}
+            lines={[b.drivers?.name ? "Driver" : open ? { content: noDriverHint(phase), tone: "warning" } : null]}
             callHref={driverTel}
             callLabel={b.drivers?.name ?? "driver"}
             actions={
               !b.drivers?.name && open && canManage ? (
-                <Button variant="tonal" size="sm" onClick={() => onAssignDriver(b)}>
+                <Button variant="tonal" size="sm" aria-label="Assign a driver" onClick={() => onAssignDriver(b)}>
                   Assign
                 </Button>
               ) : undefined

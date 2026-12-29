@@ -15,6 +15,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessGate } from "@/components/noAccess";
 import { callApi } from "@/lib/callApi";
 import { PushKeeper } from "@/components/pushNotifications";
+import { AlertBanner } from "@/components/alertBanner";
+import { canEdit } from "@/lib/routePermissions";
 import { signInHref } from "@/lib/returnPath";
 import { usePathname, useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
@@ -123,6 +125,7 @@ export default function AdminLayout({
     <ToastProvider>
     <HomeSummaryProvider enabled={!!user} path={pathname ?? ""}>
     <PushKeeper />
+    {isMobile && canEdit(userRole) && <AlertBanner path={shownPath ?? ""} />}
     <Stack>
         {!isMobile && <Sidebar collapsed={!isMenuOpen} onToggleCollapse={toggleMenu} />}
 

@@ -5,6 +5,7 @@ import { color, desktop, desktopType, fontSize, fontWeight, motion, phone, phone
 import { media } from "../../tokens/media";
 import { toneColors, type Tone } from "../../styles/tone";
 import { desktopText, locked, onHover, phoneText } from "../../styles/mixins";
+import { aboveKeyboard, bodyAboveKeyboard, KEYBOARD_UP } from "../../styles/keyboard";
 import { sheetBackdropMotion, sheetPanelMotion, sheetTiming } from "../../styles/sheetMotion";
 
 /*
@@ -62,6 +63,12 @@ export const Overlay = styled.div<{ $nested: boolean; $placement: "center" | "ri
     /* Keeps the modal off the screen edges on small screens. */
     padding: ${p.$placement === "center" ? space[4] : "0"};
 
+    /* A tablet, or a phone on its side: the box sits in what the keyboard leaves. */
+    ${KEYBOARD_UP} & {
+      padding-top: calc(var(--visible-top) + 0.5rem);
+      padding-bottom: calc(var(--keyboard) + 0.5rem);
+    }
+
     /* Phone widths turn the dialog into a bottom sheet. */
     ${media.narrow} {
       align-items: flex-end !important;
@@ -96,6 +103,8 @@ export const Content = styled.div.attrs<{ $maxWidth?: string; $height?: string; 
     color: ${color.cardForeground};
     box-shadow: ${shadow.modal};
     overflow: hidden;
+    /* It takes focus as it opens; the ring belongs on its fields and buttons. */
+    outline: none;
     animation: ${fadeIn} ${motion.durationBase} ${motion.easing};
 
     /* The full-size dialog fills the screen, leaving the overlay's edge padding. */
@@ -111,6 +120,13 @@ export const Content = styled.div.attrs<{ $maxWidth?: string; $height?: string; 
       border-radius: 0;
       border-width: 0 0 0 1px;
       animation: ${slideIn} 0.24s cubic-bezier(0.32, 0.72, 0, 1);
+    }
+
+    ${KEYBOARD_UP} & {
+      max-height: calc(var(--visible-height) - 1rem);
+    }
+    :root[data-keyboard="tight"] & {
+      overflow-y: auto;
     }
 
     &[data-placement="left"] {
@@ -132,6 +148,7 @@ export const Content = styled.div.attrs<{ $maxWidth?: string; $height?: string; 
       border-width: 1px 0 0 !important;
       height: var(--modal-height, auto) !important;
       padding-bottom: env(safe-area-inset-bottom);
+      ${aboveKeyboard(true)}
       ${sheetPanelMotion(true)}
 
       /* Drag handle: pull the top of the sheet down to close it. */
@@ -317,6 +334,7 @@ export const Body = styled.div<{ $spaced?: boolean }>`
     /* Required for a flex child to shrink below its content size. */
     min-height: 0;
     padding: ${space[2]} ${space[6]} ${space[6]};
+    ${bodyAboveKeyboard}
 
     /* The sheet's 16px edge, the fields in a white card (BodyCard). */
     ${media.narrow} {

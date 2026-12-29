@@ -18,7 +18,7 @@ const PAGES = [
   "/admin", "/admin/activity-log", "/admin/attendance", "/admin/bank-accounts", "/admin/clients", "/admin/clients/1", "/admin/clients/2",
   "/admin/diesel-records", "/admin/diesel-records?vehicle_id=1", "/admin/drivers", "/admin/entities",
   "/admin/fundings/1", "/admin/fundings/2", "/admin/loans", "/admin/loans?tab=fundings", "/admin/loans/1", "/admin/loans/2",
-  "/admin/notifications", "/admin/repair-records", "/admin/salaries", "/admin/search", "/admin/search?q=ravi",
+  "/admin/notifications", "/admin/notifications/settings", "/admin/repair-records", "/admin/salaries", "/admin/search", "/admin/search?q=ravi",
   "/admin/sessions", "/admin/settings", "/admin/technicians", "/admin/trip-bookings",
   "/admin/vehicle-owners", "/admin/vehicles", "/admin/vehicles/1", "/admin/vehicles/2", "/admin/warranty",
 ];

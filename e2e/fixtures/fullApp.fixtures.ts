@@ -20,6 +20,9 @@ import type { UserRole } from "@/lib/routePermissions";
 import { failJson, successfulJson } from "./mockEnvelope";
 import { initialDetail, salaryRow, sheetFixture } from "./salaries.fixtures";
 import { HOME_DETAILS, HOME_SUMMARY } from "./smoke.fixtures";
+import type { Attention } from "@/app/api/notifications/attention/attention.types";
+import type { AttentionItem } from "@/services/attention";
+import { DATED_PAPERS } from "@/lib/datedPapers";
 
 /**
  * One data set for the whole app, for the test that opens every page as every
@@ -159,9 +162,27 @@ const people: SessionUser[] = [
 ];
 
 const alerts: NotificationItem[] = [
+  { id: 3, type: "vehicle_updated", title: "Ramesh changed TS 07 FK 3310", body: "Insurance date", link_path: "/admin/vehicles/2", metadata: { actor: LONG, actor_id: "u1", vehicle_id: 2, vehicle_number: "TS07FK3310" }, read_at: null, created_at: AT },
+  { id: 4, type: "loan_emi_auto_settled", title: "EMI ₹52,900 was marked paid by itself", body: "HDFC Bank. Check it if you did not pay", link_path: "/admin/loans/1", metadata: {}, read_at: null, created_at: AT },
   { id: 1, type: "diesel_record_created", title: "New diesel record", body: `${drivers[0].name} logged a diesel fill for vehicle TS09UB4521`, link_path: "/admin/diesel-records?vehicle_id=1", metadata: {}, read_at: null, created_at: AT },
   { id: 2, type: "something_new", title: "Alert", body: UNBROKEN, link_path: null, metadata: {}, read_at: AT, created_at: AT },
 ];
+
+/** Six late and six coming, so "See all" shows; the longest names. */
+const attention: Attention = {
+  today: "2026-06-15",
+  late: [
+    { kind: "emi", id: installments[2].id, loan_id: 1, date: "2026-06-05", days: 10, amount: 2345678.5, lender: LONG, vehicle_number: "TS09UB4521", bounced: false },
+    ...([400, 90, 45, 7, 1] as const).map((days, i): AttentionItem => ({ kind: "paper", vehicle_id: 1, paper: DATED_PAPERS[i].key, name: DATED_PAPERS[i].name, date: "2026-06-01", days, vehicle_number: "TS09UB4521" })),
+  ],
+  coming_up: [
+    { kind: "trip", id: 1, date: "2026-06-15", days: 0, from_location: LONG, to_location: LONG, customer_name: LONG, vehicle_number: null },
+    { kind: "emi", id: 90, loan_id: 1, date: "2026-06-16", days: 1, amount: 67450, lender: "State Bank of India", vehicle_number: null, bounced: false },
+    ...([4, 6, 20, 30] as const).map((days, i): AttentionItem => ({ kind: "paper", vehicle_id: 2, paper: DATED_PAPERS[i].key, name: DATED_PAPERS[i].name, date: "2026-06-30", days, vehicle_number: "TS07FK3310" })),
+  ],
+  next: null,
+};
+const nothingWaits: Attention = { today: "2026-06-15", late: [], coming_up: [], next: { kind: "emi", id: 91, loan_id: 1, date: "2026-07-10", days: 25, amount: 67450, lender: LONG, vehicle_number: null, bounced: false } };
 
 const salaries = [salaryRow({ name: drivers[0].name, driver_id: 1, monthly_salary: 123456.5, net_pay: 111111.25 }), salaryRow({ driver_id: 2, name: "Ravi", place: null, monthly_salary: null, net_pay: null, attendance_cut: 0 })];
 const settings = { maintenanceMode: false, message: null, minAndroidVersionCode: null };
@@ -212,6 +233,7 @@ const READS: Record<string, Read> = {
     list_totals: { received: some ? 20000 : 0, cost: some ? 22000 : 0, profit: some ? -2000 : 0 },
   })),
   "/api/trip-bookings/busy-drivers": list([]),
+  "/api/trip-bookings/busy-vehicles": list([]),
   "/api/external-trips": list([]),
   "/api/loans": list(loans, (some) => ({ summary: { totalOutstanding: some ? 105555532.5 : 0, totalMonthlyEmi: some ? 2345678.5 : 0, dueThisMonth: some ? 1 : 0, overdueCount: some ? 2 : 0, overdueAmount: some ? 4691357 : 0, activeLoans: some ? 1 : 0, closedLoans: some ? 1 : 0, openFundings: some ? 1 : 0, openLent: 0, fundingPrincipalOutstanding: some ? 4000000 : 0 } })),
   "/api/loans/calendar": () => ({ full: { data: [{ date: "2026-06-05", is_overdue: true, total: 2345678.5, installments: [{ ...installments[2], loan: { id: 1, loan_type: "VEHICLE_LOAN", loan_number: loans[0].loan_number, status: "ACTIVE", entities: { id: 1, name: LONG }, lenders: { id: 1, name: LONG }, vehicles: { id: 1, vehicle_number: "TS09UB4521" } } }] }] }, empty: { data: [] } }),
@@ -242,6 +264,8 @@ const READS: Record<string, Read> = {
   },
   "/api/admin/settings/maintenance": same(settings),
   "/api/admin/settings/app-version": same(settings),
+  "/api/notifications/attention": () => ({ full: attention, empty: nothingWaits }),
+  "/api/notifications/settings": same({ coming_up: true, others: false, show_amounts: true }),
   "/api/notifications": list(alerts, (some) => ({ unreadCount: some ? 1 : 0 })),
 };
 

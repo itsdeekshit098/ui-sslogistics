@@ -67,9 +67,9 @@ describe("LoanModal (edit)", () => {
     const onSuccess = vi.fn();
     render(<LoanModal isOpen loanToEdit={loan} onClose={vi.fn()} onSuccess={onSuccess} />);
 
-    expect(screen.getByLabelText(/^Loan amount/)).toHaveValue("200000.5");
+    expect(screen.getByLabelText(/^Loan amount/)).toHaveValue("2,00,000.5");
     expect(screen.getByLabelText(/^Interest rate/)).toHaveValue("10.25");
-    expect(screen.getByLabelText(/^Processing fee/)).toHaveValue("1500");
+    expect(screen.getByLabelText(/^Processing fee/)).toHaveValue("1,500");
     expect(screen.getByLabelText(/^EMI day/)).toHaveValue("28");
     expect(screen.getByLabelText(/^Number of EMIs/)).toHaveValue("12");
     expect(screen.getByLabelText(/^Loan given on/)).toHaveTextContent("31 Jan 2026");

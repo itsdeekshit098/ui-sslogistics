@@ -13,7 +13,7 @@ import { FactList, FactRow, FigureBox } from "@ui/patterns/recordParts";
 import { BusIcon, CalendarIcon, FileTextIcon, UserCogIcon, UserIcon } from "@ui/icons";
 import { plateText } from "@ui/utils/spacedPlate";
 import type { TripBookingWithDetails } from "./tripBookingsPage.types";
-import { balanceDue, shortDay, statusLine, tripDays, tripPhase } from "./tripBookingsPhone.utils";
+import { balanceDue, noDriverHint, shortDay, statusLine, tripDays, tripPhase } from "./tripBookingsPhone.utils";
 import { desktopPhase } from "./tripBookingsDesktop.utils";
 import { DangerButton, GrowButton, PanelBody, PanelFoot, PhaseLine } from "./tripBookingsDesktop.styled";
 
@@ -111,24 +111,31 @@ export function TripPanel({ booking: b, today, onClose, canEdit, canManage, onCl
                 <NameLink href={`/admin/vehicles/${b.vehicle_id}`} linkAs={Link}>
                   {plateText(b.vehicles.vehicle_number)}
                 </NameLink>
-              ) : open ? (
+              ) : phase === "booked" ? (
                 "No vehicle yet"
               ) : (
                 "No vehicle"
               )
             }
             sub={[getVehicleTypeLabel(b.vehicle_type), b.seating_capacity ? `${b.seating_capacity} seats` : null, b.trip_type ? TRIP_TYPE[b.trip_type] : null].filter(Boolean).join(", ")}
+            action={
+              !b.vehicle_id && open && canManage ? (
+                <Button variant="outline" size="sm" aria-label="Assign a vehicle" onClick={() => onEdit(b)}>
+                  Assign
+                </Button>
+              ) : undefined
+            }
           />
           <FactRow
             icon={<UserCogIcon />}
-            title={b.drivers?.name ?? (open ? "No driver yet" : "No driver")}
-            sub={b.drivers?.name ? (b.drivers.phone ?? "No phone number") : open ? "Choose one before the trip" : undefined}
+            title={b.drivers?.name ?? (phase === "booked" ? "No driver yet" : "No driver")}
+            sub={b.drivers?.name ? (b.drivers.phone ?? "No phone number") : open ? noDriverHint(phase) : undefined}
             subTone={!b.drivers?.name && open ? "warning" : undefined}
             action={
               b.drivers?.phone ? (
                 <CopyButton value={b.drivers.phone} label={`Copy ${b.drivers.name}'s number`} />
               ) : !b.drivers?.name && open && canManage ? (
-                <Button variant="outline" size="sm" onClick={() => onEdit(b)}>
+                <Button variant="outline" size="sm" aria-label="Assign a driver" onClick={() => onEdit(b)}>
                   Assign
                 </Button>
               ) : undefined

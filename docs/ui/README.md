@@ -43,7 +43,7 @@ import { ListRow } from "@ui/mobile/listRow";
 | The button that opens a list's filters | `FilterButton` (pattern) |
 | Previous / next around a month or day | `PeriodStepper` (pattern) |
 | A labelled field with hint and error (replaces `fieldGroup`/`fieldLabel`) | `FormField` (+ `FormGrid` for columns) |
-| A number / an amount in rupees | `NumberInput`, `MoneyInput` (no `1e20`, ≤ 2 decimals, never silently altered) |
+| A number / an amount in rupees | `NumberInput`, `MoneyInput` (no `1e20`, ≤ 2 decimals, never silently altered; `MoneyInput` shows Indian commas, its value stays a plain number) |
 | A date / a month | `DatePicker`, `MonthPicker` (`YYYY-MM-DD` / `YYYY-MM` strings, no time zones; pass `today`) |
 | One of a list | `Select` (Radix), `Combobox` (searchable; server search, groups, disabled options, highlighted matches), `SegmentedControl` (filters a list; on a phone the selected card slides), `Tabs` (switches panels; spread `tabPanelProps` on the panel; counts, tones, link tabs, scroll buttons) |
 | Yes/no, or one of a few | `Checkbox`, `Switch`, `RadioGroup` |

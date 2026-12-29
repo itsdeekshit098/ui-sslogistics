@@ -42,6 +42,7 @@ import { cancelBookingWords, previousDay, type TripTab } from "./tripBookingsPho
 const TripBookingModal = lazyModal(() => import("../tripBookingModal").then((m) => m.TripBookingModal));
 const CompletedTripModal = lazyModal(() => import("../completedTripModal").then((m) => m.CompletedTripModal));
 const AssignDriverSheet = lazyModal(() => import("../assignDriverSheet").then((m) => m.AssignDriverSheet));
+const AssignVehicleSheet = lazyModal(() => import("../assignDriverSheet").then((m) => m.AssignVehicleSheet));
 const ConfirmModal = lazyModal(() => import("@ui/patterns/confirmModal").then((m) => m.ConfirmModal));
 
 function todayStr(): string {
@@ -118,6 +119,7 @@ export function TripBookingsPage() {
   const [showDirectComplete, setShowDirectComplete] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<TripBookingWithDetails | null>(null);
   const [assignTarget, setAssignTarget] = useState<TripBookingWithDetails | null>(null);
+  const [vehicleTarget, setVehicleTarget] = useState<TripBookingWithDetails | null>(null);
   // Desktop: the tab on screen, the trip open beside the list, what the list adds up to.
   const [deskTab, setDeskTab] = useState<DesktopTripTab>("to_close");
   const [panelTrip, setPanelTrip] = useState<TripBookingWithDetails | null>(null);
@@ -583,11 +585,15 @@ export function TripBookingsPage() {
           onCloseTrip={(b) => setCompleteTarget(b)}
           onEdit={handleEdit}
           onAssignDriver={setAssignTarget}
+          onAssignVehicle={setVehicleTarget}
           onCancelBooking={(b) => setCancelTarget(b)}
         />
         {renderOverlays()}
         {assignTarget && (
           <AssignDriverSheet trip={assignTarget} today={todayStr()} onClose={() => setAssignTarget(null)} onSaved={handleSuccess} />
+        )}
+        {vehicleTarget && (
+          <AssignVehicleSheet trip={vehicleTarget} today={todayStr()} onClose={() => setVehicleTarget(null)} onSaved={handleSuccess} />
         )}
       </Box7>
     );

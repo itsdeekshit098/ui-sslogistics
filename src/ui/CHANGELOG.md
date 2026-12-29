@@ -2,6 +2,10 @@
 
 Changes to `src/ui`, newest first. What a user sees is in [docs/CHANGELOG.md](../../docs/CHANGELOG.md); how to use the library is in [docs/ui/README.md](../../docs/ui/README.md).
 
+## 2026-12-29 — Notifications
+
+- **Added:** `DaysTile` in `mobile`: how many days late something is, or how many are left, at the start of a row. `CheckCheckIcon`.
+
 ## 2026-12-25 — The desktop look
 
 From 768px only; phones do not change by a pixel. See [decision 0043](../../docs/decisions/0043-one-desktop-look.md).

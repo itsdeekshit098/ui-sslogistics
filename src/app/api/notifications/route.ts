@@ -1,6 +1,7 @@
 import { parsePageParams } from "@/lib/pagination";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireUserAuth } from "@/lib/auth";
+import { REMINDER_LIST } from "./notifications.types";
 import { apiSuccess, handleApiError, serverError } from "@/lib/apiResponse";
 
 // ─── GET — List the caller's notifications (paginated) + unread count ───
@@ -16,10 +17,10 @@ export async function GET(req: Request) {
     });
 
 
-    const { data, error, count } = await supabaseAdmin
-      .from("notifications")
-      .select("*", { count: "exact" })
-      .eq("user_id", authUser.id)
+    let list = supabaseAdmin.from("notifications").select("*", { count: "exact" }).eq("user_id", authUser.id);
+    // The page that shows EMIs, papers and trips live leaves their reminders out.
+    if (searchParams.get("reminders") === "0") list = list.not("type", "in", REMINDER_LIST);
+    const { data, error, count } = await list
       .order("created_at", { ascending: false })
       .range(from, to);
 

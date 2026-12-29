@@ -105,7 +105,7 @@ export async function turnOnPush(userId: string): Promise<PushResult> {
     setOwner(userId);
     const registration = await navigator.serviceWorker.ready;
     await registration
-      .showNotification("Notifications are on", { body: "Alerts will show here, even when SS Logistics is closed.", icon: "/icons/icon-192.png?v=2" })
+      .showNotification("Notifications are on", { body: "Alerts will show here, even when SS Logistics is closed.", icon: "/icons/push/logo.png", badge: "/icons/push/badge.png" })
       .catch(() => undefined);
     return result;
   } catch {

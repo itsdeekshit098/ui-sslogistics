@@ -4,6 +4,8 @@ import { after } from "next/server";
 import { supabaseAdmin } from "@/lib/supabase";
 import { requireAdminAuth, requireStrictAdminAuth, requireUserAuth } from "@/lib/auth";
 import { logActivity } from "@/lib/activityLog";
+import { plateText } from "@ui/utils/spacedPlate";
+import { changedWords } from "./changed-words.utils";
 import { notifyRoles } from "@/lib/notifications";
 import { apiSuccess, apiError, handleApiError, serverError, readJsonObject } from "@/lib/apiResponse";
 import { VEHICLE_STATUSES } from "@/components/vehiclesPage/vehiclesPage.types";
@@ -576,10 +578,11 @@ export async function POST(req: Request) {
       notifyRoles({
         roles: ["superadmin", "admin", "staff"],
         type: "vehicle_created",
-        title: "New vehicle added",
-        body: `${authUser.displayName} added vehicle ${payload.vehicle_number}`,
-        linkPath: `/admin/vehicles?vehicle_id=${data?.id}`,
-        metadata: { vehicle_id: data?.id },
+        title: `${authUser.displayName} added ${plateText(String(payload.vehicle_number))}`,
+        body: "New vehicle",
+        linkPath: `/admin/vehicles/${data?.id}`,
+        tag: `vehicle-${data?.id}`,
+        metadata: { vehicle_id: data?.id, vehicle_number: payload.vehicle_number, actor: authUser.displayName, actor_id: authUser.id },
         excludeUserId: authUser.id,
       }),
     );
@@ -671,6 +674,10 @@ export async function PUT(req: Request) {
     if (ownerError) return ownerError;
 
     const updatePayload = pickAllowedFields(body);
+    // An edit form sends every field back, so what changed is found against the
+    // row as it was. Only the alert's words need it: a failed read is no reason
+    // to refuse the save.
+    const { data: before } = await supabaseAdmin.from("vehicles").select("*").eq("id", id).maybeSingle();
     updatePayload.updated_by = authUser.id;
 
     const { data: updated, error } = await supabaseAdmin
@@ -712,10 +719,11 @@ export async function PUT(req: Request) {
       notifyRoles({
         roles: ["superadmin", "admin", "staff"],
         type: "vehicle_updated",
-        title: "Vehicle updated",
-        body: `${authUser.displayName} updated vehicle ${updated?.vehicle_number ?? id}`,
-        linkPath: `/admin/vehicles?vehicle_id=${id}`,
-        metadata: { vehicle_id: id, changes: updatePayload },
+        title: `${authUser.displayName} changed ${updated?.vehicle_number ? plateText(updated.vehicle_number) : "a vehicle"}`,
+        body: changedWords(before, updatePayload),
+        linkPath: `/admin/vehicles/${id}`,
+        tag: `vehicle-${id}`,
+        metadata: { vehicle_id: id, vehicle_number: updated?.vehicle_number, actor: authUser.displayName, actor_id: authUser.id, changes: updatePayload },
         excludeUserId: authUser.id,
       }),
     );
@@ -885,9 +893,10 @@ export async function DELETE(req: Request) {
       notifyRoles({
         roles: ["superadmin", "admin", "staff"],
         type: "vehicle_deleted",
-        title: "Vehicle deleted",
-        body: `${authUser.displayName} deleted vehicle ${vehicle.vehicle_number}`,
-        metadata: { vehicle_id: Number(id) },
+        title: `${authUser.displayName} deleted ${plateText(vehicle.vehicle_number)}`,
+        body: "Vehicle deleted",
+        tag: `vehicle-${id}`,
+        metadata: { vehicle_id: Number(id), vehicle_number: vehicle.vehicle_number, actor: authUser.displayName, actor_id: authUser.id },
         excludeUserId: authUser.id,
       }),
     );

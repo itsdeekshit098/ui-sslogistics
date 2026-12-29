@@ -7,6 +7,7 @@ import { MaintenanceProvider } from "@/context/MaintenanceContext";
 import { MaintenanceGate } from "@/components/maintenanceGate";
 import { StyledComponentsRegistry } from "@ui/styles/registry";
 import { InstallAppListener } from "@/components/installApp";
+import { KeyboardRoom } from "@/components/keyboardRoom";
 import { StatusTint } from "./layout.styled";
 import launchScreens from "./launchScreens.json";
 
@@ -105,6 +106,7 @@ export default function RootLayout({
               <MaintenanceProvider>
                 <MaintenanceGate>{children}</MaintenanceGate>
                 <InstallAppListener />
+                <KeyboardRoom />
               </MaintenanceProvider>
             </AuthProvider>
           </ThemeProvider>

@@ -291,6 +291,11 @@ export const SummaryText = styled(Text)`
 `;
 
 /** On a phone: a heading over each part of the form, with a rule above it. */
+/** Fills in the whole balance: one tap, but never by itself. */
+export const FullAmount = styled(Button)`
+  align-self: flex-start;
+`;
+
 /** A figure already known (the advance), as a label and amount on one line. */
 export const PhoneLine = styled(Box)`
   display: flex;

@@ -6,9 +6,8 @@ import { getStatusDates } from "@/utils/expiryStatus";
 import { buildLoanSummary } from "@/services/loanSummary";
 import { loadDay } from "../../driver-attendance/driver-attendance.data";
 import type { HomeSummary, HomeUpcomingTrip } from "./home-summary.types";
-import { attendanceCounts, monthBounds, sumLitres, vehicleCounts, type VehicleDocs } from "./home-summary.utils";
-import { DATED_PAPERS, type PaperInfo } from "@/lib/datedPapers";
-import { FIRST_DATED_PAPERS, isMissingPaperDates } from "../../vehicles/paper-dates.utils";
+import { attendanceCounts, monthBounds, sumLitres, vehicleCounts } from "./home-summary.utils";
+import { loadVehiclePapers } from "@/services/attention";
 
 // Home's figures in one call, for the web phone Home and the Flutter app.
 // Every number is worked out here from the same tables and views the module
@@ -42,16 +41,6 @@ function toTrip(row: UpcomingRow): HomeUpcomingTrip {
     vehicle_number: row.vehicles?.vehicle_number ?? null,
     driver_name: row.drivers?.name ?? null,
   };
-}
-
-/** Every vehicle's status and paper end dates; before sql/56 is applied, the two older papers only. */
-async function loadVehiclePapers() {
-  const read = async (papers: readonly PaperInfo[]) => {
-    const { data, error } = await supabaseAdmin.from("vehicles").select(["status", ...papers.map((p) => p.end)].join(", "));
-    return { data: data as unknown as VehicleDocs[] | null, error };
-  };
-  const all = await read(DATED_PAPERS);
-  return isMissingPaperDates(all.error) ? read(FIRST_DATED_PAPERS) : all;
 }
 
 export async function GET() {

@@ -155,7 +155,7 @@ function LoginForm() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 disabled={isLoading}
-                placeholder={isMobile ? "••••••••" : "Your password"}
+                placeholder="Your password"
                 renderToggleIcon={(shown) => (
                   <AnimatePresence mode="wait" initial={false}>
                     <MotionBox

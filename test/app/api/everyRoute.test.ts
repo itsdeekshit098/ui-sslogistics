@@ -21,6 +21,7 @@ const NOT_LOGGED: Record<string, string> = {
   "POST auth/change-password": "one's own password",
   "PUT notifications/mark-read": "one's own alerts",
   "PUT notifications/mark-all-read": "one's own alerts",
+  "PUT notifications/settings": "one's own alerts",
   "POST notifications/register-device": "one's own phone",
   "DELETE notifications/register-device": "one's own phone",
 };

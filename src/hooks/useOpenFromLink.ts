@@ -7,30 +7,37 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 export const OPEN_PARAM = "new";
 
 /**
- * Opens a page's form when the page is reached with `?new=<what>` (the
- * phone's "+" sheet links to `/admin/diesel-records?new=fill`), then drops
- * the parameter from the address so Back or a reload does not open it again.
- * `openers` maps each value the page understands to what opens it; any other
- * value is ignored. `ready` holds it back until the page can open the form
- * (a role check, say).
+ * Runs `open` once when the page is reached with `?<name>=<value>`, then drops
+ * the parameter (and any in `also`, handed to `open`) from the address, so Back
+ * or a reload does not open it again. `ready` holds it back until the page can
+ * open it (a role check, or a record still loading).
  */
-export function useOpenFromLink(openers: Record<string, () => void>, ready = true) {
+export function useLinkParam(name: string, open: (value: string, also: string | null) => void, ready = true, also?: string) {
   const params = useSearchParams();
   const router = useRouter();
   const pathname = usePathname();
-  const value = params.get(OPEN_PARAM);
-  const latest = useRef(openers);
+  const value = params?.get(name) ?? null;
+  const latest = useRef(open);
   useEffect(() => {
-    latest.current = openers;
+    latest.current = open;
   });
 
   useEffect(() => {
     if (!value || !ready) return;
-    const open = latest.current[value];
     const rest = new URLSearchParams(params.toString());
-    rest.delete(OPEN_PARAM);
+    rest.delete(name);
+    if (also) rest.delete(also);
     const query = rest.toString();
     router.replace(query ? `${pathname}?${query}` : pathname, { scroll: false });
-    open?.();
-  }, [value, ready, params, pathname, router]);
+    latest.current(value, also ? params.get(also) : null);
+  }, [value, ready, params, pathname, router, name, also]);
+}
+
+/**
+ * Opens a page's form when the page is reached with `?new=<what>` (the
+ * phone's "+" sheet links to `/admin/diesel-records?new=fill`). `openers` maps
+ * each value the page understands to what opens it; any other value is ignored.
+ */
+export function useOpenFromLink(openers: Record<string, () => void>, ready = true) {
+  useLinkParam(OPEN_PARAM, (value) => openers[value]?.(), ready);
 }

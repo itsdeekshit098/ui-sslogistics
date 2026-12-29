@@ -15,4 +15,6 @@ export interface NumberInputProps
   maxDecimals?: number;
   /** Whether a minus sign is accepted. Default: only if `min` is below zero or unset. */
   allowNegative?: boolean;
+  /** Shows Indian commas ("12,09,567") while typing. The value reported is still a plain number. Default false. */
+  grouped?: boolean;
 }

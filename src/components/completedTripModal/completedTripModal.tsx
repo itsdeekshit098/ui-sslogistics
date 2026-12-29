@@ -46,12 +46,18 @@ import { FormNotice } from "@ui/patterns/formNotice";
 import { FigureBar, RecordBox } from "@ui/patterns/recordParts";
 import { plateText } from "@ui/utils/spacedPlate";
 import { shortSpan } from "../tripBookingsPage/tripBookingsDesktop.utils";
-import { StyledButton, StyledButton2, StyledButton3, Grid2, Grid4, CostAmount, Row, Row3, Row4, Row5, Row6, Stack, Stack2, StyledBox, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText4, StyledInput, StyledInput2, StyledTextarea, StyledError, Summary, SummaryText, AddCost, DeskTitle, OtherCost, RemoveCost, RouteFields, SwapSquare, PhoneLine, PhoneProfit, PhoneProfitWord } from "./completedTripModal.styled";
+import { StyledButton, StyledButton2, StyledButton3, Grid2, Grid4, CostAmount, Row, Row3, Row4, Row5, Row6, Stack, Stack2, StyledBox, StyledBox3, StyledBox4, StyledLabel, StyledModalContent, StyledText, StyledText2, StyledText4, StyledInput, StyledInput2, StyledTextarea, StyledError, Summary, SummaryText, AddCost, DeskTitle, FullAmount, OtherCost, RemoveCost, RouteFields, SwapSquare, PhoneLine, PhoneProfit, PhoneProfitWord } from "./completedTripModal.styled";
 
 /** A cost most trips have; a desktop form gives it its own field. Left empty it is not saved. */
 const TOLL_LABEL = "Toll and parking";
 
 const PHONE_REGEX = /^[6-9]\d{9}$/;
+
+/** What is left to collect on a booking, in whole paise; null when no price was agreed. */
+function balanceOf({ quotedAmount, advanceAmount }: ExternalTripPrefill): number | null {
+  if (quotedAmount == null) return null;
+  return Math.max(Math.round((quotedAmount - (advanceAmount ?? 0)) * 100) / 100, 0);
+}
 
 // ─── Inner Form ───
 
@@ -118,10 +124,9 @@ const CompletedTripForm: React.FC<{
         startDate: prefill.startDate || "",
         endDate: prefill.endDate || "",
         driverId: prefill.driverId ? String(prefill.driverId) : "",
-        amountReceived:
-          prefill.quotedAmount != null
-            ? String(Math.max(prefill.quotedAmount - (prefill.advanceAmount ?? 0), 0))
-            : base.amountReceived,
+        // Left empty, so nobody saves money that was never paid. Zero only
+        // when the advance already covered the price.
+        amountReceived: balanceOf(prefill) === 0 ? "0" : base.amountReceived,
       };
     }
     return getDefaultExternalTripFormData();
@@ -398,10 +403,29 @@ const CompletedTripForm: React.FC<{
     0,
   );
   const profit = totalReceived - totalCost;
-  // Profit is only meaningful once every required (preset) cost has an amount.
-  const costsComplete = formData.costItems
-    .filter((item) => item.isPreset)
-    .every((item) => String(item.amount ?? "").trim() !== "");
+  // What the customer still owes on this booking; null when it has no price.
+  const balance = bookingId && prefill ? balanceOf(prefill) : null;
+  // Profit is only meaningful once the money received and every required (preset) cost are in.
+  const figuresComplete =
+    formData.amountReceived !== "" &&
+    formData.costItems.filter((item) => item.isPreset).every((item) => String(item.amount ?? "").trim() !== "");
+
+  const receivedInFull =
+    balance !== null && balance > 0 && Number(formData.amountReceived || 0) !== balance ? (
+      <FullAmount
+        type="button"
+        variant="tonal"
+        size="sm"
+        disabled={loading}
+        data-testid="trip-received-in-full"
+        onClick={() => {
+          setFormData((prev) => ({ ...prev, amountReceived: String(balance) }));
+          setFieldErrors((prev) => ({ ...prev, amountReceived: "" }));
+        }}
+      >
+        Received in full, {formatCurrency(balance)}
+      </FullAmount>
+    ) : null;
 
   const receiptField = (
     <>
@@ -410,7 +434,7 @@ const CompletedTripForm: React.FC<{
               <MoneyInput
               disabled={loading}
               id="amountReceived"
-              placeholder={bookingId ? "Balance collected now" : isMobile ? "Amount" : "Amount received from customer"}
+              placeholder={bookingId ? "Amount" : isMobile ? "Amount" : "Amount received from customer"}
               value={formData.amountReceived === "" || formData.amountReceived === undefined ? null : Number(formData.amountReceived)}
               onValueChange={(n) => {
                 setFormData((prev) => ({
@@ -425,6 +449,7 @@ const CompletedTripForm: React.FC<{
               aria-invalid={!!fieldErrors.amountReceived || undefined}
               />
             </FormField>
+            {receivedInFull}
     </>
   );
   const costsBlock = (
@@ -507,15 +532,15 @@ const CompletedTripForm: React.FC<{
     </FormCard>
   );
   // On a phone the profit sits in the fixed bar, so it changes as you type.
-  // It stays "—" until every required cost has an amount.
+  // It stays "—" until the money received and every required cost are in.
   const phoneTotals = isMobile
     ? {
-        summary: costsComplete ? (
+        summary: figuresComplete ? (
           <PhoneProfit $loss={profit < 0} data-loss={profit < 0 || undefined} data-testid="trip-profit">
             {formatCurrency(Math.abs(profit))} <PhoneProfitWord>{profit < 0 ? "loss" : "profit"}</PhoneProfitWord>
           </PhoneProfit>
         ) : (
-          <PhoneProfit data-loss title="Enter the diesel and driver costs to see the profit" data-testid="trip-profit">
+          <PhoneProfit data-loss title="Enter what you received and the diesel and driver costs to see the profit" data-testid="trip-profit">
             — <PhoneProfitWord>profit</PhoneProfitWord>
           </PhoneProfit>
         ),
@@ -886,6 +911,7 @@ const CompletedTripForm: React.FC<{
           />
         </FormField>
       </FormGrid>
+      {receivedInFull}
       {shortBy > 0 && (
         <Alert tone="warning">
           This is <Text as="strong">{formatCurrency(shortBy)}</Text> less than the price agreed. The trip closes with what you received.
@@ -927,7 +953,7 @@ const CompletedTripForm: React.FC<{
         items={[
           { label: "Received", value: formatCurrency(totalReceived) },
           { label: "Costs", value: formatCurrency(totalCost) },
-          costsComplete
+          figuresComplete
             ? { label: profit < 0 ? "Loss" : "Profit", value: formatCurrency(Math.abs(profit)), tone: profit < 0 ? "danger" : "success" }
             : { label: "Profit", value: "—" },
         ]}

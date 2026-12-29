@@ -32,6 +32,7 @@ const WHO: Record<string, UserRole[]> = {
   "/admin/entities": ["superadmin", "admin", "staff"],
   "/admin/repair-records": ["superadmin", "admin", "staff"],
   "/admin/technicians": ["superadmin", "admin", "staff"],
+  "/admin/notifications/settings": ["superadmin", "admin", "staff"],
   "/admin/trip-bookings": ["superadmin", "admin", "staff"],
   "/admin/vehicle-owners": ["superadmin", "admin", "staff"],
   "/admin/vehicles": ["superadmin", "admin", "staff"],

@@ -10,6 +10,7 @@ import { Button } from "@ui/components/button";
 import { Spinner } from "@ui/components/spinner";
 import Image from "next/image";
 import { onDesktop, onPhone, tapArea } from "@ui/styles/mixins";
+import { KEYBOARD_UP } from "@ui/styles/keyboard";
 import { desktop } from "@ui/tokens/tokens";
 
 export const Row = styled(Box)`
@@ -17,9 +18,16 @@ export const Row = styled(Box)`
   display: flex;
   /* dvh: in the iPhone home-screen app 100vh counts the clock area too, and
      would push the form down and cut off the page's foot. */
-  min-height: 100dvh;
+  height: 100dvh;
+  /* The page itself does not scroll (globals.css), so this does: on a phone
+     held sideways, or with the keyboard up, the form is taller than the room. */
+  overflow-y: auto;
   align-items: center;
+  align-items: safe center;
   justify-content: center;
+  ${KEYBOARD_UP} & {
+    padding-bottom: calc(var(--keyboard) + 1rem);
+  }
   background-color: var(--card);
   padding: 1rem;
   @media (width >= 40rem) {
@@ -208,6 +216,9 @@ export const FormHalf = styled(Box)`
     display: flex;
     min-width: 0;
     flex: 1;
+    /* As tall as the window, or as the form when that is taller, so it scrolls instead of being cut off. */
+    height: max-content;
+    min-height: 100%;
     align-items: center;
     justify-content: center;
     padding: 5rem 3.5rem;

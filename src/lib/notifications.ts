@@ -3,6 +3,7 @@ import { getMessaging } from "firebase-admin/messaging";
 import { supabaseAdmin } from "@/lib/supabase";
 import { logger } from "@/lib/logger";
 import { sendWebPush } from "@/lib/webPush";
+import { loadAlertSettings } from "@/lib/alertSettings";
 
 export type NotificationRole = "admin" | "staff" | "driver" | "superadmin";
 
@@ -16,6 +17,10 @@ interface NotifyRolesParams {
   /** Skip this user — typically the person who just performed the action,
    * so they don't get notified about their own change. */
   excludeUserId?: string;
+  /** The second line for a phone whose owner turned "Show amounts" off, when `body` has an amount in it. */
+  bodyWithoutAmounts?: string;
+  /** One per vehicle: on an Android phone a new alert takes the old one's place. */
+  tag?: string;
 }
 
 interface CreateNotificationParams {
@@ -114,7 +119,12 @@ export async function createNotification({
   }
 }
 
-/** Resolves roles to user IDs, creates their notifications, and pushes to their devices. */
+/**
+ * What somebody did (a diesel fill, a vehicle change): saved for everyone in
+ * the roles, sent to every Flutter app, and to the website phones whose owner
+ * turned on "What others did". EMIs, papers and trips are not sent from here
+ * but by the 8:30 job (scripts/morning-alerts.js).
+ */
 export async function notifyRoles({
   roles,
   type,
@@ -123,6 +133,8 @@ export async function notifyRoles({
   linkPath,
   metadata,
   excludeUserId,
+  bodyWithoutAmounts,
+  tag,
 }: NotifyRolesParams): Promise<void> {
   let userIds = await resolveUserIdsForRoles(roles);
   if (excludeUserId) {
@@ -136,6 +148,8 @@ export async function notifyRoles({
     body,
     data: { type, linkPath: linkPath ?? "", ...metadata },
     notificationIdsByUser,
+    bodyWithoutAmounts,
+    tag,
   });
 }
 
@@ -183,6 +197,8 @@ export async function sendPushToUsers(
     body,
     data = {},
     notificationIdsByUser = {},
+    bodyWithoutAmounts,
+    tag,
   }: {
     title: string;
     body: string;
@@ -190,6 +206,8 @@ export async function sendPushToUsers(
     /** Per-recipient notification row id, so a device can mark the exact
      * row read when the user taps the push. */
     notificationIdsByUser?: Record<string, string>;
+    bodyWithoutAmounts?: string;
+    tag?: string;
   },
 ): Promise<void> {
   if (userIds.length === 0) return;
@@ -206,10 +224,14 @@ export async function sendPushToUsers(
 
   const allRows = tokenRows || [];
   // Phones with the website on the home screen; the rest are the Flutter app's.
-  const toWebsite = sendWebPush(
-    allRows.filter((r) => r.platform === "web") as { id: number; token: string; user_id: string }[],
-    { title, body, linkPath: typeof data.linkPath === "string" ? data.linkPath : undefined },
-    notificationIdsByUser,
+  const webRows = allRows.filter((r) => r.platform === "web") as { id: number; token: string; user_id: string }[];
+  const linkPath = typeof data.linkPath === "string" ? data.linkPath : undefined;
+  const toWebsite = loadAlertSettings([...new Set(webRows.map((r) => r.user_id))]).then((settingsOf) =>
+    sendWebPush(
+      webRows.filter((r) => settingsOf(r.user_id).others),
+      (userId) => ({ title, body: settingsOf(userId).show_amounts ? body : (bodyWithoutAmounts ?? body), linkPath, kind: "news", tag }),
+      notificationIdsByUser,
+    ),
   );
   await Promise.all([toWebsite, sendToFlutterApp(allRows.filter((r) => r.platform !== "web"), { title, body, data, notificationIdsByUser })]);
 }

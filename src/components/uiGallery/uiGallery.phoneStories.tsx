@@ -32,6 +32,7 @@ import { ModalFooter } from "@ui/components/modal";
 import { SegmentedControl } from "@ui/components/segmentedControl";
 import { DateRangeField } from "@ui/mobile/dateRangeField";
 import { RangeCalendar, type DateRange } from "@ui/mobile/rangeCalendar";
+import { DaysTile } from "@ui/mobile/daysTile";
 import { DateTile } from "@ui/mobile/dateTile";
 import { FactList } from "@ui/mobile/factList";
 import { FactTile, FactTiles } from "@ui/mobile/factTiles";
@@ -668,6 +669,32 @@ const dateTile: Story = {
   code: (args) => jsx("DateTile", args, dateTileControls, { always: ["date"] }),
 };
 
+const daysTileControls = {
+  days: { type: "number", default: 7, min: 0, max: 400 },
+  tone: { type: "select", options: ["danger", "warning", "primary"], default: "danger" },
+  meaning: { type: "text", default: "late" },
+} satisfies Story["controls"];
+
+const daysTile: Story = {
+  id: "days-tile",
+  name: "Days tile",
+  group: "Phone",
+  phone: true,
+  description: "How many days late something is, or how many are left, at the start of a row: red late, yellow to pay or renew, blue a trip.",
+  controls: daysTileControls,
+  Preview: ({ args }) => <DaysTile days={Number(args.days) || 0} tone={args.tone as Tone} meaning={String(args.meaning)} />,
+  Examples: () => (
+    <PhoneRow>
+      <DaysTile days={1} tone="danger" meaning="late" />
+      <DaysTile days={120} tone="danger" meaning="late" />
+      <DaysTile days={0} tone="warning" meaning="to go" />
+      <DaysTile days={6} tone="warning" meaning="to go" />
+      <DaysTile days={4} tone="primary" meaning="to go" />
+    </PhoneRow>
+  ),
+  code: (args) => jsx("DaysTile", args, daysTileControls, { always: ["days", "meaning"] }),
+};
+
 // ── Filter chips ─────────────────────────────────────────────────────────
 
 const filterChips: Story = {
@@ -957,6 +984,7 @@ export const PHONE_STORIES: Story[] = [
   factTiles,
   factList,
   dateTile,
+  daysTile,
   filterChips,
   noticeCard,
   formCard,

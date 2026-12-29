@@ -1,4 +1,4 @@
-/** The booking a driver is being chosen for. */
+/** The booking a driver or vehicle is being chosen for. */
 export interface AssignTrip {
   id: number;
   from_location: string;
@@ -7,12 +7,18 @@ export interface AssignTrip {
   end_date: string | null;
 }
 
-export interface AssignDriverSheetProps {
+/** Choosing a vehicle also needs what was booked. */
+export interface AssignVehicleTrip extends AssignTrip {
+  vehicle_type: string;
+  seating_capacity: number | null;
+}
+
+export interface AssignSheetProps<T extends AssignTrip = AssignTrip> {
   /** Null keeps the sheet closed. */
-  trip: AssignTrip | null;
+  trip: T | null;
   /** Today in India, from the server or `todayInIndia()`. */
   today: string;
   onClose: () => void;
-  /** Called once the driver is saved, before the sheet closes. */
+  /** Called once the choice is saved, before the sheet closes. */
   onSaved: () => void | Promise<void>;
 }

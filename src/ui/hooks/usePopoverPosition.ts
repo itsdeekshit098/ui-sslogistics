@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { visibleArea } from "../utils/visibleArea";
 
 export type Placement = "bottom-start" | "bottom-end" | "top-start" | "top-end";
 
@@ -39,8 +40,7 @@ export function usePopoverPosition(
     if (!anchor) return;
     const rect = anchor.getBoundingClientRect();
     const vv = window.visualViewport;
-    const visibleTop = vv?.offsetTop ?? 0;
-    const visibleBottom = visibleTop + (vv?.height ?? window.innerHeight);
+    const { top: visibleTop, bottom: visibleBottom, fixedTop, fixedBottom } = visibleArea();
     const visibleWidth = vv?.width ?? window.innerWidth;
     const below = visibleBottom - rect.bottom - MARGIN;
     const above = rect.top - visibleTop - MARGIN;
@@ -56,10 +56,11 @@ export function usePopoverPosition(
       side: goUp ? "top" : "bottom",
       ...(goUp
         ? {
-            bottom: document.documentElement.clientHeight - rect.top + GAP,
-            maxHeight: Math.max(above - GAP, 120),
+            // Never lower than what is visible: the anchor itself may be behind the keyboard.
+            bottom: fixedBottom - Math.min(rect.top - GAP, visibleBottom - MARGIN),
+            maxHeight: Math.max(Math.min(rect.top - GAP, visibleBottom - MARGIN) - visibleTop - MARGIN, 120),
           }
-        : { top: rect.bottom + GAP, maxHeight: Math.max(below - GAP, 120) }),
+        : { top: rect.bottom + GAP - fixedTop, maxHeight: Math.max(below - GAP, 120) }),
     });
   }, [anchor, placement, popupWidth, minRoom]);
 
@@ -74,10 +75,12 @@ export function usePopoverPosition(
     window.addEventListener("scroll", measure, { passive: true, capture: true });
     window.addEventListener("resize", measure, { passive: true });
     window.visualViewport?.addEventListener("resize", measure);
+    window.visualViewport?.addEventListener("scroll", measure);
     return () => {
       window.removeEventListener("scroll", measure, true);
       window.removeEventListener("resize", measure);
       window.visualViewport?.removeEventListener("resize", measure);
+      window.visualViewport?.removeEventListener("scroll", measure);
     };
   }, [open, measure]);
 

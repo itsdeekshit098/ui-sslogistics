@@ -14,6 +14,7 @@ import { XIcon } from "../../icons";
 import { Highlight } from "../highlight";
 import { Spinner } from "../spinner";
 import { useIsMobile } from "../../hooks/useIsMobile";
+import { visibleArea } from "../../utils/visibleArea";
 import {
   ClearButton,
   CustomLeadingIcon,
@@ -124,7 +125,7 @@ const Combobox = <TOption,>({
       let frame = 0;
       const updateRect = (event?: Event) => {
         // The list scrolling inside itself doesn't move the field.
-        if (event && listboxRef.current?.contains(event.target as Node)) return;
+        if (event?.target instanceof Node && listboxRef.current?.contains(event.target)) return;
         if (frame) return;
         frame = requestAnimationFrame(() => {
           frame = 0;
@@ -350,16 +351,11 @@ const Combobox = <TOption,>({
   };
 
   /**
-   * Where the list sits. Trigger rect and `position: fixed` are both in
-   * layout-viewport coordinates, but with the iOS keyboard up only the visual
-   * viewport is on screen — and it's usually scrolled down inside the layout
-   * one (offsetTop). Measuring free space against the visual viewport without
-   * that offset made the list flip upward and land on top of its own input.
+   * Where the list sits: in the part of the screen the keyboard leaves, which
+   * an iPhone may also have pushed up (see `visibleArea`).
    */
   const placement = (rect: DOMRect): Placement => {
-    const vv = window.visualViewport;
-    const visibleTop = vv?.offsetTop ?? 0;
-    const visibleBottom = visibleTop + (vv?.height ?? window.innerHeight);
+    const { top: visibleTop, bottom: visibleBottom, fixedTop, fixedBottom } = visibleArea();
     const spaceBelow = visibleBottom - rect.bottom - 8;
     const spaceAbove = rect.top - visibleTop - 8;
     if (spaceBelow < 160 && spaceAbove > spaceBelow) {
@@ -367,7 +363,7 @@ const Combobox = <TOption,>({
       return {
         left: rect.left,
         width: rect.width,
-        bottom: document.documentElement.clientHeight - rect.top + 6,
+        bottom: fixedBottom - rect.top + 6,
         maxHeight: Math.max(spaceAbove - 6, 120),
       };
     }
@@ -375,7 +371,7 @@ const Combobox = <TOption,>({
     return {
       left: rect.left,
       width: rect.width,
-      top: rect.bottom + 6,
+      top: rect.bottom + 6 - fixedTop,
       maxHeight: Math.max(spaceBelow - 6, 120),
     };
   };
