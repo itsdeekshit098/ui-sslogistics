@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { todayInIndia } from "@/lib/dateOnly";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { alreadySaved, saveOnce } from "@/lib/saveOnce";
 import {
   apiError,
   apiSuccess,
@@ -43,6 +44,10 @@ export async function POST(
 
     const body = await readJsonObject(req);
     if (!body) return apiError("Request body must be a JSON object", 400);
+
+    const once = saveOnce(req, "funding_entries", { funding_id: fundingId });
+    const earlier = await once.find();
+    if (earlier) return alreadySaved({ entry: earlier });
 
     const { data: funding, error: fundingErr } = await supabaseAdmin
       .from("fundings")
@@ -134,13 +139,10 @@ export async function POST(
       created_by: authUser.id,
     };
 
-    const { data: entry, error } = await supabaseAdmin
-      .from("funding_entries")
-      .insert([insertPayload])
-      .select("*")
-      .single();
+    const { data: entry, error, repeated } = await once.insert(insertPayload);
 
     if (error) return serverError(error);
+    if (repeated) return alreadySaved({ entry });
 
     after(async () => {
       await logActivity({

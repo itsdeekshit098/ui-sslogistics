@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { alreadySaved, saveOnce } from "@/lib/saveOnce";
 import { apiError, apiSuccess, handleApiError, readJsonObject, serverError } from "@/lib/apiResponse";
 import { logActivity } from "@/lib/activityLog";
 import { todayInIndia } from "@/lib/dateOnly";
@@ -33,6 +34,10 @@ export async function POST(
 
     const body = await readJsonObject(req);
     if (!body) return apiError("The request body must be a JSON object", 400);
+
+    const once = saveOnce(req, "driver_salary_entries", { driver_id: driverId });
+    const earlier = await once.find();
+    if (earlier) return alreadySaved({ entry: earlier });
 
     const entryType = body.entry_type;
     if (!(SALARY_ENTRY_TYPES as readonly unknown[]).includes(entryType)) {
@@ -84,22 +89,17 @@ export async function POST(
       );
     }
 
-    const { data: entry, error } = await supabaseAdmin
-      .from("driver_salary_entries")
-      .insert([
-        {
-          driver_id: driverId,
-          entry_type: entryType as SalaryEntryType,
-          amount: body.amount,
-          entry_date: entryDate,
-          period_month: `${periodMonth}-01`,
-          description,
-          created_by: authUser.id,
-        },
-      ])
-      .select("*")
-      .single();
+    const { data: entry, error, repeated } = await once.insert({
+      driver_id: driverId,
+      entry_type: entryType as SalaryEntryType,
+      amount: body.amount,
+      entry_date: entryDate,
+      period_month: `${periodMonth}-01`,
+      description,
+      created_by: authUser.id,
+    });
     if (error) return serverError(error);
+    if (repeated) return alreadySaved({ entry });
 
     after(async () => {
       await logActivity({

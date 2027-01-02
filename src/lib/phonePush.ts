@@ -1,3 +1,4 @@
+import { registerBackgroundFile } from "@/lib/backgroundFile";
 import { callApi } from "@/lib/callApi";
 
 /**
@@ -69,7 +70,7 @@ const sameBytes = (a: ArrayBuffer | null, b: Uint8Array) =>
 
 /** Gets this browser's subscription (a new one if the server's key has changed) and sends it to the server. */
 async function register(): Promise<PushResult> {
-  await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
+  await registerBackgroundFile();
   const registration = await navigator.serviceWorker.ready;
   const key = keyBytes(PUBLIC_KEY);
   let subscription = await registration.pushManager.getSubscription();

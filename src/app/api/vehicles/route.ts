@@ -363,10 +363,13 @@ export async function GET(req: Request) {
     const to = from + pageSize - 1;
     const { today, cutoff } = getStatusDates();
 
-    const listQuery = (duePapers: readonly PaperInfo[], whole = false) => {
+    // "whole": the fleet before the status and "due" choices. "statuses": only
+    // the status of every vehicle the list would show, to count the tiles.
+    const listQuery = (duePapers: readonly PaperInfo[], read: "page" | "whole" | "statuses" = "page") => {
+      const whole = read === "whole";
       let query = supabaseAdmin
         .from("vehicles")
-        .select(pickerOnly ? VEHICLE_SUMMARY_COLUMNS : "*", { count: "exact" })
+        .select(read === "statuses" ? "status" : pickerOnly ? VEHICLE_SUMMARY_COLUMNS : "*", { count: "exact" })
         .order("id", { ascending: false });
 
       if (onlyId !== null) query = query.eq("id", onlyId);
@@ -399,11 +402,11 @@ export async function GET(req: Request) {
         query = query.or(duePapers.map((p) => `${p.end}.lte.${cutoff}`).join(","));
       }
 
-      return whole ? query.range(0, WHOLE_FLEET - 1) : query.range(from, to);
+      return read === "page" ? query.range(from, to) : query.range(0, WHOLE_FLEET - 1);
     };
 
     if (byUrgency) {
-      const { data, error } = await listQuery(DATED_PAPERS, true);
+      const { data, error } = await listQuery(DATED_PAPERS, "whole");
       if (isMissingPaperDates(error)) return paperDatesNotReady();
       if (error) return serverError(error);
       const fleet = ((data ?? []) as unknown as VehicleRow[]).map((row) => withPaperStatuses(row, today, cutoff));
@@ -427,11 +430,14 @@ export async function GET(req: Request) {
     // sql/18_extend_get_vehicles_summary_filters.sql applied in
     // Supabase (adds p_owner_type/p_owner_name/p_fuel_type, all optional)
     // so the tiles reflect every active filter, not just search/type/status.
+    // The function knows nothing of papers, so with one of those filters on the
+    // tiles are counted from the list's own query instead.
+    const byPapers = paperFilters.length > 0 || papers === "due";
     const [listed, ...counted] = await Promise.all([
       listQuery(DATED_PAPERS),
       // The function looks for one spelling at a time. A plate is saved in one
       // of them, so the counts add up without counting a vehicle twice.
-      ...(search ? plateSpellings(search) : [null]).map((plate) =>
+      ...(byPapers ? [] : search ? plateSpellings(search) : [null]).map((plate) =>
         supabaseAdmin.rpc("get_vehicles_summary", {
           p_search: plate,
           p_type: type || null,
@@ -442,10 +448,9 @@ export async function GET(req: Request) {
         }),
       ),
     ]);
-    const statsError = counted.find((result) => result.error)?.error;
-
     // Before sql/56 is applied, "due" can only look at the two older papers.
-    const { data, error, count } = isMissingPaperDates(listed.error) ? await listQuery(FIRST_DATED_PAPERS) : listed;
+    const papersRead = isMissingPaperDates(listed.error) ? FIRST_DATED_PAPERS : DATED_PAPERS;
+    const { data, error, count } = papersRead === FIRST_DATED_PAPERS ? await listQuery(FIRST_DATED_PAPERS) : listed;
     if (isMissingPaperDates(error)) return paperDatesNotReady();
     if (error) {
       return serverError(error);
@@ -455,6 +460,8 @@ export async function GET(req: Request) {
     // over a broken/unapplied stats RPC. Degrade to zeroed stat tiles instead
     // of a hard error so the vehicle list itself stays usable.
     const stats = { total: 0, active: 0, maintenance: 0, idle: 0 };
+    const states = byPapers ? await listQuery(papersRead, "statuses") : null;
+    const statsError = states?.error ?? counted.find((result) => result.error)?.error;
     if (statsError) {
       // Capture-only: the list already succeeded, so we degrade to zeroed
       // tiles rather than return 500 — but a broken/unapplied stats RPC is a
@@ -463,6 +470,10 @@ export async function GET(req: Request) {
       Sentry.captureException(new Error(statsError.message), {
         extra: { error: statsError.message, code: statsError?.code, hint: statsError?.hint },
       });
+    } else if (states) {
+      const rows = (states.data ?? []) as unknown as { status: string | null }[];
+      const inState = (state: string) => rows.filter((row) => row.status === state).length;
+      Object.assign(stats, { total: states.count ?? rows.length, active: inState("Active"), maintenance: inState("Maintenance"), idle: inState("Idle") });
     } else {
       for (const { data: rows } of counted) {
         const row = rows?.[0];

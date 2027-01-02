@@ -445,7 +445,7 @@ export function WarrantyPage() {
                 <EmptyState
                   icon={PackageIcon}
                   title="No Warranty Records"
-                  description="No warranty records found for the selected filters."
+                  description={isMobile && activeFilterCount === 0 && !search ? "Parts with a warranty are listed here." : "No warranty records found for the selected filters."}
                   actionLabel="Add Warranty Part"
                   onAction={() => setShowAddPart(true)}
                 />

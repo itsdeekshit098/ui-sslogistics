@@ -13,7 +13,7 @@ function phone() {
     clients: { matchAll: async () => [], openWindow, claim: () => undefined },
     skipWaiting: () => undefined,
   };
-  runInNewContext(readFileSync("public/sw.js", "utf8"), { self, fetch: vi.fn(async () => undefined) });
+  runInNewContext(readFileSync("public/sw.js", "utf8"), { self, fetch: vi.fn(async () => undefined), importScripts: () => undefined });
   const push = (message: unknown) => {
     on.push({ data: { json: () => message }, waitUntil: () => undefined });
     return (showNotification.mock.calls.at(-1) as unknown as [string, Record<string, never>])!;

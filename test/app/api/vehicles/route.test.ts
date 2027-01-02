@@ -75,6 +75,25 @@ describe("GET /api/vehicles", () => {
     expect(body.data.stats).toEqual({ total: 10, active: 8, maintenance: 1, idle: 1 });
   });
 
+  it.each(["fcStatus=expired", "papers=due"])("counts the tiles from the same vehicles as the list with %s", async (filter) => {
+    requireUserAuth.mockResolvedValue(ADMIN_USER);
+    const supa = mockSupabaseAdmin(
+      {
+        vehicles: [
+          { data: [{ id: 1 }], error: null, count: 3 },
+          { data: [{ status: "Active" }, { status: "Active" }, { status: "Maintenance" }], error: null, count: 3 },
+        ],
+      },
+      {},
+    );
+    const { GET } = await importRoute();
+
+    const res = await GET(new NextRequest(`http://localhost/api/vehicles?${filter}&pageSize=1`));
+
+    expect((await res.json()).data.stats).toEqual({ total: 3, active: 2, maintenance: 1, idle: 0 });
+    expect(supa.rpcCallCount("get_vehicles_summary")).toBe(0);
+  });
+
   it("computes fc_status/insurance_status per row", async () => {
     requireUserAuth.mockResolvedValue(ADMIN_USER);
     mockSupabaseAdmin(

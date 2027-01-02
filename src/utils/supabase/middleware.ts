@@ -34,6 +34,9 @@ const MAINTENANCE_EXEMPT_PATHS = new Set([
   // The background file that shows push notifications (public/sw.js); the
   // browser re-checks it by itself, and a redirect would break the update.
   "/sw.js",
+  // The two files it is made of.
+  "/opening.js",
+  "/openingLogo.js",
 ]);
 
 // API routes reachable without a session at all (no auth gate below).

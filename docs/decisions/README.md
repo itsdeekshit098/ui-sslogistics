@@ -77,3 +77,5 @@ Copy [TEMPLATE.md](TEMPLATE.md).
 | [0047](0047-only-our-server-reaches-the-database.md) | Only our server reaches the database (`sql/59`), sign-in cookies hidden from scripts, long reads never stop at 1,000 rows | Accepted | 2026-12-27 |
 | [0048](0048-closing-a-trip-never-assumes-the-money.md) | Closing a trip never assumes the balance was paid | Accepted | 2026-12-29 |
 | [0049](0049-one-morning-list-and-live-late-rows.md) | One morning list, an alert of its own only for what can't wait, and a page that shows the work itself | Accepted | 2026-12-29 |
+| [0050](0050-the-phone-draws-its-own-opening-screen.md) | The phone draws its own opening and "No internet" screens; no answer is not being signed out | Accepted | 2027-01-01 |
+| [0051](0051-a-money-save-has-a-one-time-number.md) | A money save carries a one-time number, so a repeat after a lost answer is not recorded twice | Accepted | 2027-01-02 |

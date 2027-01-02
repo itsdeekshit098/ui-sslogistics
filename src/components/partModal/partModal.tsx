@@ -318,7 +318,7 @@ const PartForm: React.FC<{
                             );
                           }
                         } else if (!result.ok && result.error !== "This part name already exists") {
-                          const message = result.status === null ? "Network error while adding part option" : result.error;
+                          const message = result.error;
                           setFieldErrors((p) => ({ ...p, partName: message }));
                         }
                       }}

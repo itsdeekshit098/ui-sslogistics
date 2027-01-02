@@ -4,7 +4,7 @@
  * own loading screen. Run it after changing that list or the icon:
  *   node scripts/make-launch-images.mjs
  */
-import { mkdirSync, readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
@@ -20,6 +20,12 @@ const LOGO = 200;
 
 mkdirSync(out, { recursive: true });
 await sharp(icon).resize(LOGO * 3).webp({ quality: 85 }).toFile(join(out, "logo.webp"));
+// The same logo inside a script, for the screen the phone draws with no internet (public/opening.js).
+const inline = await sharp(icon).resize(LOGO * 2).webp({ quality: 80 }).toBuffer();
+writeFileSync(
+  join(root, "public/openingLogo.js"),
+  `/* Made by scripts/make-launch-images.mjs; do not edit. */\nself.OPENING_LOGO = "data:image/webp;base64,${inline.toString("base64")}";\n`,
+);
 for (const { width, height, ratio, clock } of screens) {
   const w = width * ratio;
   const h = height * ratio;

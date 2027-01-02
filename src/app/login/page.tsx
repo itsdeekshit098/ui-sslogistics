@@ -3,7 +3,7 @@
 import { FormField } from "@ui/components/formField";
 import { PasswordInput } from "@ui/components/passwordInput";
 import { Suspense, useState } from "react";
-import { callApi } from "@/lib/callApi";
+import { callApi, NO_CONNECTION } from "@/lib/callApi";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { EyeIcon, EyeOffIcon } from "@ui/icons";
@@ -58,7 +58,8 @@ function LoginForm() {
       fallbackError: "Invalid credentials. Please check your email and password.",
     });
     if (!result.ok) {
-      setError(result.status === null ? "Something went wrong. Please try again." : result.error);
+      // Signing in twice does no harm, so never "this may already be saved".
+      setError(result.status === null ? NO_CONNECTION : result.error);
       setIsLoading(false);
       return;
     }

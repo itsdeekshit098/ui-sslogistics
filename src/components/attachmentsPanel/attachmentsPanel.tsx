@@ -86,12 +86,8 @@ export function AttachmentsPanel({
     for (const picked of Array.from(files)) {
       const file = await prepareUpload(picked);
       // The host refuses anything bigger, so it is said before the upload starts.
-      if (!isMobile && file.size > SHRINK_OVER_BYTES) {
+      if (file.size > SHRINK_OVER_BYTES) {
         failure = `“${file.name}” is ${formatFileSize(file.size)}. A PDF can be up to 4 MB. Save it smaller, or add a photo of the paper.`;
-        break;
-      }
-      if (file.size > 10 * 1024 * 1024) {
-        failure = `"${file.name}" exceeds the 10 MB limit`;
         break;
       }
       const formData = new FormData();
@@ -112,7 +108,7 @@ export function AttachmentsPanel({
     }
     if (failure) setError(failure);
     else {
-      saved("File added");
+      saved("File added", "File added");
       reload();
     }
     setUploading(false);
@@ -181,7 +177,7 @@ export function AttachmentsPanel({
     if (result.ok) {
       list.updateData((data) => data && { ...data, data: data.data.filter((a) => a.id !== deleteTarget.id) });
       setDeleteTarget(null);
-      saved("File deleted");
+      saved("File deleted", "File deleted");
     } else {
       setError(result.error);
     }
@@ -232,7 +228,7 @@ export function AttachmentsPanel({
               {uploading ? "Uploading…" : "Choose file"}
             </UploadChoice>
           </UploadChoices>
-          <Hint>Photos, PDF or text files, up to 10 MB each.</Hint>
+          <Hint>Photos, or PDF and text files up to 4 MB each.</Hint>
         </>
       )}
 

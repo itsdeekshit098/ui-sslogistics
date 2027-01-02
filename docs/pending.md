@@ -1,8 +1,8 @@
 # Pending work
 
-Saved to do together later. Last updated 30 Nov 2026. Tick an item when it is done.
+Saved to do together later. Last updated 1 Jan 2027. Tick an item when it is done.
 
-Branch `chore/unslop-ui-library` holds the recent work. It has **not been pushed**.
+Everything up to 29 Dec 2026 is merged to `main`, so the database files under Release (54 to 60) are needed in production now.
 
 ## 1. Live test the recent vehicle changes
 
@@ -93,16 +93,16 @@ From `.claude/rules/live-testing.md`. Start one with `/test-module <name>`.
 
 The full list is in [known-issues.md](known-issues.md). Delete a row there when it is fixed. The two from the vehicle review:
 
-- [ ] Stats tiles ignore the paper filters (FC, insurance, permit, pollution, road tax) (needs a new `sql/NN`, applied by hand)
+- [x] Stats tiles ignore the paper filters *(fixed 1 Jan 2027, no SQL needed)*
 - [ ] `GET /api/vehicles` returns every column to staff and admins (drivers get the picker's only)
 
 From the whole-app review (30 Nov 2026), not fixed yet; details in [known-issues.md](known-issues.md):
 
 - [x] Reversed auto-settled EMI is paid again the next night *(fixed 23 Dec 2026; the job itself has not been run since)*
 - [ ] Backup misses uploaded files
-- [ ] Vehicle document routes trust the client's path
+- [x] Vehicle document routes trust the client's path *(fixed 2 Dec 2026)*
 - [x] Diesel delete leaves the next record's distance wrong *(fixed 27 Dec 2026)*
-- [ ] Maintenance status stream refuses signed-out visitors
+- [x] Maintenance status stream refuses signed-out visitors *(fixed 2 Dec 2026)*
 - [ ] Check live database permissions (`sql/59` fixes what this finds). Run in the Supabase SQL editor; a sensitive function with `anon_can_run = true`, or a table with `relrowsecurity = false`, needs fixing:
 
 ```sql
@@ -136,11 +136,12 @@ Not bugs. Do only if wanted.
 - [ ] Push on the home-screen website ([0046](decisions/0046-push-on-the-home-screen-website.md)): apply `sql/58_web_push.sql`, make the keys, and add them to `.env.local`, the host and the GitHub secrets. Until then the Notifications card stays hidden
 - [ ] Apply `sql/59_lock_down_public_access.sql`, on dev first, then on production after 54 to 58, and run the three checks at its foot. It closes the database to everyone but our server ([0047](decisions/0047-only-our-server-reaches-the-database.md)). It has never been run: open the main pages on dev before touching production
 - [ ] Apply `sql/60_notification_settings.sql`, on dev first, then on production. Until then everyone has the default alert settings and changing one is refused with a message
+- [ ] Apply `sql/61_save_money_once.sql` on production (on dev and tested, 2 Jan 2027) ([0051](decisions/0051-a-money-save-has-a-one-time-number.md)). Until then a payment saved again after a lost answer can still be recorded twice
 - [ ] After the deploy: send one test alert to an Android phone and one iPhone, and watch the first run of "Morning Alerts" on GitHub ([0049](decisions/0049-one-morning-list-and-live-late-rows.md))
 - [ ] Limit sign-in attempts on `/api/auth/login` in the host's firewall
 - [ ] Check who can open the Google Drive backup folder
-- [ ] After the deploy, on a real iPhone: remove the home-screen icon, add it again, and check it opens on the logo and not a blank screen (not tried on a phone)
+- [ ] After the deploy, on a real iPhone: open the home-screen icon twice (the second time has the new opening screen, [0050](decisions/0050-the-phone-draws-its-own-opening-screen.md)) and check it opens on the logo; then once in flight mode for "No internet" (both checked in the iPhone simulator, not on a phone)
 - [ ] After the review of 27 Dec 2026: sign in on the web and in the Flutter app, and watch one run of each daily GitHub job (their install steps changed)
 - [ ] After the deploy, open Drivers → App login for each driver who already has a login, enter their email and press **Link this login**
 - [ ] Check that every hand-applied `sql/` file is in the database (including `sql/53` and `sql/54`)
-- [ ] Push the branch and open a pull request
+- [ ] Push the work of 1 Jan 2027 and open a pull request

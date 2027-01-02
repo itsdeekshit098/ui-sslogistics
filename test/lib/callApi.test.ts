@@ -27,7 +27,7 @@ describe("callApi", () => {
 
   it("reports a network failure without throwing", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new TypeError("offline")));
-    expect(await callApi("/api/x")).toEqual({ ok: false, error: "Network error", status: null });
+    expect(await callApi("/api/x")).toEqual({ ok: false, error: "Can't reach SS Logistics. Check the internet and try again.", status: null });
   });
 
   it("sends a body as JSON, and none for a plain GET", async () => {
@@ -92,5 +92,78 @@ describe("callApi", () => {
     vi.stubGlobal("fetch", fetchMock);
     await Promise.all([callApi("/api/x"), callApi("/api/x")]);
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  describe("a save that gets no answer", () => {
+    const MAYBE = "No answer came back, so this may already be saved. Check before you save it again.";
+    const lost = () => vi.stubGlobal("fetch", vi.fn(async () => Promise.reject(new TypeError("lost"))));
+    afterEach(() => vi.unstubAllGlobals());
+
+    it("says it may be saved already, so a payment is not entered twice", async () => {
+      lost();
+      expect(await callApi("/api/x", { method: "POST", body: { amount: 500 } })).toMatchObject({ ok: false, error: MAYBE, status: null });
+    });
+
+    it("just asks to try again when it is safe: an edit, a delete, or a phone that was already offline", async () => {
+      lost();
+      expect(await callApi("/api/x", { method: "PUT", body: {} })).toMatchObject({ error: expect.stringContaining("try again") });
+      expect(await callApi("/api/x", { method: "DELETE" })).toMatchObject({ error: expect.stringContaining("try again") });
+      vi.stubGlobal("navigator", { onLine: false });
+      expect(await callApi("/api/x", { method: "POST", body: {} })).toMatchObject({ error: expect.stringContaining("try again") });
+    });
+
+    it("says the same when the host gave up waiting, but not when our server refused", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("<html>", { status: 504 })));
+      expect(await callApi("/api/x", { method: "POST", body: {} })).toMatchObject({ error: MAYBE, status: 504 });
+      vi.stubGlobal("fetch", vi.fn(async () => Response.json({ success: false, error: "Not ready" }, { status: 503 })));
+      expect(await callApi("/api/x", { method: "POST", body: {} })).toMatchObject({ error: "Not ready" });
+    });
+  });
+
+  describe("the one-time number of a new record", () => {
+    const ok = (data: unknown = {}) => Response.json({ success: true, data });
+    const idsOf = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.map(([, init]) => (init.headers as Record<string, string> | undefined)?.["X-Save-Id"]);
+    const post = (amount: number) => callApi("/api/ids", { method: "POST", body: { amount } });
+
+    it("is repeated after a lost answer or a server error, and new once it was answered", async () => {
+      const fetchMock = vi.fn().mockRejectedValueOnce(new TypeError("lost")).mockResolvedValueOnce(new Response("", { status: 504 })).mockImplementation(async () => ok());
+      vi.stubGlobal("fetch", fetchMock);
+      for (let i = 0; i < 4; i++) await post(1);
+      const [lost, gateway, saved, next] = idsOf(fetchMock);
+      expect(lost).toMatch(/^[0-9a-f-]{36}$/);
+      expect([gateway, saved]).toEqual([lost, lost]);
+      expect(next).not.toBe(lost);
+    });
+
+    it("is new when the form was changed, when the server refused, and after ten minutes", async () => {
+      const fetchMock = vi.fn().mockRejectedValue(new TypeError("lost"));
+      vi.stubGlobal("fetch", fetchMock);
+      vi.useFakeTimers();
+      await post(2);
+      await post(3);
+      vi.advanceTimersByTime(11 * 60 * 1000);
+      await post(2);
+      vi.useRealTimers();
+      fetchMock.mockImplementation(async () => Response.json({ success: false, error: "No" }, { status: 400 }));
+      await post(4);
+      await post(4);
+      expect(new Set(idsOf(fetchMock)).size).toBe(5);
+    });
+
+    it("is not sent with an edit or a read", async () => {
+      const fetchMock = vi.fn(async () => ok());
+      vi.stubGlobal("fetch", fetchMock);
+      await callApi("/api/ids");
+      await callApi("/api/ids", { method: "PUT", body: {} });
+      expect(idsOf(fetchMock)).toEqual([undefined, undefined]);
+    });
+
+    it("tells the screen when it was saved already", async () => {
+      const dispatchEvent = vi.fn();
+      vi.stubGlobal("window", { dispatchEvent, location: { href: "http://localhost/" } });
+      vi.stubGlobal("fetch", vi.fn(async () => ok({ already_saved: true })));
+      await post(5);
+      expect(dispatchEvent.mock.calls.map(([e]) => e.type)).toContain("ss:already-saved");
+    });
   });
 });

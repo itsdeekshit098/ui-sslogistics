@@ -22,11 +22,11 @@ export interface VehicleServiceResult {
 
 /**
  * Turns a call's result into this file's shape. `failed` starts the message
- * when the server answered; `unreachable` is used when it couldn't be reached.
+ * when the server answered; with no answer, `callApi`'s own words say what to do.
  */
-function toServiceResult(result: ApiResult<unknown>, failed: string, unreachable: string): VehicleServiceResult {
+function toServiceResult(result: ApiResult<unknown>, failed: string): VehicleServiceResult {
   if (result.ok) return { success: true };
-  if (result.status === null) return { success: false, error: unreachable };
+  if (result.status === null) return { success: false, error: result.error };
   return { success: false, error: `${failed}: ${result.error}` };
 }
 
@@ -34,7 +34,7 @@ export async function createVehicle(
   payload: VehiclePayload,
 ): Promise<VehicleServiceResult> {
   const result = await callApi("/api/vehicles", { method: "POST", body: payload, fallbackError: "Unexpected error" });
-  return toServiceResult(result, "Failed to save vehicle", "Error saving vehicle: Network error");
+  return toServiceResult(result, "Failed to save vehicle");
 }
 
 export async function updateVehicle(
@@ -46,12 +46,12 @@ export async function updateVehicle(
     body: { id, ...payload },
     fallbackError: "Unexpected error",
   });
-  return toServiceResult(result, "Failed to update vehicle", "Unexpected error updating vehicle.");
+  return toServiceResult(result, "Failed to update vehicle");
 }
 
 export async function deleteVehicle(
   id: number,
 ): Promise<VehicleServiceResult> {
   const result = await callApi(`/api/vehicles?id=${id}`, { method: "DELETE", fallbackError: "Unexpected error" });
-  return toServiceResult(result, "Failed to delete vehicle", "Unexpected error deleting vehicle.");
+  return toServiceResult(result, "Failed to delete vehicle");
 }

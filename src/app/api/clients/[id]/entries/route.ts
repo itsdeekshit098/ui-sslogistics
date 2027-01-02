@@ -2,6 +2,7 @@ import { after } from "next/server";
 import { todayInIndia } from "@/lib/dateOnly";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { alreadySaved, saveOnce } from "@/lib/saveOnce";
 import {
   apiError,
   apiSuccess,
@@ -156,6 +157,10 @@ export async function POST(
     const body = await readJsonObject(req);
     if (!body) return apiError("Request body must be a JSON object", 400);
 
+    const once = saveOnce(req, "client_ledger_entries", { client_id: clientId });
+    const earlier = await once.find();
+    if (earlier) return alreadySaved({ entry: earlier });
+
     const { data: client, error: clientErr } = await supabaseAdmin
       .from("clients")
       .select("id, name, is_active")
@@ -284,13 +289,10 @@ export async function POST(
       created_by: authUser.id,
     };
 
-    const { data: entry, error } = await supabaseAdmin
-      .from("client_ledger_entries")
-      .insert([insertPayload])
-      .select("*")
-      .single();
+    const { data: entry, error, repeated } = await once.insert(insertPayload);
 
     if (error) return serverError(error);
+    if (repeated) return alreadySaved({ entry });
 
     after(async () => {
       await logActivity({

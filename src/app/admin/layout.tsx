@@ -15,6 +15,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AccessGate } from "@/components/noAccess";
 import { callApi } from "@/lib/callApi";
 import { PushKeeper } from "@/components/pushNotifications";
+import { CannotReach } from "@/components/cannotReach";
+import { ConnectionNote } from "@/components/connectionNote";
 import { AlertBanner } from "@/components/alertBanner";
 import { canEdit } from "@/lib/routePermissions";
 import { signInHref } from "@/lib/returnPath";
@@ -39,7 +41,7 @@ export default function AdminLayout({
   const [search, setSearch] = useState<HeaderSearch | null>(null);
   const pathname = usePathname();
   const router = useRouter();
-  const { user, userRole, loading, refreshSession } = useAuth();
+  const { user, userRole, loading, unreachable, refreshSession } = useAuth();
   // Phone chrome is mounted only on phones (not just CSS-hidden), so desktop
   // has no hidden duplicate title, nav links or menu in the DOM.
   const isMobile = useIsMobile();
@@ -57,10 +59,10 @@ export default function AdminLayout({
   // otherwise this generic effect wins the race and mislabels idle logouts
   // as "signed in on another device".
   useEffect(() => {
-    if (!loading && !user && !idleTimeoutTriggeredRef.current) {
+    if (!loading && !user && !unreachable && !idleTimeoutTriggeredRef.current) {
       router.replace(signInHref("session_expired", window.location.pathname + window.location.search));
     }
-  }, [loading, user, router]);
+  }, [loading, user, unreachable, router]);
 
   const openMobileMenu = useCallback(() => setIsMobileMenuOpen(true), []);
   const closeMobileMenu = useCallback(() => setIsMobileMenuOpen(false), []);
@@ -98,6 +100,10 @@ export default function AdminLayout({
     );
   }
 
+  // Nobody could be asked who this is. That is not being signed out, so the
+  // page waits here and tries again instead of leaving for sign-in.
+  if (!user && unreachable) return <CannotReach onRetry={refreshSession} />;
+
   // Signed out while inside (expired, ended on another device, or the idle
   // timer): one calm screen while sign-in loads, instead of the shell
   // redrawing for nobody and each screen showing its own error.
@@ -125,6 +131,7 @@ export default function AdminLayout({
     <ToastProvider>
     <HomeSummaryProvider enabled={!!user} path={pathname ?? ""}>
     <PushKeeper />
+    <ConnectionNote />
     {isMobile && canEdit(userRole) && <AlertBanner path={shownPath ?? ""} />}
     <Stack>
         {!isMobile && <Sidebar collapsed={!isMenuOpen} onToggleCollapse={toggleMenu} />}

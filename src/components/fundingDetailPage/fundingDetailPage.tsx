@@ -68,7 +68,7 @@ export function FundingDetailPage({ fundingId }: { fundingId: number }) {
       fallbackError: "Failed to reverse",
     });
     if (!result.ok) return;
-    saved("Entry undone");
+    saved("Entry undone", "Entry reversed");
     setReverseTarget(null);
     fetchFunding();
   };

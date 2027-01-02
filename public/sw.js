@@ -1,10 +1,12 @@
 /*
- * The website's background file (service worker). It does one job: show a push
- * notification, and open the right page when it is tapped. It caches nothing
- * and handles no page requests, so it can never serve an old version of the
- * site. Sent by src/lib/webPush.ts and scripts/lib/webPush.js. See decisions
- * 0046 and 0049.
+ * The website's background file (service worker). It shows a push notification
+ * and opens the right page when it is tapped; opening.js adds the logo while
+ * the iPhone app opens and a "No internet" screen. It keeps no page, so it can
+ * never serve an old version of the site. Registered by src/lib/backgroundFile.ts;
+ * alerts are sent by src/lib/webPush.ts and scripts/lib/webPush.js. See
+ * decisions 0046, 0049 and 0050.
  */
+importScripts("/openingLogo.js", "/opening.js");
 
 /** The only pictures an alert can show: a message names one and never sends an address. */
 const ICONS = {

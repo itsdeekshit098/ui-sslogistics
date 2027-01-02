@@ -26,7 +26,7 @@ import { EmptyState } from "@ui/patterns/emptyState";
 import { useVehicleLabel } from "@/hooks/useVehicleLabel";
 import { vehicleKeywords } from "@/lib/vehicleLabel";
 import { DieselRecordsDesktop } from "@/components/dieselRecordsDesktop";
-import { downloadFile } from "@/lib/callApi";
+import { downloadFile, NO_CONNECTION } from "@/lib/callApi";
 import type { VehicleDieselTotals } from "@/app/api/diesel-records/diesel.totals";
 import { useIsMobile } from "@ui/hooks/useIsMobile";
 import { RefreshRail } from "@ui/components/refreshRail";
@@ -90,8 +90,8 @@ export default function DieselRecordsPage() {
   const { loading, reload: fetchRecords } = recordList;
   const recordsError = !recordList.error
     ? null
-    : recordList.error === "Network error"
-      ? "Network error loading records. Please check your connection and try again."
+    : recordList.error === NO_CONNECTION
+      ? NO_CONNECTION
       : "Failed to load diesel records. Please try again.";
 
   // Re-sync selected vehicle when the URL's vehicle_id changes externally

@@ -856,7 +856,7 @@ export function RepairRecordsPage() {
                 <EmptyState
                   icon={InboxIcon}
                   title="No Repair Records"
-                  description="No repair records found for the selected filters."
+                  description={isMobile && !hasActiveFilters && !selectedVehicleId ? "Repairs you add are listed here." : "No repair records found for the selected filters."}
                   actionLabel={canManage ? "Add Repair Record" : undefined}
                   onAction={canManage ? openCreate : undefined}
                 />

@@ -337,7 +337,7 @@ const RepairForm: React.FC<{
     } else {
       setFieldErrors((prev) => ({
         ...prev,
-        issues: result.status === null ? "Network error while adding issue" : result.error,
+        issues: result.error,
       }));
     }
     setAddingIssue(false);
@@ -1119,9 +1119,7 @@ const RepairForm: React.FC<{
                                     // The server says it exists but the local list missed it: say so inline.
                                     const message = result.ok
                                       ? "Failed to add part option"
-                                      : result.status === null
-                                        ? "Network error while adding part option"
-                                        : result.error !== "This part name already exists"
+                                      : result.error !== "This part name already exists"
                                           ? result.error
                                           : "This part already exists — search for it above";
                                     setFieldErrors((prev) => ({ ...prev, [`part_${idx}_name`]: message }));

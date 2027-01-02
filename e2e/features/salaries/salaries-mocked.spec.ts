@@ -160,6 +160,29 @@ test.describe("Salaries page with fully mocked API responses", () => {
     assertApiCallsAreMocked(mocks);
   });
 
+  test("an advance whose answer was lost is sent again with the same number, and the screen says it was saved already", async ({ page }) => {
+    await openSalaryPage(page);
+    const numbers: (string | undefined)[] = [];
+    await page.route("**/api/driver-salaries/*/entries", async (route) => {
+      numbers.push(route.request().headers()["x-save-id"]);
+      if (numbers.length === 1) return route.abort("connectionreset");
+      await route.fulfill({ json: { success: true, data: { entry: { id: 1 }, already_saved: true } } });
+    });
+
+    await openDriver(page);
+    const panel = page.getByTestId("salary-panel");
+    await panel.getByRole("button", { name: "Give advance" }).click();
+    const advance = page.getByRole("dialog", { name: "Give an advance" });
+    await advance.getByLabel("Amount").fill("500");
+    await advance.getByTestId("salary-entry-save").click();
+    await expect(advance.getByText(/this may already be saved/)).toBeVisible();
+
+    await advance.getByTestId("salary-entry-save").click();
+    await expect(page.getByText("It was already saved")).toBeVisible();
+    expect(numbers[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(numbers).toEqual([numbers[0], numbers[0]]);
+  });
+
   test("records an advance and a deduction, then undoes one", async ({ page }) => {
     const mocks = await openSalaryPage(page);
     await openDriver(page);

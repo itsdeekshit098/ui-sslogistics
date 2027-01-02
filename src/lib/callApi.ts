@@ -15,6 +15,21 @@ import { fileNameFrom, saveBlob } from "@/lib/saveFile";
  * `downloadFile` (below) is the same idea for CSV exports and other files.
  */
 
+/** Shown when the server was never reached. */
+export const NO_CONNECTION = "Can't reach SS Logistics. Check the internet and try again.";
+
+/**
+ * Shown when something new was sent and no answer came back. It may be saved
+ * already, and "try again" would record a payment or an advance twice.
+ */
+export const MAYBE_SAVED = "No answer came back, so this may already be saved. Check before you save it again.";
+
+/** What to say when a request got no proper answer. Only a POST adds something new; the rest are safe to repeat. */
+const noAnswer = (method: string, wasOnline: boolean) => (method === "POST" && wasOnline ? MAYBE_SAVED : NO_CONNECTION);
+
+/** The host's own "the server did not answer in time" replies. */
+const GATEWAY_STATUSES = [502, 503, 504];
+
 /**
  * What `callApi` gives back. Check `ok` first:
  * - `ok: true`  → `data` holds what the server sent; `message` its note, if any.
@@ -100,19 +115,60 @@ export function callApi<T>(url: string, options: CallApiOptions = {}): Promise<A
   return sent;
 }
 
+/** Sent on `window` when a save turned out to be recorded already, so the screen can say nothing was added. */
+export const ALREADY_SAVED_EVENT = "ss:already-saved";
+
+/** How long a save that got no answer keeps its number. */
+const KEEP_SAVE_ID_MS = 10 * 60 * 1000;
+
+/** The one-time numbers of saves that got no proper answer, by what they sent. */
+const unanswered = new Map<string, { id: string; at: number }>();
+
+/**
+ * The number that goes with a new record. Sending the very same thing again
+ * after no answer repeats the number, and the money routes then refuse to add
+ * it twice (`src/lib/saveOnce.ts`). Changing the form makes it a new save.
+ */
+function saveIdFor(key: string): string | undefined {
+  const kept = unanswered.get(key);
+  if (kept && Date.now() - kept.at < KEEP_SAVE_ID_MS) return kept.id;
+  // Missing on a plain http address, which only a developer's phone uses.
+  return globalThis.crypto?.randomUUID?.();
+}
+
 /** Saves sent and not yet answered, by what they send. */
 const savesRunning = new Map<string, Promise<ApiResult<unknown>>>();
 
 async function send<T>(url: string, options: CallApiOptions): Promise<ApiResult<T>> {
+  const { method = "GET", body } = options;
+  if (method !== "POST" || isForm(body)) return sendOnce<T>(url, options);
+
+  const key = `${url} ${JSON.stringify(body)}`;
+  const id = saveIdFor(key);
+  const result = await sendOnce<T>(url, options, id);
+  // A 5xx may also have come after the record was written.
+  if (id && !result.ok && (result.status === null || result.status >= 500)) unanswered.set(key, { id, at: Date.now() });
+  else unanswered.delete(key);
+  if (result.ok && (result.data as { already_saved?: boolean } | null | undefined)?.already_saved) {
+    window.dispatchEvent(new Event(ALREADY_SAVED_EVENT));
+  }
+  return result;
+}
+
+async function sendOnce<T>(url: string, options: CallApiOptions, saveId?: string): Promise<ApiResult<T>> {
   const { method = "GET", body, signal, fallbackError = "Something went wrong" } = options;
 
   // Step 1: send the request. `fetch` only throws when there is no reply at all
   // (offline, server down, or the request was cancelled).
+  // Already offline means it was never sent; losing the signal later does not.
+  const wasOnline = typeof navigator === "undefined" || navigator.onLine !== false;
   let res: Response;
   try {
-    res = await fetch(url, { method, signal, ...bodySettings(body) });
+    const settings = bodySettings(body);
+    if (saveId) settings.headers = { ...settings.headers, "X-Save-Id": saveId };
+    res = await fetch(url, { method, signal, ...settings });
   } catch {
-    return { ok: false, error: "Network error", status: null };
+    return { ok: false, error: noAnswer(method, wasOnline), status: null };
   }
 
   // Step 2: read the reply. An error page or an empty reply is not JSON, so
@@ -128,7 +184,7 @@ async function send<T>(url: string, options: CallApiOptions): Promise<ApiResult<
   noteSessionEnded(url, res.status, json?.code);
   return {
     ok: false,
-    error: json?.error || fallbackError,
+    error: json?.error || (json === null && method === "POST" && GATEWAY_STATUSES.includes(res.status) ? MAYBE_SAVED : fallbackError),
     status: res.status,
     code: json?.code,
     details: json ?? undefined,
@@ -154,7 +210,7 @@ export async function downloadFile(
   try {
     res = await fetch(url);
   } catch {
-    return { ok: false, error: "Network error", status: null };
+    return { ok: false, error: NO_CONNECTION, status: null };
   }
   if (!res.ok) {
     const json = await res.json().catch(() => null);

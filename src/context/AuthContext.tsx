@@ -14,6 +14,8 @@ interface AuthContextType {
   user: AuthUser | null;
   userRole: string | null;
   loading: boolean;
+  /** The server could not be reached to ask who this is. It says nothing about being signed in. */
+  unreachable: boolean;
   refreshSession: () => Promise<void>;
 }
 
@@ -21,6 +23,7 @@ const AuthContext = createContext<AuthContextType>({
   user: null,
   userRole: null,
   loading: true,
+  unreachable: false,
   refreshSession: async () => {},
 });
 
@@ -35,6 +38,9 @@ const STALE_THRESHOLD_MS = 15 * 1000; // 15 seconds
 /** Waits before asking again when a page opens and the first check gets no answer. */
 const FIRST_CHECK_RETRY_MS = [1000, 3000];
 
+/** A weak signal can leave a request hanging for a minute; the page asks again sooner. */
+const GIVE_UP_AFTER_MS = 12_000;
+
 const NO_ANSWER = "no-answer";
 
 /**
@@ -45,7 +51,7 @@ const NO_ANSWER = "no-answer";
  */
 async function askForSession(alreadySignedIn: () => boolean): Promise<AuthUser | null | typeof NO_ANSWER> {
   for (let attempt = 0; ; attempt++) {
-    const result = await callApi<AuthUser | null>("/api/auth/session");
+    const result = await callApi<AuthUser | null>("/api/auth/session", { signal: AbortSignal.timeout(GIVE_UP_AFTER_MS) });
     if (result.ok) return result.data ?? null;
     if (result.status === 401) return null;
     if (alreadySignedIn() || attempt >= FIRST_CHECK_RETRY_MS.length) return NO_ANSWER;
@@ -57,6 +63,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [userRole, setUserRole] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [unreachable, setUnreachable] = useState(false);
   const lastFetchedAt = useRef(0);
   const signedIn = useRef(false);
 
@@ -72,6 +79,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           setUser(found);
           setUserRole(found?.role || null);
           lastFetchedAt.current = Date.now();
+          setUnreachable(answer === NO_ANSWER);
         }
         setLoading(false);
       }),
@@ -98,6 +106,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     // rather than waiting for the next tab switch while screens show errors.
     const handleSessionEnded = () => {
       signedIn.current = false;
+      setUnreachable(false);
       setUser(null);
       setUserRole(null);
       setLoading(false);
@@ -111,7 +120,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }, [fetchSession]);
 
   return (
-    <AuthContext.Provider value={{ user, userRole, loading, refreshSession: fetchSession }}>
+    <AuthContext.Provider value={{ user, userRole, loading, unreachable, refreshSession: fetchSession }}>
       {children}
     </AuthContext.Provider>
   );

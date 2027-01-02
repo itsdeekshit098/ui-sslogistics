@@ -100,7 +100,8 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
     });
     if (result.ok) {
       setBounced(null);
-      saved(status === "WAIVED" ? "EMI waived" : status === "BOUNCED" ? "Marked bounced" : "Mark removed");
+      const words = status === "WAIVED" ? "EMI waived" : status === "BOUNCED" ? "Marked bounced" : "Mark removed";
+      saved(words, words);
       fetchLoan();
     }
     setStatusBusyId(null);
@@ -110,7 +111,8 @@ export function LoanDetailPage({ loanId }: { loanId: number }) {
     if (!reverseTarget) return;
     const result = await reverse.send(`/api/loans/${loanId}/payments/${reverseTarget.id}/reverse`, { method: "POST", body: {}, fallbackError: "Failed to reverse" });
     if (!result.ok) return;
-    saved(undoReopens ? "Loan is open again" : reverseTarget.payment_type === "CHARGE" ? "Charge undone" : "Payment undone");
+    const what = reverseTarget.payment_type === "CHARGE" ? "Charge" : "Payment";
+    saved(undoReopens ? "Loan is open again" : `${what} undone`, undoReopens ? "Loan is open again" : `${what} reversed`);
     setReverseTarget(null);
     fetchLoan();
   };

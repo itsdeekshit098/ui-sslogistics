@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import * as Sentry from "@sentry/nextjs";
+import { usePageError } from "@/hooks/usePageError";
 import { Box } from "@ui/components/box";
 import { ErrorState } from "@ui/patterns/errorState";
 import { DesktopOnly, PhoneOnly } from "@/components/fullPageNotice";
@@ -14,16 +13,12 @@ export default function AdminError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    // Same reasoning as src/app/error.tsx: this boundary only covers the
-    // /admin segment, so it needs its own capture call too.
-    Sentry.captureException(error);
-  }, [error]);
+  const retry = usePageError(error, reset);
 
   return (
     <>
     <DesktopOnly>
-      <ErrorState title="This page did not load" description="Your data is safe. Try again, or open another page from the menu." onRetry={reset} />
+      <ErrorState title="This page did not load" description="Your data is safe. Try again, or open another page from the menu." onRetry={retry} />
     </DesktopOnly>
     <PhoneOnly>
     <Stack
@@ -43,7 +38,7 @@ export default function AdminError({
         </StyledParagraph>
       </Box>
       <StyledButton
-        onClick={reset}
+        onClick={retry}
       >
         Try Again
       </StyledButton>

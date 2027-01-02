@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import * as Sentry from "@sentry/nextjs";
+import { usePageError } from "@/hooks/usePageError";
 import { Box } from "@ui/components/box";
 import { Row, Stack, StyledButton, StyledHeading, StyledParagraph } from "./error.styled";
 
@@ -12,12 +11,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    // Next.js renders this boundary for errors thrown during render in
-    // this route segment. It doesn't go through handleApiError (that's
-    // API-route only), so it needs its own explicit capture here.
-    Sentry.captureException(error);
-  }, [error]);
+  const retry = usePageError(error, reset);
 
   return (
     <Stack
@@ -38,7 +32,7 @@ export default function GlobalError({
         </StyledParagraph>
       </Box>
       <StyledButton
-        onClick={reset}
+        onClick={retry}
       >
         Try Again
       </StyledButton>

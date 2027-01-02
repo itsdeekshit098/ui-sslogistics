@@ -5,11 +5,13 @@ import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { SESSION_ENDED_EVENT } from "@/lib/callApi";
 
 function Consumer() {
-  const { user, userRole, loading } = useAuth();
+  const { user, userRole, loading, unreachable, refreshSession } = useAuth();
   return (
     <div>
       <span data-testid="loading">{String(loading)}</span>
       <span data-testid="role">{userRole ?? "none"}</span>
+      <span data-testid="unreachable">{String(unreachable)}</span>
+      <button onClick={refreshSession}>again</button>
       <span data-testid="email">{user?.email ?? "none"}</span>
     </div>
   );
@@ -67,7 +69,7 @@ describe("AuthProvider", () => {
     expect(screen.getByTestId("email").textContent).toBe("a@b.com");
   });
 
-  it("asks again, then counts as signed out, when a page opens and nothing answers", async () => {
+  it("asks again, then says the server was not reached, when a page opens and nothing answers", async () => {
     vi.useFakeTimers();
     const fetchMock = vi.fn().mockRejectedValue(new Error("down"));
     vi.stubGlobal("fetch", fetchMock);
@@ -83,6 +85,12 @@ describe("AuthProvider", () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(screen.getByTestId("loading").textContent).toBe("false");
     expect(screen.getByTestId("role").textContent).toBe("none");
+    expect(screen.getByTestId("unreachable").textContent).toBe("true");
+
+    // The next answer, whatever it is, settles it.
+    fetchMock.mockResolvedValue({ ok: false, status: 401, json: async () => ({ success: false, code: "SESSION_INVALID" }) });
+    await act(async () => { screen.getByText("again").click(); await vi.advanceTimersByTimeAsync(10); });
+    expect(screen.getByTestId("unreachable").textContent).toBe("false");
     vi.useRealTimers();
   });
 

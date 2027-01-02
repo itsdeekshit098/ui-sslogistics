@@ -140,7 +140,7 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
     if (confirm.kind === "client") {
       const removed = await confirmAction.send(`/api/clients?id=${clientId}`, { method: "DELETE", fallbackError: "Failed to delete" });
       if (!removed.ok) return;
-      saved("Client deleted");
+      saved("Client deleted", "Client deleted");
       router.replace("/admin/clients");
       return;
     }
@@ -161,15 +161,13 @@ export function ClientDetailPage({ clientId }: { clientId: number }) {
               { method: "DELETE", fallbackError: "Failed" },
             );
     if (!result.ok) return;
-    saved(
-      confirm.kind === "contact"
-        ? "Contact removed"
-        : confirm.kind === "deployment"
-          ? "Vehicle removed"
-          : confirm.entry.direction === "CREDIT"
-            ? "Payment undone"
-            : "Bill undone",
-    );
+    if (confirm.kind === "reverse") {
+      const what = confirm.entry.direction === "CREDIT" ? "Payment" : "Bill";
+      saved(`${what} undone`, `${what} reversed`);
+    } else {
+      const words = confirm.kind === "contact" ? "Contact removed" : "Vehicle removed";
+      saved(words, words);
+    }
     setConfirm(null);
     refreshAll();
   };

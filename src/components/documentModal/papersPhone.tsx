@@ -236,7 +236,7 @@ export function PapersPhone({ vehicle: v, today, busy, onView, onOpen, onDelete 
           );
         })}
       </OtherCard>
-      <Foot>Photos or PDFs, up to 10 MB each. A paper with an end date shows as due 30 days before it.</Foot>
+      <Foot>Photos, or PDFs up to 4 MB each. A paper with an end date shows as due 30 days before it.</Foot>
     </>
   );
 }

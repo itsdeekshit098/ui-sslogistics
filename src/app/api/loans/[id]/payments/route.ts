@@ -1,6 +1,7 @@
 import { after } from "next/server";
 import { requireStrictAdminAuth } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
+import { alreadySaved, saveOnce } from "@/lib/saveOnce";
 import { apiError, apiSuccess, handleApiError, readJsonObject, serverError } from "@/lib/apiResponse";
 import { todayInIndia } from "@/lib/dateOnly";
 import { logActivity } from "@/lib/activityLog";
@@ -40,6 +41,10 @@ export async function POST(
 
     const body = await readJsonObject(req);
     if (!body) return apiError("The request body must be a JSON object", 400);
+
+    const once = saveOnce(req, "loan_payments", { loan_id: loanId });
+    const earlier = await once.find();
+    if (earlier) return alreadySaved({ payment: earlier });
 
     const { data: loan, error: loanErr } = await supabaseAdmin
       .from("loans")
@@ -175,8 +180,8 @@ export async function POST(
       created_by: authUser.id,
     };
 
-    const { data: payment, error } = isForeclosure
-      ? await supabaseAdmin.rpc("foreclose_loan", {
+    const { data: payment, error, repeated } = isForeclosure
+      ? { ...(await supabaseAdmin.rpc("foreclose_loan", {
           p_loan_id: loanId,
           p_installment_id: installmentId,
           p_amount: amount,
@@ -185,12 +190,8 @@ export async function POST(
           p_reference: reference.value,
           p_notes: notes.value,
           p_user: authUser.id,
-        })
-      : await supabaseAdmin
-          .from("loan_payments")
-          .insert([insertPayload])
-          .select("*")
-          .single();
+        })), repeated: false }
+      : await once.insert(insertPayload);
 
     if (error) {
       if (isForeclosure && error.message?.includes("loan_not_active")) {
@@ -205,6 +206,7 @@ export async function POST(
       }
       return serverError(error);
     }
+    if (repeated) return alreadySaved({ payment });
 
     after(async () => {
       await logActivity({

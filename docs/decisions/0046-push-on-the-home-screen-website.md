@@ -22,7 +22,7 @@ The portal opens full screen from a phone's home screen ([0028](0028-home-screen
 - The server posts to the address a phone registers, so only the browsers' own push services are accepted.
 - **Pressing Sign out stops alerts on that phone;** they return when the same person signs back in. Being signed out after 15 idle minutes does not stop them: push is for when nobody has the website open.
 - Someone else signing in on that phone stops the last person's alerts, and they turn on their own.
-- `public/sw.js` stores no pages, so it can never show an old version of the site.
+- `public/sw.js` stores no pages, so it can never show an old version of the site. Since [0050](0050-the-phone-draws-its-own-opening-screen.md) it also draws the opening and "No internet" screens, and is added with or without push.
 
 ## Consequences
 

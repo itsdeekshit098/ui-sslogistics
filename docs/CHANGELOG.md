@@ -4,6 +4,14 @@ What changed for a user or an operator, newest first. One line each — the *how
 
 ## Unreleased (branch `feat/phone-redesign`, not yet pushed)
 
+- **Opening the home-screen website (iPhone):** the logo shows while the page is on its way, also on icons added long ago and on a weak signal. No need to add the icon again.
+- **No internet:** opening from the home screen says so, with Try again, instead of an empty screen. While the portal is open, a message stays until the internet is back.
+- **Weak signal:** no longer sends a signed-in person to sign-in saying their session ended.
+- **Saving on a weak signal:** when no answer comes back, the message says it may already be saved. Saving the same payment or advance again does not add it twice; the screen says it was already saved (needs `sql/61`).
+- **Uploads on a phone:** a PDF over 4 MB is refused at once with the reason; before, it was sent and failed.
+- **Vehicles:** the totals above the list now match it when a paper filter is on.
+- **Computer:** undoing an entry, cancelling a booking, and adding or deleting a paper or file now show a short message, as a phone does.
+- **After an update:** a page left open reloads by itself instead of stopping at "Something went wrong".
 - **Notifications on a phone:** a new page with what is late, what is coming up, today and earlier. Late EMIs and papers stay until they are paid or renewed, with the button beside them. The same person doing the same thing on one day is one row.
 - **Alerts:** shorter words, an icon for late, due, trip and paid, and buttons on Android. In the morning, what can't wait comes on its own and the rest as one list, instead of one alert each.
 - **Alerts on this phone (new page):** choose coming up, what others did, and whether amounts show on a locked phone. Alerts for diesel fills and vehicle changes are now off until turned on; they still show on the page.

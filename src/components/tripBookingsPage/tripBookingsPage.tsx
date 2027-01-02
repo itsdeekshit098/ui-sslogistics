@@ -336,7 +336,7 @@ export function TripBookingsPage() {
       fallbackError: "Failed to cancel booking",
     });
     if (!result.ok) return;
-    saved("Booking cancelled");
+    saved("Booking cancelled", "Booking cancelled");
     await fetchBookings(filters);
     setCancelTarget(null);
   };

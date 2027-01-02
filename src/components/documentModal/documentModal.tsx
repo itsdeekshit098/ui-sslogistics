@@ -37,7 +37,6 @@ interface DocumentApiResponse {
 /** Years a validity date can plausibly have. */
 const MIN_DATE = "1900-01-01";
 const MAX_DATE = "2100-12-31";
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
 
 /** What each paper is called here: over its card, and in "Renew …" and "Take a photo of the …". */
 const DOC_WORDS: Record<PaperKey, { label: string; short: string }> = {
@@ -153,12 +152,9 @@ export function DocumentModal({
     const file = await prepareUpload(e.target.files[0]);
 
     // The host refuses a bigger request, so say so before sending. A photo was made smaller just above.
-    const limit = isMobile ? MAX_UPLOAD_BYTES : SHRINK_OVER_BYTES;
-    if (file.size > limit) {
+    if (file.size > SHRINK_OVER_BYTES) {
       setErrorMsg(
-        isMobile
-          ? `Upload failed: "${file.name}" exceeds the 10 MB limit`
-          : `“${file.name}” is ${(file.size / 1024 / 1024).toFixed(1)} MB. A PDF can be up to 4 MB. Save it smaller, or add a photo of the paper.`,
+        `“${file.name}” is ${(file.size / 1024 / 1024).toFixed(1)} MB. A PDF can be up to 4 MB. Save it smaller, or add a photo of the paper.`,
       );
       input.value = "";
       setLoadingFields((prev) => prev.filter((key) => key !== documentType));
@@ -187,7 +183,7 @@ export function DocumentModal({
       setErrorMsg(`Upload failed: ${result.error}`);
       return;
     }
-    saved("Paper saved");
+    saved("Paper saved", "Paper saved");
     const resData: DocumentApiResponse = result.data ?? {};
 
     // Immediately update the local state with the file path
@@ -222,7 +218,7 @@ export function DocumentModal({
       setErrorMsg(`Delete failed: ${result.error}`);
       return;
     }
-    saved("Paper deleted");
+    saved("Paper deleted", "Paper deleted");
 
     // The API also clears the paired start/end validity dates (a deleted document shouldn't leave a stale
     // expiry date behind) — mirror that locally and tell the parent.

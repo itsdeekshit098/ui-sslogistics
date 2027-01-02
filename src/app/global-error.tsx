@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
-import * as Sentry from "@sentry/nextjs";
+import { usePageError } from "@/hooks/usePageError";
 import { Box } from "@ui/components/box";
 import { Stack, StyledButtonBase, StyledHeading, StyledParagraph } from "./global-error.styled";
 
@@ -19,9 +18,7 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  useEffect(() => {
-    Sentry.captureException(error);
-  }, [error]);
+  const retry = usePageError(error, reset);
 
   return (
     <html lang="en">
@@ -38,7 +35,7 @@ export default function GlobalError({
             </StyledParagraph>
           </Box>
           <StyledButtonBase
-            onClick={reset}
+            onClick={retry}
           >
             Try Again
           </StyledButtonBase>
